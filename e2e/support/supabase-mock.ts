@@ -1621,6 +1621,24 @@ const rpcPayload = (
   currentUser?: E2EUser
 ): JsonRecord | JsonRecord[] | null => {
   switch (rpcName) {
+    case 'clinic_patient_profiles':
+    case 'clinic_search_patients': {
+      const input = (payload && typeof payload === 'object' ? payload : {}) as JsonRecord;
+      const ids = Array.isArray(input.p_patient_ids) ? (input.p_patient_ids as string[]) : null;
+      const query = typeof input.p_query === 'string' ? input.p_query.trim().toLowerCase() : '';
+      return (tableRows('user_profiles', currentUser?.role ?? 'clinic', true, state) as JsonRecord[])
+        .filter((row) => row.role === 'patient')
+        .filter((row) =>
+          ids ? ids.includes(String(row.user_id)) : String(row.full_name ?? '').toLowerCase().includes(query)
+        )
+        .map((row) => ({
+          user_id: row.user_id,
+          full_name: row.full_name ?? null,
+          phone: row.phone ?? null,
+          email: row.email ?? null,
+          date_of_birth: row.date_of_birth ?? null,
+        }));
+    }
     case 'admin_get_metrics':
       return {
         generatedAt: now.toISOString(),

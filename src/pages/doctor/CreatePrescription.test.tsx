@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -165,7 +165,9 @@ describe('CreatePrescription after saving', () => {
         p_items: [expect.objectContaining({ medication_name: 'amoxicillin', medication_catalog_id: 'catalog-1' })],
       })
     );
-    expect(landed).toEqual({ path: '/doctor/prescriptions', state: { prescriptionSaved: true } });
+    await waitFor(() =>
+      expect(landed).toEqual({ path: '/doctor/prescriptions', state: { prescriptionSaved: true } })
+    );
     expect(screen.queryByText(/What would you like to do next/i)).not.toBeInTheDocument();
   });
 });
