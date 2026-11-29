@@ -82,3 +82,28 @@ describe('PharmacySettings preferences (QA-298)', () => {
     expect(screen.getAllByText('غير مفعّل بعد')).toHaveLength(3);
   });
 });
+
+describe('PharmacySettings status (QA-299)', () => {
+  it('shows the stored DHA and NABIDH status, not fixed "Live / Enabled / Ready" texts', () => {
+    showSettings([]);
+    renderPage();
+    expect(screen.getByTestId('status-dha')).toHaveTextContent('DHA licenceNot confirmed');
+    expect(screen.getByTestId('status-nabidh')).toHaveTextContent('NABIDHNot connected');
+    for (const text of ['Live', 'Enabled', 'Ready']) expect(screen.queryByText(text)).toBeNull();
+    expect(screen.getByRole('link', { name: 'See Profile' })).toHaveAttribute('href', '/pharmacy/profile');
+  });
+
+  it('shows "Confirmed" and "Connected" when an administrator has set them', () => {
+    showSettings([], { profile: { displayName: 'QA Test Pharmacy', dhaConnected: true, nabidhConnected: true } });
+    renderPage();
+    expect(screen.getByTestId('status-dha')).toHaveTextContent('Confirmed');
+    expect(screen.getByTestId('status-nabidh')).toHaveTextContent('Connected');
+  });
+
+  it('shows the status in Arabic', async () => {
+    await i18n.changeLanguage('ar');
+    showSettings([]);
+    renderPage();
+    expect(screen.getByTestId('status-dha')).toHaveTextContent('غير مؤكد');
+  });
+});

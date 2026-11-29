@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import { Bell, DatabaseZap, ShieldCheck, SlidersHorizontal } from 'lucide-react';
+import { DatabaseZap, ShieldCheck, SlidersHorizontal } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { PortalQueryBanner } from '../../components/PortalQueryBanner';
 import { OpsShell } from '../../components/OpsShell';
 import { usePharmacyPrescriptionQueue, usePharmacyUnreadMessages } from '../../hooks';
@@ -46,30 +47,41 @@ export const PharmacySettings = () => {
             })}
           </p>
 
-          <section className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-3 xl:grid-cols-3">
+          {/* QA-299: the stored status from the pharmacy profile ("Notifications: Live", "DHA Compliance:
+              Enabled" and "NABIDH Sync: Ready" were fixed texts). */}
+          <section className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
             {[
-              [
-                t('pharmacy.settings.cardNotifications', { defaultValue: 'Notifications' }),
-                t('pharmacy.settings.cardNotificationsValue', { defaultValue: 'Live' }),
-                Bell,
-              ],
-              [
-                t('pharmacy.settings.cardCompliance', { defaultValue: 'DHA Compliance' }),
-                t('pharmacy.settings.cardComplianceValue', { defaultValue: 'Enabled' }),
-                ShieldCheck,
-              ],
-              [
-                t('pharmacy.settings.cardSync', { defaultValue: 'NABIDH Sync' }),
-                t('pharmacy.settings.cardSyncValue', { defaultValue: 'Ready' }),
-                DatabaseZap,
-              ],
-            ].map(([label, value, Icon]) => (
-              <div key={label as string} className="rounded-xl border border-slate-100 bg-white p-4 shadow-sm">
-                <Icon className="mb-3 h-5 w-5 text-emerald-600" />
-                <div className="font-semibold text-slate-800">{label as string}</div>
-                <div className="text-xs text-slate-400">{value as string}</div>
+              {
+                key: 'dha',
+                label: t('pharmacy.settings.cardDha', { defaultValue: 'DHA licence' }),
+                value: data?.profile?.dhaConnected
+                  ? t('pharmacy.settings.dhaConfirmed', { defaultValue: 'Confirmed' })
+                  : t('pharmacy.settings.dhaNotConfirmed', { defaultValue: 'Not confirmed' }),
+                on: Boolean(data?.profile?.dhaConnected),
+                Icon: ShieldCheck,
+              },
+              {
+                key: 'nabidh',
+                label: t('pharmacy.settings.cardNabidh', { defaultValue: 'NABIDH' }),
+                value: data?.profile?.nabidhConnected
+                  ? t('pharmacy.settings.nabidhConnected', { defaultValue: 'Connected' })
+                  : t('pharmacy.settings.nabidhNotConnected', { defaultValue: 'Not connected' }),
+                on: Boolean(data?.profile?.nabidhConnected),
+                Icon: DatabaseZap,
+              },
+            ].map(({ key, label, value, on, Icon }) => (
+              <div key={key} data-testid={`status-${key}`} className="rounded-xl border border-slate-100 bg-white p-4 shadow-sm">
+                <Icon className={`mb-3 h-5 w-5 ${on ? 'text-emerald-600' : 'text-slate-400'}`} aria-hidden="true" />
+                <div className="font-semibold text-slate-800">{label}</div>
+                <div className={`text-xs ${on ? 'text-emerald-700' : 'text-slate-500'}`}>{value}</div>
               </div>
             ))}
+            <p className="text-xs text-slate-400 sm:col-span-2">
+              {t('pharmacy.settings.statusSetBy', { defaultValue: 'Set by a CeenAiX administrator.' })}{' '}
+              <Link to="/pharmacy/profile" className="font-semibold text-emerald-700 hover:underline">
+                {t('pharmacy.settings.seeProfile', { defaultValue: 'See Profile' })}
+              </Link>
+            </p>
           </section>
 
           {settings.length === 0 ? (
