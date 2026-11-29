@@ -3381,7 +3381,12 @@
         "critical": "Critical",
         "low": "Low",
         "reorder": "Reorder"
-      }
+      },
+      "kpiReceivedToday": "Received Today",
+      "kpiReceivedTodayHelper": "{{dispensed}} dispensed · {{open}} open · {{onHold}} on hold",
+      "kpiPaidToday": "Paid Today",
+      "dispensedToday_one": "{{count}} of today’s prescriptions dispensed",
+      "dispensedToday_other": "{{count}} of today’s prescriptions dispensed"
     },
     "dispensing": {
       "title": "Prescription dispensing",

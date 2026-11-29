@@ -150,19 +150,10 @@ export interface PharmacySettingItem {
   enabled: boolean;
 }
 
-export interface PharmacyReportMetrics {
-  dispensingAccuracyPercent: number;
-  controlledCompliancePercent: number;
-  dhaSubmittedCount: number;
-  lastSubmittedLabel: string;
-}
-
 export interface PharmacyPrescriptionQueueData {
   organization: PharmacyOrganization | null;
   profile: PharmacyFacilityProfile | null;
   staff: PharmacyStaffMember[];
-  pendingPrescriptions: number;
-  dispensedToday: number;
   lowStockAlerts: number;
   claimsInReview: number;
   queue: PharmacyQueuePrescriptionItem[];
@@ -170,7 +161,6 @@ export interface PharmacyPrescriptionQueueData {
   claims: PharmacyClaimLedgerItem[];
   messages: PharmacyMessageThread[];
   settings: PharmacySettingItem[];
-  reportMetrics: PharmacyReportMetrics;
   /** QA-259: more dispensing tasks than the safety limit; the oldest are not shown. */
   tasksTruncated: boolean;
 }
@@ -288,8 +278,6 @@ const emptyData = (): PharmacyPrescriptionQueueData => ({
   organization: null,
   profile: null,
   staff: [],
-  pendingPrescriptions: 0,
-  dispensedToday: 0,
   lowStockAlerts: 0,
   claimsInReview: 0,
   queue: [],
@@ -297,12 +285,6 @@ const emptyData = (): PharmacyPrescriptionQueueData => ({
   claims: [],
   messages: [],
   settings: [],
-  reportMetrics: {
-    dispensingAccuracyPercent: 0,
-    controlledCompliancePercent: 0,
-    dhaSubmittedCount: 0,
-    lastSubmittedLabel: 'No submissions',
-  },
   tasksTruncated: false,
 });
 
@@ -858,8 +840,8 @@ export function usePharmacyPrescriptionQueue() {
       };
     });
 
-    const dispensedCount = queue.filter((item) => item.workflowStatus === 'dispensed').length;
-    const controlledCount = inventory.filter((item) => item.isControlled).length;
+    // QA-301: no made-up report figures ("DHA submitted" = number of tasks, "last submitted: Today",
+    // "controlled compliance 100 %"): they are worked out from real data on Reports and the Dashboard.
 
     return {
       organization: {
@@ -895,8 +877,6 @@ export function usePharmacyPrescriptionQueue() {
         credentialNumber: staff.credential_number,
         shiftStatus: staff.shift_status,
       })),
-      pendingPrescriptions: queue.filter((item) => item.workflowStatus !== 'dispensed' && item.workflowStatus !== 'cancelled').length,
-      dispensedToday: dispensedCount,
       // QA-265: expired stock on the shelf is an alert too.
       lowStockAlerts: inventory.filter((item) => item.expiredStock > 0 || item.status === 'low' || item.status === 'out' || item.status === 'near_expiry').length,
       claimsInReview: claims.filter((claim) => claim.status === 'review').length,
@@ -922,12 +902,6 @@ export function usePharmacyPrescriptionQueue() {
         description: setting.description,
         enabled: setting.enabled,
       })),
-      reportMetrics: {
-        dispensingAccuracyPercent: queue.length ? Math.round((dispensedCount / queue.length) * 1000) / 10 : 0,
-        controlledCompliancePercent: controlledCount > 0 ? 100 : 0,
-        dhaSubmittedCount: queue.length,
-        lastSubmittedLabel: queue.length > 0 ? 'Today' : 'No submissions',
-      },
       tasksTruncated: taskResult.truncated,
     };
   }, []);

@@ -3523,7 +3523,16 @@
         "critical": "حرج",
         "low": "منخفض",
         "reorder": "إعادة طلب"
-      }
+      },
+      "kpiReceivedToday": "المستلمة اليوم",
+      "kpiReceivedTodayHelper": "{{dispensed}} مصروفة · {{open}} مفتوحة · {{onHold}} معلّقة",
+      "kpiPaidToday": "المدفوع اليوم",
+      "dispensedToday_zero": "لم تُصرف أي من وصفات اليوم",
+      "dispensedToday_one": "صُرفت وصفة واحدة من وصفات اليوم",
+      "dispensedToday_two": "صُرفت وصفتان من وصفات اليوم",
+      "dispensedToday_few": "صُرفت {{count}} وصفات من وصفات اليوم",
+      "dispensedToday_many": "صُرفت {{count}} وصفة من وصفات اليوم",
+      "dispensedToday_other": "صُرفت {{count}} وصفة من وصفات اليوم"
     },
     "dispensing": {
       "title": "صرف الوصفات",

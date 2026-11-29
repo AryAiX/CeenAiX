@@ -72,13 +72,6 @@ const showReports = (data: Record<string, unknown> = {}) =>
       lowStockAlerts: 0,
       organization: { id: 'org-1', name: 'QA Pharmacy', notes: 'Free text notes about the pharmacy' },
       profile: { displayName: 'QA Test Pharmacy', licenseNumber: '', dhaConnected: false },
-      // What the shared loader still builds (fixed on the Dashboard page): the Reports page must not show it.
-      reportMetrics: {
-        dispensingAccuracyPercent: 50,
-        controlledCompliancePercent: 100,
-        dhaSubmittedCount: 9,
-        lastSubmittedLabel: 'Today',
-      },
       ...data,
     },
     loading: false,

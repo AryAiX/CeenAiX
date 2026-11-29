@@ -8,6 +8,8 @@ export interface ReportPrescription {
   status: PharmacyPrescriptionWorkflowStatus;
   /** Dubai month the prescription was received ("2026-11"), from its earliest medicine. */
   monthKey: string;
+  /** Dubai day the prescription was received ("2026-11-29"). */
+  dayKey: string;
   items: PharmacyQueuePrescriptionItem[];
 }
 
@@ -23,10 +25,12 @@ export const groupReportPrescriptions = (queue: ReadonlyArray<PharmacyQueuePresc
   }
   return Array.from(byPrescription.entries()).map(([prescriptionId, items]) => {
     const firstReceived = items.map((item) => item.receivedAt).sort()[0];
+    const dayKey = clinicDateKey(firstReceived);
     return {
       prescriptionId,
       status: inferPrescriptionWorkflowStatus(items),
-      monthKey: clinicDateKey(firstReceived).slice(0, 7),
+      monthKey: dayKey.slice(0, 7),
+      dayKey,
       items,
     };
   });
@@ -43,11 +47,10 @@ export interface MonthFigures {
   cancelled: number;
 }
 
-/** QA-286: the prescriptions received in a Dubai month, by their status now. */
-export const summarizeMonth = (prescriptions: ReadonlyArray<ReportPrescription>, monthKey: string): MonthFigures => {
+const summarize = (prescriptions: ReadonlyArray<ReportPrescription>, include: (prescription: ReportPrescription) => boolean): MonthFigures => {
   const figures: MonthFigures = { received: 0, dispensed: 0, onHold: 0, open: 0, cancelled: 0 };
   for (const prescription of prescriptions) {
-    if (prescription.monthKey !== monthKey) continue;
+    if (!include(prescription)) continue;
     figures.received += 1;
     if (isDispensedStatus(prescription.status)) figures.dispensed += 1;
     else if (prescription.status === 'on_hold') figures.onHold += 1;
@@ -56,6 +59,14 @@ export const summarizeMonth = (prescriptions: ReadonlyArray<ReportPrescription>,
   }
   return figures;
 };
+
+/** QA-286: the prescriptions received in a Dubai month, by their status now. */
+export const summarizeMonth = (prescriptions: ReadonlyArray<ReportPrescription>, monthKey: string): MonthFigures =>
+  summarize(prescriptions, (prescription) => prescription.monthKey === monthKey);
+
+/** QA-301: the prescriptions received on a Dubai day, by their status now. */
+export const summarizeDay = (prescriptions: ReadonlyArray<ReportPrescription>, dayKey: string): MonthFigures =>
+  summarize(prescriptions, (prescription) => prescription.dayKey === dayKey);
 
 export interface ApprovalFigures {
   paid: number;

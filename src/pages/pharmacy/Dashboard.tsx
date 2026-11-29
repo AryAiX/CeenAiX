@@ -11,13 +11,15 @@ import {
   MessageSquare,
   Pill,
   Shield,
-  ShieldCheck,
   type LucideIcon,
 } from 'lucide-react';
 import { OpsShell } from '../../components/OpsShell';
 import { usePharmacyPrescriptionQueue, usePharmacyUnreadMessages } from '../../hooks';
 import type { PharmacyQueuePrescriptionItem } from '../../hooks/use-pharmacy-prescription-queue';
-import { formatLocaleDigits } from '../../lib/i18n-ui';
+import { formatLocaleCurrency, formatLocaleDigits } from '../../lib/i18n-ui';
+import { clinicTodayKey } from '../../lib/clinic-booking-time';
+import { groupReportPrescriptions, summarizeDay } from './report-figures';
+import { summarizeRevenue } from './revenue-figures';
 import { PHARMACY_NAV_ITEMS, pharmacyNavCounts } from './navItems';
 import { compareStockAlerts } from './stock-alerts';
 import {
@@ -79,6 +81,7 @@ const statusConfig: Record<
 };
 
 interface PharmacyKpi {
+  key: string;
   label: string;
   value: string | number;
   helper: string;
@@ -183,10 +186,21 @@ export const PharmacyDashboard = () => {
     [data?.inventory]
   );
   const onHold = onHoldPrescriptions.length;
-  const prescriptionsToday = prescriptionGroups.length;
-  const paidRevenue = data?.claims
-    .filter((claim) => claim.status === 'paid')
-    .reduce((sum, claim) => sum + claim.amountAed, 0) ?? 0;
+  // QA-301: today in Dubai (it counted every prescription and every paid claim ever).
+  const todayKey = clinicTodayKey();
+  const today = useMemo(() => summarizeDay(groupReportPrescriptions(data?.queue ?? []), todayKey), [data?.queue, todayKey]);
+  const paidToday = useMemo(
+    () => summarizeRevenue(data?.claims ?? [], todayKey).paidToday,
+    [data?.claims, todayKey]
+  );
+  const todayIds = useMemo(
+    () => new Set(groupReportPrescriptions(data?.queue ?? []).filter((p) => p.dayKey === todayKey).map((p) => p.prescriptionId)),
+    [data?.queue, todayKey]
+  );
+  const dispensedToday = useMemo(
+    () => dispensedPrescriptions.filter((prescription) => todayIds.has(prescription.id)),
+    [dispensedPrescriptions, todayIds]
+  );
   const stockAlertSummary =
     stockAlerts.length > 0
       ? stockAlerts
@@ -212,14 +226,21 @@ export const PharmacyDashboard = () => {
   const kpis = useMemo<PharmacyKpi[]>(
     () => [
       {
-        label: 'Prescriptions Today',
-        value: prescriptionsToday,
-        helper: `${formatNumber(dispensedPrescriptions.length, uiLang)} dispensed · ${formatNumber(inQueue.length, uiLang)} in queue · ${formatNumber(onHold, uiLang)} on hold`,
+        key: 'today',
+        label: t('pharmacy.dashboard.kpiReceivedToday', { defaultValue: 'Received Today' }),
+        value: today.received,
+        helper: t('pharmacy.dashboard.kpiReceivedTodayHelper', {
+          dispensed: formatNumber(today.dispensed, uiLang),
+          open: formatNumber(today.open, uiLang),
+          onHold: formatNumber(today.onHold, uiLang),
+          defaultValue: '{{dispensed}} dispensed · {{open}} open · {{onHold}} on hold',
+        }),
         icon: Pill,
         tone: 'emerald',
         route: '/pharmacy/dispensing',
       },
       {
+        key: 'queue',
         label: 'In Queue',
         value: inQueue.length,
         helper: oldestQueueItem
@@ -230,6 +251,7 @@ export const PharmacyDashboard = () => {
         route: '/pharmacy/dispensing',
       },
       {
+        key: 'stock',
         label: 'Stock Alerts',
         value: stockAlerts.length,
         helper: `${stockAlerts.filter((item) => item.severity === 'out').length} out of stock · ${stockAlerts.filter((item) => item.severity === 'low').length} low · ${stockAlerts.filter((item) => item.severity === 'near_expiry').length} expiring`,
@@ -238,23 +260,19 @@ export const PharmacyDashboard = () => {
         route: '/pharmacy/inventory',
       },
       {
-        label: 'Revenue Today',
-        value: `AED ${formatNumber(paidRevenue, uiLang)}`,
-        helper: `${formatNumber(data?.claims.filter((claim) => claim.status === 'paid').length ?? 0, uiLang)} paid claims from pharmacy_claims`,
+        key: 'paid',
+        label: t('pharmacy.dashboard.kpiPaidToday', { defaultValue: 'Paid Today' }),
+        value: formatLocaleCurrency(paidToday.amount, uiLang),
+        helper: t('pharmacy.revenue.kpiPaidTodayHelper', {
+          count: paidToday.count,
+          defaultValue: '{{count}} claims paid today',
+        }),
         icon: CircleDollarSign,
         tone: 'emerald',
         route: '/pharmacy/revenue',
       },
-      {
-        label: 'DHA Status',
-        value: data?.profile?.dhaConnected ? 'Compliant ✅' : 'Needs review',
-        helper: `${formatNumber(data?.reportMetrics.dhaSubmittedCount ?? 0, uiLang)} dispensing records ready for DHA reporting`,
-        icon: ShieldCheck,
-        tone: 'emerald',
-        route: '/pharmacy/reports',
-      },
     ],
-    [data?.claims, data?.profile?.dhaConnected, data?.reportMetrics.dhaSubmittedCount, dispensedPrescriptions.length, inQueue.length, oldestQueueItem, onHold, paidRevenue, prescriptionsToday, stockAlerts, uiLang]
+    [inQueue.length, oldestQueueItem, paidToday, stockAlerts, t, today, uiLang]
   );
 
   return (
@@ -293,7 +311,7 @@ export const PharmacyDashboard = () => {
         </div>
         ) : null}
 
-        <section className="mx-6 mt-4 grid shrink-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
+        <section className="mx-6 mt-4 grid shrink-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {kpis.map((kpi) => {
             const Icon = kpi.icon;
             const toneClass =
@@ -305,7 +323,7 @@ export const PharmacyDashboard = () => {
 
             return (
               <Link
-                key={kpi.label}
+                key={kpi.key}
                 to={kpi.route}
                 className={`block rounded-xl border bg-white p-4 shadow-sm transition hover:ring-2 hover:ring-emerald-300 cursor-pointer ${
                   kpi.tone === 'blue' ? 'border-blue-300' : 'border-slate-100'
@@ -332,15 +350,13 @@ export const PharmacyDashboard = () => {
                 </div>
                 <div className="mb-1 text-[10px] uppercase tracking-[0.3em] text-slate-400">{kpi.label}</div>
                 <div className="text-[11px] text-slate-400">{kpi.helper}</div>
-                {kpi.label === 'Prescriptions Today' ? (
+                {kpi.key === 'today' ? (
                   <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
                     <div
                       className="h-full rounded-full bg-emerald-600"
                       style={{
                         width:
-                          prescriptionsToday > 0
-                            ? `${Math.min(100, (dispensedPrescriptions.length / Math.max(1, prescriptionsToday)) * 100)}%`
-                            : '0%',
+                          today.received > 0 ? `${Math.min(100, (today.dispensed / today.received) * 100)}%` : '0%',
                       }}
                     />
                   </div>
@@ -420,12 +436,17 @@ export const PharmacyDashboard = () => {
             onClick={() => setShowDispensed((current) => !current)}
             className="flex w-full items-center justify-between border-t border-slate-100 px-5 py-3 text-left transition hover:bg-slate-50"
           >
-            <span className="text-[13px] font-medium text-slate-500">{formatNumber(dispensedPrescriptions.length, uiLang)} dispensed prescriptions today</span>
+            <span className="text-[13px] font-medium text-slate-500">
+              {t('pharmacy.dashboard.dispensedToday', {
+                count: dispensedToday.length,
+                defaultValue: '{{count}} of today’s prescriptions dispensed',
+              })}
+            </span>
             {showDispensed ? <ChevronUp className="h-4 w-4 text-slate-400" /> : <ChevronDown className="h-4 w-4 text-slate-400" />}
           </button>
 
           {showDispensed
-            ? dispensedPrescriptions.slice(0, 6).map((item) => (
+            ? dispensedToday.slice(0, 6).map((item) => (
                 <div
                   key={item.id}
                   className="flex min-h-16 items-center gap-4 border-b border-slate-50 border-l-4 border-l-emerald-500 bg-emerald-50/30 px-5"
@@ -439,7 +460,6 @@ export const PharmacyDashboard = () => {
                     </div>
                     <div>
                       <div className="text-[12px] font-medium text-slate-600">{item.patientName}</div>
-                      <div className="font-mono text-[10px] text-slate-400">DHA record ready</div>
                     </div>
                   </div>
                   <div className="flex-1 text-[11px] text-slate-400">{item.medications.join(' · ')}</div>
