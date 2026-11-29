@@ -144,3 +144,22 @@ describe('PharmacyDashboard figures (QA-301)', () => {
 });
 
 void stockItem;
+
+describe('PharmacyDashboard messages card (QA-302)', () => {
+  it('shows the real unread count and on-hold prescriptions, no made-up texts', () => {
+    vi.mocked(usePharmacyUnreadMessages).mockReturnValue(3);
+    showDashboard();
+    renderPage();
+    expect(text(screen.getByTestId('messages-unread'))).toBe('Unread messages3 unread messagesOpen Messages');
+    expect(text(screen.getByTestId('messages-on-hold'))).toBe('Prescriptions on holdNo prescriptions on holdOpen Dispensing');
+    expect(document.body.textContent).not.toMatch(/Pharmacy → Doctor|Awaiting response|synced with patient medication plans|Ready for app notifications/);
+  });
+
+  it('says "No unread messages" when there are none, in Arabic too', async () => {
+    showDashboard();
+    renderPage();
+    expect(screen.getByTestId('messages-unread')).toHaveTextContent('No unread messages');
+    await i18n.changeLanguage('ar');
+    expect(await screen.findByText('لا توجد رسائل غير مقروءة')).toBeInTheDocument();
+  });
+});

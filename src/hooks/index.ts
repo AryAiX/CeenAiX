@@ -99,7 +99,6 @@ export {
   fetchPharmacyPrescriptionDetails,
   PharmacyTaskChangeNotAllowedError,
   sendPharmacyHoldNotificationAndMessage,
-  sendPharmacyResponse,
   updatePharmacyDispensingTaskStatus,
   usePharmacyPrescriptionQueue,
 } from './use-pharmacy-prescription-queue';
@@ -109,7 +108,6 @@ export type {
   PharmacyHoldOutreachResult,
   PharmacyInventoryBatch,
   PharmacyInventoryDerivedItem,
-  PharmacyMessageThread,
   PharmacyOrganization,
   PharmacyPrescriptionDetails,
   PharmacyPrescriptionItemDetail,

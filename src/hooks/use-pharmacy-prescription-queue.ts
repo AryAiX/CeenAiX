@@ -129,19 +129,6 @@ export interface PharmacyClaimLedgerItem {
   paidAt: string | null;
 }
 
-export interface PharmacyMessageThread {
-  id: string;
-  contactName: string;
-  specialty: string;
-  messageType: 'doctor' | 'patient' | 'system' | 'dha';
-  status: 'awaiting' | 'sent' | 'resolved' | 'info';
-  unreadCount: number;
-  lastMessage: string;
-  contactMessage: string;
-  pharmacyResponse: string | null;
-  lastMessageAt: string;
-}
-
 export interface PharmacySettingItem {
   id: string;
   settingKey: string;
@@ -159,7 +146,6 @@ export interface PharmacyPrescriptionQueueData {
   queue: PharmacyQueuePrescriptionItem[];
   inventory: PharmacyInventoryDerivedItem[];
   claims: PharmacyClaimLedgerItem[];
-  messages: PharmacyMessageThread[];
   settings: PharmacySettingItem[];
   /** QA-259: more dispensing tasks than the safety limit; the oldest are not shown. */
   tasksTruncated: boolean;
@@ -253,19 +239,6 @@ interface ClaimRow {
   paid_at: string | null;
 }
 
-interface MessageRow {
-  id: string;
-  contact_name: string;
-  specialty: string;
-  message_type: PharmacyMessageThread['messageType'];
-  status: PharmacyMessageThread['status'];
-  unread_count: number;
-  last_message: string;
-  contact_message: string;
-  pharmacy_response: string | null;
-  last_message_at: string;
-}
-
 interface SettingRow {
   id: string;
   setting_key: string;
@@ -283,7 +256,6 @@ const emptyData = (): PharmacyPrescriptionQueueData => ({
   queue: [],
   inventory: [],
   claims: [],
-  messages: [],
   settings: [],
   tasksTruncated: false,
 });
@@ -613,33 +585,6 @@ export async function fetchPharmacyPrescriptionDetails(
   };
 }
 
-/**
- * Persists a pharmacist reply on a `pharmacy_messages` row. The Bolt prototype
- * silently cleared the draft; this writes back to the canonical table so the
- * thread keeps the pharmacy response, marks it as resolved, and clears the
- * unread counter.
- */
-export async function sendPharmacyResponse(
-  messageId: string,
-  body: string
-): Promise<void> {
-  const trimmed = body.trim();
-  if (!trimmed) {
-    throw new Error('Message body is empty.');
-  }
-  const { error } = await supabase
-    .from('pharmacy_messages')
-    .update({
-      pharmacy_response: trimmed,
-      status: 'resolved',
-      unread_count: 0,
-      last_message: trimmed.slice(0, 240),
-      last_message_at: new Date().toISOString(),
-    })
-    .eq('id', messageId);
-  if (error) throw error;
-}
-
 export function usePharmacyPrescriptionQueue() {
   return useQuery<PharmacyPrescriptionQueueData>(async () => {
     const { data: organization, error: orgError } = await supabase
@@ -665,7 +610,6 @@ export function usePharmacyPrescriptionQueue() {
       taskResult,
       itemResult,
       claimResult,
-      messageResult,
       settingResult,
     ] = await Promise.all([
       supabase
@@ -709,15 +653,6 @@ export function usePharmacyPrescriptionQueue() {
           .order('id', { ascending: true })
           .range(from, to)
       ),
-      fetchAllPages<MessageRow>((from, to) =>
-        supabase
-          .from('pharmacy_messages')
-          .select('id, contact_name, specialty, message_type, status, unread_count, last_message, contact_message, pharmacy_response, last_message_at')
-          .eq('organization_id', org.id)
-          .order('last_message_at', { ascending: false })
-          .order('id', { ascending: true })
-          .range(from, to)
-      ),
       fetchAllPages<SettingRow>((from, to) =>
         supabase
           .from('pharmacy_settings')
@@ -734,7 +669,6 @@ export function usePharmacyPrescriptionQueue() {
       ['staff', staffResult],
       ['inventory items', itemResult],
       ['claims', claimResult],
-      ['messages', messageResult],
       ['settings', settingResult],
     ] as const) {
       if (result.truncated) console.warn(`[pharmacy] ${name} list stopped at the safety limit`);
@@ -883,18 +817,6 @@ export function usePharmacyPrescriptionQueue() {
       queue,
       inventory,
       claims,
-      messages: messageResult.rows.map((message) => ({
-        id: message.id,
-        contactName: message.contact_name,
-        specialty: message.specialty,
-        messageType: message.message_type,
-        status: message.status,
-        unreadCount: message.unread_count,
-        lastMessage: message.last_message,
-        contactMessage: message.contact_message,
-        pharmacyResponse: message.pharmacy_response,
-        lastMessageAt: message.last_message_at,
-      })),
       settings: settingResult.rows.map((setting) => ({
         id: setting.id,
         settingKey: setting.setting_key,

@@ -279,6 +279,8 @@ describe('usePharmacyPrescriptionQueue claims (QA-281)', () => {
   it('links a claim to its prescription, and leaves an unlinked claim without a made-up patient or medicine', async () => {
     const { result } = renderHook(() => usePharmacyPrescriptionQueue());
     await waitFor(() => expect(result.current.data?.claims).toHaveLength(2));
+    // QA-302: the old demo messages table is no longer read (Messages and the Dashboard use real conversations).
+    expect(fromMock.mock.calls.map(([table]) => table)).not.toContain('pharmacy_messages');
     const [linked, unlinked] = result.current.data?.claims ?? [];
     expect(linked).toMatchObject({
       id: 'claim-1',

@@ -525,27 +525,49 @@ export const PharmacyDashboard = () => {
               </div>
               <Link to="/pharmacy/messages" className="text-[12px] font-medium text-emerald-600">View All →</Link>
             </div>
-            <div className="divide-y divide-slate-50">
-              <div className="bg-amber-50 px-5 py-4">
-                <div className="mb-0.5 text-[12px] font-semibold text-slate-700">Pharmacy → Doctor</div>
-                <div className="mb-1 text-[12px] text-slate-500">
-                  {onHold > 0
-                    ? `${onHold} prescription${onHold === 1 ? '' : 's'} require follow-up before dispensing.`
-                    : 'No active substitution queries in live queue.'}
+            {/* QA-302: real figures (the card had fixed texts: "Pharmacy → Doctor … Awaiting response…" and
+                "Dispensing queue is synced with patient medication plans · Ready for app notifications"). */}
+            <ul className="divide-y divide-slate-50">
+              <li className="flex items-center justify-between gap-3 px-5 py-4" data-testid="messages-unread">
+                <div className="min-w-0">
+                  <div className="text-[12px] font-semibold text-slate-700">
+                    {t('pharmacy.dashboard.unreadHeading', { defaultValue: 'Unread messages' })}
+                  </div>
+                  <div className="text-[12px] text-slate-500">
+                    {(unreadMessages ?? 0) > 0
+                      ? t('pharmacy.dashboard.unreadCount', { count: unreadMessages, defaultValue: '{{count}} unread messages' })
+                      : t('pharmacy.dashboard.unreadNone', { defaultValue: 'No unread messages' })}
+                  </div>
                 </div>
-                <div className="mb-2 text-[11px] italic text-amber-600">
-                  {onHold > 0 ? 'Awaiting response...' : 'Clear'}
-                </div>
-                <Link to="/pharmacy/messages" className="rounded-md bg-amber-100 px-2.5 py-1 text-[10px] font-semibold text-amber-700">
-                  Follow Up
+                <Link
+                  to="/pharmacy/messages"
+                  className="shrink-0 rounded-md bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
+                >
+                  {t('pharmacy.dashboard.openMessages', { defaultValue: 'Open Messages' })}
                 </Link>
-              </div>
-              <div className="px-5 py-4">
-                <div className="mb-0.5 text-[12px] font-semibold text-slate-700">Patient notifications</div>
-                <div className="mb-1 text-[12px] text-slate-500">Dispensing queue is synced with patient medication plans.</div>
-                <div className="text-[11px] italic text-emerald-600">Ready for app notifications</div>
-              </div>
-            </div>
+              </li>
+              <li className="flex items-center justify-between gap-3 px-5 py-4" data-testid="messages-on-hold">
+                <div className="min-w-0">
+                  <div className="text-[12px] font-semibold text-slate-700">
+                    {t('pharmacy.dashboard.onHoldHeading', { defaultValue: 'Prescriptions on hold' })}
+                  </div>
+                  <div className="text-[12px] text-slate-500">
+                    {onHold > 0
+                      ? t('pharmacy.dashboard.onHoldCount', {
+                          count: onHold,
+                          defaultValue: '{{count}} prescriptions waiting for the doctor or the patient',
+                        })
+                      : t('pharmacy.dashboard.onHoldNone', { defaultValue: 'No prescriptions on hold' })}
+                  </div>
+                </div>
+                <Link
+                  to="/pharmacy/dispensing"
+                  className="shrink-0 rounded-md bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 hover:bg-amber-100"
+                >
+                  {t('pharmacy.dashboard.openDispensing', { defaultValue: 'Open Dispensing' })}
+                </Link>
+              </li>
+            </ul>
           </article>
         </section>
       </div>
