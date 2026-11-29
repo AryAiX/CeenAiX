@@ -107,3 +107,32 @@ describe('PharmacySettings status (QA-299)', () => {
     expect(screen.getByTestId('status-dha')).toHaveTextContent('غير مؤكد');
   });
 });
+
+describe('PharmacySettings language and layout (QA-300)', () => {
+  it('shows one caption in the top bar and no second heading', () => {
+    showSettings([]);
+    renderPage();
+    expect(screen.getByTestId('shell-header')).toHaveTextContent('QA Test Pharmacy · Portal preferences');
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+  });
+
+  it('shows the preference names, descriptions and the empty text in Arabic', async () => {
+    await i18n.changeLanguage('ar');
+    showSettings([setting('expiry_alerts', 'Expiry Alerts', true)]);
+    const { unmount } = renderPage();
+    const row = screen.getByTestId('setting-row');
+    expect(row).toHaveTextContent('تنبيهات انتهاء الصلاحية');
+    expect(row).not.toHaveTextContent('Expiry Alerts');
+    unmount();
+    showSettings([]);
+    renderPage();
+    expect(screen.getByText('لا توجد تفضيلات بعد')).toBeInTheDocument();
+    expect(screen.queryByText('No settings found')).toBeNull();
+  });
+
+  it('falls back to the stored text for a preference it does not know', () => {
+    showSettings([setting('new_feature', 'New Feature', false)]);
+    renderPage();
+    expect(screen.getByTestId('setting-row')).toHaveTextContent('New Feature');
+  });
+});

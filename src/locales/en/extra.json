@@ -3761,8 +3761,6 @@
     },
     "settings": {
       "title": "Settings",
-      "subtitle": "Notification, compliance, and sync preferences",
-      "portalPreferences": "portal preferences",
       "fallbackName": "Pharmacy",
       "notActive": "Not active yet",
       "notActiveNote": "These preferences are not used by the portal yet, so they cannot be changed here. They will become available as the features are added.",
@@ -3773,7 +3771,36 @@
       "nabidhConnected": "Connected",
       "nabidhNotConnected": "Not connected",
       "statusSetBy": "Set by a CeenAiX administrator.",
-      "seeProfile": "See Profile"
+      "seeProfile": "See Profile",
+      "pageCaption": "{{pharmacy}} · Portal preferences",
+      "empty": "No preferences yet",
+      "emptyHint": "Notification and alert preferences will appear here when they are available.",
+      "items": {
+        "prescription_notifications": {
+          "title": "Prescription Notifications",
+          "description": "Alerts for new ePrescriptions"
+        },
+        "stock_alert_threshold": {
+          "title": "Stock Alerts",
+          "description": "Alerts when stock falls below the reorder level"
+        },
+        "auto_submit_dha_records": {
+          "title": "Auto-submit DHA Records",
+          "description": "Send dispensing records to DHA automatically"
+        },
+        "nabidh_sync": {
+          "title": "NABIDH Sync",
+          "description": "Share dispensing data with the NABIDH health exchange"
+        },
+        "insurance_preauth_alerts": {
+          "title": "Insurance Pre-authorization Alerts",
+          "description": "Alerts when a pre-authorization is needed"
+        },
+        "expiry_alerts": {
+          "title": "Expiry Alerts",
+          "description": "Alerts before a batch expires"
+        }
+      }
     },
     "revenue": {
       "title": "Revenue",

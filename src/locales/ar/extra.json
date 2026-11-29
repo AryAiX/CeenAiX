@@ -3919,8 +3919,6 @@
     },
     "settings": {
       "title": "الإعدادات",
-      "subtitle": "تفضيلات الإشعارات والامتثال والمزامنة",
-      "portalPreferences": "تفضيلات البوابة",
       "fallbackName": "الصيدلية",
       "notActive": "غير مفعّل بعد",
       "notActiveNote": "لا تستخدم البوابة هذه التفضيلات بعد، لذلك لا يمكن تغييرها هنا. ستصبح متاحة عند إضافة الميزات.",
@@ -3931,7 +3929,36 @@
       "nabidhConnected": "متصل",
       "nabidhNotConnected": "غير متصل",
       "statusSetBy": "يحددها مسؤول CeenAiX.",
-      "seeProfile": "عرض الملف التعريفي"
+      "seeProfile": "عرض الملف التعريفي",
+      "pageCaption": "{{pharmacy}} · تفضيلات البوابة",
+      "empty": "لا توجد تفضيلات بعد",
+      "emptyHint": "ستظهر هنا تفضيلات الإشعارات والتنبيهات عند توفرها.",
+      "items": {
+        "prescription_notifications": {
+          "title": "إشعارات الوصفات",
+          "description": "تنبيهات للوصفات الإلكترونية الجديدة"
+        },
+        "stock_alert_threshold": {
+          "title": "تنبيهات المخزون",
+          "description": "تنبيه عند انخفاض المخزون عن حد إعادة الطلب"
+        },
+        "auto_submit_dha_records": {
+          "title": "الإرسال التلقائي لسجلات DHA",
+          "description": "إرسال سجلات الصرف إلى DHA تلقائياً"
+        },
+        "nabidh_sync": {
+          "title": "مزامنة NABIDH",
+          "description": "مشاركة بيانات الصرف مع منصة NABIDH للمعلومات الصحية"
+        },
+        "insurance_preauth_alerts": {
+          "title": "تنبيهات الموافقة المسبقة للتأمين",
+          "description": "تنبيه عند الحاجة إلى موافقة مسبقة"
+        },
+        "expiry_alerts": {
+          "title": "تنبيهات انتهاء الصلاحية",
+          "description": "تنبيه قبل انتهاء صلاحية الدفعة"
+        }
+      }
     },
     "revenue": {
       "title": "الإيرادات",

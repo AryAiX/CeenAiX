@@ -16,27 +16,19 @@ export const PharmacySettings = () => {
   return (
     <OpsShell
       title={t('pharmacy.settings.title', { defaultValue: 'Settings' })}
-      subtitle={t('pharmacy.settings.subtitle', {
-        defaultValue: 'Notification, compliance, and sync preferences',
+      subtitle={t('pharmacy.settings.pageCaption', {
+        // QA-300: one caption in the top bar (the title and an English-glued caption were shown again below).
+        pharmacy: data?.profile?.displayName ?? data?.organization?.name ?? fallbackName,
+        defaultValue: '{{pharmacy}} · Portal preferences',
       })}
       eyebrow={t('pharmacy.dashboard.eyebrow')}
       navItems={PHARMACY_NAV_ITEMS(t, pharmacyNavCounts(data, unreadMessages))}
       accent="emerald"
       variant="pharmacy"
     >
-      <div className="min-h-full bg-slate-50 p-6">
+      <div className="min-h-full bg-slate-50 p-4 sm:p-6">
         <PortalQueryBanner error={loadError} onRetry={() => void refetch()} />
         <div className="w-full">
-          <div className="mb-5">
-            <h2 className="text-[20px] font-bold text-slate-900">
-              {t('pharmacy.settings.title', { defaultValue: 'Settings' })}
-            </h2>
-            <div className="text-[13px] text-slate-400">
-              {data?.profile?.displayName ?? data?.organization?.name ?? fallbackName}{' '}
-              {t('pharmacy.settings.portalPreferences', { defaultValue: 'portal preferences' })}
-            </div>
-          </div>
-
           {/* QA-298: nothing in the portal uses these preferences yet (no code reads them), so the
               switches only changed a stored value: "Expiry Alerts" off did not stop any alert, and
               "Auto-submit DHA Records" / "NABIDH Sync" are features the portal does not have. */}
@@ -89,8 +81,14 @@ export const PharmacySettings = () => {
               <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100">
                 <SlidersHorizontal className="h-6 w-6 text-slate-400" aria-hidden="true" />
               </div>
-              <p className="mt-3 text-sm font-semibold text-slate-600">No settings found</p>
-              <p className="mt-1 text-xs text-slate-400">Pharmacy settings will appear here once configured</p>
+              <p className="mt-3 text-sm font-semibold text-slate-600">
+                {t('pharmacy.settings.empty', { defaultValue: 'No preferences yet' })}
+              </p>
+              <p className="mt-1 text-xs text-slate-400">
+                {t('pharmacy.settings.emptyHint', {
+                  defaultValue: 'Notification and alert preferences will appear here when they are available.',
+                })}
+              </p>
             </div>
           ) : null}
           <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
@@ -105,8 +103,13 @@ export const PharmacySettings = () => {
                     <SlidersHorizontal className="h-4 w-4 text-slate-500" aria-hidden="true" />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-sm font-semibold text-slate-800">{setting.title}</div>
-                    <div className="mt-0.5 text-xs text-slate-400">{setting.description}</div>
+                    {/* QA-300: names in the page language by their key (the database has English only). */}
+                    <div className="text-sm font-semibold text-slate-800">
+                      {t(`pharmacy.settings.items.${setting.settingKey}.title`, { defaultValue: setting.title })}
+                    </div>
+                    <div className="mt-0.5 text-xs text-slate-400">
+                      {t(`pharmacy.settings.items.${setting.settingKey}.description`, { defaultValue: setting.description })}
+                    </div>
                   </div>
                 </div>
                 <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500">
