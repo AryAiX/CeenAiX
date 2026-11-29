@@ -3928,8 +3928,8 @@
       "cardComplianceValue": "مفعّل",
       "cardSync": "مزامنة NABIDH",
       "cardSyncValue": "جاهزة",
-      "toggleOn": "مفعّل",
-      "toggleOff": "متوقف"
+      "notActive": "غير مفعّل بعد",
+      "notActiveNote": "لا تستخدم البوابة هذه التفضيلات بعد، لذلك لا يمكن تغييرها هنا. ستصبح متاحة عند إضافة الميزات."
     },
     "revenue": {
       "title": "الإيرادات",

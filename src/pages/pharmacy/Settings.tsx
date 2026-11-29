@@ -1,13 +1,8 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Bell, DatabaseZap, ShieldCheck, SlidersHorizontal } from 'lucide-react';
 import { PortalQueryBanner } from '../../components/PortalQueryBanner';
 import { OpsShell } from '../../components/OpsShell';
-import {
-  setPharmacySettingEnabled,
-  usePharmacyPrescriptionQueue,
-  usePharmacyUnreadMessages,
-} from '../../hooks';
+import { usePharmacyPrescriptionQueue, usePharmacyUnreadMessages } from '../../hooks';
 import { PHARMACY_NAV_ITEMS, pharmacyNavCounts } from './navItems';
 
 export const PharmacySettings = () => {
@@ -16,28 +11,6 @@ export const PharmacySettings = () => {
   const unreadMessages = usePharmacyUnreadMessages();
   const settings = data?.settings ?? [];
   const fallbackName = t('pharmacy.settings.fallbackName', { defaultValue: 'Pharmacy' });
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [successId, setSuccessId] = useState<string | null>(null);
-
-  const handleToggle = async (settingId: string, nextEnabled: boolean) => {
-    setError(null);
-    setBusyId(settingId);
-    try {
-      await setPharmacySettingEnabled(settingId, nextEnabled);
-      void refetch();
-      setSuccessId(settingId);
-      setTimeout(() => setSuccessId(null), 2000);
-    } catch (toggleError) {
-      setError(
-        toggleError instanceof Error
-          ? toggleError.message
-          : t('pharmacy.settings.toggleError', { defaultValue: 'Could not update preference.' })
-      );
-    } finally {
-      setBusyId(null);
-    }
-  };
 
   return (
     <OpsShell
@@ -63,14 +36,15 @@ export const PharmacySettings = () => {
             </div>
           </div>
 
-          {error ? (
-            <div
-              role="alert"
-              className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
-            >
-              {error}
-            </div>
-          ) : null}
+          {/* QA-298: nothing in the portal uses these preferences yet (no code reads them), so the
+              switches only changed a stored value: "Expiry Alerts" off did not stop any alert, and
+              "Auto-submit DHA Records" / "NABIDH Sync" are features the portal does not have. */}
+          <p role="note" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            {t('pharmacy.settings.notActiveNote', {
+              defaultValue:
+                'These preferences are not used by the portal yet, so they cannot be changed here. They will become available as the features are added.',
+            })}
+          </p>
 
           <section className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-3 xl:grid-cols-3">
             {[
@@ -101,55 +75,34 @@ export const PharmacySettings = () => {
           {settings.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-white py-12 text-center shadow-sm">
               <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100">
-                <SlidersHorizontal className="h-6 w-6 text-slate-400" />
+                <SlidersHorizontal className="h-6 w-6 text-slate-400" aria-hidden="true" />
               </div>
               <p className="mt-3 text-sm font-semibold text-slate-600">No settings found</p>
               <p className="mt-1 text-xs text-slate-400">Pharmacy settings will appear here once configured</p>
             </div>
           ) : null}
-          <section className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
             {settings.map((setting) => (
-              <article
-                key={setting.title}
-                className="flex items-center justify-between gap-4 rounded-xl border border-slate-100 bg-white p-4 shadow-sm"
+              <li
+                key={setting.id}
+                data-testid="setting-row"
+                className="flex items-start justify-between gap-4 rounded-xl border border-slate-100 bg-white p-4 shadow-sm"
               >
                 <div className="flex min-w-0 items-start gap-3">
-                  <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-50">
-                    <SlidersHorizontal className="h-4 w-4 text-emerald-600" />
+                  <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100">
+                    <SlidersHorizontal className="h-4 w-4 text-slate-500" aria-hidden="true" />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <div className="text-sm font-semibold text-slate-800">{setting.title}</div>
                     <div className="mt-0.5 text-xs text-slate-400">{setting.description}</div>
-                    {successId === setting.id ? (
-                      <div className="mt-1 text-xs font-semibold text-emerald-600">
-                        ✅ Saved successfully!
-                      </div>
-                    ) : null}
                   </div>
                 </div>
-                  <button
-                    type="button"
-                    onClick={() => void handleToggle(setting.id, !setting.enabled)}
-                    disabled={busyId === setting.id}
-                    className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
-                      setting.enabled ? 'bg-emerald-500' : 'bg-slate-200'
-                    }`}
-                    aria-pressed={setting.enabled}
-                    aria-label={
-                      setting.enabled
-                        ? t('pharmacy.settings.toggleOn', { defaultValue: 'On' })
-                        : t('pharmacy.settings.toggleOff', { defaultValue: 'Off' })
-                    }
-                  >
-                    <span
-                      className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
-                        setting.enabled ? 'translate-x-5 rtl:-translate-x-5' : 'translate-x-0 rtl:translate-x-0'
-                      }`}
-                    />
-                  </button>
-              </article>
+                <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500">
+                  {t('pharmacy.settings.notActive', { defaultValue: 'Not active yet' })}
+                </span>
+              </li>
             ))}
-          </section>
+          </ul>
         </div>
       </div>
     </OpsShell>

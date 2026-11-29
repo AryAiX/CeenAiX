@@ -100,7 +100,6 @@ export {
   PharmacyTaskChangeNotAllowedError,
   sendPharmacyHoldNotificationAndMessage,
   sendPharmacyResponse,
-  setPharmacySettingEnabled,
   updatePharmacyDispensingTaskStatus,
   usePharmacyPrescriptionQueue,
 } from './use-pharmacy-prescription-queue';

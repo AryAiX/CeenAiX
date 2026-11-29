@@ -3770,8 +3770,8 @@
       "cardComplianceValue": "Enabled",
       "cardSync": "NABIDH Sync",
       "cardSyncValue": "Ready",
-      "toggleOn": "On",
-      "toggleOff": "Off"
+      "notActive": "Not active yet",
+      "notActiveNote": "These preferences are not used by the portal yet, so they cannot be changed here. They will become available as the features are added."
     },
     "revenue": {
       "title": "Revenue",
