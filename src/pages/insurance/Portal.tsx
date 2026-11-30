@@ -917,6 +917,9 @@ const fraudScoreBadge = (score: 'low' | 'medium' | 'high' | null) => {
   return { label: '—', cls: 'text-slate-500' };
 };
 
+/** The dashboard card lists the top providers only; the Network page lists them all. */
+const TOP_PROVIDERS_ON_DASHBOARD = 5;
+
 const NetworkProvidersTable = ({ rows }: { rows: InsuranceNetworkProvider[] }) => (
   <div className="overflow-hidden rounded-xl border border-slate-100">
     <div className="overflow-x-auto">
@@ -933,7 +936,6 @@ const NetworkProvidersTable = ({ rows }: { rows: InsuranceNetworkProvider[] }) =
         <tbody className="divide-y divide-slate-100 bg-white">
           {rows.map((row) => {
             const fraud = fraudScoreBadge(row.fraudScore);
-            const denialOk = row.denialRatePercent != null && row.denialRatePercent < 5;
             return (
               <tr key={row.id} className="align-top">
                 <td className="px-3 py-3">
@@ -942,10 +944,9 @@ const NetworkProvidersTable = ({ rows }: { rows: InsuranceNetworkProvider[] }) =
                 </td>
                 <td className="px-3 py-3 text-right font-mono text-sm text-slate-700">{row.claimsCount}</td>
                 <td className="px-3 py-3 text-right font-mono text-sm font-bold text-slate-800">{formatCurrency(row.averageCostAed)}</td>
-                <td className="px-3 py-3 text-right font-mono text-sm font-bold">
-                  <span className={denialOk ? 'text-emerald-700' : 'text-amber-700'}>
-                    {row.denialRatePercent ?? row.approvalRatePercent}%{denialOk ? ' ✅' : ' ⚠'}
-                  </span>
+                {/* QA-327: showed the APPROVAL rate here when the denial rate was empty, with a ✅ / ⚠ against a made-up 5% line. */}
+                <td className="px-3 py-3 text-right font-mono text-sm font-bold text-slate-700">
+                  {row.denialRatePercent == null ? '—' : `${row.denialRatePercent}%`}
                 </td>
                 <td className={`px-3 py-3 font-bold ${fraud.cls}`}>{fraud.label}</td>
               </tr>
@@ -1246,12 +1247,12 @@ export const InsurancePortal = () => {
             <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
               <div>
                 <h2 className="text-[15px] font-bold text-slate-900">Top Network Providers</h2>
-                <p className="mt-0.5 text-xs text-slate-400">By claims volume this month</p>
+                <p className="mt-0.5 text-xs text-slate-400">By number of claims</p>
               </div>
               <button onClick={() => navigate('/insurance/network')} className="text-xs font-bold text-[#1E3A5F] hover:text-[#27537f]">View All →</button>
             </div>
             <div className="p-5">
-              <NetworkProvidersTable rows={data?.networkProviders ?? []} />
+              <NetworkProvidersTable rows={(data?.networkProviders ?? []).slice(0, TOP_PROVIDERS_ON_DASHBOARD)} />
             </div>
           </article>
         </div>

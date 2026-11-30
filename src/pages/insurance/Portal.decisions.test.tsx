@@ -718,3 +718,76 @@ describe('Approve / Review / Deny ask first, with amount and reason (QA-326)', (
     expect(refetch).not.toHaveBeenCalled();
   });
 });
+
+describe('Top Network Providers shows true figures (QA-327)', () => {
+  const provider = (id: string, claimsCount: number, approval: number, denial: number | null) => ({
+    id,
+    providerName: `Provider ${id}`,
+    specialty: 'General',
+    claimsCount,
+    approvalRatePercent: approval,
+    averageCostAed: 500,
+    performanceFlag: 'Standard',
+    denialRatePercent: denial,
+    fraudScore: 'low' as const,
+    networkNote: null,
+  });
+
+  beforeEach(() => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: {
+        ...data([]),
+        // Already sorted by claims (the loader orders by claims_count).
+        networkProviders: [
+          provider('A', 90, 92, null),
+          provider('B', 80, 97, 3),
+          provider('C', 70, 90, 8),
+          provider('D', 60, 90, 2),
+          provider('E', 50, 90, 1),
+          provider('F', 40, 90, 1),
+        ],
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+  });
+
+  const providersCard = () => screen.getByRole('heading', { name: 'Top Network Providers' }).closest('article') as HTMLElement;
+  const providerRow = (name: string) => within(providersCard()).getByText(name).closest('tr') as HTMLElement;
+
+  it('shows "—" when the denial rate is unknown, never the approval rate', () => {
+    render(
+      <MemoryRouter>
+        <InsurancePortal />
+      </MemoryRouter>
+    );
+    const row = within(providerRow('Provider A'));
+    expect(row.getByText('—')).toBeInTheDocument();
+    expect(row.queryByText(/92%/)).not.toBeInTheDocument();
+    expect(within(providerRow('Provider C')).getByText('8%')).toBeInTheDocument();
+  });
+
+  it('has no ✅ / ⚠ against a made-up line and no "this month"', () => {
+    render(
+      <MemoryRouter>
+        <InsurancePortal />
+      </MemoryRouter>
+    );
+    const card = within(providersCard());
+    expect(card.queryByText(/✅|⚠/)).not.toBeInTheDocument();
+    expect(card.queryByText(/this month/)).not.toBeInTheDocument();
+    expect(card.getByText('By number of claims')).toBeInTheDocument();
+  });
+
+  it('lists the top 5 only', () => {
+    render(
+      <MemoryRouter>
+        <InsurancePortal />
+      </MemoryRouter>
+    );
+    const card = within(providersCard());
+    expect(card.getByText('Provider E')).toBeInTheDocument();
+    expect(card.queryByText('Provider F')).not.toBeInTheDocument();
+  });
+});
