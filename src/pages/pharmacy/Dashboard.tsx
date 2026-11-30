@@ -14,6 +14,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { OpsShell } from '../../components/OpsShell';
+import { useIsPhone } from '../../hooks/use-is-phone';
 import { PortalQueryBanner } from '../../components/PortalQueryBanner';
 import { usePharmacyPrescriptionQueue, usePharmacyUnreadMessages } from '../../hooks';
 import type { PharmacyQueuePrescriptionItem } from '../../hooks/use-pharmacy-prescription-queue';
@@ -136,6 +137,7 @@ export const PharmacyDashboard = () => {
   const uiLang = i18n.language ?? 'en';
   const { data, loading, error, refetch } = usePharmacyPrescriptionQueue();
   const unreadMessages = usePharmacyUnreadMessages();
+  const isPhone = useIsPhone();
   const [showDispensed, setShowDispensed] = useState(false);
 
   const prescriptionGroups = useMemo(() => groupPrescriptionItems(data?.queue ?? []), [data?.queue]);
@@ -267,7 +269,7 @@ export const PharmacyDashboard = () => {
     >
       <div className="flex min-h-full flex-col overflow-y-auto bg-slate-50">
         {/* QA-305: the shared banner with a plain message (it showed the raw error, with an English "Retry"). */}
-        <div className="mx-6 mt-5 empty:hidden">
+        <div className="mx-4 sm:mx-6 mt-5 empty:hidden">
           <PortalQueryBanner
             error={error ? t('pharmacy.dashboard.loadFailed', { defaultValue: 'Could not load the pharmacy data. Please try again.' }) : null}
             onRetry={() => void refetch()}
@@ -275,7 +277,7 @@ export const PharmacyDashboard = () => {
           />
         </div>
         {stockAlerts.length > 0 ? (
-          <div className="mx-6 mt-5 flex shrink-0 items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3">
+          <div className="mx-4 sm:mx-6 mt-5 flex shrink-0 flex-wrap items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3">
           <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />
           <div className="min-w-0 flex-1" data-testid="stock-banner">
             <span className="text-[13px] font-semibold text-amber-800">
@@ -295,7 +297,7 @@ export const PharmacyDashboard = () => {
         </div>
         ) : null}
 
-        <section className="mx-6 mt-4 grid shrink-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <section className="mx-4 sm:mx-6 mt-4 grid shrink-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {kpis.map((kpi) => {
             const Icon = kpi.icon;
             const toneClass =
@@ -332,7 +334,7 @@ export const PharmacyDashboard = () => {
                 >
                   {loading ? '…' : typeof kpi.value === 'number' ? formatNumber(kpi.value, uiLang) : kpi.value}
                 </div>
-                <div className="mb-1 text-[10px] uppercase tracking-[0.3em] text-slate-400">{kpi.label}</div>
+                <div className="mb-1 text-[10px] uppercase tracking-[0.3em] text-slate-400 rtl:tracking-normal">{kpi.label}</div>
                 <div className="text-[11px] text-slate-400">{kpi.helper}</div>
                 {kpi.key === 'today' ? (
                   <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
@@ -350,7 +352,7 @@ export const PharmacyDashboard = () => {
           })}
         </section>
 
-        <section className="mx-6 mt-4 rounded-xl border border-slate-100 bg-white shadow-sm">
+        <section className="mx-4 sm:mx-6 mt-4 rounded-xl border border-slate-100 bg-white shadow-sm">
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
             <div>
               <h2 className="text-[16px] font-bold text-slate-900">
@@ -369,61 +371,101 @@ export const PharmacyDashboard = () => {
           {activePrescriptions.slice(0, 8).map((item) => {
             const workflow = item.workflow as QueueWorkflow;
             const style = statusStyle[workflow];
+            const statusBadge = (
+              <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${style.bg} ${style.text}`}>
+                {t(`pharmacy.dashboard.status.${workflow}`, { defaultValue: workflow })}
+              </span>
+            );
+            const avatar = (
+              <div
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13px] font-bold text-white ${item.avatarClass}`}
+                aria-hidden="true"
+              >
+                {item.patientInitials}
+              </div>
+            );
+            const medicines =
+              item.medications.join(' + ') || t('pharmacy.dashboard.medicationMissing', { defaultValue: 'Medicine not recorded' });
+            const waitLine = t('pharmacy.dashboard.waitAndQuantity', {
+              minutes: formatNumber(item.waitMinutes, uiLang),
+              quantity: item.quantity == null ? '—' : formatNumber(item.quantity, uiLang),
+              defaultValue: '{{minutes}} min wait · Qty {{quantity}}',
+            });
+            const insurerLabel = item.insurer || t('pharmacy.dashboard.noInsurer', { defaultValue: 'No insurer recorded' });
+            const priorityLabel = t(`pharmacy.dashboard.priority.${item.priority}`, { defaultValue: item.priority });
+            const actionLabel = (
+              <span className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold text-white ${style.button}`}>
+                {workflow === 'on_hold'
+                  ? t('pharmacy.dashboard.actionResume', { defaultValue: 'Resume' })
+                  : workflow === 'in_progress'
+                    ? t('pharmacy.dashboard.actionContinue', { defaultValue: 'Continue' })
+                    : t('pharmacy.dashboard.actionDispense', { defaultValue: 'Dispense' })}
+              </span>
+            );
             return (
               <li key={item.id} data-testid="queue-row">
-              <Link
-                to={`/pharmacy/dispensing?id=${item.id}`}
-                className={`flex min-h-20 items-center gap-4 border-b border-s-4 border-slate-50 px-5 transition hover:bg-emerald-50 ${style.border}`}
-              >
-                <div className="w-[90px] shrink-0">
-                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${style.bg} ${style.text}`}>
-                    {t(`pharmacy.dashboard.status.${workflow}`, { defaultValue: workflow })}
-                  </span>
-                </div>
+              {/* QA-306: on a phone, a card (the row had fixed 90 / 220 / 150 px columns and ran off the screen). */}
+              {isPhone ? (
+                <Link
+                  to={`/pharmacy/dispensing?id=${item.id}`}
+                  data-testid="queue-card"
+                  className={`block space-y-2 border-b border-s-4 border-slate-50 px-4 py-3 transition hover:bg-emerald-50 ${style.border}`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    {statusBadge}
+                    {actionLabel}
+                  </div>
+                  <div className="flex min-w-0 items-center gap-3">
+                    {avatar}
+                    <div className="min-w-0">
+                      <div className="truncate text-[13px] font-semibold text-slate-800">{item.patientName}</div>
+                      <div className="truncate font-mono text-[10px] text-slate-400">{item.reference}</div>
+                    </div>
+                  </div>
+                  <div className="text-[12px] text-slate-600">{medicines}</div>
+                  <div className="text-[11px] text-slate-400">
+                    {waitLine} · {insurerLabel} · {priorityLabel}
+                  </div>
+                </Link>
+              ) : (
+                <Link
+                  to={`/pharmacy/dispensing?id=${item.id}`}
+                  className={`flex min-h-20 items-center gap-4 border-b border-s-4 border-slate-50 px-5 transition hover:bg-emerald-50 ${style.border}`}
+                >
+                  <div className="w-[90px] shrink-0">
+                    {statusBadge}
+                  </div>
 
-                <div className="flex w-[220px] shrink-0 items-center gap-3">
-                  <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13px] font-bold text-white ${item.avatarClass}`}>
-                    {item.patientInitials}
+                  <div className="flex w-[220px] shrink-0 items-center gap-3">
+                    {avatar}
+                    <div className="min-w-0">
+                      <div className="truncate text-[13px] font-semibold text-slate-800">{item.patientName}</div>
+                      <div className="truncate font-mono text-[10px] text-slate-400">{item.reference}</div>
+                    </div>
                   </div>
-                  <div className="min-w-0">
-                    <div className="truncate text-[13px] font-semibold text-slate-800">{item.patientName}</div>
-                    <div className="truncate font-mono text-[10px] text-slate-400">{item.reference}</div>
-                  </div>
-                </div>
 
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-[12px] text-slate-600">{item.prescriber}</div>
-                  <div className="truncate text-[12px] text-slate-500">
-                    {item.medications.join(' + ') || t('pharmacy.dashboard.medicationMissing', { defaultValue: 'Medicine not recorded' })}
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[12px] text-slate-600">{item.prescriber}</div>
+                    <div className="truncate text-[12px] text-slate-500">
+                      {medicines}
+                    </div>
+                    <div className="font-mono text-[10px] text-slate-400">
+                      {waitLine}
+                    </div>
                   </div>
-                  <div className="font-mono text-[10px] text-slate-400">
-                    {t('pharmacy.dashboard.waitAndQuantity', {
-                      minutes: formatNumber(item.waitMinutes, uiLang),
-                      quantity: item.quantity == null ? '—' : formatNumber(item.quantity, uiLang),
-                      defaultValue: '{{minutes}} min wait · Qty {{quantity}}',
-                    })}
-                  </div>
-                </div>
 
-                <div className="w-[150px] shrink-0">
-                  <div className="truncate text-[11px] text-slate-600">
-                    {item.insurer || t('pharmacy.dashboard.noInsurer', { defaultValue: 'No insurer recorded' })}
+                  <div className="w-[150px] shrink-0">
+                    <div className="truncate text-[11px] text-slate-600">
+                      {insurerLabel}
+                    </div>
+                    <div className="text-[10px] text-slate-400">
+                      {priorityLabel}
+                    </div>
                   </div>
-                  <div className="text-[10px] text-slate-400">
-                    {t(`pharmacy.dashboard.priority.${item.priority}`, { defaultValue: item.priority })}
-                  </div>
-                </div>
 
-                <div className="shrink-0">
-                  <span className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold text-white ${style.button}`}>
-                    {workflow === 'on_hold'
-                      ? t('pharmacy.dashboard.actionResume', { defaultValue: 'Resume' })
-                      : workflow === 'in_progress'
-                        ? t('pharmacy.dashboard.actionContinue', { defaultValue: 'Continue' })
-                        : t('pharmacy.dashboard.actionDispense', { defaultValue: 'Dispense' })}
-                  </span>
-                </div>
-              </Link>
+                  <div className="shrink-0">{actionLabel}</div>
+                </Link>
+              )}
               </li>
             );
           })}
@@ -438,7 +480,8 @@ export const PharmacyDashboard = () => {
           <button
             type="button"
             onClick={() => setShowDispensed((current) => !current)}
-            className="flex w-full items-center justify-between border-t border-slate-100 px-5 py-3 text-left transition hover:bg-slate-50"
+            aria-expanded={showDispensed}
+            className="flex w-full items-center justify-between border-t border-slate-100 px-5 py-3 text-start transition hover:bg-slate-50"
           >
             <span className="text-[13px] font-medium text-slate-500">
               {t('pharmacy.dashboard.dispensedToday', {
@@ -446,21 +489,26 @@ export const PharmacyDashboard = () => {
                 defaultValue: '{{count}} of today’s prescriptions dispensed',
               })}
             </span>
-            {showDispensed ? <ChevronUp className="h-4 w-4 text-slate-400" /> : <ChevronDown className="h-4 w-4 text-slate-400" />}
+            {showDispensed ? (
+              <ChevronUp className="h-4 w-4 text-slate-400" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-slate-400" aria-hidden="true" />
+            )}
           </button>
 
           {showDispensed
             ? dispensedToday.slice(0, 6).map((item) => (
                 <div
                   key={item.id}
-                  className="flex min-h-16 items-center gap-4 border-b border-slate-50 border-l-4 border-l-emerald-500 bg-emerald-50/30 px-5"
+                  data-testid="dispensed-row"
+                  className="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-1 border-b border-s-4 border-slate-50 border-s-emerald-500 bg-emerald-50/30 px-5 py-2 sm:flex-nowrap sm:py-0"
                 >
-                  <div className="w-[90px] shrink-0">
+                  <div className="shrink-0 sm:w-[90px]">
                     <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
                       {t(`pharmacy.dashboard.status.${item.workflow}`, { defaultValue: item.workflow })}
                     </span>
                   </div>
-                  <div className="flex w-[220px] shrink-0 items-center gap-3">
+                  <div className="flex min-w-0 shrink-0 items-center gap-3 sm:w-[220px]">
                     <div className={`flex h-9 w-9 items-center justify-center rounded-full text-[12px] font-bold text-white ${item.avatarClass}`}>
                       {item.patientInitials}
                     </div>
@@ -468,13 +516,13 @@ export const PharmacyDashboard = () => {
                       <div className="text-[12px] font-medium text-slate-600">{item.patientName}</div>
                     </div>
                   </div>
-                  <div className="flex-1 text-[11px] text-slate-400">{item.medications.join(' · ')}</div>
+                  <div className="min-w-0 basis-full text-[11px] text-slate-400 sm:basis-auto sm:flex-1">{item.medications.join(' · ')}</div>
                 </div>
               ))
             : null}
         </section>
 
-        <section className="mx-6 mb-6 mt-4 grid gap-4 lg:grid-cols-2">
+        <section className="mx-4 sm:mx-6 mb-6 mt-4 grid gap-4 lg:grid-cols-2">
           <article className="rounded-xl border border-slate-100 bg-white shadow-sm">
             <div className="flex items-center gap-2 border-b border-slate-100 px-5 py-4">
               <AlertCircle className="h-4 w-4 text-amber-600" />

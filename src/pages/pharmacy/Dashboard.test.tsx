@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../i18n';
+import { mockScreen } from '../../test/phone-screen';
 
 vi.mock('../../components/OpsShell', () => ({
   OpsShell: ({ children, title, subtitle }: { children: ReactNode; title?: string; subtitle?: string }) => (
@@ -275,5 +276,43 @@ describe('PharmacyDashboard texts (QA-305)', () => {
     const page = (document.body.textContent ?? '').replace(/S1|RX-[A-Z0-9-]+|AED/g, '');
     expect(page.match(/[A-Za-z]{2,}[A-Za-z ]*/g) ?? []).toEqual([]);
     expect(screen.getByText('مر')).toBeInTheDocument();
+  });
+});
+
+describe('PharmacyDashboard on a phone and right to left (QA-306)', () => {
+  let restoreScreen: () => void = () => undefined;
+
+  afterEach(() => {
+    restoreScreen();
+  });
+
+  it('shows each queue prescription as a card on a phone', () => {
+    restoreScreen = mockScreen(true);
+    showDashboard({ queue: [line('t1', 'rx-1', 'new', { waitMinutes: 12, insuranceProvider: 'Daman' })] });
+    renderPage();
+    const card = screen.getByTestId('queue-card');
+    expect(text(card)).toBe('NewDispenseTPTest PatientRX-1Amoxicillin 500 mg12 min wait · Qty 10 · Daman · Routine');
+    expect(card.className).not.toMatch(/w-\[/);
+  });
+
+  it('keeps the row layout on a wide screen', () => {
+    restoreScreen = mockScreen(false);
+    showDashboard({ queue: [line('t1', 'rx-1', 'new')] });
+    renderPage();
+    expect(screen.queryByTestId('queue-card')).toBeNull();
+    expect(screen.getByTestId('queue-row')).toBeInTheDocument();
+  });
+
+  it('uses start / end sides only, so the page mirrors in Arabic', async () => {
+    await i18n.changeLanguage('ar');
+    showDashboard({
+      queue: [line('t1', 'rx-1', 'dispensed', { receivedAt: '2026-11-29T20:30:00Z' })],
+      inventory: [stockItem('Metformin', { stock: 0, status: 'out' })],
+    });
+    const { container } = renderPage();
+    screen.getByRole('button', { expanded: false }).click();
+    expect(await screen.findByTestId('dispensed-row')).toBeInTheDocument();
+    const classes = Array.from(container.querySelectorAll('[class]')).map((el) => el.getAttribute('class') ?? '');
+    expect(classes.filter((c) => /(^|\s)(border-l|text-left|ml-|mr-|pl-|pr-)/.test(c))).toEqual([]);
   });
 });
