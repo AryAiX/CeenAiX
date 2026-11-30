@@ -585,18 +585,68 @@ export async function fetchPharmacyPrescriptionDetails(
   };
 }
 
+export interface PharmacyMembershipRow {
+  organization_id: string;
+  is_primary: boolean | null;
+  starts_at: string | null;
+  ends_at: string | null;
+}
+
+/** QA-313: memberships that are running now (started, not ended). */
+export const activePharmacyMemberships = (rows: ReadonlyArray<PharmacyMembershipRow>, now: Date = new Date()) =>
+  rows.filter(
+    (row) =>
+      (!row.starts_at || new Date(row.starts_at) <= now) && (!row.ends_at || new Date(row.ends_at) > now)
+  );
+
+/**
+ * QA-313: of the active pharmacies the person is a member of, the primary one, otherwise the oldest.
+ * Pharmacies the person is not a member of are never chosen (even when the account may see them).
+ */
+export const pickMemberPharmacy = <T extends { id: string; created_at?: string }>(
+  memberships: ReadonlyArray<PharmacyMembershipRow>,
+  organizations: ReadonlyArray<T>
+): T | null => {
+  const memberIds = new Set(memberships.map((membership) => membership.organization_id));
+  const primaryIds = new Set(memberships.filter((membership) => membership.is_primary).map((m) => m.organization_id));
+  const candidates = organizations
+    .filter((organization) => memberIds.has(organization.id))
+    .sort(
+      (a, b) =>
+        Number(primaryIds.has(b.id)) - Number(primaryIds.has(a.id)) ||
+        (a.created_at ?? '').localeCompare(b.created_at ?? '')
+    );
+  return candidates[0] ?? null;
+};
+
 export function usePharmacyPrescriptionQueue() {
   return useQuery<PharmacyPrescriptionQueueData>(async () => {
-    const { data: organization, error: orgError } = await supabase
+    // QA-313: the pharmacy the signed-in person is a member of. It used to take the oldest active
+    // pharmacy the account could see; on dev a rule lets every account see every active pharmacy
+    // (so patients can choose one), so a pharmacist opened "Al Shifa Pharmacy" instead of their own.
+    const { data: userResult, error: userError } = await supabase.auth.getUser();
+    if (userError) throw userError;
+    const userId = userResult.user?.id;
+    if (!userId) return emptyData();
+
+    const { data: membershipRows, error: membershipError } = await supabase
+      .from('organization_members')
+      .select('organization_id, is_primary, starts_at, ends_at')
+      .eq('user_id', userId);
+    if (membershipError) throw membershipError;
+    const memberships = activePharmacyMemberships((membershipRows ?? []) as PharmacyMembershipRow[]);
+    if (memberships.length === 0) return emptyData();
+
+    const { data: organizationRows, error: orgError } = await supabase
       .from('organizations')
-      .select('id, name, slug, city, notes')
+      .select('id, name, slug, city, notes, created_at')
+      .in('id', memberships.map((membership) => membership.organization_id))
       .eq('kind', 'pharmacy')
       .eq('status', 'active')
-      .order('created_at', { ascending: true })
-      .limit(1)
-      .maybeSingle();
+      .order('created_at', { ascending: true });
 
     if (orgError) throw orgError;
+    const organization = pickMemberPharmacy(memberships, (organizationRows ?? []) as Array<OrganizationRow & { created_at?: string }>);
     if (!organization) return emptyData();
 
     const org = organization as OrganizationRow;

@@ -1,7 +1,14 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../lib/supabase', () => ({ supabase: { from: vi.fn(), rpc: vi.fn() } }));
+vi.mock('../lib/supabase', () => ({
+  supabase: {
+    from: vi.fn(),
+    rpc: vi.fn(),
+    // QA-313: the loader starts from the signed-in person's memberships.
+    auth: { getUser: vi.fn(() => Promise.resolve({ data: { user: { id: 'pharmacist-1' } }, error: null })) },
+  },
+}));
 
 import { supabase } from '../lib/supabase';
 import { createSupabaseQueryBuilder } from '../test/supabase-mock';
@@ -11,6 +18,8 @@ import {
   describeInventoryBatches,
   sendPharmacyHoldNotificationAndMessage,
   summarizeInventoryBatches,
+  activePharmacyMemberships,
+  pickMemberPharmacy,
   updatePharmacyDispensingTaskStatus,
   usePharmacyPrescriptionQueue,
 } from './use-pharmacy-prescription-queue';
@@ -163,8 +172,12 @@ describe('usePharmacyPrescriptionQueue grouping key (QA-251)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     const tables: Record<string, ReturnType<typeof createSupabaseQueryBuilder>> = {
+      organization_members: createSupabaseQueryBuilder({
+        data: [{ organization_id: 'org-1', is_primary: true, starts_at: null, ends_at: null }],
+        error: null,
+      }),
       organizations: createSupabaseQueryBuilder({
-        data: { id: 'org-1', name: 'QA Pharmacy', slug: 'qa', city: null, notes: null },
+        data: [{ id: 'org-1', name: 'QA Pharmacy', slug: 'qa', city: null, notes: null }],
         error: null,
       }),
       pharmacy_facility_profiles: createSupabaseQueryBuilder({ data: null, error: null }),
@@ -211,8 +224,12 @@ describe('usePharmacyPrescriptionQueue claims (QA-281)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     const tables: Record<string, ReturnType<typeof createSupabaseQueryBuilder>> = {
+      organization_members: createSupabaseQueryBuilder({
+        data: [{ organization_id: 'org-1', is_primary: true, starts_at: null, ends_at: null }],
+        error: null,
+      }),
       organizations: createSupabaseQueryBuilder({
-        data: { id: 'org-1', name: 'QA Pharmacy', slug: 'qa', city: null, notes: null },
+        data: [{ id: 'org-1', name: 'QA Pharmacy', slug: 'qa', city: null, notes: null }],
         error: null,
       }),
       pharmacy_facility_profiles: createSupabaseQueryBuilder({ data: null, error: null }),
@@ -478,8 +495,12 @@ describe('usePharmacyPrescriptionQueue reads long lists completely (QA-259)', ()
       items
     );
     const tables: Record<string, unknown> = {
+      organization_members: createSupabaseQueryBuilder({
+        data: [{ organization_id: 'org-1', is_primary: true, starts_at: null, ends_at: null }],
+        error: null,
+      }),
       organizations: createSupabaseQueryBuilder({
-        data: { id: 'org-1', name: 'QA Pharmacy', slug: 'qa', city: null, notes: null },
+        data: [{ id: 'org-1', name: 'QA Pharmacy', slug: 'qa', city: null, notes: null }],
         error: null,
       }),
       pharmacy_facility_profiles: createSupabaseQueryBuilder({ data: null, error: null }),
@@ -604,8 +625,12 @@ describe('usePharmacyPrescriptionQueue stock and expiry (QA-265)', () => {
       is_dha_formulary: false,
     });
     const tables: Record<string, unknown> = {
+      organization_members: createSupabaseQueryBuilder({
+        data: [{ organization_id: 'org-1', is_primary: true, starts_at: null, ends_at: null }],
+        error: null,
+      }),
       organizations: createSupabaseQueryBuilder({
-        data: { id: 'org-1', name: 'QA Pharmacy', slug: 'qa', city: null, notes: null },
+        data: [{ id: 'org-1', name: 'QA Pharmacy', slug: 'qa', city: null, notes: null }],
         error: null,
       }),
       pharmacy_facility_profiles: createSupabaseQueryBuilder({ data: null, error: null }),
@@ -673,5 +698,85 @@ describe('describeInventoryBatches (QA-267)', () => {
       ['NONE-1', 'usable'],
     ]);
     expect(batches[4]).toMatchObject({ quantity: 5, expiryDate: null, receivedAt: '2026-10-01T08:00:00Z' });
+  });
+});
+
+describe('which pharmacy the portal opens (QA-313)', () => {
+  const member = (organization_id: string, extra: Partial<{ is_primary: boolean; starts_at: string | null; ends_at: string | null }> = {}) => ({
+    organization_id,
+    is_primary: false,
+    starts_at: null,
+    ends_at: null,
+    ...extra,
+  });
+  const now = new Date('2026-11-30T08:00:00Z');
+
+  it('keeps only memberships running now', () => {
+    expect(
+      activePharmacyMemberships(
+        [
+          member('a'),
+          member('ended', { ends_at: '2026-11-01T00:00:00Z' }),
+          member('later', { starts_at: '2026-12-15T00:00:00Z' }),
+          member('until-next-year', { ends_at: '2027-01-01T00:00:00Z' }),
+        ],
+        now
+      ).map((m) => m.organization_id)
+    ).toEqual(['a', 'until-next-year']);
+  });
+
+  it('opens a pharmacy the person is a member of (primary first), never an older one they can only see', () => {
+    const orgs = [
+      { id: 'al-shifa', created_at: '2026-04-27' },
+      { id: 'mine-old', created_at: '2026-10-01' },
+      { id: 'mine-primary', created_at: '2026-11-25' },
+    ];
+    expect(pickMemberPharmacy([member('mine-old'), member('mine-primary', { is_primary: true })], orgs)?.id).toBe('mine-primary');
+    expect(pickMemberPharmacy([member('mine-old'), member('mine-primary')], orgs)?.id).toBe('mine-old');
+    expect(pickMemberPharmacy([], orgs)).toBeNull();
+  });
+
+  it('loads the member pharmacy even when the account can see other, older pharmacies', async () => {
+    const tables: Record<string, ReturnType<typeof createSupabaseQueryBuilder>> = {
+      organization_members: createSupabaseQueryBuilder({
+        data: [{ organization_id: 'org-mine', is_primary: true, starts_at: null, ends_at: null }],
+        error: null,
+      }),
+      // What a too-wide rule lets the account see: the oldest is not theirs.
+      organizations: createSupabaseQueryBuilder({
+        data: [
+          { id: 'org-al-shifa', name: 'Al Shifa Pharmacy', slug: 'al-shifa', city: null, notes: null, created_at: '2026-04-27' },
+          { id: 'org-mine', name: 'QA Test Pharmacy', slug: 'qa', city: null, notes: null, created_at: '2026-11-25' },
+        ],
+        error: null,
+      }),
+      pharmacy_facility_profiles: createSupabaseQueryBuilder({ data: null, error: null }),
+      organization_staff_members: createSupabaseQueryBuilder({ data: [], error: null }),
+      pharmacy_dispensing_tasks: createSupabaseQueryBuilder({ data: [], error: null }),
+      pharmacy_inventory_items: createSupabaseQueryBuilder({ data: [], error: null }),
+      pharmacy_claims: createSupabaseQueryBuilder({ data: [], error: null }),
+      pharmacy_settings: createSupabaseQueryBuilder({ data: [], error: null }),
+    };
+    vi.mocked(supabase.from).mockImplementation(((table: string) => {
+      const builder = tables[table];
+      if (!builder) throw new Error(`Unexpected table ${table}`);
+      return builder;
+    }) as never);
+    const { result } = renderHook(() => usePharmacyPrescriptionQueue());
+    await waitFor(() => expect(result.current.data?.organization).not.toBeNull());
+    expect(result.current.data?.organization?.id).toBe('org-mine');
+    expect(tables.organization_members.eq).toHaveBeenCalledWith('user_id', 'pharmacist-1');
+    expect(tables.organizations.in).toHaveBeenCalledWith('id', ['org-mine']);
+    expect(tables.pharmacy_dispensing_tasks.eq).toHaveBeenCalledWith('organization_id', 'org-mine');
+  });
+
+  it('opens nothing for a signed-in person who is not a member of any pharmacy', async () => {
+    const orgs = createSupabaseQueryBuilder({ data: [{ id: 'org-al-shifa', name: 'Al Shifa Pharmacy' }], error: null });
+    vi.mocked(supabase.from).mockImplementation(((table: string) =>
+      table === 'organization_members' ? createSupabaseQueryBuilder({ data: [], error: null }) : orgs) as never);
+    const { result } = renderHook(() => usePharmacyPrescriptionQueue());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.data?.organization ?? null).toBeNull();
+    expect(orgs.select).not.toHaveBeenCalled();
   });
 });
