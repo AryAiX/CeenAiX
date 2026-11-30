@@ -62,11 +62,9 @@
     "signOut": "Sign out"
   },
   "opsShell": {
-    "defaultSubtitle": "Live operations",
-    "rxSync": "New prescription queue synced from Supabase",
-    "viewCta": "View",
     "scanBarcode": "Scan Barcode",
-    "newManualRx": "New Manual Rx"
+    "newManualRx": "New Manual Rx",
+    "pharmacyTeam": "Pharmacy team"
   },
   "header": {
     "doctors": "Doctors",

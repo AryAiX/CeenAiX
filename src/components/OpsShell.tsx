@@ -10,8 +10,6 @@ import {
   ClipboardPlus,
   LogOut,
   ScanBarcode,
-  ShieldCheck,
-  Wifi,
   type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth-context';
@@ -115,18 +113,13 @@ export const OpsShell = ({
             )}
           </div>
 
+          {/* QA-307: the signed-in person (the card showed "Al Shifa Pharmacy / Al Barsha · DHA Licensed ✅",
+              "Head Pharmacist" and "Active shift" to every pharmacy). Each page shows its pharmacy's name. */}
           {!pharmacyCollapsed ? (
-            <div className="mx-3 my-3 shrink-0 rounded-xl border border-emerald-300/25 bg-emerald-500/15 p-3">
-              <div className="text-[13px] font-bold text-white">Al Shifa Pharmacy</div>
-              <div className="text-[11px] text-emerald-100">الشفاء للصيدلة</div>
-              <div className="mt-0.5 text-[10px] text-emerald-300">Al Barsha · DHA Licensed ✅</div>
-              <div className="mt-2 border-t border-emerald-300/20 pt-2">
-                <div className="text-[10px] text-white/70">{displayName} | Head Pharmacist</div>
-                <div className="mt-1 flex items-center gap-1.5">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                  <span className="text-[10px] text-emerald-300">Active shift</span>
-                  <Wifi className="ml-auto h-3 w-3 text-emerald-300" />
-                </div>
+            <div className="mx-3 my-3 shrink-0 rounded-xl border border-emerald-300/25 bg-emerald-500/15 p-3" data-testid="pharmacy-user-card">
+              <div className="truncate text-[13px] font-bold text-white">{displayName}</div>
+              <div className="mt-0.5 text-[11px] text-emerald-200">
+                {t('opsShell.pharmacyTeam', { defaultValue: 'Pharmacy team' })}
               </div>
             </div>
           ) : null}
@@ -206,26 +199,8 @@ export const OpsShell = ({
             ))}
           </nav>
 
-          {!pharmacyCollapsed ? (
-            <div className="mx-3 mb-2 shrink-0 rounded-xl border border-emerald-300/15 bg-emerald-500/10 p-3">
-              <div className="text-[11px] leading-6 text-white/85">
-                <div>Live prescription queue</div>
-                <div className="text-[10px] text-emerald-300">DB-bound dispensing and inventory</div>
-                <div className="text-[10px] font-semibold text-emerald-400">DHA sync ready</div>
-              </div>
-            </div>
-          ) : null}
-
-          {!pharmacyCollapsed ? (
-            <div className="mx-3 mb-3 flex shrink-0 items-center gap-2 rounded-lg border border-emerald-300/15 bg-emerald-500/10 px-3 py-2">
-              <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-300" />
-              <div>
-                <div className="text-[10px] font-semibold text-emerald-300">DHA COMPLIANT ✅</div>
-                <div className="text-[9px] text-white/40">DHA-PHARM-2019-003481</div>
-              </div>
-            </div>
-          ) : null}
-
+          {/* QA-307: no made-up boxes ("Live prescription queue · DB-bound dispensing and inventory · DHA
+              sync ready", and "DHA COMPLIANT" with the licence number DHA-PHARM-2019-003481 for everyone). */}
           <button
             type="button"
             onClick={() => setShowLogoutConfirm(true)}
@@ -246,24 +221,10 @@ export const OpsShell = ({
               <div className="min-w-0 shrink">
                 <h1 className="truncate text-[18px] font-bold text-slate-900">{title}</h1>
                 <div className="truncate text-[12px] text-slate-400">
-                  {subtitle ?? t('opsShell.defaultSubtitle', { defaultValue: 'Live operations' })}
+                  {subtitle ?? ''}
                 </div>
               </div>
-              <div className="hidden flex-1 justify-center xl:flex">
-                <div className="flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-[13px]">
-                  <span className="h-2 w-2 rounded-full bg-blue-500" />
-                  <span className="font-medium text-blue-700">
-                    {t('opsShell.rxSync', { defaultValue: 'New prescription queue synced from Supabase' })}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/pharmacy/dispensing')}
-                    className="rounded bg-emerald-600 px-2.5 py-0.5 text-[11px] font-semibold text-white hover:bg-emerald-700"
-                  >
-                    {t('opsShell.viewCta', { defaultValue: 'View' })}
-                  </button>
-                </div>
-              </div>
+              {/* QA-307: no "New prescription queue synced from Supabase" banner (always shown). */}
               <div className="ml-auto flex shrink-0 items-center gap-2">
                 <button
                   type="button"

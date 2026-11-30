@@ -62,11 +62,9 @@
     "signOut": "تسجيل الخروج"
   },
   "opsShell": {
-    "defaultSubtitle": "العمليات المباشرة",
-    "rxSync": "تمت مزامنة قائمة الوصفات الجديدة من Supabase",
-    "viewCta": "عرض",
     "scanBarcode": "مسح الباركود",
-    "newManualRx": "وصفة يدوية جديدة"
+    "newManualRx": "وصفة يدوية جديدة",
+    "pharmacyTeam": "فريق الصيدلية"
   },
   "header": {
     "doctors": "الأطباء",
