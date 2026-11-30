@@ -74,7 +74,8 @@
     "signOutFailed": "تعذّر تسجيل الخروج. يُرجى المحاولة مرة أخرى.",
     "cancel": "إلغاء",
     "signingOut": "جارٍ تسجيل الخروج…",
-    "signOutConfirm": "نعم، تسجيل الخروج"
+    "signOutConfirm": "نعم، تسجيل الخروج",
+    "menu": "القائمة"
   },
   "header": {
     "doctors": "الأطباء",

@@ -190,3 +190,42 @@ describe('OpsShell pharmacy texts and sign-out dialog (QA-310)', () => {
     expect(within(dialog).getByRole('button', { name: 'نعم، تسجيل الخروج' })).toBeInTheDocument();
   });
 });
+
+describe('OpsShell pharmacy menu links and right to left (QA-311)', () => {
+  const renderAt = (path: string) =>
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <OpsShell title="Pharmacy" navItems={PHARMACY_NAV_ITEMS(i18n.t, {})} variant="pharmacy">
+          <p>x</p>
+        </OpsShell>
+      </MemoryRouter>
+    );
+
+  it('makes the menu items real links and marks the current page, also on a sub-page', () => {
+    renderAt('/pharmacy/inventory/batch-1');
+    const sidebar = within(screen.getAllByRole('navigation', { name: 'Menu' })[0]);
+    const inventory = sidebar.getByRole('link', { name: /Inventory/ });
+    expect(inventory).toHaveAttribute('href', '/pharmacy/inventory');
+    expect(inventory).toHaveAttribute('aria-current', 'page');
+    expect(sidebar.getByRole('link', { name: /Dashboard/ })).not.toHaveAttribute('aria-current');
+    // The phone / tablet menu too.
+    const phone = within(screen.getAllByRole('navigation', { name: 'Menu' })[1]);
+    expect(phone.getByRole('link', { name: /Inventory/ })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('keeps the names of the links when the menu is collapsed', async () => {
+    const user = userEvent.setup();
+    renderAt('/pharmacy/dashboard');
+    await user.click(screen.getByRole('button', { name: 'Collapse the menu' }));
+    const sidebar = within(screen.getAllByRole('navigation', { name: 'Menu' })[0]);
+    expect(sidebar.getByRole('link', { name: 'Revenue' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Expand the menu' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('uses start / end sides only in the pharmacy frame, so it mirrors in Arabic', async () => {
+    await i18n.changeLanguage('ar');
+    const { container } = renderAt('/pharmacy/dashboard');
+    const classes = Array.from(container.querySelectorAll('[class]')).map((el) => el.getAttribute('class') ?? '');
+    expect(classes.filter((c) => /(^|\s)(-?right-|-?left-|border-l|text-left|text-right|ml-|mr-|pl-|pr-)/.test(c))).toEqual([]);
+  });
+});

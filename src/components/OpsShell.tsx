@@ -77,11 +77,8 @@ export const OpsShell = ({
       { id: 'account' as const, title: t('opsShell.sectionAccount', { defaultValue: 'Account' }), items: navItems.filter((item) => item.section === 'account') },
     ].filter((section) => section.items.length > 0);
 
-    const goTo = (href: string, disabled?: boolean) => {
-      if (!disabled) {
-        navigate(href);
-      }
-    };
+    // QA-311: a menu item is the current page also on its sub-pages (e.g. /pharmacy/dispensing?id=…).
+    const isActive = (href: string) => location.pathname === href || location.pathname.startsWith(`${href}/`);
 
     return (
       <div className="flex h-screen overflow-hidden bg-slate-50">
@@ -93,7 +90,7 @@ export const OpsShell = ({
           <button
             type="button"
             onClick={() => setPharmacyCollapsed((current) => !current)}
-            className="absolute -right-3 top-16 z-10 flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:shadow-md"
+            className="absolute -end-3 top-16 z-10 flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:shadow-md"
             aria-label={
               pharmacyCollapsed
                 ? t('opsShell.expandSidebar', { defaultValue: 'Expand the menu' })
@@ -101,7 +98,12 @@ export const OpsShell = ({
             }
             aria-expanded={!pharmacyCollapsed}
           >
-            {pharmacyCollapsed ? <ChevronRight className="h-3 w-3" /> : <ChevronLeft className="h-3 w-3" />}
+            {/* QA-311: the arrows point the right way in Arabic too. */}
+            {pharmacyCollapsed ? (
+              <ChevronRight className="h-3 w-3 rtl:rotate-180" aria-hidden="true" />
+            ) : (
+              <ChevronLeft className="h-3 w-3 rtl:rotate-180" aria-hidden="true" />
+            )}
           </button>
 
           <div className="flex h-16 shrink-0 items-center border-b border-emerald-300/20 px-4">
@@ -130,24 +132,24 @@ export const OpsShell = ({
             </div>
           ) : null}
 
-          <nav className="flex-1 overflow-y-auto py-2">
+          <nav aria-label={t('opsShell.menu', { defaultValue: 'Menu' })} className="flex-1 overflow-y-auto py-2">
             {pharmacySections.map((section) => (
               <div key={section.id} className="mb-2">
                 {!pharmacyCollapsed ? (
-                  <div className="px-4 py-1 text-[9px] uppercase tracking-[0.3em] text-emerald-300/60">
+                  <div className="px-4 py-1 text-[9px] uppercase tracking-[0.3em] text-emerald-300/60 rtl:tracking-normal">
                     {section.title}
                   </div>
                 ) : null}
 
                 {section.items.map((item) => {
                   const Icon = item.icon;
-                  const active = location.pathname === item.href;
+                  const active = isActive(item.href);
                   const content = (
                     <>
-                      <Icon className={`h-[18px] w-[18px] shrink-0 ${active ? 'text-emerald-300' : 'text-white/60'}`} />
+                      <Icon className={`h-[18px] w-[18px] shrink-0 ${active ? 'text-emerald-300' : 'text-white/60'}`} aria-hidden="true" />
                       {!pharmacyCollapsed ? (
                         <>
-                          <span className={`ml-3 flex-1 text-left text-[13px] ${active ? 'font-semibold text-white' : 'text-white/75'}`}>
+                          <span className={`ms-3 flex-1 text-start text-[13px] ${active ? 'font-semibold text-white' : 'text-white/75'}`}>
                             {item.label}
                           </span>
                           {item.badge ? (
@@ -163,7 +165,7 @@ export const OpsShell = ({
                       ) : null}
                       {pharmacyCollapsed && item.badge ? (
                         <span
-                          className={`absolute right-2 top-2 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold text-white ${
+                          className={`absolute end-2 top-2 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold text-white ${
                             item.badgeTone === 'amber' ? 'bg-amber-500' : 'bg-blue-500'
                           }`}
                         >
@@ -185,11 +187,15 @@ export const OpsShell = ({
                       {content}
                     </button>
                   ) : (
-                    <button
+                    // QA-311: real links (open in a new tab, "current page" for screen readers); with the
+                    // menu collapsed the link keeps its name.
+                    <NavLink
                       key={item.href}
-                      type="button"
-                      onClick={() => goTo(item.href, item.disabled)}
-                      className={`relative flex h-11 w-full items-center border-l-[3px] transition ${
+                      to={item.href}
+                      aria-current={active ? 'page' : undefined}
+                      aria-label={pharmacyCollapsed ? item.label : undefined}
+                      title={pharmacyCollapsed ? item.label : undefined}
+                      className={`relative flex h-11 w-full items-center border-s-[3px] transition ${
                         pharmacyCollapsed ? 'justify-center px-0' : 'px-4'
                       } ${
                         active
@@ -198,7 +204,7 @@ export const OpsShell = ({
                       }`}
                     >
                       {content}
-                    </button>
+                    </NavLink>
                   );
                 })}
               </div>
@@ -210,13 +216,14 @@ export const OpsShell = ({
           <button
             type="button"
             onClick={() => setShowLogoutConfirm(true)}
+            aria-label={pharmacyCollapsed ? t('portalShell.signOut', { defaultValue: 'Sign out' }) : undefined}
             className={`flex h-12 shrink-0 items-center border-t border-emerald-300/15 px-4 text-white/40 transition hover:bg-red-500/10 hover:text-red-200 ${
               pharmacyCollapsed ? 'justify-center px-0' : ''
             }`}
           >
-            <LogOut className="h-4 w-4 shrink-0" />
+            <LogOut className="h-4 w-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
             {!pharmacyCollapsed ? (
-              <span className="ml-3 text-[13px]">{t('portalShell.signOut', { defaultValue: 'Sign Out' })}</span>
+              <span className="ms-3 text-[13px]">{t('portalShell.signOut', { defaultValue: 'Sign Out' })}</span>
             ) : null}
           </button>
         </aside>
@@ -255,37 +262,46 @@ export const OpsShell = ({
                   data-testid="pharmacy-top-sign-out"
                   className="rounded-lg p-2 text-slate-500 transition hover:bg-red-50 hover:text-red-600 lg:hidden"
                 >
-                  <LogOut className="h-5 w-5" aria-hidden="true" />
+                  <LogOut className="h-5 w-5 rtl:rotate-180" aria-hidden="true" />
                 </button>
               </div>
             </div>
           </header>
-          <nav className="lg:hidden flex shrink-0 gap-2 overflow-x-auto border-b border-slate-200 bg-white px-3 py-2">
+          <nav
+            aria-label={t('opsShell.menu', { defaultValue: 'Menu' })}
+            className="lg:hidden flex shrink-0 gap-2 overflow-x-auto border-b border-slate-200 bg-white px-3 py-2">
             {navItems.map((item) => {
               const Icon = item.icon;
-              const active = location.pathname === item.href;
-              return (
-                <button
-                  key={item.href}
-                  type="button"
-                  disabled={item.disabled}
-                  onClick={() => goTo(item.href, item.disabled)}
-                  className={`inline-flex shrink-0 items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold transition ${
-                    active
-                      ? 'bg-emerald-600 text-white shadow-sm'
-                      : 'bg-slate-100 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700'
-                  } ${item.disabled ? 'opacity-60' : ''}`}
-                >
-                  <Icon className="h-4 w-4 shrink-0" />
+              const active = isActive(item.href);
+              const className = `inline-flex shrink-0 items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold transition ${
+                active
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'bg-slate-100 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700'
+              } ${item.disabled ? 'opacity-60' : ''}`;
+              const inner = (
+                <>
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>{item.label}</span>
                   {item.badge ? (
-                    <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold text-white ${
-                      item.badgeTone === 'amber' ? 'bg-amber-500' : 'bg-blue-500'
-                    }`}>
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold text-white ${
+                        item.badgeTone === 'amber' ? 'bg-amber-500' : 'bg-blue-500'
+                      }`}
+                    >
                       {item.badge}
                     </span>
                   ) : null}
+                </>
+              );
+              // QA-311: real links on a phone and tablet too.
+              return item.disabled ? (
+                <button key={item.href} type="button" disabled className={className}>
+                  {inner}
                 </button>
+              ) : (
+                <NavLink key={item.href} to={item.href} aria-current={active ? 'page' : undefined} className={className}>
+                  {inner}
+                </NavLink>
               );
             })}
           </nav>
