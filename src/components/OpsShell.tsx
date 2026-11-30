@@ -9,6 +9,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth-context';
+import { LanguageSwitcher } from './LanguageSwitcher';
 
 export interface OpsShellNavItem {
   href: string;
@@ -232,6 +233,8 @@ export const OpsShell = ({
                   only opened Dispensing, a bell with an always-on dot and no notifications, and a name with a
                   menu arrow but no menu). */}
               <div className="ms-auto flex shrink-0 items-center gap-2" data-testid="pharmacy-top-actions">
+                {/* QA-309: the language toggle, on every screen size (the pharmacy portal had none). */}
+                <LanguageSwitcher dense variant="light" />
                 <div className="flex items-center gap-2 px-2 py-1.5">
                   <div
                     className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-emerald-600 to-emerald-700 text-xs font-bold text-white"
@@ -241,6 +244,17 @@ export const OpsShell = ({
                   </div>
                   <span className="hidden text-[13px] font-medium text-slate-700 lg:inline">{displayName}</span>
                 </div>
+                {/* QA-309: sign out when the sidebar is hidden (phone and tablet had no way to sign out). */}
+                <button
+                  type="button"
+                  onClick={() => setShowLogoutConfirm(true)}
+                  aria-label={t('portalShell.signOut', { defaultValue: 'Sign out' })}
+                  title={t('portalShell.signOut', { defaultValue: 'Sign out' })}
+                  data-testid="pharmacy-top-sign-out"
+                  className="rounded-lg p-2 text-slate-500 transition hover:bg-red-50 hover:text-red-600 lg:hidden"
+                >
+                  <LogOut className="h-5 w-5" aria-hidden="true" />
+                </button>
               </div>
             </div>
           </header>

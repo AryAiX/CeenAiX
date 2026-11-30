@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { Pill } from 'lucide-react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -85,7 +86,12 @@ describe('OpsShell pharmacy top bar (QA-308)', () => {
   it('has no buttons that do nothing: no barcode, manual Rx, bell or menu arrow', () => {
     renderShell();
     const top = screen.getByTestId('pharmacy-top-actions');
-    expect(top.querySelectorAll('button')).toHaveLength(0);
+    // Only the language toggle (QA-309) and the phone / tablet sign-out (QA-309).
+    expect(Array.from(top.querySelectorAll('button')).map((b) => b.textContent || b.getAttribute('aria-label'))).toEqual([
+      'EN',
+      'عربي',
+      'Sign out',
+    ]);
     expect(screen.queryByText('Scan Barcode')).toBeNull();
     expect(screen.queryByText('New Manual Rx')).toBeNull();
     expect(top).toHaveTextContent('ATAbud Test');
@@ -95,5 +101,29 @@ describe('OpsShell pharmacy top bar (QA-308)', () => {
     vi.mocked(useAuth).mockReturnValue({ profile: { full_name: 'مريم' }, user: null, signOut: vi.fn() } as never);
     renderShell();
     expect(screen.getByTestId('pharmacy-top-actions')).toHaveTextContent('مر');
+  });
+});
+
+describe('OpsShell pharmacy language and sign-out (QA-309)', () => {
+  it('has a language toggle that switches the portal to Arabic and back', async () => {
+    const user = userEvent.setup();
+    renderShell();
+    const toggle = within(screen.getByRole('group', { name: 'Language' }));
+    await user.click(toggle.getByRole('button', { name: 'عربي' }));
+    expect(i18n.language).toBe('ar');
+    expect(document.documentElement.dir).toBe('rtl');
+    expect(screen.getByTestId('pharmacy-user-card')).toHaveTextContent('فريق الصيدلية');
+    await user.click(within(screen.getByRole('group', { name: 'اللغة' })).getByRole('button', { name: 'EN' }));
+    expect(i18n.language).toBe('en');
+    expect(document.documentElement.dir).toBe('ltr');
+  });
+
+  it('can sign out from the top bar (the sidebar is hidden on a phone and tablet)', async () => {
+    const user = userEvent.setup();
+    renderShell();
+    const button = screen.getByTestId('pharmacy-top-sign-out');
+    expect(button).toHaveClass('lg:hidden');
+    await user.click(button);
+    expect(screen.getByText('Are you sure you want to sign out?')).toBeInTheDocument();
   });
 });
