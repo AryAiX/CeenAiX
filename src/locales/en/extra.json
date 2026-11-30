@@ -3363,7 +3363,7 @@
       "actionBack": "Back to homepage",
       "kpiQueue": "Pending prescriptions",
       "kpiDispensed": "Dispensed today",
-      "kpiStockAlerts": "Stock alerts",
+      "kpiStockAlerts": "Stock Alerts",
       "kpiClaims": "Claims in review",
       "queueHeading": "Dispensing queue",
       "queueCountLabel": "prescriptions waiting",
@@ -3410,7 +3410,24 @@
       "noInsurer": "No insurer recorded",
       "actionResume": "Resume",
       "actionContinue": "Continue",
-      "actionDispense": "Dispense"
+      "actionDispense": "Dispense",
+      "kpiStockAlertsHelper": "{{out}} out · {{low}} low · {{expiring}} expiring · {{expired}} expired",
+      "stockBanner_one": "{{count}} item needs attention:",
+      "stockBanner_other": "{{count}} items need attention:",
+      "viewInventory": "View Inventory",
+      "viewInInventory": "View in Inventory",
+      "alertStock_one": "{{sku}} · {{units}} usable unit",
+      "alertStock_other": "{{sku}} · {{units}} usable units",
+      "moreAlerts_one": "{{count}} more in Inventory",
+      "moreAlerts_other": "{{count}} more in Inventory",
+      "noStockAlerts": "No items are low, out of stock, expiring soon or expired.",
+      "alertReason": {
+        "out_of_stock": "Out of stock",
+        "expired": "Expired units on the shelf",
+        "critical": "Critical: well below the reorder level",
+        "low": "Below the reorder level",
+        "expiring": "Expiring soon"
+      }
     },
     "dispensing": {
       "title": "Prescription dispensing",

@@ -21,7 +21,7 @@ import { clinicTodayKey } from '../../lib/clinic-booking-time';
 import { groupReportPrescriptions, summarizeDay } from './report-figures';
 import { summarizeRevenue } from './revenue-figures';
 import { PHARMACY_NAV_ITEMS, pharmacyNavCounts } from './navItems';
-import { compareStockAlerts } from './stock-alerts';
+import { inventoryAlerts, summarizeInventoryRisk, type InventoryAlertReason } from './inventory-status';
 import {
   inferPrescriptionWorkflowStatus,
   prescriptionReference,
@@ -160,25 +160,11 @@ export const PharmacyDashboard = () => {
     () => prescriptionGroups.filter((prescription) => prescription.workflow === 'dispensed' || prescription.workflow === 'picked_up'),
     [prescriptionGroups]
   );
-  const stockAlerts = useMemo(
-    () =>
-      data?.inventory
-        .filter((item) => item.status === 'low' || item.status === 'out' || item.status === 'near_expiry')
-        .map((item) => ({
-          id: item.id,
-          item: item.name,
-          quantity: item.stock,
-          sku: item.sku,
-          severity: item.status,
-          expiryMonth: item.expiryMonth,
-        }))
-        // Sort by clinical urgency (out → low → near_expiry), then by
-        // remaining stock ascending. The previous ordering keyed off a
-        // hardcoded drug-name priority list (atorvastatin/metformin/…) which
-        // reshuffled real low-stock alerts based on Bolt prototype copy.
-        .sort(compareStockAlerts) ?? [],
-    [data?.inventory]
-  );
+  // QA-304: the same items as the Inventory figures and the menu badge, with every reason.
+  const stockAlerts = useMemo(() => inventoryAlerts(data?.inventory ?? []), [data?.inventory]);
+  const reasonLabel = (reason: InventoryAlertReason) =>
+    t(`pharmacy.dashboard.alertReason.${reason}`, { defaultValue: reason });
+  const risk = useMemo(() => summarizeInventoryRisk(data?.inventory ?? []), [data?.inventory]);
   const onHold = onHoldPrescriptions.length;
   // QA-301: today in Dubai (it counted every prescription and every paid claim ever).
   const todayKey = clinicTodayKey();
@@ -195,23 +181,10 @@ export const PharmacyDashboard = () => {
     () => dispensedPrescriptions.filter((prescription) => todayIds.has(prescription.id)),
     [dispensedPrescriptions, todayIds]
   );
-  const stockAlertSummary =
-    stockAlerts.length > 0
-      ? stockAlerts
-          .slice(0, 4)
-          .map((alert) => {
-            if (alert.severity === 'out') {
-              return `${alert.item} OUT OF STOCK`;
-            }
-
-            if (alert.severity === 'near_expiry') {
-              return `${alert.item} EXPIRING ${alert.expiryMonth ?? ''}`;
-            }
-
-            return `${alert.item} LOW`;
-          })
-          .join(' · ')
-      : 'All critical SKUs are currently covered by live prescription demand.';
+  const stockAlertSummary = stockAlerts
+    .slice(0, 4)
+    .map((alert) => `${alert.name} (${reasonLabel(alert.reasons[0])})`)
+    .join(' · ');
   const oldestQueueItem = inQueue.reduce<PharmacyDashboardPrescription | null>(
     (oldest, item) => (!oldest || item.waitMinutes > oldest.waitMinutes ? item : oldest),
     null
@@ -246,9 +219,15 @@ export const PharmacyDashboard = () => {
       },
       {
         key: 'stock',
-        label: 'Stock Alerts',
+        label: t('pharmacy.dashboard.kpiStockAlerts', { defaultValue: 'Stock Alerts' }),
         value: stockAlerts.length,
-        helper: `${stockAlerts.filter((item) => item.severity === 'out').length} out of stock · ${stockAlerts.filter((item) => item.severity === 'low').length} low · ${stockAlerts.filter((item) => item.severity === 'near_expiry').length} expiring`,
+        helper: t('pharmacy.dashboard.kpiStockAlertsHelper', {
+          out: formatNumber(risk.outOfStock, uiLang),
+          low: formatNumber(risk.lowOrCritical, uiLang),
+          expiring: formatNumber(risk.expiringSoon, uiLang),
+          expired: formatNumber(risk.expired, uiLang),
+          defaultValue: '{{out}} out · {{low}} low · {{expiring}} expiring · {{expired}} expired',
+        }),
         icon: AlertTriangle,
         tone: 'amber',
         route: '/pharmacy/inventory',
@@ -266,7 +245,7 @@ export const PharmacyDashboard = () => {
         route: '/pharmacy/revenue',
       },
     ],
-    [inQueue.length, oldestQueueItem, paidToday, stockAlerts, t, today, uiLang]
+    [inQueue.length, oldestQueueItem, paidToday, risk, stockAlerts, t, today, uiLang]
   );
 
   return (
@@ -289,10 +268,13 @@ export const PharmacyDashboard = () => {
         ) : null}
         {stockAlerts.length > 0 ? (
           <div className="mx-6 mt-5 flex shrink-0 items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3">
-          <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" />
-          <div className="min-w-0 flex-1">
+          <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />
+          <div className="min-w-0 flex-1" data-testid="stock-banner">
             <span className="text-[13px] font-semibold text-amber-800">
-              {formatNumber(stockAlerts.length, uiLang)} stock alerts require attention:{' '}
+              {t('pharmacy.dashboard.stockBanner', {
+                count: stockAlerts.length,
+                defaultValue: '{{count}} items need attention:',
+              })}{' '}
             </span>
             <span className="text-[12px] text-amber-700">{stockAlertSummary}</span>
           </div>
@@ -300,7 +282,7 @@ export const PharmacyDashboard = () => {
             to="/pharmacy/inventory"
             className="shrink-0 rounded-lg bg-amber-600 px-3 py-1.5 text-[12px] font-semibold text-white transition hover:bg-amber-700"
           >
-            View Inventory
+            {t('pharmacy.dashboard.viewInventory', { defaultValue: 'View Inventory' })}
           </Link>
         </div>
         ) : null}
@@ -482,48 +464,61 @@ export const PharmacyDashboard = () => {
           <article className="rounded-xl border border-slate-100 bg-white shadow-sm">
             <div className="flex items-center gap-2 border-b border-slate-100 px-5 py-4">
               <AlertCircle className="h-4 w-4 text-amber-600" />
-              <h3 className="text-[14px] font-bold text-slate-800">Stock Alerts</h3>
+              <h3 className="text-[14px] font-bold text-slate-800">
+                {t('pharmacy.dashboard.kpiStockAlerts', { defaultValue: 'Stock Alerts' })}
+              </h3>
             </div>
-            <div className="divide-y divide-slate-50">
-              {stockAlerts.map((alert) => (
-                <div
-                  key={alert.id}
-                  className={`border-l-[3px] px-5 py-3.5 ${
-                    alert.severity === 'out'
-                      ? 'border-l-red-500 bg-red-50'
-                      : alert.severity === 'near_expiry'
-                        ? 'border-l-orange-500 bg-orange-50'
-                        : 'border-l-amber-500 bg-amber-50'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[13px] font-semibold text-slate-800">{alert.item}</div>
-                      <div className="mt-0.5 text-[11px] text-slate-500">{alert.sku} · {formatNumber(alert.quantity, uiLang)} units tracked</div>
-                      <div className={`mt-0.5 text-[11px] ${alert.severity === 'out' ? 'text-red-600' : 'text-amber-700'}`}>
-                        {alert.severity === 'out' ? 'Out of stock based on live queue demand' : 'Below reorder threshold'}
+            <ul className="divide-y divide-slate-50">
+              {stockAlerts.slice(0, 8).map((alert) => {
+                const urgent = alert.reasons[0] === 'out_of_stock' || alert.reasons[0] === 'expired';
+                return (
+                  <li
+                    key={alert.id}
+                    data-testid="stock-alert"
+                    className={`border-s-[3px] px-5 py-3.5 ${
+                      urgent ? 'border-s-red-500 bg-red-50' : alert.reasons[0] === 'expiring' ? 'border-s-orange-500 bg-orange-50' : 'border-s-amber-500 bg-amber-50'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[13px] font-semibold text-slate-800">{alert.name}</div>
+                        <div className="mt-0.5 text-[11px] text-slate-500">
+                          {t('pharmacy.dashboard.alertStock', {
+                            sku: alert.sku,
+                            count: alert.stock,
+                            units: formatNumber(alert.stock, uiLang),
+                            defaultValue: '{{sku}} · {{units}} usable units',
+                          })}
+                        </div>
+                        <div className={`mt-0.5 text-[11px] ${urgent ? 'text-red-600' : 'text-amber-700'}`}>
+                          {alert.reasons.map(reasonLabel).join(' · ')}
+                        </div>
                       </div>
+                      {/* QA-304: the portal cannot order stock ("Order Urgently" / "Order Now"). */}
+                      <Link
+                        to="/pharmacy/inventory"
+                        className="shrink-0 rounded-md bg-white px-2.5 py-1 text-[10px] font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
+                      >
+                        {t('pharmacy.dashboard.viewInInventory', { defaultValue: 'View in Inventory' })}
+                      </Link>
                     </div>
-                    <Link
-                      to={`/pharmacy/inventory?id=${alert.id}`}
-                      className={`shrink-0 rounded-md px-2.5 py-1 text-[10px] font-semibold ${
-                        alert.severity === 'out'
-                          ? 'bg-red-100 text-red-700 hover:bg-red-200'
-                          : 'bg-amber-100 text-amber-700 hover:bg-amber-200'
-                      }`}
-                    >
-                      {alert.severity === 'out' ? 'Order Urgently' : 'Order Now'}
-                    </Link>
-                  </div>
-                </div>
-              ))}
-              {!loading && stockAlerts.length === 0 ? (
-                <div className="p-5 text-sm text-emerald-700">
-                  <Shield className="mr-2 inline h-4 w-4" />
-                  All critical SKUs are covered by current live data.
-                </div>
-              ) : null}
-            </div>
+                  </li>
+                );
+              })}
+            </ul>
+            {stockAlerts.length > 8 ? (
+              <div className="border-t border-slate-50 px-5 py-3 text-[12px] text-slate-500">
+                {t('pharmacy.dashboard.moreAlerts', { count: stockAlerts.length - 8, defaultValue: '{{count}} more in Inventory' })}
+              </div>
+            ) : null}
+            {!loading && stockAlerts.length === 0 ? (
+              <div className="p-5 text-sm text-emerald-700">
+                <Shield className="me-2 inline h-4 w-4" aria-hidden="true" />
+                {t('pharmacy.dashboard.noStockAlerts', {
+                  defaultValue: 'No items are low, out of stock, expiring soon or expired.',
+                })}
+              </div>
+            ) : null}
           </article>
 
           <article className="rounded-xl border border-slate-100 bg-white shadow-sm">

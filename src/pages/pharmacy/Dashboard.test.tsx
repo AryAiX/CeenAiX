@@ -143,7 +143,6 @@ describe('PharmacyDashboard figures (QA-301)', () => {
   });
 });
 
-void stockItem;
 
 describe('PharmacyDashboard messages card (QA-302)', () => {
   it('shows the real unread count and on-hold prescriptions, no made-up texts', () => {
@@ -200,5 +199,45 @@ describe('PharmacyDashboard queue (QA-303)', () => {
     expect(row.getByText('معلّقة')).toBeInTheDocument();
     expect(row.getByText('استئناف')).toBeInTheDocument();
     expect(row.getByText('روتيني')).toBeInTheDocument();
+  });
+});
+
+describe('PharmacyDashboard stock alerts (QA-304)', () => {
+  it('counts like Inventory (expired stock, low and expiring) and offers no ordering', () => {
+    showDashboard({
+      lowStockAlerts: 4,
+      inventory: [
+        stockItem('Healthy'),
+        stockItem('Amoxicillin', { stock: 15, status: 'low', expiringSoon: true }),
+        stockItem('Metformin', { stock: 0, status: 'out', expiredStock: 4 }),
+        stockItem('Insulin', { stock: 60, status: 'healthy', expiredStock: 3 }),
+        stockItem('Ibuprofen', { stock: 60, status: 'near_expiry', expiringSoon: true }),
+      ],
+    });
+    renderPage();
+    const alerts = screen.getAllByTestId('stock-alert').map((el) => text(el));
+    expect(alerts).toHaveLength(4);
+    expect(alerts[0]).toBe('MetforminSKU-Metformin · 0 usable unitsOut of stock · Expired units on the shelfView in Inventory');
+    expect(alerts[1]).toContain('Expired units on the shelf');
+    expect(alerts[2]).toContain('Below the reorder level · Expiring soon');
+    const card = screen.getAllByText('Stock Alerts').map((el) => el.closest('a')).find(Boolean) ?? null;
+    expect(text(card)).toBe('4Stock Alerts1 out · 1 low · 2 expiring · 2 expired');
+    expect(document.body.textContent).not.toMatch(/Order Urgently|Order Now|live queue demand|SKUs are covered/);
+  });
+
+  it('says plainly when nothing needs attention', () => {
+    showDashboard({ inventory: [stockItem('Healthy')] });
+    renderPage();
+    expect(screen.getByText('No items are low, out of stock, expiring soon or expired.')).toBeInTheDocument();
+    expect(screen.queryByTestId('stock-banner')).toBeNull();
+  });
+
+  it('shows the alerts in Arabic', async () => {
+    await i18n.changeLanguage('ar');
+    showDashboard({ inventory: [stockItem('Metformin', { stock: 0, status: 'out' })] });
+    renderPage();
+    const alert = within(screen.getByTestId('stock-alert'));
+    expect(alert.getByText('نفد من المخزون')).toBeInTheDocument();
+    expect(alert.getByText('عرض في المخزون')).toBeInTheDocument();
   });
 });
