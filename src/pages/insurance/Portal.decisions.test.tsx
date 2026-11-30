@@ -292,3 +292,77 @@ describe('Dashboard KPI cards use real rows, not fixed profile numbers (QA-321)'
     expect(screen.queryByText(/Gold/)).not.toBeInTheDocument();
   });
 });
+
+describe('No DHA compliance claims or made-up SLA targets (QA-322)', () => {
+  const baseProfile = {
+    displayName: 'QA Insurer',
+    arabicName: null,
+    regulatorName: 'Test',
+    activeMembers: 0,
+    membersGold: null,
+    membersSilver: null,
+    membersBasic: null,
+    officerName: 'Officer',
+    officerTitle: 'Title',
+    aiAutoApprovalPercent: null,
+    aiAutoApprovalChangePercent: null,
+    avgProcessingHours: null,
+    slaTargetStandardHours: null as number | null,
+    slaTargetUrgentHours: null as number | null,
+    claimsTodayTotalAed: null,
+    claimsTodayCount: null,
+    claimsTodayApprovedCount: null,
+    claimsTodayApprovedAed: null,
+    claimsTodayPendingCount: null,
+    claimsTodayPendingAed: null,
+    claimsTodayDeniedCount: null,
+    claimsTodayDeniedAed: null,
+    claimsTodayAppealedCount: null,
+    claimsTodayAppealedAed: null,
+    damanExposureTodayAed: null,
+    claimsMtdAed: null,
+    claimsBudgetAed: null,
+    claimsBudgetPct: null,
+    priorMonthGrowthPercent: null,
+  };
+
+  const showWith = (targets: { standard: number | null; urgent: number | null }) =>
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: {
+        ...data([{ ...preAuth('U1', 'overdue'), priority: 'urgent' }, preAuth('R1', 'review')]),
+        profile: { ...baseProfile, slaTargetStandardHours: targets.standard, slaTargetUrgentHours: targets.urgent },
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+  const renderDashboard = () =>
+    render(
+      <MemoryRouter>
+        <InsurancePortal />
+      </MemoryRouter>
+    );
+
+  it('makes no DHA claims and shows no always-on ✅', () => {
+    showWith({ standard: 8, urgent: 4 });
+    renderDashboard();
+    expect(screen.queryByText(/DHA/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/✅/)).not.toBeInTheDocument();
+    expect(screen.getByText('The response time for this pre-authorization has passed.')).toBeInTheDocument();
+  });
+
+  it("shows the payer's own targets when they are set", () => {
+    showWith({ standard: 8, urgent: 4 });
+    renderDashboard();
+    expect(screen.getByText('Your targets: 8h standard · 4h urgent')).toBeInTheDocument();
+    expect(screen.getByText('1 overdue')).toBeInTheDocument();
+  });
+
+  it('invents no 4h / 8h targets when none are set', () => {
+    showWith({ standard: null, urgent: null });
+    renderDashboard();
+    expect(screen.queryByText(/Your targets/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\b4h\b|\b8h\b/)).not.toBeInTheDocument();
+  });
+});

@@ -383,7 +383,7 @@ const InsuranceShell = ({
               type="button"
               onClick={() => {
                 // Real CSV export over the current pre-authorization workload
-                // so officers can hand the queue to spreadsheets / DHA tooling.
+                // so officers can work on the queue in a spreadsheet.
                 const rows = data?.preAuthorizations ?? [];
                 const header = [
                   'ref',
@@ -516,7 +516,11 @@ const PreAuthAlert = ({ item }: { item: InsurancePreAuthorization | null }) => {
             <div className="text-[13px] font-bold uppercase tracking-wide text-red-700">
               {item.status === 'overdue' ? 'Pre-auth SLA breached' : 'Pre-auth requires review'}
             </div>
-            <div className="mt-1 text-sm text-red-900">DHA requires response within the configured SLA window for urgent pre-authorizations</div>
+            <div className="mt-1 text-sm text-red-900">
+              {item.status === 'overdue'
+                ? 'The response time for this pre-authorization has passed.'
+                : 'This pre-authorization is waiting for a decision.'}
+            </div>
             <div className="mt-2 text-xs text-red-800">
               {item.externalRef} · {item.procedureName} — {item.patientName}
             </div>
@@ -1053,6 +1057,7 @@ export const InsurancePortal = () => {
   const pendingPreAuths = preAuths.filter((p) => p.status === 'review' || p.status === 'overdue');
   const urgentPending = pendingPreAuths.filter((p) => p.priority === 'urgent').length;
   const standardPending = pendingPreAuths.length - urgentPending;
+  const overdueCount = preAuths.filter((p) => p.status === 'overdue').length;
   const aiHigh = fraudAlerts.filter((a) => a.severity === 'high' && a.status !== 'resolved').length;
   const aiMedium = fraudAlerts.filter((a) => a.severity === 'medium' && a.status !== 'resolved').length;
   const figures = useMemo(
@@ -1089,7 +1094,9 @@ export const InsurancePortal = () => {
           caption={
             <>
               <span className="font-bold text-amber-700">{urgentPending} urgent</span>
-              <span className="text-slate-400"> ({profile?.slaTargetUrgentHours ?? 4}h)</span>
+              {profile?.slaTargetUrgentHours != null ? (
+                <span className="text-slate-400"> ({profile.slaTargetUrgentHours}h)</span>
+              ) : null}
               <span className="text-slate-400"> · </span>
               <span>{standardPending} standard</span>
             </>
@@ -1134,8 +1141,18 @@ export const InsurancePortal = () => {
               <div>
                 Last {AVG_DECISION_WINDOW_DAYS} days · {formatNumber(figures.decidedInWindow)} decided
               </div>
-              <div>DHA target: {profile?.slaTargetStandardHours ?? 8}h standard ✅</div>
-              <div className="text-amber-700">{profile?.slaTargetUrgentHours ?? 4}h urgent ⚠️ ({preAuths.filter((p) => p.status === 'overdue').length} breach)</div>
+              {profile?.slaTargetStandardHours != null || profile?.slaTargetUrgentHours != null ? (
+                <div>
+                  Your targets:{' '}
+                  {[
+                    profile?.slaTargetStandardHours != null ? `${profile.slaTargetStandardHours}h standard` : null,
+                    profile?.slaTargetUrgentHours != null ? `${profile.slaTargetUrgentHours}h urgent` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </div>
+              ) : null}
+              {overdueCount > 0 ? <div className="text-amber-700">{formatNumber(overdueCount)} overdue</div> : null}
             </>
           }
           tone="violet"
@@ -1155,7 +1172,7 @@ export const InsurancePortal = () => {
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
               <div>
                 <h2 className="text-[15px] font-bold text-slate-900">Pre-Authorization Queue</h2>
-                <p className="mt-0.5 text-xs text-slate-400">{pendingPreAuths.length} pending · DHA response required</p>
+                <p className="mt-0.5 text-xs text-slate-400">{pendingPreAuths.length} pending</p>
               </div>
               <div className="flex flex-col items-end gap-1">
                 <div className="flex flex-wrap gap-2">
