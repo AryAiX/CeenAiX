@@ -4,7 +4,6 @@ import {
   INSURANCE_PORTAL_DECISION_RPC_NAMES,
   adjudicateInsuranceClaim,
   approvePreAuthorization,
-  bulkApprovePreAuthorizations,
   decidePreAuthorization,
   denyPreAuthorization,
   markPreAuthorizationForReview,
@@ -86,6 +85,11 @@ describe('requireSingleActiveInsuranceMembership', () => {
 });
 
 describe('insurance portal mutation surface', () => {
+  it('has no bulk approval (QA-319: it approved on AI scores nothing calculates)', async () => {
+    const hooks = await import('./use-insurance-portal');
+    expect('bulkApprovePreAuthorizations' in hooks).toBe(false);
+  });
+
   it('uses hardened decision RPCs for insurance writes', () => {
     expect(INSURANCE_PORTAL_DECISION_RPC_NAMES).toEqual([
       'insurance_decide_pre_authorization',
@@ -106,11 +110,8 @@ describe('insurance portal mutation surface', () => {
     });
   });
 
-  it('supports deny, bulk approve, claim, fraud, and settings RPC actions', async () => {
+  it('supports deny, claim, fraud, and settings RPC actions', async () => {
     await denyPreAuthorization('00000000-0000-0000-0000-000000000001');
-    await bulkApprovePreAuthorizations([
-      { id: '00000000-0000-0000-0000-000000000002', requestedAmountAed: 2000 },
-    ]);
     await adjudicateInsuranceClaim('00000000-0000-0000-0000-000000000003', 'review');
     await updateInsuranceFraudAlertStatus('00000000-0000-0000-0000-000000000004', 'resolved');
     await setInsuranceSettingEnabled('00000000-0000-0000-0000-000000000005', true);

@@ -458,17 +458,6 @@ export async function decidePreAuthorization(
   }
 }
 
-export async function bulkApprovePreAuthorizations(
-  preAuthIds: ReadonlyArray<{ id: string; requestedAmountAed: number | null }>
-): Promise<void> {
-  if (preAuthIds.length === 0) return;
-  await Promise.all(
-    preAuthIds.map((row) =>
-      decidePreAuthorization(row.id, 'approve', row.requestedAmountAed, 'AI recommended approval')
-    )
-  );
-}
-
 export async function setInsuranceSettingEnabled(
   settingId: string,
   enabled: boolean

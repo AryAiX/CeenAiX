@@ -122,7 +122,6 @@ export {
   INSURANCE_PORTAL_DECISION_RPC_NAMES,
   adjudicateInsuranceClaim,
   approvePreAuthorization,
-  bulkApprovePreAuthorizations,
   denyPreAuthorization,
   isPreAuthorizationDecided,
   markPreAuthorizationForReview,

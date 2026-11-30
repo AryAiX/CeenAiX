@@ -10,7 +10,7 @@ vi.mock('../../hooks', async (importOriginal) => {
 });
 
 import { useInsurancePortal, type InsurancePortalData, type InsurancePreAuthorization } from '../../hooks';
-import { InsurancePortal } from './Portal';
+import { InsurancePortal, InsurancePreAuthorizations } from './Portal';
 
 const preAuth = (id: string, status: InsurancePreAuthorization['status']): InsurancePreAuthorization => ({
   id,
@@ -52,6 +52,12 @@ const data = (preAuthorizations: InsurancePreAuthorization[]): InsurancePortalDa
   monthlyClaimsVolume: [],
 });
 
+const aiApproved = (id: string, status: InsurancePreAuthorization['status']): InsurancePreAuthorization => ({
+  ...preAuth(id, status),
+  aiRecommendation: 'approve',
+  aiConfidencePercent: 98,
+});
+
 const rowFor = (ref: string) => screen.getByText(ref).closest('tr') as HTMLElement;
 
 beforeEach(() => {
@@ -88,5 +94,35 @@ describe('Insurance dashboard pre-auth decisions (QA-318)', () => {
     expect(row.getByRole('button', { name: 'Approve' })).toBeEnabled();
     expect(row.getByRole('button', { name: 'Review' })).toBeEnabled();
     expect(row.getByRole('button', { name: 'Deny' })).toBeEnabled();
+  });
+});
+
+describe('No bulk approval on AI scores (QA-319)', () => {
+  beforeEach(() => {
+    // Rows the old code would have bulk-approved, including a DENIED one.
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: data([aiApproved('B1', 'review'), aiApproved('B2', 'denied')]),
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+  });
+
+  it('the dashboard has no bulk approve button or tile', () => {
+    render(
+      <MemoryRouter>
+        <InsurancePortal />
+      </MemoryRouter>
+    );
+    expect(screen.queryByRole('button', { name: /bulk approve/i })).not.toBeInTheDocument();
+  });
+
+  it('the pre-authorizations page has no bulk approve button', () => {
+    render(
+      <MemoryRouter>
+        <InsurancePreAuthorizations />
+      </MemoryRouter>
+    );
+    expect(screen.queryByRole('button', { name: /bulk approve/i })).not.toBeInTheDocument();
   });
 });

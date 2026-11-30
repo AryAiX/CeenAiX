@@ -7,7 +7,6 @@ import {
   Bell,
   BookOpen,
   Building2,
-  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -26,7 +25,6 @@ import {
   INSURANCE_PORTAL_DECISION_ACTION_UNAVAILABLE_MESSAGE,
   adjudicateInsuranceClaim,
   approvePreAuthorization,
-  bulkApprovePreAuthorizations,
   denyPreAuthorization,
   isPreAuthorizationDecided,
   markPreAuthorizationForReview,
@@ -1142,37 +1140,6 @@ export const InsurancePortal = () => {
   const standardPending = pendingPreAuths.length - urgentPending;
   const aiHigh = fraudAlerts.filter((a) => a.severity === 'high' && a.status !== 'resolved').length;
   const aiMedium = fraudAlerts.filter((a) => a.severity === 'medium' && a.status !== 'resolved').length;
-  const aiBulkApprove = useMemo(
-    () =>
-      preAuths.filter(
-        (p) =>
-          p.aiRecommendation === 'approve' &&
-          p.aiConfidencePercent != null &&
-          p.aiConfidencePercent >= 95 &&
-          p.status !== 'approved'
-      ),
-    [preAuths]
-  );
-  const aiBulkApproveCount = aiBulkApprove.length;
-  const [bulkBusy, setBulkBusy] = useState(false);
-  const [bulkError, setBulkError] = useState<string | null>(null);
-
-  const handleBulkApprove = async () => {
-    if (aiBulkApprove.length === 0) return;
-    setBulkError(null);
-    setBulkBusy(true);
-    try {
-      await bulkApprovePreAuthorizations(
-        aiBulkApprove.map((row) => ({ id: row.id, requestedAmountAed: row.requestedAmountAed }))
-      );
-      refetch();
-    } catch (error) {
-      setBulkError(error instanceof Error ? error.message : 'Bulk approval failed.');
-    } finally {
-      setBulkBusy(false);
-    }
-  };
-
   const [filter, setFilter] = useState<'all' | 'urgent' | 'review' | 'deny' | 'overdue'>('all');
   const filtered = useMemo(() => {
     if (filter === 'urgent') return preAuths.filter((p) => p.priority === 'urgent');
@@ -1289,34 +1256,12 @@ export const InsurancePortal = () => {
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => void handleBulkApprove()}
-                    disabled={
-                      !insuranceDecisionActionsEnabled ||
-                      bulkBusy ||
-                      aiBulkApproveCount === 0
-                    }
-                    title={
-                      insuranceDecisionActionsEnabled
-                        ? undefined
-                        : INSURANCE_PORTAL_DECISION_ACTION_UNAVAILABLE_MESSAGE
-                    }
-                    className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {bulkBusy
-                      ? 'Approving…'
-                      : `Bulk Approve AI Recommended (${aiBulkApproveCount})`}
-                  </button>
-                  <button
-                    type="button"
                     onClick={() => navigate('/insurance/preauth')}
                     className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50"
                   >
                     View All →
                   </button>
                 </div>
-                {bulkError ? (
-                  <p className="text-[11px] font-semibold text-rose-600">{bulkError}</p>
-                ) : null}
               </div>
             </div>
             <div className="border-b border-slate-100 px-5 py-3">
@@ -1429,7 +1374,6 @@ export const InsurancePortal = () => {
       <section className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         {[
           { label: 'Review Pre-Auths', icon: ClipboardList, href: '/insurance/preauth' },
-          { label: 'Bulk Approve', icon: CheckCircle2, href: '/insurance/preauth' },
           { label: 'Review Fraud', icon: AlertTriangle, href: '/insurance/fraud' },
           { label: 'Generate Report', icon: FileText, href: '/insurance/reports' },
           { label: 'Member Search', icon: Users, href: '/insurance/members' },
@@ -1457,8 +1401,6 @@ export const InsurancePreAuthorizations = () => {
   const preAuths = useMemo(() => data?.preAuthorizations ?? [], [data?.preAuthorizations]);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'all' | 'urgent' | 'review' | 'deny' | 'overdue' | 'approved'>('all');
-  const [bulkBusy, setBulkBusy] = useState(false);
-  const [bulkError, setBulkError] = useState<string | null>(null);
   const filtered = useMemo(() => {
     let rows = preAuths;
     if (filter === 'urgent') rows = rows.filter((p) => p.priority === 'urgent');
@@ -1478,37 +1420,6 @@ export const InsurancePreAuthorizations = () => {
     }
     return rows;
   }, [preAuths, filter, search]);
-
-  const aiBulkApproveRows = useMemo(
-    () =>
-      preAuths.filter(
-        (p) =>
-          p.aiRecommendation === 'approve' &&
-          (p.aiConfidencePercent ?? 0) >= 95 &&
-          p.status !== 'approved'
-      ),
-    [preAuths]
-  );
-  const aiBulkApprove = aiBulkApproveRows.length;
-
-  const handleBulkApprove = async () => {
-    if (aiBulkApproveRows.length === 0) return;
-    setBulkError(null);
-    setBulkBusy(true);
-    try {
-      await bulkApprovePreAuthorizations(
-        aiBulkApproveRows.map((row) => ({
-          id: row.id,
-          requestedAmountAed: row.requestedAmountAed,
-        }))
-      );
-      refetch();
-    } catch (error) {
-      setBulkError(error instanceof Error ? error.message : 'Bulk approval failed.');
-    } finally {
-      setBulkBusy(false);
-    }
-  };
 
   /**
    * Lightweight client-side triage: surfaces every row that the AI flagged
@@ -1542,28 +1453,12 @@ export const InsurancePreAuthorizations = () => {
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => void handleBulkApprove()}
-                disabled={!insuranceDecisionActionsEnabled || bulkBusy || aiBulkApprove === 0}
-                title={
-                  insuranceDecisionActionsEnabled
-                    ? undefined
-                    : INSURANCE_PORTAL_DECISION_ACTION_UNAVAILABLE_MESSAGE
-                }
-                className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {bulkBusy ? 'Approving…' : `Bulk Approve AI Recommended (${aiBulkApprove})`}
-              </button>
-              <button
-                type="button"
                 onClick={handleRunAiTriage}
                 className="rounded-lg bg-[#1E3A5F] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#27537f]"
               >
                 Run AI triage
               </button>
             </div>
-            {bulkError ? (
-              <p className="text-[11px] font-semibold text-rose-600">{bulkError}</p>
-            ) : null}
           </div>
         </div>
         <div className="border-b border-slate-100 px-5 py-3">
