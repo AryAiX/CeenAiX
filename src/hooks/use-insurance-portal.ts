@@ -445,17 +445,32 @@ export async function adjudicateInsuranceClaim(
   throwIfRpcError(error, INSURANCE_PORTAL_DECISION_ACTION_UNAVAILABLE_MESSAGE);
 }
 
+/**
+ * QA-328: resolving needs the officer's note (same rule as the database); no fixed
+ * English notes. The function returns the updated row; no row means nothing was saved.
+ */
 export async function updateInsuranceFraudAlertStatus(
   alertId: string,
   status: FraudAlertStatus,
   resolutionNote: string | null = null
 ): Promise<void> {
-  const { error } = await supabase.rpc('insurance_update_fraud_alert_status', {
+  const note = resolutionNote?.trim() ? resolutionNote.trim() : null;
+  if (note && note.length > INSURANCE_DECISION_NOTE_MAX_LENGTH) {
+    throw new Error('The note is too long (1,000 characters at most).');
+  }
+  if (status === 'resolved' && !note) {
+    throw new Error('A note is required to resolve a fraud alert.');
+  }
+  const { data, error } = await supabase.rpc('insurance_update_fraud_alert_status', {
     p_alert_id: alertId,
     p_status: status,
-    p_resolution_note: resolutionNote,
+    p_resolution_note: status === 'resolved' ? note : null,
   });
   throwIfRpcError(error, INSURANCE_PORTAL_DECISION_ACTION_UNAVAILABLE_MESSAGE);
+  const saved = data as { id?: string } | null;
+  if (!saved || saved.id !== alertId) {
+    throw new Error(INSURANCE_PORTAL_DECISION_ACTION_UNAVAILABLE_MESSAGE);
+  }
 }
 
 export function useInsurancePortal() {

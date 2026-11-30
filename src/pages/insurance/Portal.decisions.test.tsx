@@ -791,3 +791,74 @@ describe('Top Network Providers shows true figures (QA-327)', () => {
     expect(card.queryByText('Provider F')).not.toBeInTheDocument();
   });
 });
+
+describe('Resolve on a fraud alert asks for a note (QA-328)', () => {
+  const refetch = vi.fn();
+  const rpc = () => vi.mocked(supabase.rpc);
+
+  beforeEach(() => {
+    refetch.mockReset();
+    rpc().mockReset();
+    rpc().mockImplementation(((_name: string, args?: Record<string, unknown>) =>
+      Promise.resolve({ data: { id: args?.p_alert_id }, error: null })) as never);
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: {
+        ...data([]),
+        fraudAlerts: [
+          {
+            id: 'F1',
+            externalRef: 'FRD-1',
+            subjectName: 'Demo Clinic',
+            subjectType: 'provider',
+            reason: 'Repeat claims',
+            score: 80,
+            exposureAmountAed: 100,
+            severity: 'high',
+            status: 'open',
+          },
+        ],
+      },
+      loading: false,
+      error: null,
+      refetch,
+    });
+  });
+
+  const renderDashboard = () =>
+    render(
+      <MemoryRouter>
+        <InsurancePortal />
+      </MemoryRouter>
+    );
+
+  it('Resolve opens a confirmation instead of resolving on one click', () => {
+    renderDashboard();
+    fireEvent.click(screen.getByRole('button', { name: 'Resolve' }));
+    expect(screen.getByRole('dialog', { name: 'Resolve fraud alert' })).toBeInTheDocument();
+    expect(rpc()).not.toHaveBeenCalled();
+  });
+
+  it('saves the officer’s note (no fixed English note)', async () => {
+    renderDashboard();
+    fireEvent.click(screen.getByRole('button', { name: 'Resolve' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByRole('button', { name: 'Resolve' })).toBeDisabled();
+    fireEvent.change(dialog.getByLabelText('What was found'), { target: { value: 'Duplicate submission, provider told' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Resolve' }));
+    await waitFor(() => expect(refetch).toHaveBeenCalled());
+    expect(rpc()).toHaveBeenCalledWith('insurance_update_fraud_alert_status', {
+      p_alert_id: 'F1',
+      p_status: 'resolved',
+      p_resolution_note: 'Duplicate submission, provider told',
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('Cancel closes without saving', () => {
+    renderDashboard();
+    fireEvent.click(screen.getByRole('button', { name: 'Resolve' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(rpc()).not.toHaveBeenCalled();
+  });
+});

@@ -35,6 +35,7 @@ import {
 } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
+import { FraudResolveDialog } from './FraudResolveDialog';
 import { PreAuthDecisionDialog, type PreAuthDecisionKind } from './PreAuthDecisionDialog';
 import { formatSlaRemaining, isPreAuthOpen, isPreAuthOverdue, openPreAuthsByUrgency } from './pre-auth-status';
 import {
@@ -857,16 +858,14 @@ const FraudAlertCard = ({
   const isHigh = alert.severity === 'high';
   const [busyStatus, setBusyStatus] = useState<InsuranceFraudAlert['status'] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [resolving, setResolving] = useState(false);
 
-  const handleStatusChange = async (status: InsuranceFraudAlert['status']) => {
+  // "Investigate" stays one click (no note needed); "Resolve" asks for a note (QA-328).
+  const handleInvestigate = async () => {
     setError(null);
-    setBusyStatus(status);
+    setBusyStatus('investigating');
     try {
-      await updateInsuranceFraudAlertStatus(
-        alert.id,
-        status,
-        status === 'resolved' ? 'Resolved by insurance fraud review' : 'Investigation status updated'
-      );
+      await updateInsuranceFraudAlertStatus(alert.id, 'investigating');
       onChanged?.();
     } catch (updateError) {
       setError(updateError instanceof Error ? updateError.message : 'Could not update fraud alert.');
@@ -890,7 +889,7 @@ const FraudAlertCard = ({
       <div className="mt-2 flex flex-wrap gap-1.5">
         <button
           type="button"
-          onClick={() => void handleStatusChange('investigating')}
+          onClick={() => void handleInvestigate()}
           disabled={busyStatus !== null || alert.status === 'investigating' || alert.status === 'resolved'}
           className="rounded-lg bg-red-600 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-red-700"
         >
@@ -898,14 +897,24 @@ const FraudAlertCard = ({
         </button>
         <button
           type="button"
-          onClick={() => void handleStatusChange('resolved')}
+          onClick={() => setResolving(true)}
           disabled={busyStatus !== null || alert.status === 'resolved'}
           className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-[10px] font-bold text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {busyStatus === 'resolved' ? '…' : alert.status === 'resolved' ? 'Resolved' : 'Resolve'}
+          {alert.status === 'resolved' ? 'Resolved' : 'Resolve'}
         </button>
       </div>
       {error ? <p className="mt-2 text-[11px] font-semibold text-rose-700">{error}</p> : null}
+      {resolving ? (
+        <FraudResolveDialog
+          alert={alert}
+          onClose={() => setResolving(false)}
+          onDone={() => {
+            setResolving(false);
+            onChanged?.();
+          }}
+        />
+      ) : null}
     </div>
   );
 };

@@ -26,7 +26,15 @@ beforeEach(() => {
   rpcMock.mockReset();
   // The decision functions return the updated row; echo the id like the database does.
   rpcMock.mockImplementation(((_name: string, args?: Record<string, unknown>) =>
-    Promise.resolve(rpcOk(args?.p_pre_authorization_id ? { id: args.p_pre_authorization_id } : null))) as never);
+    Promise.resolve(
+      rpcOk(
+        args?.p_pre_authorization_id
+          ? { id: args.p_pre_authorization_id }
+          : args?.p_alert_id
+            ? { id: args.p_alert_id }
+            : null
+      )
+    )) as never);
 });
 
 describe('requireSingleActiveInsuranceMembership', () => {
@@ -113,7 +121,7 @@ describe('insurance portal mutation surface', () => {
   it('supports deny, claim, fraud, and settings RPC actions', async () => {
     await denyPreAuthorization('00000000-0000-0000-0000-000000000001', 'Not covered by the plan');
     await adjudicateInsuranceClaim('00000000-0000-0000-0000-000000000003', 'review');
-    await updateInsuranceFraudAlertStatus('00000000-0000-0000-0000-000000000004', 'resolved');
+    await updateInsuranceFraudAlertStatus('00000000-0000-0000-0000-000000000004', 'resolved', 'Duplicate submission, provider told');
     await setInsuranceSettingEnabled('00000000-0000-0000-0000-000000000005', true);
 
     expect(rpcMock).toHaveBeenCalledWith('insurance_decide_pre_authorization', {
@@ -130,7 +138,7 @@ describe('insurance portal mutation surface', () => {
     expect(rpcMock).toHaveBeenCalledWith('insurance_update_fraud_alert_status', {
       p_alert_id: '00000000-0000-0000-0000-000000000004',
       p_status: 'resolved',
-      p_resolution_note: null,
+      p_resolution_note: 'Duplicate submission, provider told',
     });
     expect(rpcMock).toHaveBeenCalledWith('insurance_set_setting_enabled', {
       p_setting_id: '00000000-0000-0000-0000-000000000005',
@@ -204,5 +212,34 @@ describe('no fixed decision notes (QA-326)', () => {
   it('needs a note to mark for review', async () => {
     await expect(markPreAuthorizationForReview(id, '  ')).rejects.toThrow('Say what needs reviewing.');
     expect(rpcMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('fraud alert status changes (QA-328)', () => {
+  const id = '00000000-0000-0000-0000-000000000044';
+
+  it('refuses to resolve without a note, before calling the database', async () => {
+    await expect(updateInsuranceFraudAlertStatus(id, 'resolved')).rejects.toThrow('A note is required');
+    await expect(updateInsuranceFraudAlertStatus(id, 'resolved', '   ')).rejects.toThrow('A note is required');
+    expect(rpcMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses a note longer than 1,000 characters', async () => {
+    await expect(updateInsuranceFraudAlertStatus(id, 'resolved', 'x'.repeat(1001))).rejects.toThrow('too long');
+    expect(rpcMock).not.toHaveBeenCalled();
+  });
+
+  it('investigating sends no fixed note', async () => {
+    await updateInsuranceFraudAlertStatus(id, 'investigating');
+    expect(rpcMock).toHaveBeenCalledWith('insurance_update_fraud_alert_status', {
+      p_alert_id: id,
+      p_status: 'investigating',
+      p_resolution_note: null,
+    });
+  });
+
+  it('reports "not saved" when the database returns no row', async () => {
+    rpcMock.mockResolvedValueOnce(rpcOk(null) as never);
+    await expect(updateInsuranceFraudAlertStatus(id, 'investigating')).rejects.toThrow('Insurance decision update failed');
   });
 });
