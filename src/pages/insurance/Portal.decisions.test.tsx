@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../lib/supabase', () => ({ supabase: { rpc: vi.fn(), from: vi.fn(), auth: { getUser: vi.fn() } } }));
 vi.mock('../../lib/auth-context', () => ({ useAuth: () => ({ signOut: vi.fn() }) }));
@@ -33,6 +33,7 @@ const preAuth = (id: string, status: InsurancePreAuthorization['status']): Insur
   isCeenaixEprescribed: false,
   requestedAt: '2026-11-30T06:00:00.000Z',
   slaDueAt: '2026-11-30T14:00:00.000Z',
+  decisionAt: status === 'approved' || status === 'denied' ? '2026-11-30T08:00:00.000Z' : null,
 });
 
 const data = (preAuthorizations: InsurancePreAuthorization[]): InsurancePortalData => ({
@@ -190,5 +191,104 @@ describe('No made-up AI content (QA-320)', () => {
     expect(screen.queryByRole('button', { name: /AI:|Run AI triage/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: /AI Rec/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/% confidence/)).not.toBeInTheDocument();
+  });
+});
+
+describe('Dashboard KPI cards use real rows, not fixed profile numbers (QA-321)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-30T10:00:00.000Z')); // 14:00 Dubai
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: {
+        ...data([
+          { ...preAuth('A9', 'approved'), requestedAt: '2026-11-30T05:00:00.000Z', decisionAt: '2026-11-30T08:00:00.000Z' },
+          preAuth('O9', 'review'),
+        ]),
+        // The fixed numbers saved on the payer profile by the setup data.
+        profile: {
+          displayName: 'QA Insurer',
+          arabicName: null,
+          regulatorName: 'Test',
+          activeMembers: 7843,
+          membersGold: 2847,
+          membersSilver: 3104,
+          membersBasic: 1892,
+          officerName: 'Officer',
+          officerTitle: 'Title',
+          aiAutoApprovalPercent: 78.2,
+          aiAutoApprovalChangePercent: 2.1,
+          avgProcessingHours: 4.2,
+          slaTargetStandardHours: 8,
+          slaTargetUrgentHours: 4,
+          claimsTodayTotalAed: 1247840,
+          claimsTodayCount: 312,
+          claimsTodayApprovedCount: 244,
+          claimsTodayApprovedAed: null,
+          claimsTodayPendingCount: null,
+          claimsTodayPendingAed: null,
+          claimsTodayDeniedCount: null,
+          claimsTodayDeniedAed: null,
+          claimsTodayAppealedCount: null,
+          claimsTodayAppealedAed: null,
+          damanExposureTodayAed: null,
+          claimsMtdAed: null,
+          claimsBudgetAed: null,
+          claimsBudgetPct: null,
+          priorMonthGrowthPercent: null,
+        },
+        claims: [
+          {
+            id: 'c1',
+            externalRef: 'CLM-1',
+            patientName: 'Demo',
+            planName: 'Plan',
+            planTier: null,
+            claimType: null,
+            providerName: 'Clinic',
+            amountAed: 450,
+            status: 'submitted',
+            submittedAt: '2026-11-30T07:00:00.000Z',
+          },
+        ],
+        members: [
+          { id: 'm1', externalMemberId: 'M1', patientName: 'Demo', planName: 'Plan', utilizationPercent: 0, claimCount: 0, riskLevel: 'low', isActive: true },
+          { id: 'm2', externalMemberId: 'M2', patientName: 'Demo', planName: 'Plan', utilizationPercent: 0, claimCount: 0, riskLevel: 'low', isActive: false },
+        ],
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const card = (label: string) => screen.getByText(label).closest('article') as HTMLElement;
+
+  it('shows the counts worked out from the rows', () => {
+    render(
+      <MemoryRouter>
+        <InsurancePortal />
+      </MemoryRouter>
+    );
+    expect(within(card('Claims Submitted Today')).getByText('1')).toBeInTheDocument();
+    expect(within(card('Pre-Auths Decided Today')).getByText('1')).toBeInTheDocument();
+    expect(within(card('Avg Time to Decision')).getByText('3h')).toBeInTheDocument();
+    expect(within(card('Active Members')).getByText('1')).toBeInTheDocument();
+  });
+
+  it('no longer shows the fixed profile numbers or the auto-approval rate', () => {
+    render(
+      <MemoryRouter>
+        <InsurancePortal />
+      </MemoryRouter>
+    );
+    expect(screen.queryByText(/Auto-Approval/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/78\.2%/)).not.toBeInTheDocument();
+    expect(screen.queryByText('312')).not.toBeInTheDocument();
+    expect(screen.queryByText('4.2h')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Gold/)).not.toBeInTheDocument();
   });
 });

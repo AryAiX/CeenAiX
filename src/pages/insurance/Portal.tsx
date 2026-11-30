@@ -39,6 +39,7 @@ import {
 } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
+import { AVG_DECISION_WINDOW_DAYS, insuranceDashboardFigures } from './dashboard-figures';
 
 type BadgeTone = 'red' | 'amber' | 'blue';
 type PillTone = 'red' | 'amber' | 'emerald' | 'blue' | 'violet' | 'slate';
@@ -1054,6 +1055,15 @@ export const InsurancePortal = () => {
   const standardPending = pendingPreAuths.length - urgentPending;
   const aiHigh = fraudAlerts.filter((a) => a.severity === 'high' && a.status !== 'resolved').length;
   const aiMedium = fraudAlerts.filter((a) => a.severity === 'medium' && a.status !== 'resolved').length;
+  const figures = useMemo(
+    () =>
+      insuranceDashboardFigures({
+        claims: data?.claims ?? [],
+        preAuthorizations: preAuths,
+        members: data?.members ?? [],
+      }),
+    [data?.claims, data?.members, preAuths]
+  );
   const [filter, setFilter] = useState<'all' | 'urgent' | 'overdue'>('all');
   const filtered = useMemo(() => {
     if (filter === 'urgent') return preAuths.filter((p) => p.priority === 'urgent');
@@ -1088,28 +1098,18 @@ export const InsurancePortal = () => {
         />
         <KpiHostedCard
           label="Claims Submitted Today"
-          value={loading ? '...' : formatNumber(profile?.claimsTodayCount)}
-          caption={
-            <>
-              <div className="font-mono font-bold text-slate-700">{formatCurrency(profile?.claimsTodayTotalAed)}</div>
-              {profile?.aiAutoApprovalPercent != null ? (
-                <div>{profile.aiAutoApprovalPercent}% auto-approved</div>
-              ) : null}
-            </>
-          }
+          value={loading ? '...' : formatNumber(figures.claimsToday.count)}
+          caption={<div className="font-mono font-bold text-slate-700">{formatCurrency(figures.claimsToday.amountAed)}</div>}
           tone="blue"
         />
         <KpiHostedCard
-          label="AI Auto-Approval Rate"
-          value={loading ? '...' : `${profile?.aiAutoApprovalPercent ?? 0}%`}
+          label="Pre-Auths Decided Today"
+          value={loading ? '...' : formatNumber(figures.decidedToday.approved + figures.decidedToday.denied)}
           caption={
             <>
-              <div>
-                {formatNumber(profile?.claimsTodayApprovedCount)} of {formatNumber(profile?.claimsTodayCount)} claims today
-              </div>
-              {profile?.aiAutoApprovalChangePercent != null ? (
-                <div className="text-emerald-700">↑ +{profile.aiAutoApprovalChangePercent}% vs last week</div>
-              ) : null}
+              <span className="font-bold text-emerald-700">{formatNumber(figures.decidedToday.approved)} approved</span>
+              <span className="text-slate-400"> · </span>
+              <span>{formatNumber(figures.decidedToday.denied)} denied</span>
             </>
           }
           tone="emerald"
@@ -1127,10 +1127,13 @@ export const InsurancePortal = () => {
           tone="red"
         />
         <KpiHostedCard
-          label="Avg Processing Time"
-          value={loading ? '...' : `${profile?.avgProcessingHours ?? 0}h`}
+          label="Avg Time to Decision"
+          value={loading ? '...' : figures.avgDecisionHours == null ? '—' : `${figures.avgDecisionHours}h`}
           caption={
             <>
+              <div>
+                Last {AVG_DECISION_WINDOW_DAYS} days · {formatNumber(figures.decidedInWindow)} decided
+              </div>
               <div>DHA target: {profile?.slaTargetStandardHours ?? 8}h standard ✅</div>
               <div className="text-amber-700">{profile?.slaTargetUrgentHours ?? 4}h urgent ⚠️ ({preAuths.filter((p) => p.status === 'overdue').length} breach)</div>
             </>
@@ -1138,17 +1141,9 @@ export const InsurancePortal = () => {
           tone="violet"
         />
         <KpiHostedCard
-          label="Active Members on CeenAiX"
-          value={loading ? '...' : formatNumber(profile?.activeMembers)}
-          caption={
-            <>
-              Gold {formatNumber(profile?.membersGold)}
-              <span className="text-slate-400"> · </span>
-              Silver {formatNumber(profile?.membersSilver)}
-              <span className="text-slate-400"> · </span>
-              Basic {formatNumber(profile?.membersBasic)}
-            </>
-          }
+          label="Active Members"
+          value={loading ? '...' : formatNumber(figures.members.active)}
+          caption={<>of {formatNumber(figures.members.total)} members</>}
           tone="slate"
         />
       </section>
