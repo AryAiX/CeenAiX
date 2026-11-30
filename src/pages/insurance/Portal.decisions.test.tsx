@@ -32,7 +32,8 @@ const preAuth = (id: string, status: InsurancePreAuthorization['status']): Insur
   coveragePercent: null,
   isCeenaixEprescribed: false,
   requestedAt: '2026-11-30T06:00:00.000Z',
-  slaDueAt: '2026-11-30T14:00:00.000Z',
+  // Open rows: due far in the future unless saved as overdue (then long past), so tests don't depend on the clock.
+  slaDueAt: status === 'overdue' ? '2026-11-01T00:00:00.000Z' : '2099-01-01T00:00:00.000Z',
   decisionAt: status === 'approved' || status === 'denied' ? '2026-11-30T08:00:00.000Z' : null,
 });
 
@@ -66,9 +67,10 @@ beforeEach(() => {
 
 describe('Insurance dashboard pre-auth decisions (QA-318)', () => {
   it('does not offer Review on approved or denied pre-auths (decisions are final)', () => {
+    // The dashboard queue lists open pre-auths only (QA-325); decided ones are on the Pre-Authorizations page.
     render(
       <MemoryRouter>
-        <InsurancePortal />
+        <InsurancePreAuthorizations />
       </MemoryRouter>
     );
 
@@ -542,5 +544,80 @@ describe('Claims chart and budget line come from the claims (QA-324)', () => {
     expect(text).toContain('November so far: AED 1,500 of AED 3,000 budget (50%)');
     expect(text).toContain('October: +20% claim value vs the month before');
     expect(text).not.toMatch(/April|March|on-track|21\.2%|4,800,000/);
+  });
+});
+
+describe('Pre-auth queue: open rows only, overdue from the SLA time (QA-325)', () => {
+  const at = (id: string, status: InsurancePreAuthorization['status'], slaDueAt: string, priority: InsurancePreAuthorization['priority'] = 'routine') => ({
+    ...preAuth(id, status),
+    slaDueAt,
+    priority,
+  });
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-30T10:00:00.000Z'));
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: data([
+        // Saved as "review", but its SLA passed an hour ago: overdue.
+        at('LATE', 'review', '2026-11-30T09:00:00.000Z', 'urgent'),
+        // Saved as "overdue", SLA passed 2 hours ago.
+        at('LATE2', 'overdue', '2026-11-30T08:00:00.000Z'),
+        // Open and still in time.
+        at('OK', 'review', '2026-11-30T13:30:00.000Z'),
+        // Decided long ago; SLA in the past but it is not open.
+        at('DONE-A', 'approved', '2026-11-20T08:00:00.000Z'),
+        at('DONE-D', 'denied', '2026-11-20T08:00:00.000Z'),
+      ]),
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const renderDashboard = () =>
+    render(
+      <MemoryRouter>
+        <InsurancePortal />
+      </MemoryRouter>
+    );
+
+  it('the dashboard queue lists open pre-auths only', () => {
+    renderDashboard();
+    expect(screen.getByText('3 pending')).toBeInTheDocument();
+    expect(screen.getByText('PA-LATE')).toBeInTheDocument();
+    expect(screen.getByText('PA-OK')).toBeInTheDocument();
+    expect(screen.queryByText('PA-DONE-A')).not.toBeInTheDocument();
+    expect(screen.queryByText('PA-DONE-D')).not.toBeInTheDocument();
+  });
+
+  it('marks a pre-auth overdue once its SLA time has passed, even if saved as "review"', () => {
+    renderDashboard();
+    const late = within(rowFor('PA-LATE'));
+    expect(late.getByText('OVERDUE')).toBeInTheDocument();
+    expect(late.getByText('1h 0m overdue')).toBeInTheDocument();
+    expect(within(rowFor('PA-OK')).getByText('3h 30m remaining')).toBeInTheDocument();
+    expect(within(rowFor('PA-OK')).queryByText('OVERDUE')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Overdue\s*2/ })).toBeInTheDocument();
+  });
+
+  it('decided pre-auths show "Decided", not "… overdue"', () => {
+    render(
+      <MemoryRouter>
+        <InsurancePreAuthorizations />
+      </MemoryRouter>
+    );
+    expect(within(rowFor('PA-DONE-A')).getByText('Decided')).toBeInTheDocument();
+    expect(within(rowFor('PA-DONE-A')).queryByText(/overdue/i)).not.toBeInTheDocument();
+  });
+
+  it('the header shows the real overdue count', () => {
+    renderDashboard();
+    expect(screen.getByText('2 pre-auths overdue')).toBeInTheDocument();
+    expect(screen.queryByText(/1 pre-auth SLA OVERDUE/)).not.toBeInTheDocument();
   });
 });

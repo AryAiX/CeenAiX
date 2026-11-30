@@ -38,6 +38,7 @@ import {
 } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
+import { formatSlaRemaining, isPreAuthOpen, isPreAuthOverdue, openPreAuthsByUrgency } from './pre-auth-status';
 import {
   AVG_DECISION_WINDOW_DAYS,
   CLAIMS_CHART_MONTHS,
@@ -125,15 +126,6 @@ const statusTone = (status: string): PillTone => {
   return 'slate';
 };
 
-const formatSla = (slaDueAt: string) => {
-  const deltaMinutes = Math.round((new Date(slaDueAt).getTime() - Date.now()) / 60_000);
-  const absolute = Math.abs(deltaMinutes);
-  const hours = Math.floor(absolute / 60);
-  const minutes = absolute % 60;
-  const label = hours > 0 ? `${hours}h ${minutes}m` : `${minutes} min`;
-  return deltaMinutes < 0 ? `${label} overdue` : `${label} remaining`;
-};
-
 const StatusPill = ({ children, tone }: { children: ReactNode; tone: PillTone }) => (
   <span className={`w-fit rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${pillClasses[tone]}`}>
     {children}
@@ -170,8 +162,8 @@ const KpiCard = ({ label, value, helper, tone }: { label: string; value: string 
 };
 
 const navItemsForData = (data: InsurancePortalData | null): InsuranceNavItem[] => {
-  const overduePreAuths = data?.preAuthorizations.filter((item) => item.status === 'overdue').length ?? 0;
-  const pendingPreAuths = data?.preAuthorizations.filter((item) => item.status === 'review' || item.status === 'overdue').length ?? 0;
+  const overduePreAuths = data?.preAuthorizations.filter((item) => isPreAuthOverdue(item)).length ?? 0;
+  const pendingPreAuths = data?.preAuthorizations.filter(isPreAuthOpen).length ?? 0;
   const openClaims = data?.claims.filter((item) => item.status === 'submitted' || item.status === 'under_review').length ?? 0;
   const openFraud = data?.fraudAlerts.filter((item) => item.status !== 'resolved').length ?? 0;
 
@@ -227,7 +219,9 @@ const InsuranceShell = ({
     .join('')
     .slice(0, 2)
     .toUpperCase();
-  const urgentPreAuth = data?.preAuthorizations.find((item) => item.status === 'overdue') ?? data?.preAuthorizations[0] ?? null;
+  const openByUrgency = openPreAuthsByUrgency(data?.preAuthorizations ?? []);
+  const urgentPreAuth = openByUrgency[0] ?? null;
+  const shellOverdueCount = openByUrgency.filter((item) => isPreAuthOverdue(item)).length;
   const openFraud = data?.fraudAlerts.filter((item) => item.status !== 'resolved').length ?? 0;
   const claimValue = data?.claims.reduce((sum, claim) => sum + claim.amountAed, 0) ?? 0;
 
@@ -326,11 +320,11 @@ const InsuranceShell = ({
             <div className="mb-1.5 flex items-center gap-1">
               <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
               <span className="text-[9px] text-amber-200">
-                {data?.preAuthorizations.filter((item) => item.status === 'overdue').length ?? 0} pre-auth overdue
+                {shellOverdueCount} pre-auth overdue
               </span>
             </div>
             <div className="text-[9px] text-white/40">
-              {data?.preAuthorizations.filter((item) => item.status === 'review' || item.status === 'overdue').length ?? 0} pre-auths pending review
+              {openByUrgency.length} pre-auths pending review
             </div>
           </div>
         ) : null}
@@ -369,7 +363,9 @@ const InsuranceShell = ({
                 className="flex max-w-xl items-center gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-2 transition hover:bg-red-100"
               >
                 <AlertOctagon className="h-[15px] w-[15px] shrink-0 animate-pulse text-red-600" />
-                <span className="text-xs font-semibold text-red-600">{urgentPreAuth.status === 'overdue' ? '1 pre-auth SLA OVERDUE' : 'Pre-auth pending'}</span>
+                <span className="text-xs font-semibold text-red-600">{shellOverdueCount > 0
+                    ? `${shellOverdueCount} ${shellOverdueCount === 1 ? 'pre-auth' : 'pre-auths'} overdue`
+                    : 'Pre-auth pending'}</span>
                 <span className="truncate text-xs text-red-900">
                   — {urgentPreAuth.externalRef} · {urgentPreAuth.procedureName} · {urgentPreAuth.patientName}
                 </span>
@@ -522,10 +518,10 @@ const PreAuthAlert = ({ item }: { item: InsurancePreAuthorization | null }) => {
           <AlertOctagon className="mt-0.5 h-5 w-5 shrink-0 animate-pulse text-red-600" />
           <div>
             <div className="text-[13px] font-bold uppercase tracking-wide text-red-700">
-              {item.status === 'overdue' ? 'Pre-auth SLA breached' : 'Pre-auth requires review'}
+              {isPreAuthOverdue(item) ? 'Pre-auth SLA breached' : 'Pre-auth requires review'}
             </div>
             <div className="mt-1 text-sm text-red-900">
-              {item.status === 'overdue'
+              {isPreAuthOverdue(item)
                 ? 'The response time for this pre-authorization has passed.'
                 : 'This pre-authorization is waiting for a decision.'}
             </div>
@@ -771,8 +767,8 @@ const PreAuthHostedTable = ({
           </thead>
           <tbody className="divide-y divide-slate-100 bg-white">
             {visible.map((row) => {
-              const overdue = row.status === 'overdue';
-              const slaLabel = overdue ? 'OVERDUE' : formatSla(row.slaDueAt);
+              const overdue = isPreAuthOverdue(row);
+              const slaLabel = isPreAuthOpen(row) ? formatSlaRemaining(row.slaDueAt) : 'Decided';
               return (
                 <tr key={row.id} className={`align-top ${overdue ? 'bg-red-50/50' : ''}`}>
                   <td className="px-3 py-3">
@@ -1040,8 +1036,8 @@ const MonthlyVolumeChart = ({ points }: { points: MonthlyClaimsPoint[] }) => {
 const useInsurancePageData = () => {
   const query = useInsurancePortal();
   const data = query.data;
-  const pendingPreAuths = data?.preAuthorizations.filter((item) => item.status === 'review' || item.status === 'overdue') ?? [];
-  const overduePreAuth = pendingPreAuths.find((item) => item.status === 'overdue') ?? pendingPreAuths[0] ?? null;
+  const pendingPreAuths = openPreAuthsByUrgency(data?.preAuthorizations ?? []);
+  const overduePreAuth = pendingPreAuths[0] ?? null;
   const claimTotal = data?.claims.reduce((sum, claim) => sum + claim.amountAed, 0) ?? 0;
   const approvedClaims = data?.claims.filter((claim) => claim.status === 'approved') ?? [];
   const openFraud = data?.fraudAlerts.filter((item) => item.status !== 'resolved') ?? [];
@@ -1063,10 +1059,10 @@ export const InsurancePortal = () => {
   const profile = data?.profile ?? null;
   const preAuths = useMemo(() => data?.preAuthorizations ?? [], [data?.preAuthorizations]);
   const fraudAlerts = data?.fraudAlerts ?? [];
-  const pendingPreAuths = preAuths.filter((p) => p.status === 'review' || p.status === 'overdue');
+  const pendingPreAuths = useMemo(() => openPreAuthsByUrgency(preAuths), [preAuths]);
   const urgentPending = pendingPreAuths.filter((p) => p.priority === 'urgent').length;
   const standardPending = pendingPreAuths.length - urgentPending;
-  const overdueCount = preAuths.filter((p) => p.status === 'overdue').length;
+  const overdueCount = pendingPreAuths.filter((p) => isPreAuthOverdue(p)).length;
   const aiHigh = fraudAlerts.filter((a) => a.severity === 'high' && a.status !== 'resolved').length;
   const aiMedium = fraudAlerts.filter((a) => a.severity === 'medium' && a.status !== 'resolved').length;
   const figures = useMemo(
@@ -1084,16 +1080,17 @@ export const InsurancePortal = () => {
   const lastMonthChange = monthOverMonthPercent(lastMonth, monthlyVolume[monthlyVolume.length - 3]);
   const claimsBudgetAed = profile?.claimsBudgetAed ?? null;
   const [filter, setFilter] = useState<'all' | 'urgent' | 'overdue'>('all');
+  // QA-325: the queue lists open pre-auths only (it said "N pending" but listed decided ones too).
   const filtered = useMemo(() => {
-    if (filter === 'urgent') return preAuths.filter((p) => p.priority === 'urgent');
-    if (filter === 'overdue') return preAuths.filter((p) => p.status === 'overdue');
-    return preAuths;
-  }, [preAuths, filter]);
+    if (filter === 'urgent') return pendingPreAuths.filter((p) => p.priority === 'urgent');
+    if (filter === 'overdue') return pendingPreAuths.filter((p) => isPreAuthOverdue(p));
+    return pendingPreAuths;
+  }, [pendingPreAuths, filter]);
 
   const filterTabs: Array<{ id: typeof filter; label: string; count: number }> = [
-    { id: 'all', label: 'All', count: preAuths.length },
-    { id: 'urgent', label: 'Urgent', count: preAuths.filter((p) => p.priority === 'urgent').length },
-    { id: 'overdue', label: 'Overdue', count: preAuths.filter((p) => p.status === 'overdue').length },
+    { id: 'all', label: 'All open', count: pendingPreAuths.length },
+    { id: 'urgent', label: 'Urgent', count: pendingPreAuths.filter((p) => p.priority === 'urgent').length },
+    { id: 'overdue', label: 'Overdue', count: overdueCount },
   ];
 
   return (
@@ -1325,7 +1322,7 @@ export const InsurancePreAuthorizations = () => {
   const filtered = useMemo(() => {
     let rows = preAuths;
     if (filter === 'urgent') rows = rows.filter((p) => p.priority === 'urgent');
-    else if (filter === 'overdue') rows = rows.filter((p) => p.status === 'overdue');
+    else if (filter === 'overdue') rows = rows.filter((p) => isPreAuthOverdue(p));
     else if (filter === 'approved') rows = rows.filter((p) => p.status === 'approved');
     if (search.trim()) {
       const q = search.toLowerCase();
@@ -1343,7 +1340,7 @@ export const InsurancePreAuthorizations = () => {
   const filterTabs: Array<{ id: typeof filter; label: string; count: number }> = [
     { id: 'all', label: 'All', count: preAuths.length },
     { id: 'urgent', label: 'Urgent', count: preAuths.filter((p) => p.priority === 'urgent').length },
-    { id: 'overdue', label: 'Overdue', count: preAuths.filter((p) => p.status === 'overdue').length },
+    { id: 'overdue', label: 'Overdue', count: preAuths.filter((p) => isPreAuthOverdue(p)).length },
     { id: 'approved', label: 'Approved', count: preAuths.filter((p) => p.status === 'approved').length },
   ];
 
