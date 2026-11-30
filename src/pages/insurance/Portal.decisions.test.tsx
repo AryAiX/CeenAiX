@@ -47,7 +47,6 @@ const data = (preAuthorizations: InsurancePreAuthorization[]): InsurancePortalDa
   riskSegments: [],
   reportRuns: [],
   settings: [],
-  monthlyClaimsVolume: [],
 });
 
 // Rows as the database still has them (seeded AI columns), which the old code bulk-approved.
@@ -443,5 +442,105 @@ describe('"Claims Today" card counts today only, with neutral labels (QA-323)', 
     expect(card.queryByText(/Daman|insurance_claims|Auto-approved/)).not.toBeInTheDocument();
     expect(card.getByText('Approved')).toBeInTheDocument();
     expect(card.getByText('Claim value per active member').nextSibling).toHaveTextContent('—');
+  });
+});
+
+describe('Claims chart and budget line come from the claims (QA-324)', () => {
+  const claimRow = (id: string, amountAed: number, submittedAt: string) => ({
+    id,
+    externalRef: id,
+    patientName: 'Demo',
+    planName: 'Plan',
+    planTier: null,
+    claimType: null,
+    providerName: 'Clinic',
+    amountAed,
+    status: 'submitted' as const,
+    submittedAt,
+  });
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-30T10:00:00.000Z')); // 30 Nov, 14:00 Dubai
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: {
+        ...data([]),
+        claims: [
+          claimRow('nov-1', 1000, '2026-11-05T08:00:00.000Z'),
+          claimRow('nov-2', 500, '2026-11-20T08:00:00.000Z'),
+          claimRow('oct', 1200, '2026-10-15T08:00:00.000Z'),
+          claimRow('sep', 1000, '2026-09-15T08:00:00.000Z'),
+        ],
+        profile: {
+          displayName: 'QA Insurer',
+          arabicName: null,
+          regulatorName: 'Test',
+          activeMembers: 0,
+          membersGold: null,
+          membersSilver: null,
+          membersBasic: null,
+          officerName: 'Officer',
+          officerTitle: 'Title',
+          aiAutoApprovalPercent: null,
+          aiAutoApprovalChangePercent: null,
+          avgProcessingHours: null,
+          slaTargetStandardHours: null,
+          slaTargetUrgentHours: null,
+          claimsTodayTotalAed: null,
+          claimsTodayCount: null,
+          claimsTodayApprovedCount: null,
+          claimsTodayApprovedAed: null,
+          claimsTodayPendingCount: null,
+          claimsTodayPendingAed: null,
+          claimsTodayDeniedCount: null,
+          claimsTodayDeniedAed: null,
+          claimsTodayAppealedCount: null,
+          claimsTodayAppealedAed: null,
+          damanExposureTodayAed: null,
+          // Seeded values: 4.8M "of" 4.0M shown as 21.2% and "on-track".
+          claimsMtdAed: 4800000,
+          claimsBudgetAed: 3000,
+          claimsBudgetPct: 21.2,
+          priorMonthGrowthPercent: 5.1,
+        },
+        // What the old loader returned from the setup table.
+        monthlyClaimsVolume: [
+          { id: 'apr', year: 2026, month: 4, monthLabel: 'Apr', claimsCount: 890, claimsValueAed: 848000, growthPct: null, isCurrentMonth: true },
+        ],
+      } as InsurancePortalData,
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const chartCard = () => screen.getByRole('heading', { name: /Claims Volume/ }).closest('article') as HTMLElement;
+
+  it('shows the last 6 months up to this Dubai month, from the claims', () => {
+    render(
+      <MemoryRouter>
+        <InsurancePortal />
+      </MemoryRouter>
+    );
+    const text = chartCard().textContent ?? '';
+    for (const month of ['Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov']) expect(text).toContain(month);
+    expect(text).not.toContain('Apr');
+    expect(text).toContain('2 · 1.5K');
+  });
+
+  it('works out the budget % and the month names from the data', () => {
+    render(
+      <MemoryRouter>
+        <InsurancePortal />
+      </MemoryRouter>
+    );
+    const text = chartCard().textContent ?? '';
+    expect(text).toContain('November so far: AED 1,500 of AED 3,000 budget (50%)');
+    expect(text).toContain('October: +20% claim value vs the month before');
+    expect(text).not.toMatch(/April|March|on-track|21\.2%|4,800,000/);
   });
 });

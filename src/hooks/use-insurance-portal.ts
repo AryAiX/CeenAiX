@@ -138,17 +138,6 @@ export interface InsuranceSetting {
   enabled: boolean;
 }
 
-export interface InsuranceMonthlyClaimsVolumePoint {
-  id: string;
-  year: number;
-  month: number;
-  monthLabel: string;
-  claimsCount: number;
-  claimsValueAed: number;
-  growthPct: number | null;
-  isCurrentMonth: boolean;
-}
-
 export interface InsurancePortalData {
   organization: InsuranceOrganization | null;
   profile: InsurancePayerProfile | null;
@@ -160,7 +149,6 @@ export interface InsurancePortalData {
   riskSegments: InsuranceRiskSegment[];
   reportRuns: InsuranceReportRun[];
   settings: InsuranceSetting[];
-  monthlyClaimsVolume: InsuranceMonthlyClaimsVolumePoint[];
 }
 
 type PreAuthorizationDecision = 'approve' | 'review' | 'deny';
@@ -306,17 +294,6 @@ interface SettingRow {
   title: string;
   description: string;
   enabled: boolean;
-}
-
-interface MonthlyVolumeRow {
-  id: string;
-  year: number;
-  month: number;
-  month_label: string;
-  claims_count: number;
-  claims_value_aed: number | string | null;
-  growth_pct: number | string | null;
-  is_current_month: boolean;
 }
 
 const toNumber = (value: number | string | null | undefined): number => {
@@ -523,7 +500,6 @@ export function useInsurancePortal() {
       segmentResult,
       reportResult,
       settingResult,
-      monthlyVolumeResult,
     ] = await Promise.all([
       supabase
         .from('insurance_payer_profiles')
@@ -574,12 +550,6 @@ export function useInsurancePortal() {
         .select('id, setting_key, title, description, enabled')
         .eq('organization_id', org.id)
         .order('created_at', { ascending: true }),
-      supabase
-        .from('insurance_monthly_claims_volume')
-        .select('id, year, month, month_label, claims_count, claims_value_aed, growth_pct, is_current_month')
-        .eq('organization_id', org.id)
-        .order('year', { ascending: true })
-        .order('month', { ascending: true }),
     ]);
 
     if (profileResult.error) throw profileResult.error;
@@ -591,7 +561,6 @@ export function useInsurancePortal() {
     if (segmentResult.error) throw segmentResult.error;
     if (reportResult.error) throw reportResult.error;
     if (settingResult.error) throw settingResult.error;
-    if (monthlyVolumeResult.error) throw monthlyVolumeResult.error;
 
     const profile = profileResult.data as PayerProfileRow | null;
 
@@ -723,16 +692,6 @@ export function useInsurancePortal() {
         title: row.title,
         description: row.description,
         enabled: row.enabled,
-      })),
-      monthlyClaimsVolume: ((monthlyVolumeResult.data ?? []) as MonthlyVolumeRow[]).map((row) => ({
-        id: row.id,
-        year: row.year,
-        month: row.month,
-        monthLabel: row.month_label,
-        claimsCount: row.claims_count,
-        claimsValueAed: toNumber(row.claims_value_aed),
-        growthPct: toNullableNumber(row.growth_pct),
-        isCurrentMonth: row.is_current_month,
       })),
     };
   }, []);

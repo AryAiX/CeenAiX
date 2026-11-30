@@ -32,14 +32,22 @@ import {
   useInsurancePortal,
   type InsuranceClaim,
   type InsuranceFraudAlert,
-  type InsuranceMonthlyClaimsVolumePoint,
   type InsuranceNetworkProvider,
   type InsurancePortalData,
   type InsurancePreAuthorization,
 } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
-import { AVG_DECISION_WINDOW_DAYS, insuranceDashboardFigures } from './dashboard-figures';
+import {
+  AVG_DECISION_WINDOW_DAYS,
+  CLAIMS_CHART_MONTHS,
+  formatChartMonth,
+  formatCompactAed,
+  insuranceDashboardFigures,
+  monthOverMonthPercent,
+  monthlyClaimsVolume,
+  type MonthlyClaimsPoint,
+} from './dashboard-figures';
 
 type BadgeTone = 'red' | 'amber' | 'blue';
 type PillTone = 'red' | 'amber' | 'emerald' | 'blue' | 'violet' | 'slate';
@@ -984,7 +992,7 @@ const NetworkProvidersTable = ({ rows }: { rows: InsuranceNetworkProvider[] }) =
   </div>
 );
 
-const MonthlyVolumeChart = ({ points }: { points: InsuranceMonthlyClaimsVolumePoint[] }) => {
+const MonthlyVolumeChart = ({ points }: { points: MonthlyClaimsPoint[] }) => {
   const maxValue = Math.max(1, ...points.map((p) => p.claimsValueAed));
   const maxCount = Math.max(1, ...points.map((p) => p.claimsCount));
   const [mode, setMode] = useState<'volume' | 'value' | 'both'>('both');
@@ -1003,12 +1011,12 @@ const MonthlyVolumeChart = ({ points }: { points: InsuranceMonthlyClaimsVolumePo
           </button>
         ))}
       </div>
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
         {points.map((p) => {
           const valueH = Math.round((p.claimsValueAed / maxValue) * 100);
           const countH = Math.round((p.claimsCount / maxCount) * 100);
           return (
-            <div key={p.id} className={`flex h-44 flex-col justify-end rounded-xl p-2 ${p.isCurrentMonth ? 'bg-blue-50 ring-1 ring-blue-200' : 'bg-slate-50'}`}>
+            <div key={p.key} className={`flex h-44 flex-col justify-end rounded-xl p-2 ${p.isCurrentMonth ? 'bg-blue-50 ring-1 ring-blue-200' : 'bg-slate-50'}`}>
               <div className="flex flex-1 items-end gap-1">
                 {(mode === 'volume' || mode === 'both') ? (
                   <div className="w-full rounded-t bg-blue-500" style={{ height: `${countH}%` }} />
@@ -1017,8 +1025,10 @@ const MonthlyVolumeChart = ({ points }: { points: InsuranceMonthlyClaimsVolumePo
                   <div className="w-full rounded-t bg-violet-500" style={{ height: `${valueH}%` }} />
                 ) : null}
               </div>
-              <div className="mt-2 text-center font-mono text-[11px] text-slate-700">{p.monthLabel}</div>
-              <div className="text-center font-mono text-[10px] text-slate-500">{(p.claimsValueAed / 1_000_000).toFixed(1)}M</div>
+              <div className="mt-2 text-center font-mono text-[11px] text-slate-700">{formatChartMonth(p.year, p.month)}</div>
+              <div className="text-center font-mono text-[10px] text-slate-500">
+                {formatNumber(p.claimsCount)} · {formatCompactAed(p.claimsValueAed)}
+              </div>
             </div>
           );
         })}
@@ -1053,7 +1063,6 @@ export const InsurancePortal = () => {
   const profile = data?.profile ?? null;
   const preAuths = useMemo(() => data?.preAuthorizations ?? [], [data?.preAuthorizations]);
   const fraudAlerts = data?.fraudAlerts ?? [];
-  const monthlyVolume = data?.monthlyClaimsVolume ?? [];
   const pendingPreAuths = preAuths.filter((p) => p.status === 'review' || p.status === 'overdue');
   const urgentPending = pendingPreAuths.filter((p) => p.priority === 'urgent').length;
   const standardPending = pendingPreAuths.length - urgentPending;
@@ -1069,6 +1078,11 @@ export const InsurancePortal = () => {
       }),
     [data?.claims, data?.members, preAuths]
   );
+  const monthlyVolume = useMemo(() => monthlyClaimsVolume(data?.claims ?? []), [data?.claims]);
+  const thisMonth = monthlyVolume[monthlyVolume.length - 1];
+  const lastMonth = monthlyVolume[monthlyVolume.length - 2];
+  const lastMonthChange = monthOverMonthPercent(lastMonth, monthlyVolume[monthlyVolume.length - 3]);
+  const claimsBudgetAed = profile?.claimsBudgetAed ?? null;
   const [filter, setFilter] = useState<'all' | 'urgent' | 'overdue'>('all');
   const filtered = useMemo(() => {
     if (filter === 'urgent') return preAuths.filter((p) => p.priority === 'urgent');
@@ -1213,20 +1227,26 @@ export const InsurancePortal = () => {
           <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="mb-3 flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-[15px] font-bold text-slate-900">Claims Volume &amp; Value — {monthlyVolume[0]?.year ?? new Date().getFullYear()}</h2>
-                <p className="text-xs text-slate-400">Monthly claims trend</p>
+                <h2 className="text-[15px] font-bold text-slate-900">Claims Volume &amp; Value</h2>
+                <p className="text-xs text-slate-400">Last {CLAIMS_CHART_MONTHS} months · by date submitted (Dubai time)</p>
               </div>
             </div>
             <MonthlyVolumeChart points={monthlyVolume} />
-            {profile?.claimsMtdAed != null && profile?.claimsBudgetAed != null ? (
+            {thisMonth && (claimsBudgetAed != null || lastMonthChange != null) ? (
               <div className="mt-4 rounded-xl bg-slate-50 px-4 py-3 text-xs">
-                <div className="text-slate-700">
-                  April on-track: <span className="font-mono font-bold">{formatCurrency(profile.claimsMtdAed)}</span> /{' '}
-                  <span className="font-mono font-bold">{formatCurrency(profile.claimsBudgetAed)} budget</span>{' '}
-                  ({profile.claimsBudgetPct ?? 0}%)
-                </div>
-                {profile.priorMonthGrowthPercent != null ? (
-                  <div className="mt-1 text-emerald-700">↑ March was {profile.priorMonthGrowthPercent}% over previous month</div>
+                {claimsBudgetAed != null && claimsBudgetAed > 0 ? (
+                  <div className="text-slate-700">
+                    {formatChartMonth(thisMonth.year, thisMonth.month, 'en', 'long')} so far:{' '}
+                    <span className="font-mono font-bold">{formatCurrency(thisMonth.claimsValueAed)}</span> of{' '}
+                    <span className="font-mono font-bold">{formatCurrency(claimsBudgetAed)} budget</span> (
+                    {Math.round((thisMonth.claimsValueAed / claimsBudgetAed) * 100)}%)
+                  </div>
+                ) : null}
+                {lastMonth && lastMonthChange != null ? (
+                  <div className="mt-1 text-slate-600">
+                    {formatChartMonth(lastMonth.year, lastMonth.month, 'en', 'long')}: {lastMonthChange > 0 ? '+' : ''}
+                    {lastMonthChange}% claim value vs the month before
+                  </div>
                 ) : null}
               </div>
             ) : null}

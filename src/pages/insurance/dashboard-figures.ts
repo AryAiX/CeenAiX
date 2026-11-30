@@ -83,3 +83,76 @@ export const insuranceDashboardFigures = (
     },
   };
 };
+
+/** Months shown in the claims chart (the current Dubai month and the ones before it). */
+export const CLAIMS_CHART_MONTHS = 6;
+
+export interface MonthlyClaimsPoint {
+  /** "2026-11" (Dubai month). */
+  key: string;
+  year: number;
+  /** 1–12. */
+  month: number;
+  claimsCount: number;
+  claimsValueAed: number;
+  isCurrentMonth: boolean;
+}
+
+const monthKeysEndingAt = (currentKey: string, count: number): string[] => {
+  const [year, month] = currentKey.split('-').map(Number);
+  const keys: string[] = [];
+  for (let back = count - 1; back >= 0; back -= 1) {
+    const index = year * 12 + (month - 1) - back;
+    const y = Math.floor(index / 12);
+    const m = (index % 12) + 1;
+    keys.push(`${y}-${String(m).padStart(2, '0')}`);
+  }
+  return keys;
+};
+
+/**
+ * QA-324: the chart read a setup table (Jan–Apr 2026, April fixed as "this month").
+ * It is now built from the loaded claims, by Dubai month of submission.
+ */
+export const monthlyClaimsVolume = (
+  claims: ReadonlyArray<InsuranceClaim>,
+  now: Date = new Date(),
+  months: number = CLAIMS_CHART_MONTHS
+): MonthlyClaimsPoint[] => {
+  const currentKey = clinicTodayKey(now).slice(0, 7);
+  const keys = monthKeysEndingAt(currentKey, months);
+  const totals = new Map(keys.map((key) => [key, { count: 0, value: 0 }]));
+  for (const claim of claims) {
+    if (validTime(claim.submittedAt) === null) continue;
+    const bucket = totals.get(clinicDateKey(claim.submittedAt).slice(0, 7));
+    if (!bucket) continue;
+    bucket.count += 1;
+    bucket.value += claim.amountAed;
+  }
+  return keys.map((key) => {
+    const [year, month] = key.split('-').map(Number);
+    const bucket = totals.get(key) ?? { count: 0, value: 0 };
+    return {
+      key,
+      year,
+      month,
+      claimsCount: bucket.count,
+      claimsValueAed: bucket.value,
+      isCurrentMonth: key === currentKey,
+    };
+  });
+};
+
+/** Percent change of a month's claim value against the month before (null when it can't be worked out). */
+export const monthOverMonthPercent = (current: MonthlyClaimsPoint | undefined, previous: MonthlyClaimsPoint | undefined) => {
+  if (!current || !previous || previous.claimsValueAed <= 0) return null;
+  return Math.round(((current.claimsValueAed - previous.claimsValueAed) / previous.claimsValueAed) * 1000) / 10;
+};
+
+/** Short month name ("Nov") for a calendar month, independent of the browser time zone. */
+export const formatChartMonth = (year: number, month: number, language = 'en', length: 'short' | 'long' = 'short') =>
+  new Intl.DateTimeFormat(language, { month: length, timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, 15)));
+
+/** Compact AED value for chart labels ("1.9K", "3.8M"). */
+export const formatCompactAed = (value: number, language = 'en') =>
+  new Intl.NumberFormat(language, { notation: 'compact', maximumFractionDigits: 1 }).format(value);

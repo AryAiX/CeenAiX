@@ -134,7 +134,6 @@ export type {
   InsuranceClaim,
   InsuranceFraudAlert,
   InsuranceMember,
-  InsuranceMonthlyClaimsVolumePoint,
   InsuranceNetworkProvider,
   InsurancePayerProfile,
   InsurancePortalData,

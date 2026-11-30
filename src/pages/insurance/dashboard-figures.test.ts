@@ -3,7 +3,7 @@ process.env.TZ = 'America/New_York';
 
 import { describe, expect, it } from 'vitest';
 import type { InsuranceClaim, InsuranceMember, InsurancePreAuthorization } from '../../hooks';
-import { insuranceDashboardFigures } from './dashboard-figures';
+import { formatChartMonth, insuranceDashboardFigures, monthOverMonthPercent, monthlyClaimsVolume } from './dashboard-figures';
 
 // 2026-12-01 01:30 in Dubai, but still 2026-11-30 16:30 in New York.
 const NOW = new Date('2026-11-30T21:30:00.000Z');
@@ -126,5 +126,45 @@ describe('insuranceDashboardFigures (QA-321)', () => {
       NOW
     );
     expect(figures.members).toEqual({ active: 2, total: 3 });
+  });
+});
+
+describe('monthlyClaimsVolume (QA-324)', () => {
+  it('builds the last 6 Dubai months, current month last, from the claims', () => {
+    // NOW is 1 Dec 2026 in Dubai (still 30 Nov in New York).
+    const points = monthlyClaimsVolume(
+      [
+        claim('dec', '2026-11-30T20:30:00.000Z', 450), // 00:30 Dubai, 1 Dec
+        claim('nov-a', '2026-11-30T19:00:00.000Z', 900), // 23:00 Dubai, 30 Nov
+        claim('nov-b', '2026-11-01T08:00:00.000Z', 100),
+        claim('oct', '2026-10-31T19:30:00.000Z', 1000), // 23:30 Dubai, 31 Oct
+        claim('too-old', '2026-05-15T08:00:00.000Z', 5000),
+      ],
+      NOW
+    );
+    expect(points.map((point) => point.key)).toEqual(['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12']);
+    expect(points.map((point) => point.claimsCount)).toEqual([0, 0, 0, 1, 2, 1]);
+    expect(points.map((point) => point.claimsValueAed)).toEqual([0, 0, 0, 1000, 1000, 450]);
+    expect(points.filter((point) => point.isCurrentMonth).map((point) => point.key)).toEqual(['2026-12']);
+  });
+
+  it('crosses the year boundary', () => {
+    const points = monthlyClaimsVolume([], new Date('2026-02-10T08:00:00.000Z'), 4);
+    expect(points.map((point) => point.key)).toEqual(['2025-11', '2025-12', '2026-01', '2026-02']);
+  });
+
+  it('works out the change against the month before, or null without data', () => {
+    const [prev, current] = monthlyClaimsVolume(
+      [claim('a', '2026-10-10T08:00:00.000Z', 1000), claim('b', '2026-11-10T08:00:00.000Z', 1250)],
+      new Date('2026-11-20T08:00:00.000Z'),
+      2
+    );
+    expect(monthOverMonthPercent(current, prev)).toBe(25);
+    expect(monthOverMonthPercent(prev, { ...prev, claimsValueAed: 0 })).toBeNull();
+  });
+
+  it('names the month without using the browser time zone', () => {
+    expect(formatChartMonth(2026, 12)).toBe('Dec');
+    expect(formatChartMonth(2026, 1, 'en', 'long')).toBe('January');
   });
 });
