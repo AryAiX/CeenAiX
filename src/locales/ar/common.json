@@ -62,8 +62,6 @@
     "signOut": "تسجيل الخروج"
   },
   "opsShell": {
-    "scanBarcode": "مسح الباركود",
-    "newManualRx": "وصفة يدوية جديدة",
     "pharmacyTeam": "فريق الصيدلية"
   },
   "header": {

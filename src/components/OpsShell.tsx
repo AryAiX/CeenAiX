@@ -3,13 +3,9 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
-  Bell,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ClipboardPlus,
   LogOut,
-  ScanBarcode,
   type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth-context';
@@ -63,6 +59,13 @@ export const OpsShell = ({
 
   const displayName =
     profile?.full_name?.trim() || profile?.first_name?.trim() || user?.email?.split('@')[0] || 'CeenAiX';
+
+  // Initials in any script (a one-word Arabic name used to give a single letter or a fallback).
+  const userInitials = (() => {
+    const parts = displayName.trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return '?';
+    return (parts.length >= 2 ? [...parts[0]][0] + [...parts[1]][0] : [...parts[0]].slice(0, 2).join('')).toUpperCase();
+  })();
 
   const handleSignOut = async () => {
     const { error } = await signOut();
@@ -225,39 +228,19 @@ export const OpsShell = ({
                 </div>
               </div>
               {/* QA-307: no "New prescription queue synced from Supabase" banner (always shown). */}
-              <div className="ml-auto flex shrink-0 items-center gap-2">
-                <button
-                  type="button"
-                  className="hidden items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-[13px] font-medium text-emerald-900 transition hover:bg-emerald-100 sm:flex"
-                >
-                  <ScanBarcode className="h-4 w-4" />
-                  <span>{t('opsShell.scanBarcode', { defaultValue: 'Scan Barcode' })}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigate('/pharmacy/dispensing')}
-                  className="hidden items-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-[13px] font-medium text-white transition hover:bg-emerald-700 sm:flex"
-                >
-                  <ClipboardPlus className="h-4 w-4" />
-                  <span>{t('opsShell.newManualRx', { defaultValue: 'New Manual Rx' })}</span>
-                </button>
-                <button className="relative rounded-lg p-2 transition hover:bg-slate-100">
-                  <Bell className="h-5 w-5 text-slate-500" />
-                  <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-blue-500" />
-                </button>
-                <button className="flex items-center gap-2 rounded-lg px-2 py-1.5 transition hover:bg-slate-100">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-emerald-600 to-emerald-700 text-xs font-bold text-white">
-                    {displayName
-                      .split(/\s+/)
-                      .filter(Boolean)
-                      .map((part) => part[0])
-                      .join('')
-                      .slice(0, 2)
-                      .toUpperCase() || 'PH'}
+              {/* QA-308: no buttons that do nothing ("Scan Barcode" without a scanner, "New Manual Rx" that
+                  only opened Dispensing, a bell with an always-on dot and no notifications, and a name with a
+                  menu arrow but no menu). */}
+              <div className="ms-auto flex shrink-0 items-center gap-2" data-testid="pharmacy-top-actions">
+                <div className="flex items-center gap-2 px-2 py-1.5">
+                  <div
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-emerald-600 to-emerald-700 text-xs font-bold text-white"
+                    aria-hidden="true"
+                  >
+                    {userInitials}
                   </div>
                   <span className="hidden text-[13px] font-medium text-slate-700 lg:inline">{displayName}</span>
-                  <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
-                </button>
+                </div>
               </div>
             </div>
           </header>

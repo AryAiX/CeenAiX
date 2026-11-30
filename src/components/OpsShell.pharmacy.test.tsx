@@ -80,3 +80,20 @@ describe('OpsShell pharmacy frame (QA-307)', () => {
     expect(screen.getByTestId('pharmacy-user-card')).toHaveTextContent('فريق الصيدلية');
   });
 });
+
+describe('OpsShell pharmacy top bar (QA-308)', () => {
+  it('has no buttons that do nothing: no barcode, manual Rx, bell or menu arrow', () => {
+    renderShell();
+    const top = screen.getByTestId('pharmacy-top-actions');
+    expect(top.querySelectorAll('button')).toHaveLength(0);
+    expect(screen.queryByText('Scan Barcode')).toBeNull();
+    expect(screen.queryByText('New Manual Rx')).toBeNull();
+    expect(top).toHaveTextContent('ATAbud Test');
+  });
+
+  it('shows initials for a one-word Arabic name', () => {
+    vi.mocked(useAuth).mockReturnValue({ profile: { full_name: 'مريم' }, user: null, signOut: vi.fn() } as never);
+    renderShell();
+    expect(screen.getByTestId('pharmacy-top-actions')).toHaveTextContent('مر');
+  });
+});

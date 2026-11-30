@@ -62,8 +62,6 @@
     "signOut": "Sign out"
   },
   "opsShell": {
-    "scanBarcode": "Scan Barcode",
-    "newManualRx": "New Manual Rx",
     "pharmacyTeam": "Pharmacy team"
   },
   "header": {
