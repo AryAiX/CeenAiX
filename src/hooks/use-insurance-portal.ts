@@ -416,19 +416,46 @@ const throwIfRpcError = (error: Error | null, fallbackMessage: string) => {
   throw new Error(error.message || fallbackMessage);
 };
 
+/** Same limit as the database (QA-318). */
+export const INSURANCE_DECISION_NOTE_MAX_LENGTH = 1000;
+
+/** Approved and denied pre-authorizations are final (QA-318). */
+export const isPreAuthorizationDecided = (status: InsurancePreAuthorization['status']): boolean =>
+  status === 'approved' || status === 'denied';
+
 export async function decidePreAuthorization(
   preAuthId: string,
   decision: PreAuthorizationDecision,
   approvedAmountAed: number | null = null,
   decisionNote: string | null = null
 ): Promise<void> {
-  const { error } = await supabase.rpc('insurance_decide_pre_authorization', {
+  const note = decisionNote?.trim() ? decisionNote.trim() : null;
+  if (note && note.length > INSURANCE_DECISION_NOTE_MAX_LENGTH) {
+    throw new Error('The decision note is too long (1,000 characters at most).');
+  }
+  if (decision === 'deny' && !note) {
+    throw new Error('A reason is required to deny a pre-authorization.');
+  }
+  if (
+    decision === 'approve' &&
+    approvedAmountAed != null &&
+    (!Number.isFinite(approvedAmountAed) || approvedAmountAed <= 0)
+  ) {
+    throw new Error('The approved amount must be above 0 and at most the requested amount.');
+  }
+
+  const { data, error } = await supabase.rpc('insurance_decide_pre_authorization', {
     p_pre_authorization_id: preAuthId,
     p_decision: decision,
     p_approved_amount_aed: approvedAmountAed,
-    p_decision_note: decisionNote,
+    p_decision_note: note,
   });
   throwIfRpcError(error, INSURANCE_PORTAL_DECISION_ACTION_UNAVAILABLE_MESSAGE);
+  // The function returns the updated row; no row means nothing was saved.
+  const saved = data as { id?: string } | null;
+  if (!saved || saved.id !== preAuthId) {
+    throw new Error(INSURANCE_PORTAL_DECISION_ACTION_UNAVAILABLE_MESSAGE);
+  }
 }
 
 export async function bulkApprovePreAuthorizations(

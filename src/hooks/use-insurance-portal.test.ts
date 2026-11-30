@@ -5,7 +5,9 @@ import {
   adjudicateInsuranceClaim,
   approvePreAuthorization,
   bulkApprovePreAuthorizations,
+  decidePreAuthorization,
   denyPreAuthorization,
+  markPreAuthorizationForReview,
   requireSingleActiveInsuranceMembership,
   setInsuranceSettingEnabled,
   updateInsuranceFraudAlertStatus,
@@ -19,9 +21,13 @@ vi.mock('../lib/supabase', () => ({
 
 const rpcMock = vi.mocked(supabase.rpc);
 
+const rpcOk = (data: unknown) => ({ data, error: null, count: null, status: 200, statusText: 'OK' });
+
 beforeEach(() => {
   rpcMock.mockReset();
-  rpcMock.mockResolvedValue({ data: null, error: null, count: null, status: 200, statusText: 'OK' });
+  // The decision functions return the updated row; echo the id like the database does.
+  rpcMock.mockImplementation(((_name: string, args?: Record<string, unknown>) =>
+    Promise.resolve(rpcOk(args?.p_pre_authorization_id ? { id: args.p_pre_authorization_id } : null))) as never);
 });
 
 describe('requireSingleActiveInsuranceMembership', () => {
@@ -128,6 +134,53 @@ describe('insurance portal mutation surface', () => {
     expect(rpcMock).toHaveBeenCalledWith('insurance_set_setting_enabled', {
       p_setting_id: '00000000-0000-0000-0000-000000000005',
       p_enabled: true,
+    });
+  });
+});
+
+describe('pre-authorization decisions are checked (QA-318)', () => {
+  const id = '00000000-0000-0000-0000-000000000001';
+
+  it('refuses a denial without a reason before calling the database', async () => {
+    await expect(decidePreAuthorization(id, 'deny', 0, '   ')).rejects.toThrow('A reason is required');
+    await expect(denyPreAuthorization(id, '')).rejects.toThrow('A reason is required');
+    expect(rpcMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses an approved amount of 0 or below', async () => {
+    await expect(decidePreAuthorization(id, 'approve', -50, null)).rejects.toThrow('above 0');
+    await expect(approvePreAuthorization(id, 0)).rejects.toThrow('above 0');
+    expect(rpcMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses a note longer than 1,000 characters', async () => {
+    await expect(markPreAuthorizationForReview(id, 'x'.repeat(1001))).rejects.toThrow('too long');
+    expect(rpcMock).not.toHaveBeenCalled();
+  });
+
+  it('reports "not saved" when the database returns no row', async () => {
+    rpcMock.mockResolvedValueOnce(rpcOk(null) as never);
+    await expect(approvePreAuthorization(id, 1000)).rejects.toThrow('Insurance decision update failed');
+  });
+
+  it('reports the database refusal (for example an already decided pre-auth)', async () => {
+    rpcMock.mockResolvedValueOnce({
+      data: null,
+      error: { message: 'This pre-authorization has already been decided.' },
+      count: null,
+      status: 400,
+      statusText: 'Bad Request',
+    } as never);
+    await expect(approvePreAuthorization(id, 1000)).rejects.toThrow('already been decided');
+  });
+
+  it('sends a trimmed note and resolves when the row comes back', async () => {
+    await expect(denyPreAuthorization(id, '  Not medically necessary  ')).resolves.toBeUndefined();
+    expect(rpcMock).toHaveBeenCalledWith('insurance_decide_pre_authorization', {
+      p_pre_authorization_id: id,
+      p_decision: 'deny',
+      p_approved_amount_aed: 0,
+      p_decision_note: 'Not medically necessary',
     });
   });
 });

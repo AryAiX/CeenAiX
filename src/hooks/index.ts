@@ -117,12 +117,14 @@ export type {
   PharmacyStaffMember,
 } from './use-pharmacy-prescription-queue';
 export {
+  INSURANCE_DECISION_NOTE_MAX_LENGTH,
   INSURANCE_PORTAL_DECISION_ACTION_UNAVAILABLE_MESSAGE,
   INSURANCE_PORTAL_DECISION_RPC_NAMES,
   adjudicateInsuranceClaim,
   approvePreAuthorization,
   bulkApprovePreAuthorizations,
   denyPreAuthorization,
+  isPreAuthorizationDecided,
   markPreAuthorizationForReview,
   requireSingleActiveInsuranceMembership,
   setInsuranceSettingEnabled,

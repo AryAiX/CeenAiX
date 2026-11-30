@@ -28,6 +28,7 @@ import {
   approvePreAuthorization,
   bulkApprovePreAuthorizations,
   denyPreAuthorization,
+  isPreAuthorizationDecided,
   markPreAuthorizationForReview,
   setInsuranceSettingEnabled,
   updateInsuranceFraudAlertStatus,
@@ -852,8 +853,8 @@ const PreAuthHostedTable = ({
                       <button
                         type="button"
                         onClick={() => void handleRowDecision(row, 'review')}
-                        disabled={rowBusyId !== null || row.status === 'review'}
-                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50"
+                        disabled={rowBusyId !== null || row.status === 'review' || isPreAuthorizationDecided(row.status)}
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         {rowBusyId === `${row.id}:review` ? '…' : 'Review'}
                       </button>
