@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,6 +13,7 @@ import {
   shareOrCopyText,
 } from '../../lib/ai-chat-actions';
 import { useAuth } from '../../lib/auth-context';
+import { AI_DATA_CONSENT_VERSION } from '../../lib/ai-consent';
 import { PatientAIChat } from './AIChat';
 
 vi.mock('../../components/Navigation', () => ({
@@ -41,6 +43,7 @@ vi.mock('../../hooks', () => ({
 }));
 
 vi.mock('react-router-dom', () => ({
+  Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
   useNavigate: () => vi.fn(),
   useSearchParams: () => [new URLSearchParams(''), vi.fn()],
 }));
@@ -86,7 +89,14 @@ describe('PatientAIChat', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     useAuthMock.mockReturnValue({
-      user: { id: 'patient-1', email: 'parnia@example.com' },
+      user: {
+        id: 'patient-1',
+        email: 'parnia@example.com',
+        user_metadata: {
+          ai_data_consent_version: AI_DATA_CONSENT_VERSION,
+          ai_data_consent_at: '2026-11-30T08:00:00Z',
+        },
+      },
       profile: { first_name: 'Parnia', full_name: 'Parnia Karimi' },
     } as never);
     usePatientPreVisitAssessmentsMock.mockReturnValue({
@@ -162,6 +172,41 @@ describe('PatientAIChat', () => {
     expect(
       screen.getByRole('button', { name: /Explain my medications/i })
     ).toBeInTheDocument();
+  });
+
+  it('asks for AI data consent before anything can be sent', () => {
+    useAuthMock.mockReturnValue({
+      user: { id: 'patient-1', email: 'parnia@example.com', user_metadata: {} },
+      profile: { first_name: 'Parnia', full_name: 'Parnia Karimi' },
+    } as never);
+    usePatientAiChatMock.mockReturnValue({
+      data: {
+        sessionId: null,
+        sessions: [],
+        messages: [],
+        contextSummary: {
+          conditionsCount: 0,
+          allergiesCount: 0,
+          activeMedicationCount: 0,
+          recentAppointmentsCount: 0,
+          labResultCount: 0,
+        },
+        nextAppointment: null,
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    render(<PatientAIChat />);
+
+    const consent = screen.getByTestId('ai-data-consent');
+    expect(consent).toHaveTextContent(/OpenAI, L\.L\.C\./);
+    expect(consent).toHaveTextContent(/conditions, allergies, medications/);
+    expect(screen.getByRole('button', { name: /I agree, turn on the AI assistant/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Attach file' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /Explain my medications/i })).not.toBeInTheDocument();
+    expect(invokeAiChatMock).not.toHaveBeenCalled();
   });
 
   it('sends a new question and appends the assistant reply', async () => {

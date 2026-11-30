@@ -7,6 +7,11 @@ import {
   type EvidenceItem,
   type PatientRetrievalBundle,
 } from '../_shared/ai-chat-retrieval.ts';
+import {
+  AI_CONSENT_REQUIRED_CODE,
+  AI_CONSENT_REQUIRED_MESSAGE,
+  hasAiDataConsent,
+} from '../_shared/ai-consent.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -49,6 +54,7 @@ interface AiChatRequestBody {
   usePatientContext?: boolean;
   mode?: 'chat' | 'previsit';
   appointmentId?: string | null;
+  aiConsent?: boolean;
 }
 
 interface PatientContextSummary {
@@ -1323,6 +1329,10 @@ Deno.serve(async (request) => {
 
     if (authHeader && authError) {
       return json({ error: authError.message }, 401);
+    }
+
+    if (user ? !hasAiDataConsent(user) : body.aiConsent !== true) {
+      return json({ error: AI_CONSENT_REQUIRED_MESSAGE, code: AI_CONSENT_REQUIRED_CODE }, 403);
     }
 
     let sessionId = body.sessionId ?? null;

@@ -17,8 +17,8 @@ test.use({
 
 const confirmScribeConsent = async (page: Page) => {
   await expect(page.getByText('Patient Consent Required')).toBeVisible();
-  await page.getByLabel('I have informed the patient that this consultation will be recorded for clinical documentation.').check();
-  await page.getByLabel('The patient has given verbal consent to record.').check();
+  await page.getByLabel(/I have informed the patient that this consultation will be recorded/).check();
+  await page.getByLabel(/The patient has given verbal consent to record/).check();
   await page.getByRole('button', { name: 'Confirm & Continue to Setup' }).click();
   await expect(page.getByText('Patient Consent Required')).not.toBeVisible();
 };

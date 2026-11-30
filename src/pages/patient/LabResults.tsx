@@ -35,6 +35,8 @@ import { labItemDisplayStatus, summarizeLabItemForReport, type LabDisplayStatus 
 import { createPdfReport, drawPdfFooters, drawPdfHeader } from '../../lib/pdf-report';
 import { savePdf, saveTextFile } from '../../lib/save-file';
 import type { LabOrderItem } from '../../types';
+import { selectLabResultCitations } from '../../lib/medical-citations';
+import { MedicalSources } from '../../components/ai/MedicalSources';
 
 type LabTab = 'recent' | 'trends' | 'history' | 'upcoming' | 'reports';
 
@@ -609,6 +611,11 @@ export const PatientLabResults: React.FC = () => {
               {t('patient.labResults.monitorCountBadge', { count: latestVisit.monitorCount })}
             </span>
           </div>
+          <MedicalSources
+            tone="light"
+            className="mt-4 border-t border-slate-100 pt-4"
+            citations={selectLabResultCitations(latestVisit.parentItems.map((item) => item.test_name))}
+          />
         </section>
 
         <div className="space-y-4">

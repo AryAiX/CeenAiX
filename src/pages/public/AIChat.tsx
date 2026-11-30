@@ -7,6 +7,8 @@ import { Header } from '../../components/Header';
 import { Footer } from '../../components/Footer';
 import { useAuth } from '../../lib/auth-context';
 import { dateTimeFormatWithNumerals, resolveLocale } from '../../lib/i18n-ui';
+import { selectMedicalCitations } from '../../lib/medical-citations';
+import { MedicalSources } from '../../components/ai/MedicalSources';
 
 interface Message {
   id: string;
@@ -123,7 +125,7 @@ export const AIChat: React.FC = () => {
     // "Should I see a doctor" type questions
     if (input.includes('should i see') || input.includes('do i need') || input.includes('when to see') || input.includes('go to doctor')) {
       return {
-        content: "Here's guidance on when to seek medical care:\n\n**See a doctor if:**\n• Symptoms are severe or worsening\n• Symptoms persist beyond expected duration\n• You have concerning symptoms (chest pain, difficulty breathing, severe pain)\n• Symptoms interfere with daily activities\n• You have underlying health conditions\n• You're unsure or worried\n\n**Urgent care for:**\n• Non-life-threatening but need same-day care\n• Minor injuries or illnesses\n• After-hours when doctor's office is closed\n\n**Emergency room (or call 911) for:**\n• Chest pain or pressure\n• Difficulty breathing\n• Severe bleeding\n• Loss of consciousness\n• Stroke symptoms\n• Severe allergic reaction\n\n**Remember:**\nIt's always better to err on the side of caution. If you're worried, get evaluated. Trust your instincts about your body.\n\nWould you like help finding a doctor or urgent care facility?",
+        content: "Here's guidance on when to seek medical care:\n\n**See a doctor if:**\n• Symptoms are severe or worsening\n• Symptoms persist beyond expected duration\n• You have concerning symptoms (chest pain, difficulty breathing, severe pain)\n• Symptoms interfere with daily activities\n• You have underlying health conditions\n• You're unsure or worried\n\n**Urgent care for:**\n• Non-life-threatening but need same-day care\n• Minor injuries or illnesses\n• After-hours when doctor's office is closed\n\n**Emergency room (or call 998 for an ambulance) for:**\n• Chest pain or pressure\n• Difficulty breathing\n• Severe bleeding\n• Loss of consciousness\n• Stroke symptoms\n• Severe allergic reaction\n\n**Remember:**\nIt's always better to err on the side of caution. If you're worried, get evaluated. Trust your instincts about your body.\n\nWould you like help finding a doctor or urgent care facility?",
         suggestions: ['Find a doctor', 'Find urgent care', 'Emergency info', 'Describe symptoms'],
       };
     }
@@ -178,7 +180,7 @@ export const AIChat: React.FC = () => {
     // Allergies
     if (input.includes('allergy') || input.includes('allergic') || input.includes('sneez') || input.includes('itchy eyes')) {
       return {
-        content: "Allergies affect millions of people. Here's what you should know:\n\n**Common Allergens:**\n• Pollen (seasonal allergies)\n• Dust mites\n• Pet dander\n• Mold\n• Food allergens\n• Insect stings\n\n**Mild Allergy Symptoms:**\n• Sneezing, runny nose\n• Itchy, watery eyes\n• Mild skin rash\n• Nasal congestion\n\n**Management:**\n• Identify and avoid triggers\n• Over-the-counter antihistamines\n• Nasal sprays\n• Keep windows closed during high pollen\n• Use air purifiers\n\n**See a doctor if:**\n• Symptoms interfere with daily life\n• Over-the-counter medications don't help\n• Want allergy testing\n• Considering immunotherapy\n\n**EMERGENCY - Seek immediate help if:**\n• Difficulty breathing or swallowing\n• Swelling of face, lips, or tongue\n• Rapid pulse with dizziness\n• These are signs of anaphylaxis - call 911\n\nWould you like to find an allergist or discuss treatment options?",
+        content: "Allergies affect millions of people. Here's what you should know:\n\n**Common Allergens:**\n• Pollen (seasonal allergies)\n• Dust mites\n• Pet dander\n• Mold\n• Food allergens\n• Insect stings\n\n**Mild Allergy Symptoms:**\n• Sneezing, runny nose\n• Itchy, watery eyes\n• Mild skin rash\n• Nasal congestion\n\n**Management:**\n• Identify and avoid triggers\n• Over-the-counter antihistamines\n• Nasal sprays\n• Keep windows closed during high pollen\n• Use air purifiers\n\n**See a doctor if:**\n• Symptoms interfere with daily life\n• Over-the-counter medications don't help\n• Want allergy testing\n• Considering immunotherapy\n\n**EMERGENCY - Seek immediate help if:**\n• Difficulty breathing or swallowing\n• Swelling of face, lips, or tongue\n• Rapid pulse with dizziness\n• These are signs of anaphylaxis - call 998\n\nWould you like to find an allergist or discuss treatment options?",
         suggestions: ['Find allergist', 'Allergy testing', 'Emergency care', 'Management tips'],
       };
     }
@@ -194,7 +196,7 @@ export const AIChat: React.FC = () => {
     // Children/pediatric
     if (input.includes('child') || input.includes('kid') || input.includes('baby') || input.includes('infant') || input.includes('toddler')) {
       return {
-        content: "Children's health needs special attention. Here's guidance:\n\n**Well-Child Care:**\n• Regular checkups and vaccinations\n• Growth and development monitoring\n• Anticipatory guidance for parents\n\n**Common Concerns:**\n• Fever in infants: Any fever in baby under 3 months needs immediate evaluation\n• Ear infections: Pain, fever, tugging at ear\n• Rashes: Many are viral and harmless, but some need evaluation\n• Cough/cold: Common but watch for breathing difficulties\n\n**When to call pediatrician:**\n• Fever over 100.4°F (38°C) in infant under 3 months\n• Fever over 104°F (40°C) at any age\n• Difficulty breathing\n• Severe pain\n• Not drinking fluids\n• Unusual lethargy or irritability\n• Rash with fever\n\n**Emergency (Call 911):**\n• Difficulty breathing\n• Unresponsive or very difficult to wake\n• Seizure (first time or lasting >5 minutes)\n• Signs of severe allergic reaction\n\nWould you like help finding a pediatrician?",
+        content: "Children's health needs special attention. Here's guidance:\n\n**Well-Child Care:**\n• Regular checkups and vaccinations\n• Growth and development monitoring\n• Anticipatory guidance for parents\n\n**Common Concerns:**\n• Fever in infants: Any fever in baby under 3 months needs immediate evaluation\n• Ear infections: Pain, fever, tugging at ear\n• Rashes: Many are viral and harmless, but some need evaluation\n• Cough/cold: Common but watch for breathing difficulties\n\n**When to call pediatrician:**\n• Fever over 100.4°F (38°C) in infant under 3 months\n• Fever over 104°F (40°C) at any age\n• Difficulty breathing\n• Severe pain\n• Not drinking fluids\n• Unusual lethargy or irritability\n• Rash with fever\n\n**Emergency (Call 998):**\n• Difficulty breathing\n• Unresponsive or very difficult to wake\n• Seizure (first time or lasting >5 minutes)\n• Signs of severe allergic reaction\n\nWould you like help finding a pediatrician?",
         suggestions: ['Find pediatrician', 'Emergency care', 'Well-child visits', 'Specific symptom'],
       };
     }
@@ -202,7 +204,7 @@ export const AIChat: React.FC = () => {
     // Injury related
     if (input.includes('injury') || input.includes('hurt') || input.includes('broke') || input.includes('sprain') || input.includes('cut') || input.includes('burn')) {
       return {
-        content: "Injuries need prompt and appropriate care. Here's what to do:\n\n**Minor Injuries:**\n• Cuts: Clean, apply pressure, bandage\n• Minor burns: Cool water, don't use ice\n• Sprains: RICE (Rest, Ice, Compression, Elevation)\n• Bruises: Ice pack, elevation\n\n**See a doctor if:**\n• Deep cut that may need stitches\n• Can't move or bear weight on injured area\n• Severe pain or swelling\n• Numbness or tingling\n• Signs of infection (warmth, redness, pus)\n• Burn larger than 3 inches or on face/hands/joints\n\n**Go to ER or call 911:**\n• Suspected broken bone\n• Head injury with loss of consciousness\n• Severe bleeding that won't stop\n• Burn with blistering over large area\n• Injury from significant fall or accident\n• Chest or abdominal injury\n• Any injury with severe pain\n\n**Tetanus:**\nEnsure tetanus shot is up to date (every 10 years, or 5 years for dirty wounds).\n\nNeed help finding urgent care or orthopedic specialist?",
+        content: "Injuries need prompt and appropriate care. Here's what to do:\n\n**Minor Injuries:**\n• Cuts: Clean, apply pressure, bandage\n• Minor burns: Cool water, don't use ice\n• Sprains: RICE (Rest, Ice, Compression, Elevation)\n• Bruises: Ice pack, elevation\n\n**See a doctor if:**\n• Deep cut that may need stitches\n• Can't move or bear weight on injured area\n• Severe pain or swelling\n• Numbness or tingling\n• Signs of infection (warmth, redness, pus)\n• Burn larger than 3 inches or on face/hands/joints\n\n**Go to ER or call 998:**\n• Suspected broken bone\n• Head injury with loss of consciousness\n• Severe bleeding that won't stop\n• Burn with blistering over large area\n• Injury from significant fall or accident\n• Chest or abdominal injury\n• Any injury with severe pain\n\n**Tetanus:**\nEnsure tetanus shot is up to date (every 10 years, or 5 years for dirty wounds).\n\nNeed help finding urgent care or orthopedic specialist?",
         suggestions: ['Find urgent care', 'Find orthopedic', 'Emergency room', 'First aid info'],
       };
     }
@@ -215,9 +217,9 @@ export const AIChat: React.FC = () => {
       };
     }
 
-    if (input.includes('emergency') || input.includes('urgent') || input.includes('911')) {
+    if (input.includes('emergency') || input.includes('urgent') || input.includes('911') || input.includes('998') || input.includes('999')) {
       return {
-        content: "**IMPORTANT: For life-threatening emergencies, call 911 immediately.**\n\nSeek emergency care if you experience:\n• Chest pain or pressure\n• Difficulty breathing\n• Severe bleeding\n• Loss of consciousness\n• Severe allergic reaction\n• Stroke symptoms (face drooping, arm weakness, speech difficulty)\n\nFor urgent but non-emergency care, I can help you:\n• Find urgent care clinics nearby\n• Connect with on-call doctors\n• Schedule same-day appointments\n\nIs this a medical emergency requiring 911?",
+        content: "**IMPORTANT: For life-threatening emergencies, call 998 (ambulance) or 999 (police) immediately.**\n\nSeek emergency care if you experience:\n• Chest pain or pressure\n• Difficulty breathing\n• Severe bleeding\n• Loss of consciousness\n• Severe allergic reaction\n• Stroke symptoms (face drooping, arm weakness, speech difficulty)\n\nFor urgent but non-emergency care, I can help you:\n• Find urgent care clinics nearby\n• Connect with on-call doctors\n• Schedule same-day appointments\n\nIs this a medical emergency? If so, call 998 now.",
         suggestions: ['Find urgent care', 'Same-day appointment', 'Not an emergency', 'Continue chat'],
       };
     }
@@ -256,7 +258,7 @@ export const AIChat: React.FC = () => {
     // Mental health
     if (input.includes('mental health') || input.includes('anxiety') || input.includes('depression') || input.includes('stress') || input.includes('sad') || input.includes('worried') || input.includes('panic')) {
       return {
-        content: "Your mental health matters just as much as physical health. I'm here to help:\n\n**Common Feelings:**\n• Stress and anxiety are normal responses to life challenges\n• Many people experience these challenges\n• Help is available and treatment is effective\n• You're not alone\n\n**When to Seek Help:**\n• Feelings interfere with daily life, work, or relationships\n• Lasting more than 2 weeks\n• Panic attacks or overwhelming fear\n• Thoughts of self-harm or suicide\n• Significant changes in sleep, appetite, or energy\n• Loss of interest in activities you once enjoyed\n\n**CRISIS SUPPORT (24/7):**\n• **988 Suicide & Crisis Lifeline**: Call or text 988\n• **Crisis Text Line**: Text HOME to 741741\n• **Emergency**: Call 911 if immediate danger\n\n**Professional Help:**\nI can connect you with:\n• Licensed therapists (talk therapy)\n• Psychiatrists (medication management)\n• Support groups\n• Telehealth mental health services\n\n**Self-care while seeking help:**\n• Reach out to trusted friends/family\n• Maintain routine (sleep, meals, exercise)\n• Mindfulness and breathing exercises\n• Limit alcohol and substances\n\nWould you like help finding a mental health professional?",
+        content: "Your mental health matters just as much as physical health. I'm here to help:\n\n**Common Feelings:**\n• Stress and anxiety are normal responses to life challenges\n• Many people experience these challenges\n• Help is available and treatment is effective\n• You're not alone\n\n**When to Seek Help:**\n• Feelings interfere with daily life, work, or relationships\n• Lasting more than 2 weeks\n• Panic attacks or overwhelming fear\n• Thoughts of self-harm or suicide\n• Significant changes in sleep, appetite, or energy\n• Loss of interest in activities you once enjoyed\n\n**CRISIS SUPPORT (24/7):**\n• **UAE Mental Health Support Line**: Call 800 4673 (800 HOPE)\n• **Emergency**: Call 998 (ambulance) or 999 (police) if in immediate danger\n\n**Professional Help:**\nI can connect you with:\n• Licensed therapists (talk therapy)\n• Psychiatrists (medication management)\n• Support groups\n• Telehealth mental health services\n\n**Self-care while seeking help:**\n• Reach out to trusted friends/family\n• Maintain routine (sleep, meals, exercise)\n• Mindfulness and breathing exercises\n• Limit alcohol and substances\n\nWould you like help finding a mental health professional?",
         suggestions: ['Find therapist', 'Find psychiatrist', 'Coping strategies', 'Crisis support'],
       };
     }
@@ -422,7 +424,7 @@ export const AIChat: React.FC = () => {
           </div>
 
           <div className="flex-1 space-y-6 overflow-y-auto bg-gradient-to-b from-slate-50/70 to-white p-6">
-            {messages.map((message) => (
+            {messages.map((message, index) => (
               <div key={message.id} className="animate-fade-in">
                 <div
                   className={`flex items-start space-x-3 ${
@@ -464,6 +466,13 @@ export const AIChat: React.FC = () => {
                           })
                         )}
                       </p>
+                      {message.role === 'assistant' && message.id !== 'welcome' ? (
+                        <MedicalSources
+                          tone="light"
+                          className="mt-3 border-t border-slate-100 pt-3"
+                          citations={selectMedicalCitations([messages[index - 1]?.content ?? '', message.content])}
+                        />
+                      ) : null}
                     </div>
                     {message.suggestions && message.suggestions.length > 0 && (
                       <div className="mt-3 flex flex-wrap gap-2">
