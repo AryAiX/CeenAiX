@@ -412,22 +412,24 @@ export async function setInsuranceSettingEnabled(
   throwIfRpcError(error, INSURANCE_PORTAL_DECISION_ACTION_UNAVAILABLE_MESSAGE);
 }
 
+/** QA-326: no fixed notes; the officer's own words (or none, for an approval) are saved. */
 export async function approvePreAuthorization(
   preAuthId: string,
-  requestedAmountAed: number | null
-): Promise<void> {
-  await decidePreAuthorization(preAuthId, 'approve', requestedAmountAed, 'Approved by insurance officer');
-}
-
-export async function denyPreAuthorization(preAuthId: string, decisionNote: string | null = null): Promise<void> {
-  await decidePreAuthorization(preAuthId, 'deny', 0, decisionNote ?? 'Denied by insurance officer');
-}
-
-export async function markPreAuthorizationForReview(
-  preAuthId: string,
+  approvedAmountAed: number | null,
   decisionNote: string | null = null
 ): Promise<void> {
-  await decidePreAuthorization(preAuthId, 'review', null, decisionNote ?? 'Marked for human review');
+  await decidePreAuthorization(preAuthId, 'approve', approvedAmountAed, decisionNote);
+}
+
+/** A reason is required (QA-318 / QA-326). */
+export async function denyPreAuthorization(preAuthId: string, reason: string): Promise<void> {
+  await decidePreAuthorization(preAuthId, 'deny', 0, reason);
+}
+
+/** What needs reviewing is required (QA-326). */
+export async function markPreAuthorizationForReview(preAuthId: string, note: string): Promise<void> {
+  if (!note.trim()) throw new Error('Say what needs reviewing.');
+  await decidePreAuthorization(preAuthId, 'review', null, note);
 }
 
 export async function adjudicateInsuranceClaim(

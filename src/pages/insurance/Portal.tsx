@@ -23,10 +23,7 @@ import {
 import {
   INSURANCE_PORTAL_DECISION_ACTION_UNAVAILABLE_MESSAGE,
   adjudicateInsuranceClaim,
-  approvePreAuthorization,
-  denyPreAuthorization,
   isPreAuthorizationDecided,
-  markPreAuthorizationForReview,
   setInsuranceSettingEnabled,
   updateInsuranceFraudAlertStatus,
   useInsurancePortal,
@@ -38,6 +35,7 @@ import {
 } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
+import { PreAuthDecisionDialog, type PreAuthDecisionKind } from './PreAuthDecisionDialog';
 import { formatSlaRemaining, isPreAuthOpen, isPreAuthOverdue, openPreAuthsByUrgency } from './pre-auth-status';
 import {
   AVG_DECISION_WINDOW_DAYS,
@@ -725,30 +723,8 @@ const PreAuthHostedTable = ({
   onApproved?: () => void;
 }) => {
   const visible = max ? rows.slice(0, max) : rows;
-  const [rowBusyId, setRowBusyId] = useState<string | null>(null);
-  const [rowError, setRowError] = useState<string | null>(null);
-
-  const handleRowDecision = async (
-    row: InsurancePreAuthorization,
-    decision: 'approve' | 'review' | 'deny'
-  ) => {
-    setRowError(null);
-    setRowBusyId(`${row.id}:${decision}`);
-    try {
-      if (decision === 'approve') {
-        await approvePreAuthorization(row.id, row.requestedAmountAed);
-      } else if (decision === 'deny') {
-        await denyPreAuthorization(row.id, 'Denied after insurance officer review');
-      } else {
-        await markPreAuthorizationForReview(row.id, 'Marked for additional clinical review');
-      }
-      onApproved?.();
-    } catch (error) {
-      setRowError(error instanceof Error ? error.message : 'Pre-authorization update failed.');
-    } finally {
-      setRowBusyId(null);
-    }
-  };
+  // QA-326: each decision opens a confirmation (amount / reason) instead of acting on one click.
+  const [pending, setPending] = useState<{ row: InsurancePreAuthorization; decision: PreAuthDecisionKind } | null>(null);
 
   return (
     <div className="overflow-hidden rounded-xl border border-slate-100">
@@ -820,43 +796,27 @@ const PreAuthHostedTable = ({
                     <div className="flex flex-wrap justify-end gap-1.5">
                       <button
                         type="button"
-                        onClick={() => void handleRowDecision(row, 'approve')}
-                        disabled={
-                          rowBusyId !== null ||
-                          row.status === 'approved' ||
-                          row.status === 'denied'
-                        }
+                        onClick={() => setPending({ row, decision: 'approve' })}
+                        disabled={isPreAuthorizationDecided(row.status)}
                         className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
                       >
-                        {row.status === 'approved'
-                          ? 'Approved'
-                          : rowBusyId === `${row.id}:approve`
-                            ? '…'
-                            : 'Approve'}
+                        {row.status === 'approved' ? 'Approved' : 'Approve'}
                       </button>
                       <button
                         type="button"
-                        onClick={() => void handleRowDecision(row, 'review')}
-                        disabled={rowBusyId !== null || row.status === 'review' || isPreAuthorizationDecided(row.status)}
+                        onClick={() => setPending({ row, decision: 'review' })}
+                        disabled={isPreAuthorizationDecided(row.status)}
                         className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
                       >
-                        {rowBusyId === `${row.id}:review` ? '…' : 'Review'}
+                        Review
                       </button>
                       <button
                         type="button"
-                        onClick={() => void handleRowDecision(row, 'deny')}
-                        disabled={
-                          rowBusyId !== null ||
-                          row.status === 'approved' ||
-                          row.status === 'denied'
-                        }
+                        onClick={() => setPending({ row, decision: 'deny' })}
+                        disabled={isPreAuthorizationDecided(row.status)}
                         className="rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
                       >
-                        {row.status === 'denied'
-                          ? 'Denied'
-                          : rowBusyId === `${row.id}:deny`
-                            ? '…'
-                            : 'Deny'}
+                        {row.status === 'denied' ? 'Denied' : 'Deny'}
                       </button>
                     </div>
                   </td>
@@ -871,8 +831,17 @@ const PreAuthHostedTable = ({
           </tbody>
         </table>
       </div>
-      {rowError ? (
-        <p className="px-3 py-2 text-[11px] font-semibold text-rose-600">{rowError}</p>
+      {pending ? (
+        <PreAuthDecisionDialog
+          key={`${pending.row.id}:${pending.decision}`}
+          row={pending.row}
+          decision={pending.decision}
+          onClose={() => setPending(null)}
+          onDone={() => {
+            setPending(null);
+            onApproved?.();
+          }}
+        />
       ) : null}
     </div>
   );

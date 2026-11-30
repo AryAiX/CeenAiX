@@ -106,12 +106,12 @@ describe('insurance portal mutation surface', () => {
       p_pre_authorization_id: '00000000-0000-0000-0000-000000000001',
       p_decision: 'approve',
       p_approved_amount_aed: 1000,
-      p_decision_note: 'Approved by insurance officer',
+      p_decision_note: null,
     });
   });
 
   it('supports deny, claim, fraud, and settings RPC actions', async () => {
-    await denyPreAuthorization('00000000-0000-0000-0000-000000000001');
+    await denyPreAuthorization('00000000-0000-0000-0000-000000000001', 'Not covered by the plan');
     await adjudicateInsuranceClaim('00000000-0000-0000-0000-000000000003', 'review');
     await updateInsuranceFraudAlertStatus('00000000-0000-0000-0000-000000000004', 'resolved');
     await setInsuranceSettingEnabled('00000000-0000-0000-0000-000000000005', true);
@@ -120,7 +120,7 @@ describe('insurance portal mutation surface', () => {
       p_pre_authorization_id: '00000000-0000-0000-0000-000000000001',
       p_decision: 'deny',
       p_approved_amount_aed: 0,
-      p_decision_note: 'Denied by insurance officer',
+      p_decision_note: 'Not covered by the plan',
     });
     expect(rpcMock).toHaveBeenCalledWith('insurance_adjudicate_claim', {
       p_claim_id: '00000000-0000-0000-0000-000000000003',
@@ -183,5 +183,26 @@ describe('pre-authorization decisions are checked (QA-318)', () => {
       p_approved_amount_aed: 0,
       p_decision_note: 'Not medically necessary',
     });
+  });
+});
+
+describe('no fixed decision notes (QA-326)', () => {
+  const id = '00000000-0000-0000-0000-000000000009';
+
+  it('approves the amount the officer chose, with their note or none', async () => {
+    await approvePreAuthorization(id, 600, 'Partial: 6 of 10 sessions');
+    expect(rpcMock).toHaveBeenLastCalledWith('insurance_decide_pre_authorization', {
+      p_pre_authorization_id: id,
+      p_decision: 'approve',
+      p_approved_amount_aed: 600,
+      p_decision_note: 'Partial: 6 of 10 sessions',
+    });
+    await approvePreAuthorization(id, 1000);
+    expect(rpcMock).toHaveBeenLastCalledWith('insurance_decide_pre_authorization', expect.objectContaining({ p_decision_note: null }));
+  });
+
+  it('needs a note to mark for review', async () => {
+    await expect(markPreAuthorizationForReview(id, '  ')).rejects.toThrow('Say what needs reviewing.');
+    expect(rpcMock).not.toHaveBeenCalled();
   });
 });

@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,6 +10,7 @@ vi.mock('../../hooks', async (importOriginal) => {
 });
 
 import { useInsurancePortal, type InsurancePortalData, type InsurancePreAuthorization } from '../../hooks';
+import { supabase } from '../../lib/supabase';
 import { InsurancePortal, InsurancePreAuthorizations } from './Portal';
 
 const preAuth = (id: string, status: InsurancePreAuthorization['status']): InsurancePreAuthorization => ({
@@ -619,5 +620,101 @@ describe('Pre-auth queue: open rows only, overdue from the SLA time (QA-325)', (
     renderDashboard();
     expect(screen.getByText('2 pre-auths overdue')).toBeInTheDocument();
     expect(screen.queryByText(/1 pre-auth SLA OVERDUE/)).not.toBeInTheDocument();
+  });
+});
+
+describe('Approve / Review / Deny ask first, with amount and reason (QA-326)', () => {
+  const refetch = vi.fn();
+  const rpc = () => vi.mocked(supabase.rpc);
+
+  beforeEach(() => {
+    refetch.mockReset();
+    rpc().mockReset();
+    rpc().mockImplementation(((_name: string, args?: Record<string, unknown>) =>
+      Promise.resolve({ data: { id: args?.p_pre_authorization_id }, error: null })) as never);
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: data([preAuth('OPEN', 'review')]),
+      loading: false,
+      error: null,
+      refetch,
+    });
+  });
+
+  const renderDashboard = () =>
+    render(
+      <MemoryRouter>
+        <InsurancePortal />
+      </MemoryRouter>
+    );
+  const openRow = () => within(rowFor('PA-OPEN'));
+
+  it('Approve opens a confirmation instead of approving on one click', () => {
+    renderDashboard();
+    fireEvent.click(openRow().getByRole('button', { name: 'Approve' }));
+    expect(screen.getByRole('dialog', { name: 'Approve pre-authorization' })).toBeInTheDocument();
+    expect(rpc()).not.toHaveBeenCalled();
+  });
+
+  it('approves a partial amount, never more than requested', async () => {
+    renderDashboard();
+    fireEvent.click(openRow().getByRole('button', { name: 'Approve' }));
+    const dialog = within(screen.getByRole('dialog'));
+    const amount = dialog.getByLabelText('Approved amount (AED)');
+    expect(amount).toHaveValue(1000);
+
+    fireEvent.change(amount, { target: { value: '1500' } });
+    expect(dialog.getByText(/can't be more than/)).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Approve' })).toBeDisabled();
+
+    fireEvent.change(amount, { target: { value: '600' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(refetch).toHaveBeenCalled());
+    expect(rpc()).toHaveBeenCalledWith('insurance_decide_pre_authorization', {
+      p_pre_authorization_id: 'OPEN',
+      p_decision: 'approve',
+      p_approved_amount_aed: 600,
+      p_decision_note: null,
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('Deny needs the officer’s own reason (no fixed English note)', async () => {
+    renderDashboard();
+    fireEvent.click(openRow().getByRole('button', { name: 'Deny' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Deny pre-authorization' }));
+    expect(dialog.getByRole('button', { name: 'Deny' })).toBeDisabled();
+
+    fireEvent.change(dialog.getByLabelText('Reason for denial'), { target: { value: 'Not covered by the plan' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Deny' }));
+    await waitFor(() => expect(refetch).toHaveBeenCalled());
+    expect(rpc()).toHaveBeenCalledWith(
+      'insurance_decide_pre_authorization',
+      expect.objectContaining({ p_decision: 'deny', p_decision_note: 'Not covered by the plan' })
+    );
+  });
+
+  it('Review needs a note; Cancel and Escape close without saving', () => {
+    renderDashboard();
+    fireEvent.click(openRow().getByRole('button', { name: 'Review' }));
+    let dialog = within(screen.getByRole('dialog', { name: 'Mark for review' }));
+    expect(dialog.getByRole('button', { name: 'Mark for review' })).toBeDisabled();
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    fireEvent.click(openRow().getByRole('button', { name: 'Deny' }));
+    dialog = within(screen.getByRole('dialog'));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(rpc()).not.toHaveBeenCalled();
+  });
+
+  it('keeps the dialog open and shows the refusal when saving fails', async () => {
+    rpc().mockResolvedValueOnce({ data: null, error: { message: 'This pre-authorization has already been decided.' } } as never);
+    renderDashboard();
+    fireEvent.click(openRow().getByRole('button', { name: 'Approve' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approve' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('already been decided');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(refetch).not.toHaveBeenCalled();
   });
 });
