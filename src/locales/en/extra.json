@@ -3942,6 +3942,16 @@
       "monthlySummary": "Monthly Summary (CSV)",
       "exportFailed": "Could not create the export. Please try again.",
       "pageCaption": "{{month}} · {{pharmacy}}"
+    },
+    "nav": {
+      "dashboard": "Dashboard",
+      "prescriptions": "Prescriptions",
+      "inventory": "Inventory",
+      "messages": "Messages",
+      "reports": "Reports",
+      "revenue": "Revenue",
+      "profile": "My Pharmacy",
+      "settings": "Settings"
     }
   },
   "insurance": {

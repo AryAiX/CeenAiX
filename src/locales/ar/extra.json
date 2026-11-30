@@ -4140,6 +4140,16 @@
       "monthlySummary": "الملخص الشهري (CSV)",
       "exportFailed": "تعذّر إنشاء ملف التصدير. يُرجى المحاولة مرة أخرى.",
       "pageCaption": "{{month}} · {{pharmacy}}"
+    },
+    "nav": {
+      "dashboard": "لوحة التحكم",
+      "prescriptions": "الوصفات",
+      "inventory": "المخزون",
+      "messages": "الرسائل",
+      "reports": "التقارير",
+      "revenue": "الإيرادات",
+      "profile": "صيدليتي",
+      "settings": "الإعدادات"
     }
   },
   "insurance": {

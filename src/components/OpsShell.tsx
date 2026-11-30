@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../lib/auth-context';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import { OpsSignOutDialog } from './OpsSignOutDialog';
 
 export interface OpsShellNavItem {
   href: string;
@@ -50,7 +51,7 @@ export const OpsShell = ({
   accent = 'slate',
   variant = 'default',
 }: OpsShellProps) => {
-  const { profile, user, signOut } = useAuth();
+  const { profile, user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const { i18n, t } = useTranslation('common');
@@ -68,18 +69,12 @@ export const OpsShell = ({
     return (parts.length >= 2 ? [...parts[0]][0] + [...parts[1]][0] : [...parts[0]].slice(0, 2).join('')).toUpperCase();
   })();
 
-  const handleSignOut = async () => {
-    const { error } = await signOut();
-    if (!error) {
-      navigate('/auth/login', { replace: true });
-    }
-  };
-
   if (variant === 'pharmacy') {
     const pharmacySections = [
-      { id: 'main' as const, title: 'MAIN', items: navItems.filter((item) => (item.section ?? 'main') === 'main') },
-      { id: 'analytics' as const, title: 'ANALYTICS', items: navItems.filter((item) => item.section === 'analytics') },
-      { id: 'account' as const, title: 'ACCOUNT', items: navItems.filter((item) => item.section === 'account') },
+      // QA-310: section titles in the page language (they were English capitals).
+      { id: 'main' as const, title: t('opsShell.sectionMain', { defaultValue: 'Main' }), items: navItems.filter((item) => (item.section ?? 'main') === 'main') },
+      { id: 'analytics' as const, title: t('opsShell.sectionAnalytics', { defaultValue: 'Analytics' }), items: navItems.filter((item) => item.section === 'analytics') },
+      { id: 'account' as const, title: t('opsShell.sectionAccount', { defaultValue: 'Account' }), items: navItems.filter((item) => item.section === 'account') },
     ].filter((section) => section.items.length > 0);
 
     const goTo = (href: string, disabled?: boolean) => {
@@ -99,7 +94,12 @@ export const OpsShell = ({
             type="button"
             onClick={() => setPharmacyCollapsed((current) => !current)}
             className="absolute -right-3 top-16 z-10 flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:shadow-md"
-            aria-label={pharmacyCollapsed ? 'Expand pharmacy sidebar' : 'Collapse pharmacy sidebar'}
+            aria-label={
+              pharmacyCollapsed
+                ? t('opsShell.expandSidebar', { defaultValue: 'Expand the menu' })
+                : t('opsShell.collapseSidebar', { defaultValue: 'Collapse the menu' })
+            }
+            aria-expanded={!pharmacyCollapsed}
           >
             {pharmacyCollapsed ? <ChevronRight className="h-3 w-3" /> : <ChevronLeft className="h-3 w-3" />}
           </button>
@@ -112,7 +112,9 @@ export const OpsShell = ({
             ) : (
               <div>
                 <div className="text-lg font-bold text-white">CeenAiX</div>
-                <div className="text-[9px] uppercase tracking-[0.3em] text-emerald-300">PHARMACY PORTAL</div>
+                <div className="text-[9px] uppercase tracking-[0.3em] text-emerald-300 rtl:tracking-normal">
+                  {t('opsShell.pharmacyPortal', { defaultValue: 'Pharmacy portal' })}
+                </div>
               </div>
             )}
           </div>
@@ -289,33 +291,7 @@ export const OpsShell = ({
           </nav>
           <main className="flex-1 overflow-auto">{children}</main>
         </div>
-        {showLogoutConfirm ? (
-          <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-            <div className="w-full max-w-sm rounded-2xl bg-white shadow-2xl p-6">
-              <h3 className="text-lg font-bold text-gray-900">Sign Out</h3>
-              <p className="mt-2 text-sm text-gray-500">Are you sure you want to sign out?</p>
-              <div className="mt-6 flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setShowLogoutConfirm(false)}
-                  className="flex-1 rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowLogoutConfirm(false);
-                    void handleSignOut();
-                  }}
-                  className="flex-1 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700"
-                >
-                  Yes, Sign Out
-                </button>
-              </div>
-            </div>
-          </div>
-        ) : null}
+        <OpsSignOutDialog open={showLogoutConfirm} onClose={() => setShowLogoutConfirm(false)} />
       </div>
     );
   }
@@ -385,33 +361,7 @@ export const OpsShell = ({
         </div>
       </header>
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">{children}</main>
-      {showLogoutConfirm ? (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-white shadow-2xl p-6">
-            <h3 className="text-lg font-bold text-gray-900">Sign Out</h3>
-            <p className="mt-2 text-sm text-gray-500">Are you sure you want to sign out?</p>
-            <div className="mt-6 flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setShowLogoutConfirm(false)}
-                className="flex-1 rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowLogoutConfirm(false);
-                  void handleSignOut();
-                }}
-                className="flex-1 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700"
-              >
-                Yes, Sign Out
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
+      <OpsSignOutDialog open={showLogoutConfirm} onClose={() => setShowLogoutConfirm(false)} />
     </div>
   );
 };

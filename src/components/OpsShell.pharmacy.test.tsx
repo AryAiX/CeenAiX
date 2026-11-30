@@ -9,6 +9,7 @@ vi.mock('../lib/auth-context', () => ({ useAuth: vi.fn() }));
 
 import { useAuth } from '../lib/auth-context';
 import { OpsShell } from './OpsShell';
+import { PHARMACY_NAV_ITEMS } from '../pages/pharmacy/navItems';
 
 const navItems = [
   { href: '/pharmacy/dashboard', label: 'Dashboard', icon: Pill, section: 'main' as const },
@@ -125,5 +126,67 @@ describe('OpsShell pharmacy language and sign-out (QA-309)', () => {
     expect(button).toHaveClass('lg:hidden');
     await user.click(button);
     expect(screen.getByText('Are you sure you want to sign out?')).toBeInTheDocument();
+  });
+});
+
+describe('OpsShell pharmacy texts and sign-out dialog (QA-310)', () => {
+  const renderWithPharmacyMenu = () =>
+    render(
+      <MemoryRouter initialEntries={['/pharmacy/dashboard']}>
+        <OpsShell title="Pharmacy" navItems={PHARMACY_NAV_ITEMS(i18n.t, { prescriptions: 2 })} variant="pharmacy">
+          <p>x</p>
+        </OpsShell>
+      </MemoryRouter>
+    );
+
+  it('shows the menu, the section titles and the collapse button in Arabic', async () => {
+    await i18n.changeLanguage('ar');
+    renderWithPharmacyMenu();
+    for (const label of ['لوحة التحكم', 'الوصفات', 'المخزون', 'الرسائل', 'التقارير', 'الإيرادات', 'صيدليتي', 'الإعدادات']) {
+      expect(screen.getAllByText(label).length).toBeGreaterThan(0);
+    }
+    for (const title of ['الرئيسية', 'التحليلات', 'الحساب']) expect(screen.getByText(title)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'طي القائمة' })).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/MAIN|ANALYTICS|ACCOUNT|PHARMACY PORTAL/);
+  });
+
+  it('shows the waiting-prescriptions badge once per menu, on Prescriptions only', () => {
+    renderWithPharmacyMenu();
+    const sidebar = document.querySelector('aside') as HTMLElement;
+    expect(within(sidebar).getAllByText('2')).toHaveLength(1);
+    expect(within(sidebar).getByText('Prescriptions').parentElement).toHaveTextContent('Prescriptions2');
+  });
+
+  it('asks in a real dialog that starts on Cancel and closes with Escape', async () => {
+    const user = userEvent.setup();
+    renderShell();
+    await user.click(screen.getByTestId('pharmacy-top-sign-out'));
+    const dialog = screen.getByRole('alertdialog', { name: 'Sign out' });
+    expect(dialog).toHaveAccessibleDescription('Are you sure you want to sign out?');
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('says so when signing out fails', async () => {
+    const user = userEvent.setup();
+    vi.mocked(useAuth).mockReturnValue({
+      profile: { full_name: 'Abud Test' },
+      user: null,
+      signOut: vi.fn().mockResolvedValue({ error: new Error('network') }),
+    } as never);
+    renderShell();
+    await user.click(screen.getByTestId('pharmacy-top-sign-out'));
+    await user.click(screen.getByRole('button', { name: 'Yes, sign out' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not sign out. Please try again.');
+  });
+
+  it('shows the dialog in Arabic', async () => {
+    const user = userEvent.setup();
+    await i18n.changeLanguage('ar');
+    renderShell();
+    await user.click(screen.getByTestId('pharmacy-top-sign-out'));
+    const dialog = screen.getByRole('alertdialog', { name: 'تسجيل الخروج' });
+    expect(within(dialog).getByRole('button', { name: 'نعم، تسجيل الخروج' })).toBeInTheDocument();
   });
 });

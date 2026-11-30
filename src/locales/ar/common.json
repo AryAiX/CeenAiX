@@ -62,7 +62,19 @@
     "signOut": "تسجيل الخروج"
   },
   "opsShell": {
-    "pharmacyTeam": "فريق الصيدلية"
+    "pharmacyTeam": "فريق الصيدلية",
+    "pharmacyPortal": "بوابة الصيدلية",
+    "sectionMain": "الرئيسية",
+    "sectionAnalytics": "التحليلات",
+    "sectionAccount": "الحساب",
+    "expandSidebar": "توسيع القائمة",
+    "collapseSidebar": "طي القائمة",
+    "signOutTitle": "تسجيل الخروج",
+    "signOutQuestion": "هل أنت متأكد أنك تريد تسجيل الخروج؟",
+    "signOutFailed": "تعذّر تسجيل الخروج. يُرجى المحاولة مرة أخرى.",
+    "cancel": "إلغاء",
+    "signingOut": "جارٍ تسجيل الخروج…",
+    "signOutConfirm": "نعم، تسجيل الخروج"
   },
   "header": {
     "doctors": "الأطباء",

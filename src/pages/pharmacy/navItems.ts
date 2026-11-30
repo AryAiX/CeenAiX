@@ -50,18 +50,18 @@ export const pharmacyNavCounts = (
   };
 };
 
+// QA-310: labels in the page language (only Inventory was translated), and the waiting-prescriptions
+// badge only on Prescriptions (Dashboard showed the same number again).
 export const PHARMACY_NAV_ITEMS = (t: TFunction, counts: PharmacyNavCounts = {}): OpsShellNavItem[] => [
   {
     href: '/pharmacy/dashboard',
-    label: 'Dashboard',
+    label: t('pharmacy.nav.dashboard', { defaultValue: 'Dashboard' }),
     icon: Pill,
     section: 'main',
-    badge: counts.prescriptions,
-    badgeTone: 'blue',
   },
   {
     href: '/pharmacy/dispensing',
-    label: 'Prescriptions',
+    label: t('pharmacy.nav.prescriptions', { defaultValue: 'Prescriptions' }),
     icon: ClipboardList,
     section: 'main',
     badge: counts.prescriptions,
@@ -69,7 +69,7 @@ export const PHARMACY_NAV_ITEMS = (t: TFunction, counts: PharmacyNavCounts = {})
   },
   {
     href: '/pharmacy/inventory',
-    label: t('pharmacy.inventory.title'),
+    label: t('pharmacy.nav.inventory', { defaultValue: 'Inventory' }),
     icon: Package,
     section: 'main',
     badge: counts.inventory,
@@ -77,7 +77,7 @@ export const PHARMACY_NAV_ITEMS = (t: TFunction, counts: PharmacyNavCounts = {})
   },
   {
     href: '/pharmacy/messages',
-    label: 'Messages',
+    label: t('pharmacy.nav.messages', { defaultValue: 'Messages' }),
     icon: MessageSquare,
     section: 'main',
     badge: counts.messages,
@@ -85,25 +85,25 @@ export const PHARMACY_NAV_ITEMS = (t: TFunction, counts: PharmacyNavCounts = {})
   },
   {
     href: '/pharmacy/reports',
-    label: 'Reports',
+    label: t('pharmacy.nav.reports', { defaultValue: 'Reports' }),
     icon: BarChart2,
     section: 'analytics',
   },
   {
     href: '/pharmacy/revenue',
-    label: 'Revenue',
+    label: t('pharmacy.nav.revenue', { defaultValue: 'Revenue' }),
     icon: CircleDollarSign,
     section: 'analytics',
   },
   {
     href: '/pharmacy/profile',
-    label: 'My Pharmacy',
+    label: t('pharmacy.nav.profile', { defaultValue: 'My Pharmacy' }),
     icon: Store,
     section: 'account',
   },
   {
     href: '/pharmacy/settings',
-    label: 'Settings',
+    label: t('pharmacy.nav.settings', { defaultValue: 'Settings' }),
     icon: SettingsIcon,
     section: 'account',
   },
