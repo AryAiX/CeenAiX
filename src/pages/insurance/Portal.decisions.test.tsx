@@ -31,8 +31,6 @@ const preAuth = (id: string, status: InsurancePreAuthorization['status']): Insur
   coverageLabel: null,
   coveragePercent: null,
   isCeenaixEprescribed: false,
-  aiRecommendation: null,
-  aiConfidencePercent: null,
   requestedAt: '2026-11-30T06:00:00.000Z',
   slaDueAt: '2026-11-30T14:00:00.000Z',
 });
@@ -48,15 +46,12 @@ const data = (preAuthorizations: InsurancePreAuthorization[]): InsurancePortalDa
   riskSegments: [],
   reportRuns: [],
   settings: [],
-  aiInsights: [],
   monthlyClaimsVolume: [],
 });
 
-const aiApproved = (id: string, status: InsurancePreAuthorization['status']): InsurancePreAuthorization => ({
-  ...preAuth(id, status),
-  aiRecommendation: 'approve',
-  aiConfidencePercent: 98,
-});
+// Rows as the database still has them (seeded AI columns), which the old code bulk-approved.
+const aiApproved = (id: string, status: InsurancePreAuthorization['status']): InsurancePreAuthorization =>
+  ({ ...preAuth(id, status), aiRecommendation: 'approve', aiConfidencePercent: 98 }) as InsurancePreAuthorization;
 
 const rowFor = (ref: string) => screen.getByText(ref).closest('tr') as HTMLElement;
 
@@ -124,5 +119,76 @@ describe('No bulk approval on AI scores (QA-319)', () => {
       </MemoryRouter>
     );
     expect(screen.queryByRole('button', { name: /bulk approve/i })).not.toBeInTheDocument();
+  });
+});
+
+describe('No made-up AI content (QA-320)', () => {
+  const seededAi = (id: string, rec: string, confidence: number): InsurancePreAuthorization =>
+    ({ ...preAuth(id, 'review'), aiRecommendation: rec, aiConfidencePercent: confidence }) as InsurancePreAuthorization;
+
+  beforeEach(() => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: {
+        ...data([seededAi('R1', 'review', 91), seededAi('X1', 'deny', 88)]),
+        fraudAlerts: [
+          {
+            id: 'f1',
+            externalRef: 'FRD-1',
+            subjectName: 'Subject 1',
+            subjectType: 'provider',
+            reason: 'Reason',
+            score: 80,
+            exposureAmountAed: 100,
+            severity: 'high',
+            status: 'open',
+          },
+        ],
+        // The old loader returned seeded insights; the page must not show them.
+        aiInsights: [
+          {
+            id: 'i1',
+            insightType: 'preventive',
+            title: 'Seeded insight title',
+            description: 'Seeded insight text',
+            savingsLabel: 'AED 1M saved',
+            savingsAedMin: null,
+            savingsAedMax: null,
+            subjectRef: null,
+            primaryActionLabel: 'Open link',
+            primaryActionUrl: 'javascript:alert(1)',
+            secondaryActionLabel: null,
+            secondaryActionUrl: null,
+            displayOrder: 1,
+          },
+        ],
+      } as InsurancePortalData,
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+  });
+
+  it('the dashboard shows no AI badges, AI filters, AI insights or "AI-flagged"', () => {
+    render(
+      <MemoryRouter>
+        <InsurancePortal />
+      </MemoryRouter>
+    );
+    expect(screen.queryByText(/AI Risk Intelligence|Powered by CeenAiX AI|Seeded insight title|AI-flagged/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/AI: (REVIEW|DENY|APPROVE|PENDING)/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/% confidence/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: /AI Rec/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Open link' })).not.toBeInTheDocument();
+  });
+
+  it('the pre-authorizations page has no AI filters, AI column or "Run AI triage"', () => {
+    render(
+      <MemoryRouter>
+        <InsurancePreAuthorizations />
+      </MemoryRouter>
+    );
+    expect(screen.queryByRole('button', { name: /AI:|Run AI triage/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: /AI Rec/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/% confidence/)).not.toBeInTheDocument();
   });
 });

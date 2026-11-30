@@ -17,7 +17,6 @@ import {
   LogOut,
   Search,
   Settings,
-  Sparkles,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -31,7 +30,6 @@ import {
   setInsuranceSettingEnabled,
   updateInsuranceFraudAlertStatus,
   useInsurancePortal,
-  type InsuranceAiInsight,
   type InsuranceClaim,
   type InsuranceFraudAlert,
   type InsuranceMonthlyClaimsVolumePoint,
@@ -396,8 +394,6 @@ const InsuranceShell = ({
                   'status',
                   'requested_aed',
                   'approved_aed',
-                  'ai_recommendation',
-                  'ai_confidence',
                   'sla_due_at',
                 ];
                 const escape = (v: string | number | null | undefined) => {
@@ -417,8 +413,6 @@ const InsuranceShell = ({
                   row.status,
                   row.requestedAmountAed ?? '',
                   row.approvedAmountAed ?? '',
-                  row.aiRecommendation ?? '',
-                  row.aiConfidencePercent ?? '',
                   row.slaDueAt ?? '',
                 ])]
                   .map((line) => line.map(escape).join(','))
@@ -697,13 +691,6 @@ const KpiHostedCard = ({
   );
 };
 
-const aiRecBadge = (rec: InsurancePreAuthorization['aiRecommendation']) => {
-  if (rec === 'approve') return { label: '✓ AI: APPROVE', cls: 'bg-emerald-100 text-emerald-700 ring-emerald-200' };
-  if (rec === 'review') return { label: '⚠ AI: REVIEW', cls: 'bg-amber-100 text-amber-700 ring-amber-200' };
-  if (rec === 'deny') return { label: '✗ AI: DENY', cls: 'bg-rose-100 text-rose-700 ring-rose-200' };
-  return { label: '— AI: PENDING', cls: 'bg-slate-100 text-slate-600 ring-slate-200' };
-};
-
 const planTierTone = (label: string | null) => {
   const v = (label ?? '').toLowerCase();
   if (v.includes('gold')) return 'bg-amber-50 text-amber-700 ring-amber-200';
@@ -765,7 +752,6 @@ const PreAuthHostedTable = ({
               <th className="px-3 py-2.5">Doctor / Clinic</th>
               <th className="px-3 py-2.5">Procedure</th>
               <th className="px-3 py-2.5">Est. Cost</th>
-              <th className="px-3 py-2.5">AI Rec</th>
               <th className="px-3 py-2.5">SLA</th>
               <th className="px-3 py-2.5 text-right">Actions</th>
             </tr>
@@ -773,7 +759,6 @@ const PreAuthHostedTable = ({
           <tbody className="divide-y divide-slate-100 bg-white">
             {visible.map((row) => {
               const overdue = row.status === 'overdue';
-              const ai = aiRecBadge(row.aiRecommendation);
               const slaLabel = overdue ? 'OVERDUE' : formatSla(row.slaDueAt);
               return (
                 <tr key={row.id} className={`align-top ${overdue ? 'bg-red-50/50' : ''}`}>
@@ -817,14 +802,6 @@ const PreAuthHostedTable = ({
                       <div className={`text-[11px] font-semibold ${row.coverageLabel.toLowerCase().includes('not') ? 'text-rose-600' : 'text-emerald-600'}`}>
                         {row.coverageLabel}
                       </div>
-                    ) : null}
-                  </td>
-                  <td className="px-3 py-3">
-                    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ring-1 ${ai.cls}`}>
-                      {ai.label}
-                    </span>
-                    {row.aiConfidencePercent != null ? (
-                      <div className="mt-0.5 font-mono text-[10px] text-slate-500">{row.aiConfidencePercent}% confidence</div>
                     ) : null}
                   </td>
                   <td className="px-3 py-3">
@@ -879,7 +856,7 @@ const PreAuthHostedTable = ({
             })}
             {visible.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-3 py-6 text-center text-sm text-slate-500">No pre-authorizations match this filter.</td>
+                <td colSpan={7} className="px-3 py-6 text-center text-sm text-slate-500">No pre-authorizations match this filter.</td>
               </tr>
             ) : null}
           </tbody>
@@ -888,68 +865,6 @@ const PreAuthHostedTable = ({
       {rowError ? (
         <p className="px-3 py-2 text-[11px] font-semibold text-rose-600">{rowError}</p>
       ) : null}
-    </div>
-  );
-};
-
-const AiInsightCard = ({ insight }: { insight: InsuranceAiInsight }) => {
-  const tone =
-    insight.insightType === 'preventive'
-      ? 'border-blue-200 bg-blue-50'
-      : insight.insightType === 'cluster_risk' || insight.insightType === 'cluster'
-        ? 'border-amber-200 bg-amber-50'
-        : 'border-emerald-200 bg-emerald-50';
-  return (
-    <div className={`rounded-xl border p-3 ${tone}`}>
-      <div className="text-sm font-bold text-slate-900">{insight.title}</div>
-      <p className="mt-1 text-xs leading-relaxed text-slate-700">{insight.description}</p>
-      {insight.savingsLabel ? (
-        <div className="mt-2 font-mono text-[11px] font-semibold text-slate-600">{insight.savingsLabel}</div>
-      ) : null}
-      <div className="mt-2 flex flex-wrap gap-2">
-        {insight.primaryActionLabel ? (
-          insight.primaryActionUrl ? (
-            <a
-              href={insight.primaryActionUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="rounded-lg bg-[#1E3A5F] px-2.5 py-1 text-[10px] font-bold text-white hover:bg-[#27537f]"
-            >
-              {insight.primaryActionLabel}
-            </a>
-          ) : (
-            <button
-              type="button"
-              disabled
-              title="A primary action target has not been provided for this insight."
-              className="rounded-lg bg-[#1E3A5F] px-2.5 py-1 text-[10px] font-bold text-white hover:bg-[#27537f] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {insight.primaryActionLabel}
-            </button>
-          )
-        ) : null}
-        {insight.secondaryActionLabel ? (
-          insight.secondaryActionUrl ? (
-            <a
-              href={insight.secondaryActionUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50"
-            >
-              {insight.secondaryActionLabel}
-            </a>
-          ) : (
-            <button
-              type="button"
-              disabled
-              title="A secondary action target has not been provided for this insight."
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {insight.secondaryActionLabel}
-            </button>
-          )
-        ) : null}
-      </div>
     </div>
   );
 };
@@ -986,7 +901,7 @@ const FraudAlertCard = ({
     <div className={`rounded-xl border p-3 ${isHigh ? 'border-red-200 bg-red-50' : 'border-amber-200 bg-amber-50'}`}>
       <div className="flex items-center justify-between">
         <span className={`text-[11px] font-bold uppercase ${isHigh ? 'text-red-700' : 'text-amber-700'}`}>
-          {isHigh ? '🔴 HIGH' : '🟡 MEDIUM'} ({alert.score}% confidence)
+          {isHigh ? '🔴 HIGH' : '🟡 MEDIUM'} · Risk score {alert.score}
         </span>
       </div>
       <div className="mt-1 text-sm font-bold text-slate-900">{alert.subjectName}</div>
@@ -1133,18 +1048,15 @@ export const InsurancePortal = () => {
   const profile = data?.profile ?? null;
   const preAuths = useMemo(() => data?.preAuthorizations ?? [], [data?.preAuthorizations]);
   const fraudAlerts = data?.fraudAlerts ?? [];
-  const aiInsights = data?.aiInsights ?? [];
   const monthlyVolume = data?.monthlyClaimsVolume ?? [];
   const pendingPreAuths = preAuths.filter((p) => p.status === 'review' || p.status === 'overdue');
   const urgentPending = pendingPreAuths.filter((p) => p.priority === 'urgent').length;
   const standardPending = pendingPreAuths.length - urgentPending;
   const aiHigh = fraudAlerts.filter((a) => a.severity === 'high' && a.status !== 'resolved').length;
   const aiMedium = fraudAlerts.filter((a) => a.severity === 'medium' && a.status !== 'resolved').length;
-  const [filter, setFilter] = useState<'all' | 'urgent' | 'review' | 'deny' | 'overdue'>('all');
+  const [filter, setFilter] = useState<'all' | 'urgent' | 'overdue'>('all');
   const filtered = useMemo(() => {
     if (filter === 'urgent') return preAuths.filter((p) => p.priority === 'urgent');
-    if (filter === 'review') return preAuths.filter((p) => p.aiRecommendation === 'review');
-    if (filter === 'deny') return preAuths.filter((p) => p.aiRecommendation === 'deny');
     if (filter === 'overdue') return preAuths.filter((p) => p.status === 'overdue');
     return preAuths;
   }, [preAuths, filter]);
@@ -1152,8 +1064,6 @@ export const InsurancePortal = () => {
   const filterTabs: Array<{ id: typeof filter; label: string; count: number }> = [
     { id: 'all', label: 'All', count: preAuths.length },
     { id: 'urgent', label: 'Urgent', count: preAuths.filter((p) => p.priority === 'urgent').length },
-    { id: 'review', label: 'AI: Review', count: preAuths.filter((p) => p.aiRecommendation === 'review').length },
-    { id: 'deny', label: 'AI: Deny', count: preAuths.filter((p) => p.aiRecommendation === 'deny').length },
     { id: 'overdue', label: 'Overdue', count: preAuths.filter((p) => p.status === 'overdue').length },
   ];
 
@@ -1243,7 +1153,7 @@ export const InsurancePortal = () => {
         />
       </section>
 
-      {/* Pre-Auth Queue + Right-rail (Claims Today, AI Insights) */}
+      {/* Pre-Auth Queue + Right-rail (Claims Today, Fraud, Providers) */}
       <section className="grid grid-cols-1 gap-5 xl:grid-cols-5">
         <div className="space-y-5 xl:col-span-3">
           <article className="rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -1317,29 +1227,8 @@ export const InsurancePortal = () => {
           <article className="rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
               <div>
-                <h2 className="flex items-center gap-1.5 text-[15px] font-bold text-slate-900">
-                  <Sparkles className="h-4 w-4 text-violet-500" /> AI Risk Intelligence
-                </h2>
-                <p className="mt-0.5 text-xs text-slate-400">Powered by CeenAiX AI · Risk management insights</p>
-              </div>
-            </div>
-            <div className="space-y-3 p-5">
-              {aiInsights.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-xs text-slate-500">
-                  No AI insights available.
-                </div>
-              ) : null}
-              {aiInsights.map((insight) => (
-                <AiInsightCard key={insight.id} insight={insight} />
-              ))}
-            </div>
-          </article>
-
-          <article className="rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
-              <div>
                 <h2 className="text-[15px] font-bold text-slate-900">Fraud Alerts</h2>
-                <p className="mt-0.5 text-xs text-slate-400">{openFraud.length} active · AI-flagged</p>
+                <p className="mt-0.5 text-xs text-slate-400">{openFraud.length} open</p>
               </div>
               <button onClick={() => navigate('/insurance/fraud')} className="text-xs font-bold text-[#1E3A5F] hover:text-[#27537f]">View All →</button>
             </div>
@@ -1400,12 +1289,10 @@ export const InsurancePreAuthorizations = () => {
   const { data, error, overduePreAuth, refetch } = useInsurancePageData();
   const preAuths = useMemo(() => data?.preAuthorizations ?? [], [data?.preAuthorizations]);
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<'all' | 'urgent' | 'review' | 'deny' | 'overdue' | 'approved'>('all');
+  const [filter, setFilter] = useState<'all' | 'urgent' | 'overdue' | 'approved'>('all');
   const filtered = useMemo(() => {
     let rows = preAuths;
     if (filter === 'urgent') rows = rows.filter((p) => p.priority === 'urgent');
-    else if (filter === 'review') rows = rows.filter((p) => p.aiRecommendation === 'review');
-    else if (filter === 'deny') rows = rows.filter((p) => p.aiRecommendation === 'deny');
     else if (filter === 'overdue') rows = rows.filter((p) => p.status === 'overdue');
     else if (filter === 'approved') rows = rows.filter((p) => p.status === 'approved');
     if (search.trim()) {
@@ -1421,21 +1308,9 @@ export const InsurancePreAuthorizations = () => {
     return rows;
   }, [preAuths, filter, search]);
 
-  /**
-   * Lightweight client-side triage: surfaces every row that the AI flagged
-   * for human review and snaps the filter to the "AI: Review" tab so the
-   * officer can work the queue. This is a working in-browser action; once a
-   * server-side triage Edge Function ships, the same handler can call it.
-   */
-  const handleRunAiTriage = () => {
-    setFilter('review');
-  };
-
   const filterTabs: Array<{ id: typeof filter; label: string; count: number }> = [
     { id: 'all', label: 'All', count: preAuths.length },
     { id: 'urgent', label: 'Urgent', count: preAuths.filter((p) => p.priority === 'urgent').length },
-    { id: 'review', label: 'AI: Review', count: preAuths.filter((p) => p.aiRecommendation === 'review').length },
-    { id: 'deny', label: 'AI: Deny', count: preAuths.filter((p) => p.aiRecommendation === 'deny').length },
     { id: 'overdue', label: 'Overdue', count: preAuths.filter((p) => p.status === 'overdue').length },
     { id: 'approved', label: 'Approved', count: preAuths.filter((p) => p.status === 'approved').length },
   ];
@@ -1448,17 +1323,6 @@ export const InsurancePreAuthorizations = () => {
           <div>
             <h2 className="text-[15px] font-bold text-slate-900">Pre-Authorizations</h2>
             <p className="mt-0.5 text-xs text-slate-400">Review urgent, high, and routine authorization requests</p>
-          </div>
-          <div className="flex flex-col items-end gap-1">
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={handleRunAiTriage}
-                className="rounded-lg bg-[#1E3A5F] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#27537f]"
-              >
-                Run AI triage
-              </button>
-            </div>
           </div>
         </div>
         <div className="border-b border-slate-100 px-5 py-3">

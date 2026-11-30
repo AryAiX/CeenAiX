@@ -59,8 +59,6 @@ export interface InsurancePreAuthorization {
   coverageLabel: string | null;
   coveragePercent: number | null;
   isCeenaixEprescribed: boolean;
-  aiRecommendation: 'approve' | 'review' | 'deny' | null;
-  aiConfidencePercent: number | null;
   requestedAt: string;
   slaDueAt: string;
 }
@@ -138,22 +136,6 @@ export interface InsuranceSetting {
   enabled: boolean;
 }
 
-export interface InsuranceAiInsight {
-  id: string;
-  insightType: 'preventive' | 'cluster' | 'high_quality_provider' | string;
-  title: string;
-  description: string;
-  savingsLabel: string | null;
-  savingsAedMin: number | null;
-  savingsAedMax: number | null;
-  subjectRef: string | null;
-  primaryActionLabel: string | null;
-  primaryActionUrl: string | null;
-  secondaryActionLabel: string | null;
-  secondaryActionUrl: string | null;
-  displayOrder: number;
-}
-
 export interface InsuranceMonthlyClaimsVolumePoint {
   id: string;
   year: number;
@@ -176,7 +158,6 @@ export interface InsurancePortalData {
   riskSegments: InsuranceRiskSegment[];
   reportRuns: InsuranceReportRun[];
   settings: InsuranceSetting[];
-  aiInsights: InsuranceAiInsight[];
   monthlyClaimsVolume: InsuranceMonthlyClaimsVolumePoint[];
 }
 
@@ -247,8 +228,6 @@ interface PreAuthRow {
   coverage_label: string | null;
   coverage_percent: number | null;
   is_ceenaix_eprescribed: boolean | null;
-  ai_recommendation: InsurancePreAuthorization['aiRecommendation'];
-  ai_confidence_percent: number | null;
   requested_at: string;
   sla_due_at: string;
 }
@@ -324,22 +303,6 @@ interface SettingRow {
   title: string;
   description: string;
   enabled: boolean;
-}
-
-interface AiInsightRow {
-  id: string;
-  insight_type: string;
-  title: string;
-  description: string;
-  savings_label: string | null;
-  savings_aed_min: number | string | null;
-  savings_aed_max: number | string | null;
-  subject_ref: string | null;
-  primary_action_label: string | null;
-  primary_action_url: string | null;
-  secondary_action_label: string | null;
-  secondary_action_url: string | null;
-  display_order: number | null;
 }
 
 interface MonthlyVolumeRow {
@@ -557,7 +520,6 @@ export function useInsurancePortal() {
       segmentResult,
       reportResult,
       settingResult,
-      aiInsightResult,
       monthlyVolumeResult,
     ] = await Promise.all([
       supabase
@@ -570,7 +532,7 @@ export function useInsurancePortal() {
       supabase
         .from('insurance_pre_authorizations')
         .select(
-          'id, external_ref, patient_name, patient_age, patient_gender, plan_tier, plan_label, clinician_name, provider_name, procedure_name, procedure_icd_code, priority, status, requested_amount_aed, approved_amount_aed, coverage_label, coverage_percent, is_ceenaix_eprescribed, ai_recommendation, ai_confidence_percent, requested_at, sla_due_at'
+          'id, external_ref, patient_name, patient_age, patient_gender, plan_tier, plan_label, clinician_name, provider_name, procedure_name, procedure_icd_code, priority, status, requested_amount_aed, approved_amount_aed, coverage_label, coverage_percent, is_ceenaix_eprescribed, requested_at, sla_due_at'
         )
         .eq('organization_id', org.id)
         .order('sla_due_at', { ascending: true }),
@@ -610,13 +572,6 @@ export function useInsurancePortal() {
         .eq('organization_id', org.id)
         .order('created_at', { ascending: true }),
       supabase
-        .from('insurance_ai_insights')
-        .select(
-          'id, insight_type, title, description, savings_label, savings_aed_min, savings_aed_max, subject_ref, primary_action_label, primary_action_url, secondary_action_label, secondary_action_url, display_order'
-        )
-        .eq('organization_id', org.id)
-        .order('display_order', { ascending: true }),
-      supabase
         .from('insurance_monthly_claims_volume')
         .select('id, year, month, month_label, claims_count, claims_value_aed, growth_pct, is_current_month')
         .eq('organization_id', org.id)
@@ -633,7 +588,6 @@ export function useInsurancePortal() {
     if (segmentResult.error) throw segmentResult.error;
     if (reportResult.error) throw reportResult.error;
     if (settingResult.error) throw settingResult.error;
-    if (aiInsightResult.error) throw aiInsightResult.error;
     if (monthlyVolumeResult.error) throw monthlyVolumeResult.error;
 
     const profile = profileResult.data as PayerProfileRow | null;
@@ -697,8 +651,6 @@ export function useInsurancePortal() {
         coverageLabel: row.coverage_label,
         coveragePercent: row.coverage_percent,
         isCeenaixEprescribed: row.is_ceenaix_eprescribed ?? false,
-        aiRecommendation: row.ai_recommendation,
-        aiConfidencePercent: row.ai_confidence_percent,
         requestedAt: row.requested_at,
         slaDueAt: row.sla_due_at,
       })),
@@ -767,21 +719,6 @@ export function useInsurancePortal() {
         title: row.title,
         description: row.description,
         enabled: row.enabled,
-      })),
-      aiInsights: ((aiInsightResult.data ?? []) as AiInsightRow[]).map((row) => ({
-        id: row.id,
-        insightType: row.insight_type,
-        title: row.title,
-        description: row.description,
-        savingsLabel: row.savings_label,
-        savingsAedMin: toNullableNumber(row.savings_aed_min),
-        savingsAedMax: toNullableNumber(row.savings_aed_max),
-        subjectRef: row.subject_ref,
-        primaryActionLabel: row.primary_action_label,
-        primaryActionUrl: row.primary_action_url,
-        secondaryActionLabel: row.secondary_action_label,
-        secondaryActionUrl: row.secondary_action_url,
-        displayOrder: row.display_order ?? 0,
       })),
       monthlyClaimsVolume: ((monthlyVolumeResult.data ?? []) as MonthlyVolumeRow[]).map((row) => ({
         id: row.id,

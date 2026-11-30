@@ -131,7 +131,6 @@ export {
   useInsurancePortal,
 } from './use-insurance-portal';
 export type {
-  InsuranceAiInsight,
   InsuranceClaim,
   InsuranceFraudAlert,
   InsuranceMember,
