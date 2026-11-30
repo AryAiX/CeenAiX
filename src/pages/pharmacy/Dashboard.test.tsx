@@ -1,7 +1,7 @@
 // The browser here is NOT in Dubai (and west of UTC): "today" is the Dubai day.
 process.env.TZ = 'America/New_York';
 
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -161,5 +161,44 @@ describe('PharmacyDashboard messages card (QA-302)', () => {
     expect(screen.getByTestId('messages-unread')).toHaveTextContent('No unread messages');
     await i18n.changeLanguage('ar');
     expect(await screen.findByText('لا توجد رسائل غير مقروءة')).toBeInTheDocument();
+  });
+});
+
+describe('PharmacyDashboard queue (QA-303)', () => {
+  const PRESCRIPTION = '1a2b3c4d-1111-2222-3333-444455556666';
+
+  it('uses the same status as Dispensing: on hold by its status, cancelled medicines ignored, longest wait first', () => {
+    showDashboard({
+      queue: [
+        // On hold by status, with a quantity (the old page called it NEW).
+        line('t1', 'rx-hold', 'on_hold', { waitMinutes: 20, quantity: 5 }),
+        line('t2', 'rx-new', 'new', { waitMinutes: 90 }),
+        // One dispensed + one cancelled medicine: dispensed (the old page kept it in the queue).
+        line('t3', 'rx-done', 'dispensed'),
+        line('t4', 'rx-done', 'cancelled'),
+        line('t5', PRESCRIPTION, 'in_progress', { waitMinutes: 45, insurer: undefined, insuranceProvider: 'AXA' }),
+      ],
+    });
+    renderPage();
+    const rows = screen.getAllByTestId('queue-row').map((row) => text(row));
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toMatch(/^New/);
+    expect(rows[1]).toMatch(/^In progress/);
+    expect(rows[1]).toContain('RX-1A2B3C4D');
+    expect(rows[1]).toContain('AXA');
+    expect(rows[1]).toMatch(/Continue$/);
+    expect(rows[2]).toMatch(/^On hold/);
+    expect(rows[2]).toMatch(/Resume$/);
+    expect(document.body.textContent).not.toMatch(/live Rx|Insurance review/);
+  });
+
+  it('shows the queue texts in Arabic', async () => {
+    await i18n.changeLanguage('ar');
+    showDashboard({ queue: [line('t1', 'rx-1', 'on_hold', { insuranceProvider: '' })] });
+    renderPage();
+    const row = within(screen.getByTestId('queue-row'));
+    expect(row.getByText('معلّقة')).toBeInTheDocument();
+    expect(row.getByText('استئناف')).toBeInTheDocument();
+    expect(row.getByText('روتيني')).toBeInTheDocument();
   });
 });

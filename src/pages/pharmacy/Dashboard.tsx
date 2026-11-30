@@ -23,8 +23,9 @@ import { summarizeRevenue } from './revenue-figures';
 import { PHARMACY_NAV_ITEMS, pharmacyNavCounts } from './navItems';
 import { compareStockAlerts } from './stock-alerts';
 import {
-  dashboardQueueStatusForWorkflow,
   inferPrescriptionWorkflowStatus,
+  prescriptionReference,
+  type PharmacyPrescriptionWorkflowStatus,
 } from './prescription-status';
 
 const formatNumber = (value: number | null | undefined, language: string) =>
@@ -56,28 +57,12 @@ const avatarClassFor = (seed: string) => {
   return avatarClasses[hash % avatarClasses.length];
 };
 
-const statusConfig: Record<
-  PharmacyQueuePrescriptionItem['status'],
-  { label: string; bg: string; text: string; border: string }
-> = {
-  verifying: {
-    label: 'NEW',
-    bg: 'bg-blue-50',
-    text: 'text-blue-700',
-    border: 'border-l-blue-500',
-  },
-  ready: {
-    label: 'ON HOLD',
-    bg: 'bg-amber-50',
-    text: 'text-amber-700',
-    border: 'border-l-amber-500',
-  },
-  counseling: {
-    label: 'DONE',
-    bg: 'bg-emerald-50',
-    text: 'text-emerald-700',
-    border: 'border-l-emerald-500',
-  },
+type QueueWorkflow = 'new' | 'in_progress' | 'on_hold';
+
+const statusStyle: Record<QueueWorkflow, { bg: string; text: string; border: string; button: string }> = {
+  new: { bg: 'bg-blue-50', text: 'text-blue-700', border: 'border-s-blue-500', button: 'bg-emerald-600' },
+  in_progress: { bg: 'bg-teal-50', text: 'text-teal-700', border: 'border-s-teal-500', button: 'bg-emerald-600' },
+  on_hold: { bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-s-amber-500', button: 'bg-amber-500' },
 };
 
 interface PharmacyKpi {
@@ -92,6 +77,7 @@ interface PharmacyKpi {
 
 interface PharmacyDashboardPrescription {
   id: string;
+  reference: string;
   patientName: string;
   patientInitials: string;
   avatarClass: string;
@@ -100,11 +86,15 @@ interface PharmacyDashboardPrescription {
   waitMinutes: number;
   quantity: number | null;
   priority: PharmacyQueuePrescriptionItem['priority'];
-  status: PharmacyQueuePrescriptionItem['status'];
-  isDispensed: boolean;
-  isOnHold: boolean;
+  insurer: string;
+  workflow: PharmacyPrescriptionWorkflowStatus;
 }
 
+/**
+ * QA-303: one entry per prescription with the same status as the Dispensing page. "On hold" was
+ * decided by a quantity of 0 (not by the on-hold status), and a prescription with one cancelled
+ * medicine never counted as dispensed, so it stayed in the queue for ever.
+ */
 const groupPrescriptionItems = (items: PharmacyQueuePrescriptionItem[]): PharmacyDashboardPrescription[] => {
   const grouped = new Map<string, PharmacyQueuePrescriptionItem[]>();
 
@@ -116,28 +106,28 @@ const groupPrescriptionItems = (items: PharmacyQueuePrescriptionItem[]): Pharmac
 
   return Array.from(grouped.entries()).map(([prescriptionId, group]) => {
     const first = group[0];
-    const isDispensed = group.every((item) => item.isDispensed);
-    const isOnHold = !isDispensed && group.some((item) => item.quantity === 0);
+    const open = group.filter((item) => item.workflowStatus !== 'cancelled');
+    const shown = open.length > 0 ? open : group;
 
     return {
       id: prescriptionId,
+      reference: prescriptionReference(prescriptionId),
       patientName: first.patientName,
       patientInitials: initialsFor(first.patientName),
       avatarClass: avatarClassFor(prescriptionId),
       prescriber: first.prescriber,
-      medications: group.map((item) => item.medication || 'Medication pending'),
-      waitMinutes: Math.max(...group.map((item) => item.waitMinutes)),
-      quantity: group.reduce<number | null>((sum, item) => {
+      medications: shown.map((item) => item.medication).filter(Boolean),
+      waitMinutes: Math.max(...shown.map((item) => item.waitMinutes)),
+      quantity: shown.reduce<number | null>((sum, item) => {
         if (sum == null && item.quantity == null) {
           return null;
         }
 
         return (sum ?? 0) + (item.quantity ?? 0);
       }, null),
-      priority: first.priority,
-      status: dashboardQueueStatusForWorkflow(inferPrescriptionWorkflowStatus(group)),
-      isDispensed,
-      isOnHold,
+      priority: group.some((item) => item.priority === 'stat') ? 'stat' : first.priority,
+      insurer: first.insuranceProvider?.trim() ?? '',
+      workflow: inferPrescriptionWorkflowStatus(group),
     };
   });
 };
@@ -151,19 +141,23 @@ export const PharmacyDashboard = () => {
 
   const prescriptionGroups = useMemo(() => groupPrescriptionItems(data?.queue ?? []), [data?.queue]);
   const inQueue = useMemo(
-    () => prescriptionGroups.filter((prescription) => !prescription.isDispensed && !prescription.isOnHold),
+    () => prescriptionGroups.filter((prescription) => prescription.workflow === 'new' || prescription.workflow === 'in_progress'),
     [prescriptionGroups]
   );
   const onHoldPrescriptions = useMemo(
-    () => prescriptionGroups.filter((prescription) => prescription.isOnHold),
+    () => prescriptionGroups.filter((prescription) => prescription.workflow === 'on_hold'),
     [prescriptionGroups]
   );
+  // QA-303: open prescriptions, longest wait first (the heading said "sorted by wait time"; they were not).
   const activePrescriptions = useMemo(
-    () => prescriptionGroups.filter((prescription) => !prescription.isDispensed),
-    [prescriptionGroups]
+    () =>
+      [...inQueue, ...onHoldPrescriptions].sort(
+        (a, b) => b.waitMinutes - a.waitMinutes || a.reference.localeCompare(b.reference)
+      ),
+    [inQueue, onHoldPrescriptions]
   );
   const dispensedPrescriptions = useMemo(
-    () => prescriptionGroups.filter((prescription) => prescription.isDispensed),
+    () => prescriptionGroups.filter((prescription) => prescription.workflow === 'dispensed' || prescription.workflow === 'picked_up'),
     [prescriptionGroups]
   );
   const stockAlerts = useMemo(
@@ -377,17 +371,19 @@ export const PharmacyDashboard = () => {
             </Link>
           </div>
 
+          <ul>
           {activePrescriptions.slice(0, 8).map((item) => {
-            const cfg = statusConfig[item.status];
+            const workflow = item.workflow as QueueWorkflow;
+            const style = statusStyle[workflow];
             return (
+              <li key={item.id} data-testid="queue-row">
               <Link
-                key={item.id}
                 to={`/pharmacy/dispensing?id=${item.id}`}
-                className={`flex min-h-20 items-center gap-4 border-b border-slate-50 border-l-4 px-5 transition hover:bg-emerald-50 ${cfg.border}`}
+                className={`flex min-h-20 items-center gap-4 border-b border-s-4 border-slate-50 px-5 transition hover:bg-emerald-50 ${style.border}`}
               >
                 <div className="w-[90px] shrink-0">
-                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${cfg.bg} ${cfg.text}`}>
-                    {cfg.label}
+                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${style.bg} ${style.text}`}>
+                    {t(`pharmacy.dashboard.status.${workflow}`, { defaultValue: workflow })}
                   </span>
                 </div>
 
@@ -397,35 +393,47 @@ export const PharmacyDashboard = () => {
                   </div>
                   <div className="min-w-0">
                     <div className="truncate text-[13px] font-semibold text-slate-800">{item.patientName}</div>
-                    <div className="truncate font-mono text-[10px] text-slate-400">{item.id.slice(0, 8)} · live Rx</div>
+                    <div className="truncate font-mono text-[10px] text-slate-400">{item.reference}</div>
                   </div>
                 </div>
 
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[12px] text-slate-600">{item.prescriber}</div>
-                  <div className="truncate text-[12px] text-slate-500">{item.medications.join(' + ') || 'Medication pending'}</div>
-                  <div className="font-mono text-[10px] text-slate-300">{item.waitMinutes} min wait · Qty {item.quantity ?? '—'}</div>
+                  <div className="truncate text-[12px] text-slate-500">
+                    {item.medications.join(' + ') || t('pharmacy.dashboard.medicationMissing', { defaultValue: 'Medicine not recorded' })}
+                  </div>
+                  <div className="font-mono text-[10px] text-slate-400">
+                    {t('pharmacy.dashboard.waitAndQuantity', {
+                      minutes: formatNumber(item.waitMinutes, uiLang),
+                      quantity: item.quantity == null ? '—' : formatNumber(item.quantity, uiLang),
+                      defaultValue: '{{minutes}} min wait · Qty {{quantity}}',
+                    })}
+                  </div>
                 </div>
 
                 <div className="w-[150px] shrink-0">
-                  <div className="text-[11px] text-slate-600">Insurance review</div>
-                  <div className="font-mono text-[10px] text-slate-400">{item.priority.toUpperCase()} priority</div>
+                  <div className="truncate text-[11px] text-slate-600">
+                    {item.insurer || t('pharmacy.dashboard.noInsurer', { defaultValue: 'No insurer recorded' })}
+                  </div>
+                  <div className="text-[10px] text-slate-400">
+                    {t(`pharmacy.dashboard.priority.${item.priority}`, { defaultValue: item.priority })}
+                  </div>
                 </div>
 
                 <div className="shrink-0">
-                  <span className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold text-white ${
-                    item.status === 'counseling'
-                      ? 'bg-slate-400'
-                      : item.status === 'ready'
-                        ? 'bg-amber-500'
-                        : 'bg-emerald-600'
-                  }`}>
-                    {item.status === 'counseling' ? 'View' : item.status === 'ready' ? 'Resume' : 'Dispense'}
+                  <span className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold text-white ${style.button}`}>
+                    {workflow === 'on_hold'
+                      ? t('pharmacy.dashboard.actionResume', { defaultValue: 'Resume' })
+                      : workflow === 'in_progress'
+                        ? t('pharmacy.dashboard.actionContinue', { defaultValue: 'Continue' })
+                        : t('pharmacy.dashboard.actionDispense', { defaultValue: 'Dispense' })}
                   </span>
                 </div>
               </Link>
+              </li>
             );
           })}
+          </ul>
 
           {!loading && activePrescriptions.length === 0 ? (
             <div className="px-5 py-8 text-center text-sm text-slate-500">Nothing in the queue right now.</div>
@@ -452,7 +460,9 @@ export const PharmacyDashboard = () => {
                   className="flex min-h-16 items-center gap-4 border-b border-slate-50 border-l-4 border-l-emerald-500 bg-emerald-50/30 px-5"
                 >
                   <div className="w-[90px] shrink-0">
-                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">DONE ✅</span>
+                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                      {t(`pharmacy.dashboard.status.${item.workflow}`, { defaultValue: item.workflow })}
+                    </span>
                   </div>
                   <div className="flex w-[220px] shrink-0 items-center gap-3">
                     <div className={`flex h-9 w-9 items-center justify-center rounded-full text-[12px] font-bold text-white ${item.avatarClass}`}>
@@ -463,7 +473,6 @@ export const PharmacyDashboard = () => {
                     </div>
                   </div>
                   <div className="flex-1 text-[11px] text-slate-400">{item.medications.join(' · ')}</div>
-                  <div className="text-[11px] font-medium text-emerald-600">Dispensed ✅</div>
                 </div>
               ))
             : null}

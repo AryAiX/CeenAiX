@@ -3396,7 +3396,21 @@
       "onHoldCount_one": "{{count}} prescription waiting for the doctor or the patient",
       "onHoldCount_other": "{{count}} prescriptions waiting for the doctor or the patient",
       "onHoldNone": "No prescriptions on hold",
-      "openDispensing": "Open Dispensing"
+      "openDispensing": "Open Dispensing",
+      "status": {
+        "new": "New",
+        "in_progress": "In progress",
+        "on_hold": "On hold",
+        "dispensed": "Dispensed",
+        "picked_up": "Picked up",
+        "cancelled": "Cancelled"
+      },
+      "medicationMissing": "Medicine not recorded",
+      "waitAndQuantity": "{{minutes}} min wait · Qty {{quantity}}",
+      "noInsurer": "No insurer recorded",
+      "actionResume": "Resume",
+      "actionContinue": "Continue",
+      "actionDispense": "Dispense"
     },
     "dispensing": {
       "title": "Prescription dispensing",

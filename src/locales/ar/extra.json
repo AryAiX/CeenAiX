@@ -3550,7 +3550,21 @@
       "onHoldCount_many": "{{count}} وصفة بانتظار الطبيب أو المريض",
       "onHoldCount_other": "{{count}} وصفة بانتظار الطبيب أو المريض",
       "onHoldNone": "لا توجد وصفات معلّقة",
-      "openDispensing": "فتح الصرف"
+      "openDispensing": "فتح الصرف",
+      "status": {
+        "new": "جديدة",
+        "in_progress": "قيد التنفيذ",
+        "on_hold": "معلّقة",
+        "dispensed": "مصروفة",
+        "picked_up": "تم الاستلام",
+        "cancelled": "ملغاة"
+      },
+      "medicationMissing": "الدواء غير مسجل",
+      "waitAndQuantity": "انتظار {{minutes}} دقيقة · الكمية {{quantity}}",
+      "noInsurer": "لا توجد شركة تأمين مسجلة",
+      "actionResume": "استئناف",
+      "actionContinue": "متابعة",
+      "actionDispense": "صرف"
     },
     "dispensing": {
       "title": "صرف الوصفات",
