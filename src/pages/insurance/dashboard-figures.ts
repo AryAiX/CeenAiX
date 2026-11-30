@@ -10,6 +10,8 @@ export const AVG_DECISION_WINDOW_DAYS = 30;
 export interface InsuranceDashboardFigures {
   /** Claims submitted on the Dubai calendar day of `now`. */
   claimsToday: { count: number; amountAed: number };
+  /** The claims themselves (QA-323: the "Claims Today" card used every claim ever). */
+  todaysClaims: InsuranceClaim[];
   /** Pre-auths approved / denied on the Dubai calendar day of `now`. */
   decidedToday: { approved: number; denied: number };
   /**
@@ -68,6 +70,7 @@ export const insuranceDashboardFigures = (
       count: claimsSubmittedToday.length,
       amountAed: claimsSubmittedToday.reduce((sum, claim) => sum + claim.amountAed, 0),
     },
+    todaysClaims: claimsSubmittedToday,
     decidedToday: {
       approved: decidedToday.filter((item) => item.status === 'approved').length,
       denied: decidedToday.filter((item) => item.status === 'denied').length,

@@ -542,7 +542,7 @@ const ClaimsTodayCard = ({ claims, activeMembers }: { claims: InsuranceClaim[]; 
   const groups = [
     {
       key: 'approved',
-      label: 'Auto-approved',
+      label: 'Approved',
       count: claims.filter((claim) => claim.status === 'approved').length,
       amount: claims.filter((claim) => claim.status === 'approved').reduce((sum, claim) => sum + claim.amountAed, 0),
       color: '#10b981',
@@ -581,7 +581,7 @@ const ClaimsTodayCard = ({ claims, activeMembers }: { claims: InsuranceClaim[]; 
   ];
   const totalCount = groups.reduce((sum, group) => sum + group.count, 0);
   const totalAmount = groups.reduce((sum, group) => sum + group.amount, 0);
-  const exposurePerMember = activeMembers && activeMembers > 0 ? Math.round(totalAmount / activeMembers) : 0;
+  const exposurePerMember = activeMembers && activeMembers > 0 ? Math.round(totalAmount / activeMembers) : null;
   const circumference = 2 * Math.PI * 42;
   let offset = 0;
 
@@ -591,7 +591,7 @@ const ClaimsTodayCard = ({ claims, activeMembers }: { claims: InsuranceClaim[]; 
         <div>
           <h2 className="text-[15px] font-bold text-slate-900">Claims Today</h2>
           <div className="mt-1 font-mono text-2xl font-bold text-slate-900">{formatCurrency(totalAmount)}</div>
-          <div className="text-xs text-slate-400">{formatNumber(totalCount)} claims from insurance_claims</div>
+          <div className="text-xs text-slate-400">{formatNumber(totalCount)} claims submitted today (Dubai time)</div>
         </div>
         <FileText className="h-5 w-5 text-blue-500" />
       </div>
@@ -653,8 +653,8 @@ const ClaimsTodayCard = ({ claims, activeMembers }: { claims: InsuranceClaim[]; 
           <span className="font-mono font-bold text-slate-800">{formatCurrency(totalAmount)}</span>
         </div>
         <div className="mt-2 flex items-center justify-between text-xs">
-          <span className="text-slate-400">Daman exposure per active member</span>
-          <span className="font-mono font-bold text-slate-800">{formatCurrency(exposurePerMember)}</span>
+          <span className="text-slate-400">Claim value per active member</span>
+          <span className="font-mono font-bold text-slate-800">{exposurePerMember == null ? '—' : formatCurrency(exposurePerMember)}</span>
         </div>
       </div>
     </div>
@@ -1234,7 +1234,7 @@ export const InsurancePortal = () => {
         </div>
 
         <div className="space-y-5 xl:col-span-2">
-          <ClaimsTodayCard claims={data?.claims ?? []} activeMembers={profile?.activeMembers} />
+          <ClaimsTodayCard claims={figures.todaysClaims} activeMembers={figures.members.active} />
 
           <article className="rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">

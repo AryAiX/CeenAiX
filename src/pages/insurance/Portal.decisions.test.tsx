@@ -366,3 +366,82 @@ describe('No DHA compliance claims or made-up SLA targets (QA-322)', () => {
     expect(screen.queryByText(/\b4h\b|\b8h\b/)).not.toBeInTheDocument();
   });
 });
+
+describe('"Claims Today" card counts today only, with neutral labels (QA-323)', () => {
+  const claimRow = (id: string, status: 'submitted' | 'approved' | 'denied', amountAed: number, submittedAt: string) => ({
+    id,
+    externalRef: id,
+    patientName: 'Demo',
+    planName: 'Plan',
+    planTier: null,
+    claimType: null,
+    providerName: 'Clinic',
+    amountAed,
+    status,
+    submittedAt,
+  });
+  const memberRow = (id: string) => ({
+    id,
+    externalMemberId: id,
+    patientName: 'Demo',
+    planName: 'Plan',
+    utilizationPercent: 0,
+    claimCount: 0,
+    riskLevel: 'low' as const,
+    isActive: true,
+  });
+
+  const show = (members: ReturnType<typeof memberRow>[]) =>
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: {
+        ...data([]),
+        claims: [
+          claimRow('today-open', 'submitted', 450, '2026-11-30T07:00:00.000Z'),
+          claimRow('today-approved', 'approved', 1500, '2026-11-30T09:00:00.000Z'),
+          claimRow('old-denied', 'denied', 900, '2026-11-20T09:00:00.000Z'),
+        ],
+        members,
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-30T10:00:00.000Z')); // 14:00 Dubai
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const claimsCard = () => screen.getByRole('heading', { name: 'Claims Today' }).closest('div.rounded-2xl') as HTMLElement;
+
+  it('totals only the claims submitted today', () => {
+    show([memberRow('m1'), memberRow('m2')]);
+    render(
+      <MemoryRouter>
+        <InsurancePortal />
+      </MemoryRouter>
+    );
+    const card = within(claimsCard());
+    expect(card.getByText('2 claims submitted today (Dubai time)')).toBeInTheDocument();
+    expect(card.getAllByText('AED 1,950').length).toBeGreaterThan(0);
+    expect(card.queryByText('AED 900')).not.toBeInTheDocument();
+    expect(card.getByText('Claim value per active member').nextSibling).toHaveTextContent('AED 975');
+  });
+
+  it('uses neutral labels: no insurer name, no table name, no "Auto-approved"', () => {
+    show([]);
+    render(
+      <MemoryRouter>
+        <InsurancePortal />
+      </MemoryRouter>
+    );
+    const card = within(claimsCard());
+    expect(card.queryByText(/Daman|insurance_claims|Auto-approved/)).not.toBeInTheDocument();
+    expect(card.getByText('Approved')).toBeInTheDocument();
+    expect(card.getByText('Claim value per active member').nextSibling).toHaveTextContent('—');
+  });
+});

@@ -76,6 +76,7 @@ describe('insuranceDashboardFigures (QA-321)', () => {
       NOW
     );
     expect(figures.claimsToday).toEqual({ count: 1, amountAed: 450 });
+    expect(figures.todaysClaims.map((item) => item.id)).toEqual(['dubai-today']);
   });
 
   it('counts pre-auths approved / denied on the Dubai day; open ones never count', () => {
