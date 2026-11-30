@@ -3967,7 +3967,6 @@
       "markAllRead": "Mark all as read",
       "markRead": "Mark as read",
       "open": "Open",
-      "unreadLabel": "unread",
       "loading": "Loading…",
       "empty": "No notifications yet",
       "emptyUnread": "No unread notifications",
@@ -3980,7 +3979,11 @@
         "pickedUp": "Prescription picked up",
         "claimPaid": "Claim paid",
         "claimDenied": "Claim denied"
-      }
+      },
+      "unreadTitle": "Unread notifications",
+      "refresh": "Refresh",
+      "listTitle": "All notifications",
+      "unreadBadge": "Unread"
     }
   },
   "insurance": {

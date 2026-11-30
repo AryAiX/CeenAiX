@@ -2,12 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { Bell, CheckCheck } from 'lucide-react';
+import { Bell, CheckCheck, Loader2, RefreshCcw } from 'lucide-react';
 import { OpsShell } from '../../components/OpsShell';
 import { usePharmacyPrescriptionQueue, usePharmacyUnreadMessages } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
 import { formatClinicDate } from '../../lib/clinic-booking-time';
-import { formatRelativeTime } from '../../lib/i18n-ui';
+import { formatLocaleDigits, formatRelativeTime } from '../../lib/i18n-ui';
 import { announceNotificationsChanged } from '../../lib/notification-events';
 import { safePortalActionPath } from '../../lib/notification-links';
 import { supabase } from '../../lib/supabase';
@@ -126,52 +126,84 @@ export const PharmacyNotifications = () => {
       accent="emerald"
       variant="pharmacy"
     >
-      <div className="min-h-full bg-slate-50 p-4 sm:p-6">
-        <div className="mx-auto max-w-3xl">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5" role="group" aria-label={t('pharmacy.notifications.filter', { defaultValue: 'Show' })}>
-              {(['all', 'unread'] as const).map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={filter === value}
-                  onClick={() => setFilter(value)}
-                  className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
-                    filter === value ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  {value === 'all'
-                    ? t('pharmacy.notifications.filterAll', { defaultValue: 'All' })
-                    : t('pharmacy.notifications.filterUnread', { count: unread.length, defaultValue: 'Unread ({{count}})' })}
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              disabled={unread.length === 0 || busy !== null}
-              onClick={() => void markRead(unread.map((row) => row.id), 'all')}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <CheckCheck className="h-4 w-4" aria-hidden="true" />
-              {t('pharmacy.notifications.markAllRead', { defaultValue: 'Mark all as read' })}
+      {/* QA-317: the same layout as the patient Notifications page — full width, a summary card, then the list. */}
+      <div className="min-h-full space-y-6 bg-slate-50 p-4 sm:p-6" data-testid="pharmacy-notifications-page">
+        {error ? (
+          <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">
+            {error}{' '}
+            <button type="button" className="ms-2 font-semibold underline" onClick={() => void load()}>
+              {t('pharmacy.dashboard.retry', { defaultValue: 'Try again' })}
             </button>
           </div>
+        ) : null}
 
-          {error ? (
-            <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
-              {error}{' '}
-              <button type="button" className="font-semibold underline" onClick={() => void load()}>
-                {t('pharmacy.dashboard.retry', { defaultValue: 'Try again' })}
+        <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm" data-testid="notifications-summary">
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <div>
+              <p className="text-sm font-medium text-slate-500">
+                {t('pharmacy.notifications.unreadTitle', { defaultValue: 'Unread notifications' })}
+              </p>
+              <p className="mt-2 text-2xl font-bold text-slate-900">{loading ? '—' : formatLocaleDigits(unread.length, uiLang)}</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => void load()}
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-60"
+              >
+                <RefreshCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                {t('pharmacy.notifications.refresh', { defaultValue: 'Refresh' })}
+              </button>
+              <button
+                type="button"
+                disabled={unread.length === 0 || busy !== null}
+                onClick={() => void markRead(unread.map((row) => row.id), 'all')}
+                className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {busy === 'all' ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                {t('pharmacy.notifications.markAllRead', { defaultValue: 'Mark all as read' })}
               </button>
             </div>
-          ) : null}
+          </div>
+        </div>
+
+        <section className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm" aria-labelledby="pharmacy-notifications-list">
+          <div className="mb-4 flex items-center gap-2">
+            <Bell className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+            <h2 id="pharmacy-notifications-list" className="text-base font-semibold text-slate-900">
+              {t('pharmacy.notifications.listTitle', { defaultValue: 'All notifications' })}
+            </h2>
+          </div>
+
+          <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label={t('pharmacy.notifications.filter', { defaultValue: 'Show' })}>
+            {(['all', 'unread'] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={filter === value}
+                onClick={() => setFilter(value)}
+                className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                  filter === value ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                {value === 'all'
+                  ? t('pharmacy.notifications.filterAll', { defaultValue: 'All' })
+                  : t('pharmacy.notifications.filterUnread', { count: unread.length, defaultValue: 'Unread ({{count}})' })}
+              </button>
+            ))}
+          </div>
 
           {loading ? (
-            <p className="rounded-xl bg-white p-6 text-center text-sm text-slate-400" role="status">
+            <p className="py-6 text-center text-sm text-slate-400" role="status">
               {t('pharmacy.notifications.loading', { defaultValue: 'Loading…' })}
             </p>
           ) : shown.length === 0 ? (
-            <div className="flex flex-col items-center rounded-xl border border-dashed border-slate-200 bg-white py-12 text-center">
+            <div className="flex flex-col items-center rounded-2xl border border-dashed border-slate-200 py-12 text-center">
               <Bell className="h-8 w-8 text-slate-300" aria-hidden="true" />
               <p className="mt-3 text-sm font-semibold text-slate-600">
                 {filter === 'unread'
@@ -185,42 +217,40 @@ export const PharmacyNotifications = () => {
               </p>
             </div>
           ) : (
-            <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-100 bg-white shadow-sm">
+            <ul className="space-y-3">
               {shown.map((row) => {
                 const path = safePortalActionPath('pharmacy', row.action_url);
                 return (
                   <li
                     key={row.id}
                     data-testid="notification-row"
-                    className={`flex items-start gap-3 px-4 py-3 ${row.is_read ? '' : 'bg-emerald-50/40'}`}
+                    className={`rounded-2xl border p-4 ${row.is_read ? 'border-slate-200 bg-slate-50' : 'border-emerald-200 bg-emerald-50/50'}`}
                   >
-                    <span
-                      className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${row.is_read ? 'bg-transparent' : 'bg-blue-600'}`}
-                      aria-hidden="true"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                        <span className={`text-sm ${row.is_read ? 'text-slate-700' : 'font-semibold text-slate-900'}`}>
-                          {titleFor(t, row.title)}
+                    <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="font-semibold text-slate-900">{titleFor(t, row.title)}</p>
                           {row.is_read ? null : (
-                            <span className="sr-only"> ({t('pharmacy.notifications.unreadLabel', { defaultValue: 'unread' })})</span>
+                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                              {t('pharmacy.notifications.unreadBadge', { defaultValue: 'Unread' })}
+                            </span>
                           )}
-                        </span>
-                        <span className="shrink-0 text-[11px] text-slate-400">{timeFor(t, row.created_at, uiLang)}</span>
+                        </div>
+                        {row.body ? (
+                          <p className="mt-2 break-words text-sm text-slate-600" dir="auto">
+                            {row.body}
+                          </p>
+                        ) : null}
+                        <p className="mt-2 text-xs font-semibold text-slate-500">{timeFor(t, row.created_at, uiLang)}</p>
                       </div>
-                      {row.body ? (
-                        <p className="mt-0.5 break-words text-xs text-slate-500" dir="auto">
-                          {row.body}
-                        </p>
-                      ) : null}
-                      <div className="mt-2 flex flex-wrap gap-2">
+                      <div className="flex flex-wrap gap-2">
                         {path ? (
                           <Link
                             to={path}
                             onClick={() => {
                               if (!row.is_read) void markRead([row.id], row.id);
                             }}
-                            className="rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700"
+                            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
                           >
                             {t('pharmacy.notifications.open', { defaultValue: 'Open' })}
                           </Link>
@@ -230,8 +260,13 @@ export const PharmacyNotifications = () => {
                             type="button"
                             disabled={busy !== null}
                             onClick={() => void markRead([row.id], row.id)}
-                            className="rounded-md border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                            className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
                           >
+                            {busy === row.id ? (
+                              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                            ) : (
+                              <CheckCheck className="h-4 w-4" aria-hidden="true" />
+                            )}
                             {t('pharmacy.notifications.markRead', { defaultValue: 'Mark as read' })}
                           </button>
                         )}
@@ -242,7 +277,7 @@ export const PharmacyNotifications = () => {
               })}
             </ul>
           )}
-        </div>
+        </section>
       </div>
     </OpsShell>
   );

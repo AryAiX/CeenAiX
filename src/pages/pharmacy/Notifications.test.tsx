@@ -69,10 +69,11 @@ describe('PharmacyNotifications page (QA-315)', () => {
     renderPage();
     const items = await screen.findAllByTestId('notification-row');
     expect(items.map((item) => within(item).getAllByText(/./)[0].textContent)).toEqual([
-      'New prescription (unread)',
-      'Claim denied (unread)',
+      'New prescription',
+      'Claim denied',
       'Prescription picked up',
     ]);
+    expect(items.map((item) => within(item).queryByText('Unread') !== null)).toEqual([true, true, false]);
     expect(list.eq).toHaveBeenCalledWith('user_id', 'pharmacist-1');
     expect(list.eq).toHaveBeenCalledWith('is_deleted', false);
     expect(screen.getByTestId('shell-header')).toHaveTextContent('2 unread');
@@ -140,5 +141,48 @@ describe('PharmacyNotifications page (QA-315)', () => {
     list = createSupabaseQueryBuilder({ data: [], error: null });
     renderPage();
     expect(await screen.findByText('No notifications yet')).toBeInTheDocument();
+  });
+});
+
+describe('PharmacyNotifications layout like the patient page (QA-317)', () => {
+  it('uses the full width, with no narrow centred column', async () => {
+    renderPage();
+    await screen.findAllByTestId('notification-row');
+    const page = screen.getByTestId('pharmacy-notifications-page');
+    const classes = [page, ...Array.from(page.querySelectorAll('[class]'))].map((el) => el.getAttribute('class') ?? '');
+    expect(classes.filter((c) => /(^|\s)(mx-auto|max-w-(xl|2xl|3xl|4xl|5xl))(\s|$)/.test(c))).toEqual([]);
+  });
+
+  it('shows a summary card with the unread count, Refresh and Mark all as read', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findAllByTestId('notification-row');
+    const summary = within(screen.getByTestId('notifications-summary'));
+    expect(summary.getByText('Unread notifications')).toBeInTheDocument();
+    expect(summary.getByText('2')).toBeInTheDocument();
+    expect(summary.getByRole('button', { name: 'Mark all as read' })).toBeEnabled();
+    expect(list.limit).toHaveBeenCalledTimes(1);
+    await user.click(summary.getByRole('button', { name: 'Refresh' }));
+    await waitFor(() => expect(list.limit).toHaveBeenCalledTimes(2));
+  });
+
+  it('puts the list in its own titled card with the filters', async () => {
+    renderPage();
+    await screen.findAllByTestId('notification-row');
+    const section = screen.getByRole('region', { name: 'All notifications' });
+    expect(within(section).getAllByTestId('notification-row')).toHaveLength(3);
+    expect(within(section).getByRole('button', { name: 'Unread (2)' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('shows the summary and the badges in Arabic', async () => {
+    await i18n.changeLanguage('ar');
+    renderPage();
+    await screen.findAllByTestId('notification-row');
+    const summary = within(screen.getByTestId('notifications-summary'));
+    expect(summary.getByText('الإشعارات غير المقروءة')).toBeInTheDocument();
+    expect(summary.getByText('٢')).toBeInTheDocument();
+    expect(summary.getByRole('button', { name: 'تحديث' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'كل الإشعارات' })).toBeInTheDocument();
+    expect(screen.getAllByText('غير مقروء')).toHaveLength(2);
   });
 });
