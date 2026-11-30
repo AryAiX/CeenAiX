@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronDown, FileText, MessageSquare, Play, Search, X } from 'lucide-react';
-import { PortalQueryBanner } from '../../components/PortalQueryBanner';
+import { PharmacyLoadError } from './PharmacyLoadError';
 import { OpsShell } from '../../components/OpsShell';
 import {
   PharmacyTaskChangeNotAllowedError,
@@ -699,7 +699,7 @@ export const PharmacyDispensing = () => {
       accent="emerald"
       variant="pharmacy"
     >
-      <PortalQueryBanner error={error} onRetry={() => void refetch()} />
+      <PharmacyLoadError error={error} onRetry={() => void refetch()} />
         <div className="relative flex min-h-full flex-col overflow-y-auto bg-slate-50">
         {actionError ? (
           <div

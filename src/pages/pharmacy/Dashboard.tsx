@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { OpsShell } from '../../components/OpsShell';
 import { useIsPhone } from '../../hooks/use-is-phone';
-import { PortalQueryBanner } from '../../components/PortalQueryBanner';
+import { PharmacyLoadError } from './PharmacyLoadError';
 import { usePharmacyPrescriptionQueue, usePharmacyUnreadMessages } from '../../hooks';
 import type { PharmacyQueuePrescriptionItem } from '../../hooks/use-pharmacy-prescription-queue';
 import { formatLocaleCurrency, formatLocaleDigits } from '../../lib/i18n-ui';
@@ -270,11 +270,7 @@ export const PharmacyDashboard = () => {
       <div className="flex min-h-full flex-col overflow-y-auto bg-slate-50">
         {/* QA-305: the shared banner with a plain message (it showed the raw error, with an English "Retry"). */}
         <div className="mx-4 sm:mx-6 mt-5 empty:hidden">
-          <PortalQueryBanner
-            error={error ? t('pharmacy.dashboard.loadFailed', { defaultValue: 'Could not load the pharmacy data. Please try again.' }) : null}
-            onRetry={() => void refetch()}
-            retryLabel={t('pharmacy.dashboard.retry', { defaultValue: 'Try again' })}
-          />
+<PharmacyLoadError error={error} onRetry={() => void refetch()} />
         </div>
         {stockAlerts.length > 0 ? (
           <div className="mx-4 sm:mx-6 mt-5 flex shrink-0 flex-wrap items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3">

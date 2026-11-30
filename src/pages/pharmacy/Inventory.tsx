@@ -11,7 +11,7 @@ import {
   ShoppingCart,
   X,
 } from 'lucide-react';
-import { PortalQueryBanner } from '../../components/PortalQueryBanner';
+import { PharmacyLoadError } from './PharmacyLoadError';
 import { OpsShell } from '../../components/OpsShell';
 import { usePharmacyPrescriptionQueue, usePharmacyUnreadMessages } from '../../hooks';
 import type { PharmacyInventoryBatch, PharmacyInventoryDerivedItem } from '../../hooks';
@@ -453,7 +453,7 @@ export const PharmacyInventory = () => {
       accent="emerald"
       variant="pharmacy"
     >
-      <PortalQueryBanner error={error} onRetry={() => void refetch()} />
+      <PharmacyLoadError error={error} onRetry={() => void refetch()} />
         <div className="relative flex min-h-full flex-col overflow-y-auto bg-slate-50">
         {/* QA-273: the title and caption are in the top bar only (they were shown twice, and the top
             bar promised a "procurement workflow" the portal does not have). */}

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { DatabaseZap, ShieldCheck, SlidersHorizontal } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { PortalQueryBanner } from '../../components/PortalQueryBanner';
+import { PharmacyLoadError } from './PharmacyLoadError';
 import { OpsShell } from '../../components/OpsShell';
 import { usePharmacyPrescriptionQueue, usePharmacyUnreadMessages } from '../../hooks';
 import { PHARMACY_NAV_ITEMS, pharmacyNavCounts } from './navItems';
@@ -27,7 +27,7 @@ export const PharmacySettings = () => {
       variant="pharmacy"
     >
       <div className="min-h-full bg-slate-50 p-4 sm:p-6">
-        <PortalQueryBanner error={loadError} onRetry={() => void refetch()} />
+        <PharmacyLoadError error={loadError} onRetry={() => void refetch()} />
         <div className="w-full">
           {/* QA-298: nothing in the portal uses these preferences yet (no code reads them), so the
               switches only changed a stored value: "Expiry Alerts" off did not stop any alert, and

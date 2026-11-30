@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CircleDollarSign, CreditCard, Download, FileCheck2, ReceiptText } from 'lucide-react';
-import { PortalQueryBanner } from '../../components/PortalQueryBanner';
+import { PharmacyLoadError } from './PharmacyLoadError';
 import { OpsShell } from '../../components/OpsShell';
 import { usePharmacyPrescriptionQueue, usePharmacyUnreadMessages } from '../../hooks';
 import { formatLocaleDigits, resolveLocale } from '../../lib/i18n-ui';
@@ -95,7 +95,7 @@ export const PharmacyRevenue = () => {
       accent="emerald"
       variant="pharmacy"
     >
-      <PortalQueryBanner error={error} onRetry={() => void refetch()} />
+      <PharmacyLoadError error={error} onRetry={() => void refetch()} />
       <div className="min-h-full bg-slate-50 p-4 sm:p-6">
         {/* QA-283: the title and caption are in the top bar only (they were shown twice, and the top bar
             said "dispensing revenue" although only insurance claims are counted). */}

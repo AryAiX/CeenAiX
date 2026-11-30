@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Download, FileText, PackageCheck, PauseCircle, ShieldCheck, TrendingUp } from 'lucide-react';
-import { PortalQueryBanner } from '../../components/PortalQueryBanner';
+import { PharmacyLoadError } from './PharmacyLoadError';
 import { OpsShell } from '../../components/OpsShell';
 import { usePharmacyPrescriptionQueue, usePharmacyUnreadMessages } from '../../hooks';
 import { formatLocaleDigits } from '../../lib/i18n-ui';
@@ -131,7 +131,7 @@ export const PharmacyReports = () => {
       accent="emerald"
       variant="pharmacy"
     >
-      <PortalQueryBanner error={error} onRetry={() => void refetch()} />
+      <PharmacyLoadError error={error} onRetry={() => void refetch()} />
       <div className="min-h-full bg-slate-50 p-4 sm:p-6">
         {/* QA-290: the title and caption are in the top bar only (they were shown twice). */}
         <div className="mb-6 flex flex-wrap items-center justify-end gap-2">

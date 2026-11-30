@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Plus, ShieldCheck, Store, Trash2, Upload, UserRound, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { PortalQueryBanner } from '../../components/PortalQueryBanner';
+import { PharmacyLoadError } from './PharmacyLoadError';
 import { OpsShell } from '../../components/OpsShell';
 import { usePharmacyPrescriptionQueue, usePharmacyUnreadMessages } from '../../hooks';
 import { supabase } from '../../lib/supabase';
@@ -376,7 +376,7 @@ export const PharmacyProfile = () => {
       accent="emerald"
       variant="pharmacy"
     >
-      <PortalQueryBanner error={error} onRetry={() => void refetch()} />
+      <PharmacyLoadError error={error} onRetry={() => void refetch()} />
       <div className="min-h-full bg-slate-50 p-4 sm:p-6">
         <div className="w-full">
           {/* QA-296: the title is in the top bar only (it was shown twice). */}
