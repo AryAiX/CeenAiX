@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
 
 vi.mock('../lib/auth-context', () => ({ useAuth: vi.fn() }));
+vi.mock('../hooks/use-pharmacy-notifications', () => ({ usePharmacyUnreadNotifications: vi.fn(() => 4) }));
 
 import { useAuth } from '../lib/auth-context';
 import { OpsShell } from './OpsShell';
@@ -227,5 +228,13 @@ describe('OpsShell pharmacy menu links and right to left (QA-311)', () => {
     const { container } = renderAt('/pharmacy/dashboard');
     const classes = Array.from(container.querySelectorAll('[class]')).map((el) => el.getAttribute('class') ?? '');
     expect(classes.filter((c) => /(^|\s)(-?right-|-?left-|border-l|text-left|text-right|ml-|mr-|pl-|pr-)/.test(c))).toEqual([]);
+  });
+});
+
+describe('OpsShell pharmacy bell (QA-315)', () => {
+  it('shows the bell with the unread count in the top bar', () => {
+    renderShell();
+    const bell = within(screen.getByTestId('pharmacy-top-actions')).getByRole('link', { name: 'Notifications, 4 unread' });
+    expect(bell).toHaveAttribute('href', '/pharmacy/notifications');
   });
 });

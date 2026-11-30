@@ -3952,6 +3952,34 @@
       "revenue": "Revenue",
       "profile": "My Pharmacy",
       "settings": "Settings"
+    },
+    "notifications": {
+      "title": "Notifications",
+      "caption_one": "{{count}} unread",
+      "caption_other": "{{count}} unread",
+      "bellUnread_one": "Notifications, {{count}} unread",
+      "bellUnread_other": "Notifications, {{count}} unread",
+      "filter": "Show",
+      "filterAll": "All",
+      "filterUnread_one": "Unread ({{count}})",
+      "filterUnread_other": "Unread ({{count}})",
+      "markAllRead": "Mark all as read",
+      "markRead": "Mark as read",
+      "open": "Open",
+      "unreadLabel": "unread",
+      "loading": "Loading…",
+      "empty": "No notifications yet",
+      "emptyUnread": "No unread notifications",
+      "emptyHint": "New prescriptions, cancelled medicines, pickups and claim decisions will appear here.",
+      "loadFailed": "Could not load the notifications. Please try again.",
+      "updateFailed": "Could not update the notifications. Please try again.",
+      "titles": {
+        "newPrescription": "New prescription",
+        "medicineCancelled": "Medicine cancelled",
+        "pickedUp": "Prescription picked up",
+        "claimPaid": "Claim paid",
+        "claimDenied": "Claim denied"
+      }
     }
   },
   "insurance": {

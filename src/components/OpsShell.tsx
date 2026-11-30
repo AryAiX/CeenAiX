@@ -11,6 +11,7 @@ import {
 import { useAuth } from '../lib/auth-context';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { OpsSignOutDialog } from './OpsSignOutDialog';
+import { PharmacyNotificationBell } from './PharmacyNotificationBell';
 
 export interface OpsShellNavItem {
   href: string;
@@ -242,6 +243,8 @@ export const OpsShell = ({
                   only opened Dispensing, a bell with an always-on dot and no notifications, and a name with a
                   menu arrow but no menu). */}
               <div className="ms-auto flex shrink-0 items-center gap-2" data-testid="pharmacy-top-actions">
+                {/* QA-315: the bell, with the unread count. */}
+                <PharmacyNotificationBell />
                 {/* QA-309: the language toggle, on every screen size (the pharmacy portal had none). */}
                 <LanguageSwitcher dense variant="light" />
                 <div className="flex items-center gap-2 px-2 py-1.5">
