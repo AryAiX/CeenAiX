@@ -41,6 +41,10 @@ import {
   shareOrCopyText,
 } from '../../lib/ai-chat-actions';
 import { useAuth } from '../../lib/auth-context';
+import { hasAiDataConsent, withdrawAiDataConsent } from '../../lib/ai-consent';
+import { selectMedicalCitations } from '../../lib/medical-citations';
+import { AiDataConsentCard } from '../../components/ai/AiDataConsentCard';
+import { MedicalSources } from '../../components/ai/MedicalSources';
 import { dateTimeFormatWithNumerals, resolveLocale } from '../../lib/i18n-ui';
 import {
   applyCanonicalUpdateRequests,
@@ -169,6 +173,7 @@ export const PatientAIChat: React.FC = () => {
 
   const navigate = useNavigate();
   const { user, profile } = useAuth();
+  const aiConsentGiven = hasAiDataConsent(user);
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
   const { data, loading, error, refetch } = usePatientAiChat(user?.id, selectedSessionId);
   const { data: preVisitAssessmentsData } = usePatientPreVisitAssessments(user?.id);
@@ -384,7 +389,7 @@ export const PatientAIChat: React.FC = () => {
       return;
     }
 
-    if (!nextMessage || isSending) {
+    if (!nextMessage || isSending || !aiConsentGiven) {
       return;
     }
 
@@ -830,7 +835,13 @@ export const PatientAIChat: React.FC = () => {
                   </section>
                 ) : null}
 
-                {showStarterOptions ? (
+                {!loading && !aiConsentGiven ? (
+                  <div className="mb-8">
+                    <AiDataConsentCard onDecline={() => navigate('/patient/dashboard')} />
+                  </div>
+                ) : null}
+
+                {showStarterOptions && aiConsentGiven ? (
                   <>
                     <div className="mb-8 text-center">
                       <h2
@@ -1072,6 +1083,15 @@ export const PatientAIChat: React.FC = () => {
                                     ))}
                                   </div>
                                 ) : null}
+                                {message.id !== PATIENT_AI_STARTER_ID ? (
+                                  <MedicalSources
+                                    className="mt-4 border-t border-white/5 pt-4"
+                                    citations={selectMedicalCitations([
+                                      messages[index - 1]?.role === 'user' ? messages[index - 1].content : '',
+                                      message.content,
+                                    ])}
+                                  />
+                                ) : null}
                                 <div className="mt-4 border-t border-white/5 pt-4">
                                   <p className="text-xs italic text-white/30">
                                     ℹ️ {t('patient.aiChat.disclaimer')}
@@ -1237,6 +1257,7 @@ export const PatientAIChat: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
+                    disabled={!aiConsentGiven}
                     className="rounded-xl p-3 text-white/40 transition hover:bg-white/5 hover:text-white/80"
                     title={t('patient.aiChat.attach')}
                     aria-label={t('patient.aiChat.attach')}
@@ -1262,6 +1283,7 @@ export const PatientAIChat: React.FC = () => {
                       maxLength={FORM_FIELD_LIMITS.chatMessage}
                       onChange={(event) => setInput(event.target.value)}
                       rows={1}
+                      disabled={!aiConsentGiven}
                       placeholder={pendingFiles.length > 0 ? t('patient.aiChat.inputPhLong') : t('patient.aiChat.inputPh')}
                       onKeyDown={(event) => {
                         if (event.key === 'Enter' && !event.shiftKey) {
@@ -1276,9 +1298,9 @@ export const PatientAIChat: React.FC = () => {
 
                   <button
                     type="submit"
-                    disabled={isSending || !input.trim()}
+                    disabled={isSending || !input.trim() || !aiConsentGiven}
                     className={`rounded-xl p-4 transition-all ${
-                      isSending || !input.trim()
+                      isSending || !input.trim() || !aiConsentGiven
                         ? 'bg-white/10 text-white/30'
                         : 'bg-gradient-to-br from-teal-600 to-emerald-600 text-white shadow-lg shadow-teal-500/40 hover:scale-[1.04]'
                     }`}
@@ -1296,6 +1318,18 @@ export const PatientAIChat: React.FC = () => {
                   <ShieldCheck className="h-3 w-3" />
                   {t('patient.aiChat.encrypted')}
                 </p>
+                {aiConsentGiven ? (
+                  <p className="mt-1 text-center text-xs text-white/30" data-testid="ai-consent-status">
+                    {t('ai.consent.sharedWithOpenAi')}{' '}
+                    <button
+                      type="button"
+                      onClick={() => void withdrawAiDataConsent().catch(() => setSendError(t('ai.consent.saveError')))}
+                      className="text-teal-300/70 underline hover:text-teal-200"
+                    >
+                      {t('ai.consent.withdraw')}
+                    </button>
+                  </p>
+                ) : null}
               </form>
             </div>
           </div>

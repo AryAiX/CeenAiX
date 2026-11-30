@@ -649,6 +649,9 @@ const asSupabaseUser = (user: E2EUser): JsonRecord => ({
     first_name: user.firstName,
     last_name: user.lastName,
     terms_accepted: true,
+    // Must match AI_DATA_CONSENT_VERSION in src/lib/ai-consent.ts.
+    ai_data_consent_version: '2026-11-30',
+    ai_data_consent_at: yesterday,
   },
   created_at: yesterday,
   updated_at: yesterday,

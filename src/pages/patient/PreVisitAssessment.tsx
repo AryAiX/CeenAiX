@@ -4,6 +4,8 @@ import { AlertCircle, CheckCircle2, Loader2, Save, Sparkles } from 'lucide-react
 import { useNavigate, useParams } from 'react-router-dom';
 import { usePreVisitAssessment } from '../../hooks';
 import { generatePreVisitSummary } from '../../lib/ai';
+import { hasAiDataConsent } from '../../lib/ai-consent';
+import { useAuth } from '../../lib/auth-context';
 import {
   applyCanonicalUpdateRequests,
   buildPreVisitCanonicalUpdateDrafts,
@@ -70,6 +72,8 @@ export const PatientPreVisitAssessment: React.FC = () => {
   const locale = resolveLocale(i18n.language);
   const dtOpts = (options: Intl.DateTimeFormatOptions) => dateTimeFormatWithNumerals(i18n.language, options);
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const aiConsentGiven = hasAiDataConsent(user);
   const { assessmentId } = useParams();
   const { data, loading, error, refetch } = usePreVisitAssessment(assessmentId ?? null);
   const [answers, setAnswers] = useState<PreVisitAnswerDraft[]>([]);
@@ -300,6 +304,39 @@ export const PatientPreVisitAssessment: React.FC = () => {
     }
   };
 
+  const savePreVisitAiSummary = async (appointmentLabel: string) => {
+    if (!data || !aiConsentGiven) {
+      return;
+    }
+
+    const summary = await generatePreVisitSummary({
+      appointmentLabel,
+      templateTitle: data.assessment.templateTitle,
+      patientId: data.assessment.patientId,
+      answers,
+    });
+
+    const { error: summaryError } = await supabase.from('appointment_pre_visit_summaries').upsert(
+      {
+        assessment_id: data.assessment.id,
+        appointment_id: data.assessment.appointmentId,
+        patient_id: data.assessment.patientId,
+        doctor_id: data.assessment.doctorId,
+        summary_text: summary.summaryText,
+        key_points: summary.keyPoints,
+        risk_flags: summary.riskFlags,
+        pending_questions: summary.pendingQuestions,
+        generated_by: 'ai',
+        generated_at: new Date().toISOString(),
+      },
+      { onConflict: 'assessment_id' }
+    );
+
+    if (summaryError) {
+      throw summaryError;
+    }
+  };
+
   const handleCompleteAssessment = async () => {
     if (!data) {
       return;
@@ -354,32 +391,7 @@ export const PatientPreVisitAssessment: React.FC = () => {
         data.assessment.appointment.chiefComplaint,
         i18n.language
       );
-      const summary = await generatePreVisitSummary({
-        appointmentLabel,
-        templateTitle: data.assessment.templateTitle,
-        patientId: data.assessment.patientId,
-        answers,
-      });
-
-      const { error: summaryError } = await supabase.from('appointment_pre_visit_summaries').upsert(
-        {
-          assessment_id: data.assessment.id,
-          appointment_id: data.assessment.appointmentId,
-          patient_id: data.assessment.patientId,
-          doctor_id: data.assessment.doctorId,
-          summary_text: summary.summaryText,
-          key_points: summary.keyPoints,
-          risk_flags: summary.riskFlags,
-          pending_questions: summary.pendingQuestions,
-          generated_by: 'ai',
-          generated_at: new Date().toISOString(),
-        },
-        { onConflict: 'assessment_id' }
-      );
-
-      if (summaryError) {
-        throw summaryError;
-      }
+      await savePreVisitAiSummary(appointmentLabel);
 
       // Crucial: when there are no canonical-update drafts to review, we
       // still need to flip the assessment row from `in_progress` to
@@ -423,32 +435,7 @@ export const PatientPreVisitAssessment: React.FC = () => {
         data.assessment.appointment.chiefComplaint,
         i18n.language
       );
-      const summary = await generatePreVisitSummary({
-        appointmentLabel,
-        templateTitle: data.assessment.templateTitle,
-        patientId: data.assessment.patientId,
-        answers,
-      });
-
-      const { error: summaryError } = await supabase.from('appointment_pre_visit_summaries').upsert(
-        {
-          assessment_id: data.assessment.id,
-          appointment_id: data.assessment.appointmentId,
-          patient_id: data.assessment.patientId,
-          doctor_id: data.assessment.doctorId,
-          summary_text: summary.summaryText,
-          key_points: summary.keyPoints,
-          risk_flags: summary.riskFlags,
-          pending_questions: summary.pendingQuestions,
-          generated_by: 'ai',
-          generated_at: new Date().toISOString(),
-        },
-        { onConflict: 'assessment_id' }
-      );
-
-      if (summaryError) {
-        throw summaryError;
-      }
+      await savePreVisitAiSummary(appointmentLabel);
 
       await persistAssessment('completed');
 
@@ -518,7 +505,11 @@ export const PatientPreVisitAssessment: React.FC = () => {
                 <ul className="mt-3 space-y-2 text-cyan-950">
                   <li>Known details from your record are prefilled when possible.</li>
                   <li>Autofilled answers still need your confirmation before completion.</li>
-                  <li>Once complete, an AI summary is prepared for your doctor.</li>
+                  <li>
+                    {aiConsentGiven
+                      ? 'Once complete, an AI summary is prepared for your doctor.'
+                      : 'Your answers go to your doctor. An AI summary is only prepared if you allow the AI assistant to use your information.'}
+                  </li>
                 </ul>
               </div>
             </section>
