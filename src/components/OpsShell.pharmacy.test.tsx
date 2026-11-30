@@ -238,3 +238,53 @@ describe('OpsShell pharmacy bell (QA-315)', () => {
     expect(bell).toHaveAttribute('href', '/pharmacy/notifications');
   });
 });
+
+describe('OpsShell pharmacy Notifications in the menu (QA-316)', () => {
+  const renderMenu = (path = '/pharmacy/dashboard') =>
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <OpsShell title="Pharmacy" navItems={PHARMACY_NAV_ITEMS(i18n.t, {})} variant="pharmacy">
+          <p>x</p>
+        </OpsShell>
+      </MemoryRouter>
+    );
+
+  it('lists Notifications in the Account section with the unread count, in the sidebar and the phone menu', () => {
+    renderMenu();
+    const [sidebar, phone] = screen.getAllByRole('navigation', { name: 'Menu' });
+    const accountSection = within(sidebar).getByText('Account').parentElement as HTMLElement;
+    const link = within(accountSection).getByRole('link', { name: /Notifications/ });
+    expect(link).toHaveAttribute('href', '/pharmacy/notifications');
+    expect(within(link).getByTestId('nav-notifications-badge')).toHaveTextContent('4');
+    const phoneLink = within(phone).getByRole('link', { name: /Notifications/ });
+    expect(phoneLink).toHaveAttribute('href', '/pharmacy/notifications');
+    expect(within(phoneLink).getByTestId('nav-notifications-badge')).toHaveTextContent('4');
+  });
+
+  it('marks it as the current page and keeps the count when the menu is collapsed', async () => {
+    const user = userEvent.setup();
+    renderMenu('/pharmacy/notifications');
+    await user.click(screen.getByRole('button', { name: 'Collapse the menu' }));
+    const sidebar = within(screen.getAllByRole('navigation', { name: 'Menu' })[0]);
+    const link = sidebar.getByRole('link', { name: 'Notifications' });
+    expect(link).toHaveAttribute('aria-current', 'page');
+    expect(within(link).getByTestId('nav-notifications-badge')).toHaveTextContent('4');
+  });
+
+  it('shows no badge when nothing is unread', async () => {
+    const { usePharmacyUnreadNotifications } = await import('../hooks/use-pharmacy-notifications');
+    vi.mocked(usePharmacyUnreadNotifications).mockReturnValue(0);
+    renderMenu();
+    expect(screen.queryAllByTestId('nav-notifications-badge')).toHaveLength(0);
+    expect(screen.getAllByRole('link', { name: /Notifications/ }).length).toBeGreaterThan(0);
+    vi.mocked(usePharmacyUnreadNotifications).mockReturnValue(4);
+  });
+
+  it('shows the item and the count in Arabic', async () => {
+    await i18n.changeLanguage('ar');
+    renderMenu();
+    const sidebar = within(screen.getAllByRole('navigation', { name: 'القائمة' })[0]);
+    const link = sidebar.getByRole('link', { name: /الإشعارات/ });
+    expect(within(link).getByTestId('nav-notifications-badge')).toHaveTextContent('٤');
+  });
+});

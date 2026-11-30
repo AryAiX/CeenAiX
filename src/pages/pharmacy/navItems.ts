@@ -1,5 +1,6 @@
 import {
   BarChart2,
+  Bell,
   CircleDollarSign,
   ClipboardList,
   MessageSquare,
@@ -94,6 +95,14 @@ export const PHARMACY_NAV_ITEMS = (t: TFunction, counts: PharmacyNavCounts = {})
     label: t('pharmacy.nav.revenue', { defaultValue: 'Revenue' }),
     icon: CircleDollarSign,
     section: 'analytics',
+  },
+  {
+    // QA-316: Notifications in the menu, with the unread count kept up to date by the frame.
+    href: '/pharmacy/notifications',
+    label: t('pharmacy.nav.notifications', { defaultValue: 'Notifications' }),
+    icon: Bell,
+    section: 'account',
+    liveBadge: 'pharmacyNotifications',
   },
   {
     href: '/pharmacy/profile',

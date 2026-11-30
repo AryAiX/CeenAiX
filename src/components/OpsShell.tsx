@@ -11,7 +11,7 @@ import {
 import { useAuth } from '../lib/auth-context';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { OpsSignOutDialog } from './OpsSignOutDialog';
-import { PharmacyNotificationBell } from './PharmacyNotificationBell';
+import { PharmacyNotificationBell, PharmacyUnreadNotificationsBadge } from './PharmacyNotificationBell';
 
 export interface OpsShellNavItem {
   href: string;
@@ -20,6 +20,8 @@ export interface OpsShellNavItem {
   description?: string;
   badge?: number | string | null;
   badgeTone?: 'blue' | 'amber';
+  /** QA-316: a badge the frame keeps up to date itself (the pharmacy's unread notifications). */
+  liveBadge?: 'pharmacyNotifications';
   section?: 'main' | 'analytics' | 'account';
   disabled?: boolean;
 }
@@ -153,7 +155,9 @@ export const OpsShell = ({
                           <span className={`ms-3 flex-1 text-start text-[13px] ${active ? 'font-semibold text-white' : 'text-white/75'}`}>
                             {item.label}
                           </span>
-                          {item.badge ? (
+                          {item.liveBadge === 'pharmacyNotifications' ? (
+                            <PharmacyUnreadNotificationsBadge className="flex min-w-[18px] items-center justify-center rounded-full bg-blue-500 px-1.5 text-[10px] font-bold text-white" />
+                          ) : item.badge ? (
                             <span
                               className={`flex min-w-[18px] items-center justify-center rounded-full px-1.5 text-[10px] font-bold text-white ${
                                 item.badgeTone === 'amber' ? 'bg-amber-500' : 'bg-blue-500'
@@ -163,6 +167,9 @@ export const OpsShell = ({
                             </span>
                           ) : null}
                         </>
+                      ) : null}
+                      {pharmacyCollapsed && item.liveBadge === 'pharmacyNotifications' ? (
+                        <PharmacyUnreadNotificationsBadge className="absolute end-2 top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-blue-500 px-1 text-[9px] font-bold text-white" />
                       ) : null}
                       {pharmacyCollapsed && item.badge ? (
                         <span
@@ -285,6 +292,9 @@ export const OpsShell = ({
                 <>
                   <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>{item.label}</span>
+                  {item.liveBadge === 'pharmacyNotifications' ? (
+                    <PharmacyUnreadNotificationsBadge className="rounded-full bg-blue-500 px-1.5 py-0.5 text-[9px] font-bold text-white" />
+                  ) : null}
                   {item.badge ? (
                     <span
                       className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold text-white ${

@@ -34,3 +34,18 @@ export const PharmacyNotificationBell = () => {
     </Link>
   );
 };
+
+/**
+ * QA-316: the same unread count as a menu badge (Notifications in the Account section). Renders
+ * nothing when there is nothing unread.
+ */
+export const PharmacyUnreadNotificationsBadge = ({ className }: { className: string }) => {
+  const { i18n } = useTranslation('common');
+  const unread = usePharmacyUnreadNotifications() ?? 0;
+  if (unread <= 0) return null;
+  return (
+    <span className={className} data-testid="nav-notifications-badge">
+      {unread > 99 ? '99+' : formatLocaleDigits(unread, i18n.language)}
+    </span>
+  );
+};
