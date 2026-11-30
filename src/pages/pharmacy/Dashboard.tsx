@@ -14,10 +14,11 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { OpsShell } from '../../components/OpsShell';
+import { PortalQueryBanner } from '../../components/PortalQueryBanner';
 import { usePharmacyPrescriptionQueue, usePharmacyUnreadMessages } from '../../hooks';
 import type { PharmacyQueuePrescriptionItem } from '../../hooks/use-pharmacy-prescription-queue';
 import { formatLocaleCurrency, formatLocaleDigits } from '../../lib/i18n-ui';
-import { clinicTodayKey } from '../../lib/clinic-booking-time';
+import { clinicTodayKey, formatClinicDate } from '../../lib/clinic-booking-time';
 import { groupReportPrescriptions, summarizeDay } from './report-figures';
 import { summarizeRevenue } from './revenue-figures';
 import { PHARMACY_NAV_ITEMS, pharmacyNavCounts } from './navItems';
@@ -42,14 +43,12 @@ const avatarClasses = [
   'bg-fuchsia-500',
 ];
 
+// QA-305: initials in any script (a one-word Arabic name showed "XX").
 const initialsFor = (name: string) => {
-  const parts = name.split(/\s+/).filter(Boolean);
-  const initials =
-    parts.length >= 2
-      ? `${parts[0][0]}${parts[1][0]}`
-      : (parts[0] ?? 'PX').replace(/[^a-z0-9]/gi, '').slice(0, 2);
-
-  return initials.padEnd(2, 'X').toUpperCase();
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  const letters = parts.length >= 2 ? [...parts[0]][0] + [...parts[1]][0] : [...parts[0]].slice(0, 2).join('');
+  return letters.toUpperCase();
 };
 
 const avatarClassFor = (seed: string) => {
@@ -208,11 +207,15 @@ export const PharmacyDashboard = () => {
       },
       {
         key: 'queue',
-        label: 'In Queue',
+        label: t('pharmacy.dashboard.kpiInQueue', { defaultValue: 'In Queue' }),
         value: inQueue.length,
         helper: oldestQueueItem
-          ? `Oldest: ${oldestQueueItem.waitMinutes} min wait (${oldestQueueItem.patientName})`
-          : 'No active wait time',
+          ? t('pharmacy.dashboard.kpiInQueueOldest', {
+              minutes: formatNumber(oldestQueueItem.waitMinutes, uiLang),
+              name: oldestQueueItem.patientName,
+              defaultValue: 'Longest wait: {{minutes}} min ({{name}})',
+            })
+          : t('pharmacy.dashboard.kpiInQueueNone', { defaultValue: 'Nobody is waiting' }),
         icon: Clock,
         tone: 'blue',
         route: '/pharmacy/dispensing',
@@ -251,21 +254,26 @@ export const PharmacyDashboard = () => {
   return (
     <OpsShell
       title={t('pharmacy.dashboard.title')}
-      subtitle={t('pharmacy.dashboard.subtitle')}
+      subtitle={t('pharmacy.dashboard.pageCaption', {
+        // QA-305: the pharmacy and the Dubai date.
+        pharmacy: data?.profile?.displayName ?? data?.organization?.name ?? t('pharmacy.dashboard.fallbackName', { defaultValue: 'Pharmacy' }),
+        date: formatClinicDate(todayKey, uiLang),
+        defaultValue: '{{pharmacy}} · {{date}}',
+      })}
       eyebrow={t('pharmacy.dashboard.eyebrow')}
       navItems={PHARMACY_NAV_ITEMS(t, pharmacyNavCounts(data, unreadMessages))}
       accent="emerald"
       variant="pharmacy"
     >
       <div className="flex min-h-full flex-col overflow-y-auto bg-slate-50">
-        {error ? (
-          <div className="mx-6 mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
-            <p>{error}</p>
-            <button type="button" onClick={() => void refetch()} className="mt-2 font-semibold underline">
-              Retry
-            </button>
-          </div>
-        ) : null}
+        {/* QA-305: the shared banner with a plain message (it showed the raw error, with an English "Retry"). */}
+        <div className="mx-6 mt-5 empty:hidden">
+          <PortalQueryBanner
+            error={error ? t('pharmacy.dashboard.loadFailed', { defaultValue: 'Could not load the pharmacy data. Please try again.' }) : null}
+            onRetry={() => void refetch()}
+            retryLabel={t('pharmacy.dashboard.retry', { defaultValue: 'Try again' })}
+          />
+        </div>
         {stockAlerts.length > 0 ? (
           <div className="mx-6 mt-5 flex shrink-0 items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3">
           <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />
@@ -345,11 +353,15 @@ export const PharmacyDashboard = () => {
         <section className="mx-6 mt-4 rounded-xl border border-slate-100 bg-white shadow-sm">
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
             <div>
-              <h2 className="text-[16px] font-bold text-slate-900">Prescription Queue</h2>
-              <div className="text-[12px] text-slate-400">Pending dispensing — sorted by wait time</div>
+              <h2 className="text-[16px] font-bold text-slate-900">
+                {t('pharmacy.dashboard.queueHeading', { defaultValue: 'Prescription Queue' })}
+              </h2>
+              <div className="text-[12px] text-slate-400">
+                {t('pharmacy.dashboard.queueCaption', { defaultValue: 'Waiting to be dispensed, longest wait first' })}
+              </div>
             </div>
             <Link to="/pharmacy/dispensing" className="text-[13px] font-medium text-emerald-600 hover:text-emerald-700">
-              View All →
+              {t('pharmacy.dashboard.viewAll', { defaultValue: 'View all' })}
             </Link>
           </div>
 
@@ -418,7 +430,9 @@ export const PharmacyDashboard = () => {
           </ul>
 
           {!loading && activePrescriptions.length === 0 ? (
-            <div className="px-5 py-8 text-center text-sm text-slate-500">Nothing in the queue right now.</div>
+            <div className="px-5 py-8 text-center text-sm text-slate-500">
+              {t('pharmacy.dashboard.queueEmpty', { defaultValue: 'Nothing in the queue right now.' })}
+            </div>
           ) : null}
 
           <button
@@ -525,9 +539,13 @@ export const PharmacyDashboard = () => {
             <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
               <div className="flex items-center gap-2">
                 <MessageSquare className="h-4 w-4 text-slate-500" />
-                <h3 className="text-[14px] font-bold text-slate-800">Messages</h3>
+                <h3 className="text-[14px] font-bold text-slate-800">
+                  {t('pharmacy.dashboard.messagesHeading', { defaultValue: 'Messages' })}
+                </h3>
               </div>
-              <Link to="/pharmacy/messages" className="text-[12px] font-medium text-emerald-600">View All →</Link>
+              <Link to="/pharmacy/messages" className="text-[12px] font-medium text-emerald-600">
+                {t('pharmacy.dashboard.viewAll', { defaultValue: 'View all' })}
+              </Link>
             </div>
             {/* QA-302: real figures (the card had fixed texts: "Pharmacy → Doctor … Awaiting response…" and
                 "Dispensing queue is synced with patient medication plans · Ready for app notifications"). */}

@@ -241,3 +241,39 @@ describe('PharmacyDashboard stock alerts (QA-304)', () => {
     expect(alert.getByText('عرض في المخزون')).toBeInTheDocument();
   });
 });
+
+describe('PharmacyDashboard texts (QA-305)', () => {
+  it('shows the pharmacy and the Dubai date in the top bar', () => {
+    showDashboard();
+    renderPage();
+    expect(screen.getByTestId('shell-header')).toHaveTextContent('QA Test Pharmacy · Nov 30, 2026');
+  });
+
+  it('shows a plain error message with a translated retry, not the raw error', async () => {
+    const refetch = vi.fn();
+    vi.mocked(usePharmacyPrescriptionQueue).mockReturnValue({
+      data: null,
+      loading: false,
+      error: 'JWT expired',
+      refetch,
+    } as never);
+    renderPage();
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not load the pharmacy data. Please try again.');
+    expect(screen.queryByText('JWT expired')).toBeNull();
+    screen.getByRole('button', { name: 'Try again' }).click();
+    expect(refetch).toHaveBeenCalled();
+  });
+
+  it('has no English left on the page in Arabic', async () => {
+    await i18n.changeLanguage('ar');
+    showDashboard({
+      queue: [line('t1', 'rx-1', 'new', { waitMinutes: 12, patientName: 'مريم', prescriber: 'د. أحمد', medication: 'أموكسيسيلين', insuranceProvider: 'ضمان' })],
+      inventory: [stockItem('ميتفورمين', { stock: 0, status: 'out', sku: 'S1' })],
+      profile: { displayName: 'صيدلية الاختبار', dhaConnected: false },
+    });
+    renderPage();
+    const page = (document.body.textContent ?? '').replace(/S1|RX-[A-Z0-9-]+|AED/g, '');
+    expect(page.match(/[A-Za-z]{2,}[A-Za-z ]*/g) ?? []).toEqual([]);
+    expect(screen.getByText('مر')).toBeInTheDocument();
+  });
+});

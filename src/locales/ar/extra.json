@@ -3494,7 +3494,6 @@
     "queue": {},
     "dashboard": {
       "title": "لوحة تحكم الصيدلية",
-      "subtitle": "الصرف والمخزون ومطالبات التأمين لمشغلي الصيدلية.",
       "eyebrow": "بوابة الصيدلية",
       "featureQueueTitle": "قائمة الصرف",
       "featureQueueBody": "وصفات معلّقة من الأطباء عبر شبكتك.",
@@ -3507,7 +3506,7 @@
       "kpiDispensed": "صُرف اليوم",
       "kpiStockAlerts": "تنبيهات المخزون",
       "kpiClaims": "مطالبات قيد المراجعة",
-      "queueHeading": "طابور الصرف",
+      "queueHeading": "قائمة الوصفات",
       "queueCountLabel": "وصفة بالانتظار",
       "queueCta": "فتح الطابور",
       "queueEmpty": "لا شيء في الطابور حالياً.",
@@ -3593,7 +3592,17 @@
         "critical": "حرج: أقل بكثير من حد إعادة الطلب",
         "low": "أقل من حد إعادة الطلب",
         "expiring": "تقارب على انتهاء الصلاحية"
-      }
+      },
+      "kpiInQueue": "في قائمة الانتظار",
+      "kpiInQueueOldest": "أطول انتظار: {{minutes}} دقيقة ({{name}})",
+      "kpiInQueueNone": "لا أحد في الانتظار",
+      "pageCaption": "{{pharmacy}} · {{date}}",
+      "fallbackName": "الصيدلية",
+      "loadFailed": "تعذّر تحميل بيانات الصيدلية. يُرجى المحاولة مرة أخرى.",
+      "retry": "إعادة المحاولة",
+      "queueCaption": "بانتظار الصرف، الأطول انتظاراً أولاً",
+      "viewAll": "عرض الكل",
+      "messagesHeading": "الرسائل"
     },
     "dispensing": {
       "title": "صرف الوصفات",

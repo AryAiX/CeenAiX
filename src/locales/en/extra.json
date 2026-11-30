@@ -3352,7 +3352,6 @@
     "queue": {},
     "dashboard": {
       "title": "Pharmacy dashboard",
-      "subtitle": "Dispensing, inventory, and insurance claims for pharmacy operators.",
       "eyebrow": "Pharmacy portal",
       "featureQueueTitle": "Dispensing queue",
       "featureQueueBody": "Pending prescriptions from clinicians across your network.",
@@ -3365,7 +3364,7 @@
       "kpiDispensed": "Dispensed today",
       "kpiStockAlerts": "Stock Alerts",
       "kpiClaims": "Claims in review",
-      "queueHeading": "Dispensing queue",
+      "queueHeading": "Prescription Queue",
       "queueCountLabel": "prescriptions waiting",
       "queueCta": "Open queue",
       "queueEmpty": "Nothing in the queue right now.",
@@ -3427,7 +3426,17 @@
         "critical": "Critical: well below the reorder level",
         "low": "Below the reorder level",
         "expiring": "Expiring soon"
-      }
+      },
+      "kpiInQueue": "In Queue",
+      "kpiInQueueOldest": "Longest wait: {{minutes}} min ({{name}})",
+      "kpiInQueueNone": "Nobody is waiting",
+      "pageCaption": "{{pharmacy}} · {{date}}",
+      "fallbackName": "Pharmacy",
+      "loadFailed": "Could not load the pharmacy data. Please try again.",
+      "retry": "Try again",
+      "queueCaption": "Waiting to be dispensed, longest wait first",
+      "viewAll": "View all",
+      "messagesHeading": "Messages"
     },
     "dispensing": {
       "title": "Prescription dispensing",
