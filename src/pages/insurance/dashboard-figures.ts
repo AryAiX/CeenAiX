@@ -1,5 +1,6 @@
 import type { InsuranceClaim, InsuranceMember, InsurancePreAuthorization } from '../../hooks';
 import { clinicDateKey, clinicTodayKey } from '../../lib/clinic-booking-time';
+import { resolveLocale, usesArabicEasternNumerals } from '../../lib/i18n-ui';
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -149,10 +150,14 @@ export const monthOverMonthPercent = (current: MonthlyClaimsPoint | undefined, p
   return Math.round(((current.claimsValueAed - previous.claimsValueAed) / previous.claimsValueAed) * 1000) / 10;
 };
 
-/** Short month name ("Nov") for a calendar month, independent of the browser time zone. */
+/** Short month name ("Nov" / "نوفمبر") for a calendar month, independent of the browser time zone. */
 export const formatChartMonth = (year: number, month: number, language = 'en', length: 'short' | 'long' = 'short') =>
-  new Intl.DateTimeFormat(language, { month: length, timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, 15)));
+  new Intl.DateTimeFormat(resolveLocale(language), { month: length, timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, 15)));
 
-/** Compact AED value for chart labels ("1.9K", "3.8M"). */
+/** Compact AED value for chart labels ("1.9K", "3.8M"; Arabic digits and words in Arabic). */
 export const formatCompactAed = (value: number, language = 'en') =>
-  new Intl.NumberFormat(language, { notation: 'compact', maximumFractionDigits: 1 }).format(value);
+  new Intl.NumberFormat(resolveLocale(language), {
+    notation: 'compact',
+    maximumFractionDigits: 1,
+    ...(usesArabicEasternNumerals(language) ? { numberingSystem: 'arab' } : {}),
+  }).format(value);

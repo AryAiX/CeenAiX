@@ -1,4 +1,6 @@
 import { type ReactNode, useMemo, useState } from 'react';
+import type { TFunction } from 'i18next';
+import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertOctagon,
@@ -33,12 +35,14 @@ import {
   type InsurancePortalData,
   type InsurancePreAuthorization,
 } from '../../hooks';
+import i18n from '../../i18n';
 import { useAuth } from '../../lib/auth-context';
+import { formatLocaleCurrency, resolveLocale, usesArabicEasternNumerals } from '../../lib/i18n-ui';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import { FraudResolveDialog } from './FraudResolveDialog';
 import { insuranceActionErrorMessage, insuranceLoadErrorMessage } from './insurance-errors';
 import { PreAuthDecisionDialog, type PreAuthDecisionKind } from './PreAuthDecisionDialog';
-import { formatSlaRemaining, isPreAuthOpen, isPreAuthOverdue, openPreAuthsByUrgency } from './pre-auth-status';
+import { isPreAuthOpen, isPreAuthOverdue, openPreAuthsByUrgency, slaTimeParts } from './pre-auth-status';
 import {
   AVG_DECISION_WINDOW_DAYS,
   CLAIMS_CHART_MONTHS,
@@ -65,11 +69,17 @@ interface InsuranceNavItem {
   pulse?: boolean;
 }
 
+// QA-331: numbers and money follow the UI language (Arabic digits and "د.إ." in Arabic).
 const formatNumber = (value: number | null | undefined) =>
-  typeof value === 'number' ? value.toLocaleString() : '—';
+  typeof value === 'number'
+    ? new Intl.NumberFormat(resolveLocale(i18n.language), {
+        maximumFractionDigits: 2,
+        ...(usesArabicEasternNumerals(i18n.language) ? { numberingSystem: 'arab' } : {}),
+      }).format(value)
+    : '—';
 
 const formatCurrency = (value: number | null | undefined) =>
-  typeof value === 'number' ? `AED ${value.toLocaleString()}` : 'AED —';
+  typeof value === 'number' ? formatLocaleCurrency(value, i18n.language) : '—';
 
 const formatDate = (value: string | null | undefined) =>
   value
@@ -194,6 +204,7 @@ const InsuranceShell = ({
   const navigate = useNavigate();
   const location = useLocation();
   const { signOut } = useAuth();
+  const { t } = useTranslation();
   const [collapsed, setCollapsed] = useState(false);
   const currentPath =
     location.pathname === '/insurance/portal'
@@ -205,7 +216,7 @@ const InsuranceShell = ({
           : location.pathname;
   const title = routeTitles[location.pathname] ?? 'Insurance Dashboard';
   // QA-330: plain message on screen; the raw error is logged once per change.
-  const plainLoadError = useMemo(() => (loadError ? insuranceLoadErrorMessage(loadError) : null), [loadError]);
+  const plainLoadError = useMemo(() => (loadError ? insuranceLoadErrorMessage(loadError, t) : null), [loadError, t]);
   const navItems = navItemsForData(data);
   const navSections = [
     { id: 'main', title: 'MAIN', items: navItems.filter((item) => item.section === 'main') },
@@ -496,7 +507,7 @@ const InsuranceShell = ({
                 <p>{plainLoadError}</p>
                 {onRetry ? (
                   <button type="button" onClick={onRetry} className="mt-2 font-semibold underline">
-                    Try again
+                    {t('insurance.errors.tryAgain')}
                   </button>
                 ) : null}
               </div>
@@ -511,6 +522,7 @@ const InsuranceShell = ({
 
 const PreAuthAlert = ({ item }: { item: InsurancePreAuthorization | null }) => {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   if (!item) return null;
 
   return (
@@ -519,13 +531,11 @@ const PreAuthAlert = ({ item }: { item: InsurancePreAuthorization | null }) => {
         <div className="flex items-start gap-3">
           <AlertOctagon className="mt-0.5 h-5 w-5 shrink-0 animate-pulse text-red-600" />
           <div>
-            <div className="text-[13px] font-bold uppercase tracking-wide text-red-700">
-              {isPreAuthOverdue(item) ? 'Pre-auth SLA breached' : 'Pre-auth requires review'}
+            <div className="text-[13px] font-bold uppercase tracking-wide text-red-700 rtl:tracking-normal">
+              {isPreAuthOverdue(item) ? t('insurance.alert.breachedTitle') : t('insurance.alert.reviewTitle')}
             </div>
             <div className="mt-1 text-sm text-red-900">
-              {isPreAuthOverdue(item)
-                ? 'The response time for this pre-authorization has passed.'
-                : 'This pre-authorization is waiting for a decision.'}
+              {isPreAuthOverdue(item) ? t('insurance.alert.breachedBody') : t('insurance.alert.reviewBody')}
             </div>
             <div className="mt-2 text-xs text-red-800">
               {item.externalRef} · {item.procedureName} — {item.patientName}
@@ -537,7 +547,7 @@ const PreAuthAlert = ({ item }: { item: InsurancePreAuthorization | null }) => {
           onClick={() => navigate('/insurance/preauth')}
           className="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
         >
-          Review urgent case
+          {t('insurance.alert.reviewButton')}
         </button>
       </div>
     </section>
@@ -545,10 +555,11 @@ const PreAuthAlert = ({ item }: { item: InsurancePreAuthorization | null }) => {
 };
 
 const ClaimsTodayCard = ({ claims, activeMembers }: { claims: InsuranceClaim[]; activeMembers: number | null | undefined }) => {
+  const { t } = useTranslation();
   const groups = [
     {
       key: 'approved',
-      label: 'Approved',
+      label: t('insurance.claimsToday.approved'),
       count: claims.filter((claim) => claim.status === 'approved').length,
       amount: claims.filter((claim) => claim.status === 'approved').reduce((sum, claim) => sum + claim.amountAed, 0),
       color: '#10b981',
@@ -557,7 +568,7 @@ const ClaimsTodayCard = ({ claims, activeMembers }: { claims: InsuranceClaim[]; 
     },
     {
       key: 'pending',
-      label: 'Pending',
+      label: t('insurance.claimsToday.pending'),
       count: claims.filter((claim) => claim.status === 'submitted' || claim.status === 'under_review').length,
       amount: claims
         .filter((claim) => claim.status === 'submitted' || claim.status === 'under_review')
@@ -568,7 +579,7 @@ const ClaimsTodayCard = ({ claims, activeMembers }: { claims: InsuranceClaim[]; 
     },
     {
       key: 'denied',
-      label: 'Denied',
+      label: t('insurance.claimsToday.denied'),
       count: claims.filter((claim) => claim.status === 'denied').length,
       amount: claims.filter((claim) => claim.status === 'denied').reduce((sum, claim) => sum + claim.amountAed, 0),
       color: '#ef4444',
@@ -577,7 +588,7 @@ const ClaimsTodayCard = ({ claims, activeMembers }: { claims: InsuranceClaim[]; 
     },
     {
       key: 'appealed',
-      label: 'Appealed',
+      label: t('insurance.claimsToday.appealed'),
       count: claims.filter((claim) => claim.status === 'appealed').length,
       amount: claims.filter((claim) => claim.status === 'appealed').reduce((sum, claim) => sum + claim.amountAed, 0),
       color: '#8b5cf6',
@@ -595,15 +606,15 @@ const ClaimsTodayCard = ({ claims, activeMembers }: { claims: InsuranceClaim[]; 
     <div className="rounded-2xl bg-white p-5 shadow-sm">
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-[15px] font-bold text-slate-900">Claims Today</h2>
+          <h2 className="text-[15px] font-bold text-slate-900">{t('insurance.claimsToday.title')}</h2>
           <div className="mt-1 font-mono text-2xl font-bold text-slate-900">{formatCurrency(totalAmount)}</div>
-          <div className="text-xs text-slate-400">{formatNumber(totalCount)} claims submitted today (Dubai time)</div>
+          <div className="text-xs text-slate-400">{t('insurance.claimsToday.submittedToday', { count: totalCount })}</div>
         </div>
         <FileText className="h-5 w-5 text-blue-500" />
       </div>
 
       <div className="mb-5 flex items-center justify-center">
-        <svg width="176" height="176" viewBox="0 0 112 112" role="img" aria-label="Claims status breakdown chart">
+        <svg width="176" height="176" viewBox="0 0 112 112" role="img" aria-label={t('insurance.claimsToday.chartLabel')}>
           <circle cx="56" cy="56" r="42" fill="none" stroke="#e2e8f0" strokeWidth="14" />
           {groups.map((group) => {
             const ratio = totalAmount > 0 ? group.amount / totalAmount : 0;
@@ -631,7 +642,7 @@ const ClaimsTodayCard = ({ claims, activeMembers }: { claims: InsuranceClaim[]; 
             {formatNumber(totalCount)}
           </text>
           <text x="56" y="66" textAnchor="middle" className="fill-slate-400 text-[7px]">
-            claims
+            {t('insurance.claimsToday.claimsWord')}
           </text>
         </svg>
       </div>
@@ -644,7 +655,7 @@ const ClaimsTodayCard = ({ claims, activeMembers }: { claims: InsuranceClaim[]; 
                 <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: group.color }} />
                 <span className={`truncate text-sm font-semibold ${group.text}`}>{group.label}</span>
               </div>
-              <div className="text-right">
+              <div className="text-end">
                 <div className={`font-mono text-sm font-bold ${group.text}`}>{formatNumber(group.count)}</div>
                 <div className="font-mono text-[11px] text-slate-500">{formatCurrency(group.amount)}</div>
               </div>
@@ -655,11 +666,11 @@ const ClaimsTodayCard = ({ claims, activeMembers }: { claims: InsuranceClaim[]; 
 
       <div className="mt-4 border-t border-slate-100 pt-4">
         <div className="flex items-center justify-between text-xs">
-          <span className="text-slate-400">Total claim value</span>
+          <span className="text-slate-400">{t('insurance.claimsToday.total')}</span>
           <span className="font-mono font-bold text-slate-800">{formatCurrency(totalAmount)}</span>
         </div>
         <div className="mt-2 flex items-center justify-between text-xs">
-          <span className="text-slate-400">Claim value per active member</span>
+          <span className="text-slate-400">{t('insurance.claimsToday.perMember')}</span>
           <span className="font-mono font-bold text-slate-800">{exposurePerMember == null ? '—' : formatCurrency(exposurePerMember)}</span>
         </div>
       </div>
@@ -690,10 +701,12 @@ const KpiHostedCard = ({
     violet: { ring: 'ring-violet-100', bg: 'bg-violet-50', text: 'text-violet-700' },
     slate: { ring: 'ring-slate-100', bg: 'bg-slate-50', text: 'text-slate-700' },
   };
-  const t = toneMap[tone];
+  const toneClasses = toneMap[tone];
   return (
-    <article className={`rounded-2xl bg-white p-4 shadow-sm ring-1 ${t.ring}`}>
-      <div className={`mb-2 inline-flex rounded-lg px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${t.bg} ${t.text}`}>
+    <article className={`rounded-2xl bg-white p-4 shadow-sm ring-1 ${toneClasses.ring}`}>
+      <div
+        className={`mb-2 inline-flex rounded-lg px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide rtl:tracking-normal ${toneClasses.bg} ${toneClasses.text}`}
+      >
         {label}
       </div>
       <div className="font-mono text-2xl font-bold leading-none text-slate-900">{value}</div>
@@ -710,11 +723,28 @@ const planTierTone = (label: string | null) => {
   return 'bg-slate-50 text-slate-600 ring-slate-200';
 };
 
-const ageGenderShort = (age: number | null, gender: string | null) => {
+const ageGenderShort = (age: number | null, gender: string | null, t: TFunction) => {
   if (age == null && !gender) return '';
-  const g = gender ? gender.charAt(0).toUpperCase() : '';
+  const g = !gender
+    ? ''
+    : gender.toLowerCase().startsWith('f')
+      ? t('insurance.preAuth.genderFemale')
+      : gender.toLowerCase().startsWith('m')
+        ? t('insurance.preAuth.genderMale')
+        : gender;
   if (age == null) return g;
-  return `${age}${g}`;
+  return t('insurance.preAuth.ageGender', { age, gender: g });
+};
+
+/** "2h 15m remaining" / "45 min overdue" in the UI language. */
+const slaLabelFor = (slaDueAt: string, t: TFunction) => {
+  const parts = slaTimeParts(slaDueAt);
+  if (!parts) return '—';
+  const time =
+    parts.hours > 0
+      ? t('insurance.preAuth.slaHoursMinutes', { hours: parts.hours, minutes: parts.minutes })
+      : t('insurance.preAuth.slaMinutes', { minutes: parts.minutes });
+  return parts.overdue ? t('insurance.preAuth.slaOverdue', { time }) : t('insurance.preAuth.slaRemaining', { time });
 };
 
 const PreAuthHostedTable = ({
@@ -726,6 +756,7 @@ const PreAuthHostedTable = ({
   max?: number;
   onApproved?: () => void;
 }) => {
+  const { t } = useTranslation();
   const visible = max ? rows.slice(0, max) : rows;
   // QA-326: each decision opens a confirmation (amount / reason) instead of acting on one click.
   const [pending, setPending] = useState<{ row: InsurancePreAuthorization; decision: PreAuthDecisionKind } | null>(null);
@@ -734,28 +765,29 @@ const PreAuthHostedTable = ({
     <div className="overflow-hidden rounded-xl border border-slate-100">
       <div className="overflow-x-auto">
         <table className="min-w-[1080px] w-full text-sm">
-          <thead className="bg-slate-50 text-left text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
+          <thead className="bg-slate-50 text-start text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400 rtl:tracking-normal">
             <tr>
-              <th className="px-3 py-2.5">PA Ref</th>
-              <th className="px-3 py-2.5">Patient</th>
-              <th className="px-3 py-2.5">Doctor / Clinic</th>
-              <th className="px-3 py-2.5">Procedure</th>
-              <th className="px-3 py-2.5">Est. Cost</th>
-              <th className="px-3 py-2.5">SLA</th>
-              <th className="px-3 py-2.5 text-right">Actions</th>
+              <th className="px-3 py-2.5 text-start">{t('insurance.preAuth.colRef')}</th>
+              <th className="px-3 py-2.5 text-start">{t('insurance.preAuth.colPatient')}</th>
+              <th className="px-3 py-2.5 text-start">{t('insurance.preAuth.colDoctor')}</th>
+              <th className="px-3 py-2.5 text-start">{t('insurance.preAuth.colProcedure')}</th>
+              <th className="px-3 py-2.5 text-start">{t('insurance.preAuth.colCost')}</th>
+              <th className="px-3 py-2.5 text-start">{t('insurance.preAuth.colSla')}</th>
+              <th className="px-3 py-2.5 text-end">{t('insurance.preAuth.colActions')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 bg-white">
             {visible.map((row) => {
               const overdue = isPreAuthOverdue(row);
-              const slaLabel = isPreAuthOpen(row) ? formatSlaRemaining(row.slaDueAt) : 'Decided';
+              const slaLabel = isPreAuthOpen(row) ? slaLabelFor(row.slaDueAt, t) : t('insurance.preAuth.decided');
+              const ageGender = ageGenderShort(row.patientAge, row.patientGender, t);
               return (
                 <tr key={row.id} className={`align-top ${overdue ? 'bg-red-50/50' : ''}`}>
                   <td className="px-3 py-3">
                     <div className="font-mono text-xs font-bold text-slate-700">{row.externalRef.replace(/^PA-\d+-/, 'PA-')}</div>
                     {overdue ? (
                       <span className="mt-1 inline-flex rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700 ring-1 ring-red-200">
-                        OVERDUE
+                        {t('insurance.preAuth.overdueBadge')}
                       </span>
                     ) : null}
                   </td>
@@ -767,16 +799,14 @@ const PreAuthHostedTable = ({
                           {row.planLabel}
                         </span>
                       ) : null}
-                      {ageGenderShort(row.patientAge, row.patientGender) ? (
-                        <span className="font-mono text-[10px] text-slate-500">{ageGenderShort(row.patientAge, row.patientGender)}</span>
-                      ) : null}
+                      {ageGender ? <span className="font-mono text-[10px] text-slate-500">{ageGender}</span> : null}
                     </div>
                   </td>
                   <td className="px-3 py-3">
                     <div className="text-sm font-semibold text-slate-700">{row.clinicianName}</div>
                     <div className="text-xs text-slate-500">{row.providerName}</div>
                     {row.isCeenaixEprescribed ? (
-                      <div className="mt-0.5 text-[10px] font-semibold text-emerald-700">CeenAiX ✅</div>
+                      <div className="mt-0.5 text-[10px] font-semibold text-emerald-700">{t('insurance.preAuth.eprescribed')}</div>
                     ) : null}
                   </td>
                   <td className="px-3 py-3">
@@ -796,7 +826,7 @@ const PreAuthHostedTable = ({
                   <td className="px-3 py-3">
                     <span className={`text-xs font-bold ${overdue ? 'text-red-700' : 'text-slate-600'}`}>{slaLabel}</span>
                   </td>
-                  <td className="px-3 py-3 text-right">
+                  <td className="px-3 py-3 text-end">
                     <div className="flex flex-wrap justify-end gap-1.5">
                       <button
                         type="button"
@@ -804,7 +834,7 @@ const PreAuthHostedTable = ({
                         disabled={isPreAuthorizationDecided(row.status)}
                         className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
                       >
-                        {row.status === 'approved' ? 'Approved' : 'Approve'}
+                        {row.status === 'approved' ? t('insurance.preAuth.approved') : t('insurance.preAuth.approve')}
                       </button>
                       <button
                         type="button"
@@ -812,7 +842,7 @@ const PreAuthHostedTable = ({
                         disabled={isPreAuthorizationDecided(row.status)}
                         className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
                       >
-                        Review
+                        {t('insurance.preAuth.review')}
                       </button>
                       <button
                         type="button"
@@ -820,7 +850,7 @@ const PreAuthHostedTable = ({
                         disabled={isPreAuthorizationDecided(row.status)}
                         className="rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
                       >
-                        {row.status === 'denied' ? 'Denied' : 'Deny'}
+                        {row.status === 'denied' ? t('insurance.preAuth.denied') : t('insurance.preAuth.deny')}
                       </button>
                     </div>
                   </td>
@@ -829,7 +859,7 @@ const PreAuthHostedTable = ({
             })}
             {visible.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-3 py-6 text-center text-sm text-slate-500">No pre-authorizations match this filter.</td>
+                <td colSpan={7} className="px-3 py-6 text-center text-sm text-slate-500">{t('insurance.preAuth.empty')}</td>
               </tr>
             ) : null}
           </tbody>
@@ -858,6 +888,7 @@ const FraudAlertCard = ({
   alert: InsuranceFraudAlert;
   onChanged?: () => void;
 }) => {
+  const { t } = useTranslation();
   const isHigh = alert.severity === 'high';
   const [busyStatus, setBusyStatus] = useState<InsuranceFraudAlert['status'] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -871,7 +902,7 @@ const FraudAlertCard = ({
       await updateInsuranceFraudAlertStatus(alert.id, 'investigating');
       onChanged?.();
     } catch (updateError) {
-      setError(insuranceActionErrorMessage(updateError));
+      setError(insuranceActionErrorMessage(updateError, t));
     } finally {
       setBusyStatus(null);
     }
@@ -881,13 +912,14 @@ const FraudAlertCard = ({
     <div className={`rounded-xl border p-3 ${isHigh ? 'border-red-200 bg-red-50' : 'border-amber-200 bg-amber-50'}`}>
       <div className="flex items-center justify-between">
         <span className={`text-[11px] font-bold uppercase ${isHigh ? 'text-red-700' : 'text-amber-700'}`}>
-          {isHigh ? '🔴 HIGH' : '🟡 MEDIUM'} · Risk score {alert.score}
+          {isHigh ? t('insurance.fraud.severityHigh') : t('insurance.fraud.severityMedium')} ·{' '}
+          {t('insurance.fraud.riskScore', { score: alert.score })}
         </span>
       </div>
       <div className="mt-1 text-sm font-bold text-slate-900">{alert.subjectName}</div>
       <div className="mt-1 text-xs leading-relaxed text-slate-700">{alert.reason}</div>
       <div className="mt-2 font-mono text-[11px] font-semibold text-slate-600">
-        Amount at risk: {formatCurrency(alert.exposureAmountAed)}
+        {t('insurance.fraud.amountAtRisk', { amount: formatCurrency(alert.exposureAmountAed) })}
       </div>
       <div className="mt-2 flex flex-wrap gap-1.5">
         <button
@@ -896,7 +928,11 @@ const FraudAlertCard = ({
           disabled={busyStatus !== null || alert.status === 'investigating' || alert.status === 'resolved'}
           className="rounded-lg bg-red-600 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-red-700"
         >
-          {busyStatus === 'investigating' ? '…' : alert.status === 'investigating' ? 'Investigating' : 'Investigate'}
+          {busyStatus === 'investigating'
+            ? t('insurance.fraud.busy')
+            : alert.status === 'investigating'
+              ? t('insurance.fraud.investigating')
+              : t('insurance.fraud.investigate')}
         </button>
         <button
           type="button"
@@ -904,7 +940,7 @@ const FraudAlertCard = ({
           disabled={busyStatus !== null || alert.status === 'resolved'}
           className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-[10px] font-bold text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {alert.status === 'resolved' ? 'Resolved' : 'Resolve'}
+          {alert.status === 'resolved' ? t('insurance.fraud.resolved') : t('insurance.fraud.resolve')}
         </button>
       </div>
       {error ? <p className="mt-2 text-[11px] font-semibold text-rose-700">{error}</p> : null}
@@ -922,43 +958,45 @@ const FraudAlertCard = ({
   );
 };
 
-const fraudScoreBadge = (score: 'low' | 'medium' | 'high' | null) => {
-  if (score === 'high') return { label: '🔴 HIGH', cls: 'text-red-700' };
-  if (score === 'medium') return { label: '🟡 Medium', cls: 'text-amber-700' };
-  if (score === 'low') return { label: '🟢 Low', cls: 'text-emerald-700' };
+const fraudScoreBadge = (score: 'low' | 'medium' | 'high' | null, t: TFunction) => {
+  if (score === 'high') return { label: t('insurance.fraud.scoreHigh'), cls: 'text-red-700' };
+  if (score === 'medium') return { label: t('insurance.fraud.scoreMedium'), cls: 'text-amber-700' };
+  if (score === 'low') return { label: t('insurance.fraud.scoreLow'), cls: 'text-emerald-700' };
   return { label: '—', cls: 'text-slate-500' };
 };
 
 /** The dashboard card lists the top providers only; the Network page lists them all. */
 const TOP_PROVIDERS_ON_DASHBOARD = 5;
 
-const NetworkProvidersTable = ({ rows }: { rows: InsuranceNetworkProvider[] }) => (
+const NetworkProvidersTable = ({ rows }: { rows: InsuranceNetworkProvider[] }) => {
+  const { t } = useTranslation();
+  return (
   <div className="overflow-hidden rounded-xl border border-slate-100">
     <div className="overflow-x-auto">
       <table className="min-w-[640px] w-full text-sm">
-        <thead className="bg-slate-50 text-left text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
+        <thead className="bg-slate-50 text-start text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400 rtl:tracking-normal">
           <tr>
-            <th className="px-3 py-2.5">Provider</th>
-            <th className="px-3 py-2.5 text-right">Claims</th>
-            <th className="px-3 py-2.5 text-right">Avg Value</th>
-            <th className="px-3 py-2.5 text-right">Denial %</th>
-            <th className="px-3 py-2.5">Fraud Score</th>
+            <th className="px-3 py-2.5 text-start">{t('insurance.providers.colProvider')}</th>
+            <th className="px-3 py-2.5 text-end">{t('insurance.providers.colClaims')}</th>
+            <th className="px-3 py-2.5 text-end">{t('insurance.providers.colAvgValue')}</th>
+            <th className="px-3 py-2.5 text-end">{t('insurance.providers.colDenial')}</th>
+            <th className="px-3 py-2.5 text-start">{t('insurance.providers.colFraud')}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100 bg-white">
           {rows.map((row) => {
-            const fraud = fraudScoreBadge(row.fraudScore);
+            const fraud = fraudScoreBadge(row.fraudScore, t);
             return (
               <tr key={row.id} className="align-top">
                 <td className="px-3 py-3">
                   <div className="text-sm font-semibold text-slate-900">{row.providerName}</div>
                   <div className="text-xs text-slate-500">{row.performanceFlag}</div>
                 </td>
-                <td className="px-3 py-3 text-right font-mono text-sm text-slate-700">{row.claimsCount}</td>
-                <td className="px-3 py-3 text-right font-mono text-sm font-bold text-slate-800">{formatCurrency(row.averageCostAed)}</td>
+                <td className="px-3 py-3 text-end font-mono text-sm text-slate-700">{formatNumber(row.claimsCount)}</td>
+                <td className="px-3 py-3 text-end font-mono text-sm font-bold text-slate-800">{formatCurrency(row.averageCostAed)}</td>
                 {/* QA-327: showed the APPROVAL rate here when the denial rate was empty, with a ✅ / ⚠ against a made-up 5% line. */}
-                <td className="px-3 py-3 text-right font-mono text-sm font-bold text-slate-700">
-                  {row.denialRatePercent == null ? '—' : `${row.denialRatePercent}%`}
+                <td className="px-3 py-3 text-end font-mono text-sm font-bold text-slate-700">
+                  {row.denialRatePercent == null ? '—' : t('insurance.providers.percent', { value: row.denialRatePercent })}
                 </td>
                 <td className={`px-3 py-3 font-bold ${fraud.cls}`}>{fraud.label}</td>
               </tr>
@@ -968,9 +1006,14 @@ const NetworkProvidersTable = ({ rows }: { rows: InsuranceNetworkProvider[] }) =
       </table>
     </div>
   </div>
-);
+  );
+};
+
+const CHART_MODE_KEYS = { volume: 'insurance.chart.modeVolume', value: 'insurance.chart.modeValue', both: 'insurance.chart.modeBoth' } as const;
 
 const MonthlyVolumeChart = ({ points }: { points: MonthlyClaimsPoint[] }) => {
+  const { t, i18n: i18nInstance } = useTranslation();
+  const language = i18nInstance.language;
   const maxValue = Math.max(1, ...points.map((p) => p.claimsValueAed));
   const maxCount = Math.max(1, ...points.map((p) => p.claimsCount));
   const [mode, setMode] = useState<'volume' | 'value' | 'both'>('both');
@@ -980,12 +1023,14 @@ const MonthlyVolumeChart = ({ points }: { points: MonthlyClaimsPoint[] }) => {
         {(['volume', 'value', 'both'] as const).map((m) => (
           <button
             key={m}
+            type="button"
             onClick={() => setMode(m)}
-            className={`rounded-full px-3 py-1.5 text-[11px] font-bold capitalize ${
+            aria-pressed={mode === m}
+            className={`rounded-full px-3 py-1.5 text-[11px] font-bold ${
               mode === m ? 'bg-[#1E3A5F] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
             }`}
           >
-            {m}
+            {t(CHART_MODE_KEYS[m])}
           </button>
         ))}
       </div>
@@ -1003,9 +1048,9 @@ const MonthlyVolumeChart = ({ points }: { points: MonthlyClaimsPoint[] }) => {
                   <div className="w-full rounded-t bg-violet-500" style={{ height: `${valueH}%` }} />
                 ) : null}
               </div>
-              <div className="mt-2 text-center font-mono text-[11px] text-slate-700">{formatChartMonth(p.year, p.month)}</div>
+              <div className="mt-2 text-center font-mono text-[11px] text-slate-700">{formatChartMonth(p.year, p.month, language)}</div>
               <div className="text-center font-mono text-[10px] text-slate-500">
-                {formatNumber(p.claimsCount)} · {formatCompactAed(p.claimsValueAed)}
+                {t('insurance.chart.cell', { claims: formatNumber(p.claimsCount), value: formatCompactAed(p.claimsValueAed, language) })}
               </div>
             </div>
           );
@@ -1037,6 +1082,8 @@ const useInsurancePageData = () => {
 
 export const InsurancePortal = () => {
   const navigate = useNavigate();
+  const { t, i18n: i18nInstance } = useTranslation();
+  const language = i18nInstance.language;
   const { data, loading, error, overduePreAuth, openFraud, refetch } = useInsurancePageData();
   const profile = data?.profile ?? null;
   const preAuths = useMemo(() => data?.preAuthorizations ?? [], [data?.preAuthorizations]);
@@ -1070,10 +1117,17 @@ export const InsurancePortal = () => {
   }, [pendingPreAuths, filter]);
 
   const filterTabs: Array<{ id: typeof filter; label: string; count: number }> = [
-    { id: 'all', label: 'All open', count: pendingPreAuths.length },
-    { id: 'urgent', label: 'Urgent', count: pendingPreAuths.filter((p) => p.priority === 'urgent').length },
-    { id: 'overdue', label: 'Overdue', count: overdueCount },
+    { id: 'all', label: t('insurance.dashboard.filterAllOpen'), count: pendingPreAuths.length },
+    { id: 'urgent', label: t('insurance.dashboard.filterUrgent'), count: pendingPreAuths.filter((p) => p.priority === 'urgent').length },
+    { id: 'overdue', label: t('insurance.dashboard.filterOverdue'), count: overdueCount },
   ];
+  const loadingValue = t('insurance.dashboard.loadingValue');
+  const slaTargets = [
+    profile?.slaTargetStandardHours != null ? t('insurance.dashboard.targetStandard', { hours: profile.slaTargetStandardHours }) : null,
+    profile?.slaTargetUrgentHours != null ? t('insurance.dashboard.targetUrgent', { hours: profile.slaTargetUrgentHours }) : null,
+  ].filter((value): value is string => Boolean(value));
+  const signedChange =
+    lastMonthChange == null ? null : `${lastMonthChange > 0 ? '+' : lastMonthChange < 0 ? '−' : ''}${formatNumber(Math.abs(lastMonthChange))}`;
 
   return (
     <InsuranceShell data={data} loadError={error ?? null} onRetry={() => void refetch()}>
@@ -1082,78 +1136,82 @@ export const InsurancePortal = () => {
       {/* Hosted-style 6-tile KPI grid */}
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <KpiHostedCard
-          label="Pending Pre-Authorizations"
-          value={loading ? '...' : formatNumber(pendingPreAuths.length)}
+          label={t('insurance.dashboard.kpiPending')}
+          value={loading ? loadingValue : formatNumber(pendingPreAuths.length)}
           caption={
             <>
-              <span className="font-bold text-amber-700">{urgentPending} urgent</span>
+              <span className="font-bold text-amber-700">{t('insurance.dashboard.urgentCount', { count: urgentPending })}</span>
               {profile?.slaTargetUrgentHours != null ? (
-                <span className="text-slate-400"> ({profile.slaTargetUrgentHours}h)</span>
+                <span className="text-slate-400">{t('insurance.dashboard.urgentTarget', { hours: profile.slaTargetUrgentHours })}</span>
               ) : null}
               <span className="text-slate-400"> · </span>
-              <span>{standardPending} standard</span>
+              <span>{t('insurance.dashboard.standardCount', { count: standardPending })}</span>
             </>
           }
           tone="amber"
         />
         <KpiHostedCard
-          label="Claims Submitted Today"
-          value={loading ? '...' : formatNumber(figures.claimsToday.count)}
+          label={t('insurance.dashboard.kpiClaimsToday')}
+          value={loading ? loadingValue : formatNumber(figures.claimsToday.count)}
           caption={<div className="font-mono font-bold text-slate-700">{formatCurrency(figures.claimsToday.amountAed)}</div>}
           tone="blue"
         />
         <KpiHostedCard
-          label="Pre-Auths Decided Today"
-          value={loading ? '...' : formatNumber(figures.decidedToday.approved + figures.decidedToday.denied)}
+          label={t('insurance.dashboard.kpiDecidedToday')}
+          value={loading ? loadingValue : formatNumber(figures.decidedToday.approved + figures.decidedToday.denied)}
           caption={
             <>
-              <span className="font-bold text-emerald-700">{formatNumber(figures.decidedToday.approved)} approved</span>
+              <span className="font-bold text-emerald-700">
+                {t('insurance.dashboard.approvedCount', { count: figures.decidedToday.approved })}
+              </span>
               <span className="text-slate-400"> · </span>
-              <span>{formatNumber(figures.decidedToday.denied)} denied</span>
+              <span>{t('insurance.dashboard.deniedCount', { count: figures.decidedToday.denied })}</span>
             </>
           }
           tone="emerald"
         />
         <KpiHostedCard
-          label="Active Fraud Alerts"
-          value={loading ? '...' : formatNumber(openFraud.length)}
+          label={t('insurance.dashboard.kpiFraud')}
+          value={loading ? loadingValue : formatNumber(openFraud.length)}
           caption={
             <>
-              <span className="font-bold text-red-700">{aiHigh} HIGH risk</span>
+              <span className="font-bold text-red-700">{t('insurance.dashboard.highRiskCount', { count: aiHigh })}</span>
               <span className="text-slate-400"> · </span>
-              <span>{aiMedium} medium</span>
+              <span>{t('insurance.dashboard.mediumCount', { count: aiMedium })}</span>
             </>
           }
           tone="red"
         />
         <KpiHostedCard
-          label="Avg Time to Decision"
-          value={loading ? '...' : figures.avgDecisionHours == null ? '—' : `${figures.avgDecisionHours}h`}
+          label={t('insurance.dashboard.kpiAvgDecision')}
+          value={
+            loading
+              ? loadingValue
+              : figures.avgDecisionHours == null
+                ? '—'
+                : t('insurance.dashboard.hoursValue', { hours: figures.avgDecisionHours })
+          }
           caption={
             <>
               <div>
-                Last {AVG_DECISION_WINDOW_DAYS} days · {formatNumber(figures.decidedInWindow)} decided
+                {t('insurance.dashboard.decidedInWindow', { count: figures.decidedInWindow, days: AVG_DECISION_WINDOW_DAYS })}
               </div>
-              {profile?.slaTargetStandardHours != null || profile?.slaTargetUrgentHours != null ? (
+              {slaTargets.length > 0 ? (
                 <div>
-                  Your targets:{' '}
-                  {[
-                    profile?.slaTargetStandardHours != null ? `${profile.slaTargetStandardHours}h standard` : null,
-                    profile?.slaTargetUrgentHours != null ? `${profile.slaTargetUrgentHours}h urgent` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
+                  {t('insurance.dashboard.targets', { targets: slaTargets.join(t('insurance.dashboard.targetSeparator')) })}
                 </div>
               ) : null}
-              {overdueCount > 0 ? <div className="text-amber-700">{formatNumber(overdueCount)} overdue</div> : null}
+              {overdueCount > 0 ? (
+                <div className="text-amber-700">{t('insurance.dashboard.overdueCount', { count: overdueCount })}</div>
+              ) : null}
             </>
           }
           tone="violet"
         />
         <KpiHostedCard
-          label="Active Members"
-          value={loading ? '...' : formatNumber(figures.members.active)}
-          caption={<>of {formatNumber(figures.members.total)} members</>}
+          label={t('insurance.dashboard.kpiMembers')}
+          value={loading ? loadingValue : formatNumber(figures.members.active)}
+          caption={<>{t('insurance.dashboard.ofMembers', { count: figures.members.total })}</>}
           tone="slate"
         />
       </section>
@@ -1164,17 +1222,17 @@ export const InsurancePortal = () => {
           <article className="rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
               <div>
-                <h2 className="text-[15px] font-bold text-slate-900">Pre-Authorization Queue</h2>
-                <p className="mt-0.5 text-xs text-slate-400">{pendingPreAuths.length} pending</p>
+                <h2 className="text-[15px] font-bold text-slate-900">{t('insurance.dashboard.queueTitle')}</h2>
+                <p className="mt-0.5 text-xs text-slate-400">{t('insurance.dashboard.pendingCount', { count: pendingPreAuths.length })}</p>
               </div>
-              <div className="flex flex-col items-end gap-1">
+              <div className="flex flex-col items-end gap-1 rtl:items-start">
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() => navigate('/insurance/preauth')}
                     className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50"
                   >
-                    View All →
+                    {t('insurance.dashboard.viewAll')}
                   </button>
                 </div>
               </div>
@@ -1187,7 +1245,7 @@ export const InsurancePortal = () => {
                     onClick={() => setFilter(tab.id)}
                     className={`rounded-full px-3 py-1 text-[11px] font-bold ${filter === tab.id ? 'bg-[#1E3A5F] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
                   >
-                    {tab.label} <span className="opacity-70">{tab.count}</span>
+                    {tab.label} <span className="opacity-70">{formatNumber(tab.count)}</span>
                   </button>
                 ))}
               </div>
@@ -1195,8 +1253,12 @@ export const InsurancePortal = () => {
             <div className="p-5">
               <PreAuthHostedTable rows={filtered} max={5} onApproved={refetch} />
               {filtered.length > 5 ? (
-                <button onClick={() => navigate('/insurance/preauth')} className="mt-3 w-full rounded-lg bg-slate-50 px-4 py-2 text-xs font-bold text-[#1E3A5F] hover:bg-slate-100">
-                  Show {filtered.length - 5} more pre-auths →
+                <button
+                  type="button"
+                  onClick={() => navigate('/insurance/preauth')}
+                  className="mt-3 w-full rounded-lg bg-slate-50 px-4 py-2 text-xs font-bold text-[#1E3A5F] hover:bg-slate-100"
+                >
+                  {t('insurance.dashboard.showMore', { count: filtered.length - 5 })}
                 </button>
               ) : null}
             </div>
@@ -1206,8 +1268,8 @@ export const InsurancePortal = () => {
           <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="mb-3 flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-[15px] font-bold text-slate-900">Claims Volume &amp; Value</h2>
-                <p className="text-xs text-slate-400">Last {CLAIMS_CHART_MONTHS} months · by date submitted (Dubai time)</p>
+                <h2 className="text-[15px] font-bold text-slate-900">{t('insurance.dashboard.chartTitle')}</h2>
+                <p className="text-xs text-slate-400">{t('insurance.dashboard.chartSubtitle', { months: CLAIMS_CHART_MONTHS })}</p>
               </div>
             </div>
             <MonthlyVolumeChart points={monthlyVolume} />
@@ -1215,16 +1277,20 @@ export const InsurancePortal = () => {
               <div className="mt-4 rounded-xl bg-slate-50 px-4 py-3 text-xs">
                 {claimsBudgetAed != null && claimsBudgetAed > 0 ? (
                   <div className="text-slate-700">
-                    {formatChartMonth(thisMonth.year, thisMonth.month, 'en', 'long')} so far:{' '}
-                    <span className="font-mono font-bold">{formatCurrency(thisMonth.claimsValueAed)}</span> of{' '}
-                    <span className="font-mono font-bold">{formatCurrency(claimsBudgetAed)} budget</span> (
-                    {Math.round((thisMonth.claimsValueAed / claimsBudgetAed) * 100)}%)
+                    {t('insurance.dashboard.budgetLine', {
+                      month: formatChartMonth(thisMonth.year, thisMonth.month, language, 'long'),
+                      spent: formatCurrency(thisMonth.claimsValueAed),
+                      budget: formatCurrency(claimsBudgetAed),
+                      percent: Math.round((thisMonth.claimsValueAed / claimsBudgetAed) * 100),
+                    })}
                   </div>
                 ) : null}
-                {lastMonth && lastMonthChange != null ? (
+                {lastMonth && signedChange != null ? (
                   <div className="mt-1 text-slate-600">
-                    {formatChartMonth(lastMonth.year, lastMonth.month, 'en', 'long')}: {lastMonthChange > 0 ? '+' : ''}
-                    {lastMonthChange}% claim value vs the month before
+                    {t('insurance.dashboard.changeLine', {
+                      month: formatChartMonth(lastMonth.year, lastMonth.month, language, 'long'),
+                      change: signedChange,
+                    })}
                   </div>
                 ) : null}
               </div>
@@ -1238,18 +1304,28 @@ export const InsurancePortal = () => {
           <article className="rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
               <div>
-                <h2 className="text-[15px] font-bold text-slate-900">Fraud Alerts</h2>
-                <p className="mt-0.5 text-xs text-slate-400">{openFraud.length} open</p>
+                <h2 className="text-[15px] font-bold text-slate-900">{t('insurance.dashboard.fraudTitle')}</h2>
+                <p className="mt-0.5 text-xs text-slate-400">{t('insurance.dashboard.fraudOpen', { count: openFraud.length })}</p>
               </div>
-              <button onClick={() => navigate('/insurance/fraud')} className="text-xs font-bold text-[#1E3A5F] hover:text-[#27537f]">View All →</button>
+              <button
+                type="button"
+                onClick={() => navigate('/insurance/fraud')}
+                className="text-xs font-bold text-[#1E3A5F] hover:text-[#27537f]"
+              >
+                {t('insurance.dashboard.viewAll')}
+              </button>
             </div>
             <div className="space-y-3 p-5">
               {openFraud.filter((a) => a.severity === 'high').slice(0, 2).map((alert) => (
                 <FraudAlertCard key={alert.id} alert={alert} onChanged={refetch} />
               ))}
               {aiMedium > 0 ? (
-                <button onClick={() => navigate('/insurance/fraud')} className="block w-full rounded-lg bg-amber-50 px-3 py-2 text-left text-xs font-semibold text-amber-700 ring-1 ring-amber-100 hover:bg-amber-100">
-                  {aiMedium} medium risk alerts →
+                <button
+                  type="button"
+                  onClick={() => navigate('/insurance/fraud')}
+                  className="block w-full rounded-lg bg-amber-50 px-3 py-2 text-start text-xs font-semibold text-amber-700 ring-1 ring-amber-100 hover:bg-amber-100"
+                >
+                  {t('insurance.dashboard.mediumAlerts', { count: aiMedium })}
                 </button>
               ) : null}
             </div>
@@ -1258,10 +1334,16 @@ export const InsurancePortal = () => {
           <article className="rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
               <div>
-                <h2 className="text-[15px] font-bold text-slate-900">Top Network Providers</h2>
-                <p className="mt-0.5 text-xs text-slate-400">By number of claims</p>
+                <h2 className="text-[15px] font-bold text-slate-900">{t('insurance.dashboard.providersTitle')}</h2>
+                <p className="mt-0.5 text-xs text-slate-400">{t('insurance.dashboard.providersSubtitle')}</p>
               </div>
-              <button onClick={() => navigate('/insurance/network')} className="text-xs font-bold text-[#1E3A5F] hover:text-[#27537f]">View All →</button>
+              <button
+                type="button"
+                onClick={() => navigate('/insurance/network')}
+                className="text-xs font-bold text-[#1E3A5F] hover:text-[#27537f]"
+              >
+                {t('insurance.dashboard.viewAll')}
+              </button>
             </div>
             <div className="p-5">
               <NetworkProvidersTable rows={(data?.networkProviders ?? []).slice(0, TOP_PROVIDERS_ON_DASHBOARD)} />
@@ -1273,18 +1355,19 @@ export const InsurancePortal = () => {
       {/* Bottom action button row */}
       <section className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         {[
-          { label: 'Review Pre-Auths', icon: ClipboardList, href: '/insurance/preauth' },
-          { label: 'Review Fraud', icon: AlertTriangle, href: '/insurance/fraud' },
-          { label: 'Generate Report', icon: FileText, href: '/insurance/reports' },
-          { label: 'Member Search', icon: Users, href: '/insurance/members' },
-          { label: 'Provider Query', icon: Building2, href: '/insurance/network' },
+          { label: t('insurance.dashboard.quickReviewPreAuths'), icon: ClipboardList, href: '/insurance/preauth' },
+          { label: t('insurance.dashboard.quickReviewFraud'), icon: AlertTriangle, href: '/insurance/fraud' },
+          { label: t('insurance.dashboard.quickReports'), icon: FileText, href: '/insurance/reports' },
+          { label: t('insurance.dashboard.quickMembers'), icon: Users, href: '/insurance/members' },
+          { label: t('insurance.dashboard.quickProviders'), icon: Building2, href: '/insurance/network' },
         ].map((btn) => {
           const Icon = btn.icon;
           return (
             <button
-              key={btn.label}
+              key={btn.href}
+              type="button"
               onClick={() => navigate(btn.href)}
-              className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-left text-sm font-semibold text-slate-700 shadow-sm transition hover:border-[#1E3A5F] hover:bg-slate-50"
+              className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-start text-sm font-semibold text-slate-700 shadow-sm transition hover:border-[#1E3A5F] hover:bg-slate-50"
             >
               <Icon className="h-4 w-4 text-[#1E3A5F]" />
               <span>{btn.label}</span>

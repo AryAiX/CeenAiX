@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 import {
   INSURANCE_DECISION_NOTE_MAX_LENGTH,
   updateInsuranceFraudAlertStatus,
@@ -21,6 +22,7 @@ export const FraudResolveDialog = ({
   onClose: () => void;
   onDone: () => void;
 }) => {
+  const { t } = useTranslation();
   const titleId = useId();
   const noteId = useId();
   const [note, setNote] = useState('');
@@ -51,7 +53,7 @@ export const FraudResolveDialog = ({
       await updateInsuranceFraudAlertStatus(alert.id, 'resolved', note);
       onDone();
     } catch (caught) {
-      setError(insuranceActionErrorMessage(caught));
+      setError(insuranceActionErrorMessage(caught, t));
       setBusy(false);
     }
   };
@@ -60,21 +62,21 @@ export const FraudResolveDialog = ({
     <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
       <div role="dialog" aria-modal="true" aria-labelledby={titleId} className="w-full max-w-md rounded-2xl bg-white p-6 text-start shadow-2xl">
         <h3 id={titleId} className="text-lg font-bold text-slate-900">
-          Resolve fraud alert
+          {t('insurance.fraud.resolveTitle')}
         </h3>
         <dl className="mt-3 space-y-1 rounded-xl bg-slate-50 px-4 py-3 text-sm">
           <div className="flex justify-between gap-3">
-            <dt className="text-slate-500">Alert</dt>
+            <dt className="text-slate-500">{t('insurance.fraud.labelAlert')}</dt>
             <dd className="font-mono font-bold text-slate-800">{alert.externalRef}</dd>
           </div>
           <div className="flex justify-between gap-3">
-            <dt className="text-slate-500">Subject</dt>
+            <dt className="text-slate-500">{t('insurance.fraud.labelSubject')}</dt>
             <dd className="font-semibold text-slate-800">{alert.subjectName}</dd>
           </div>
         </dl>
         <div className="mt-4">
           <label htmlFor={noteId} className="text-sm font-semibold text-slate-700">
-            What was found
+            {t('insurance.fraud.whatWasFound')}
           </label>
           <textarea
             id={noteId}
@@ -85,7 +87,7 @@ export const FraudResolveDialog = ({
             onChange={(event) => setNote(event.target.value)}
             className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-[#1E3A5F] focus:outline-none"
           />
-          <p className="mt-1 text-xs text-slate-400">Required.</p>
+          <p className="mt-1 text-xs text-slate-400">{t('insurance.decision.required')}</p>
         </div>
         {error ? (
           <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
@@ -99,7 +101,7 @@ export const FraudResolveDialog = ({
             disabled={busy}
             className="flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
           >
-            Cancel
+            {t('insurance.decision.cancel')}
           </button>
           <button
             type="button"
@@ -107,7 +109,7 @@ export const FraudResolveDialog = ({
             disabled={!canConfirm}
             className="flex-1 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {busy ? 'Saving…' : 'Resolve'}
+            {busy ? t('insurance.decision.saving') : t('insurance.fraud.resolve')}
           </button>
         </div>
       </div>

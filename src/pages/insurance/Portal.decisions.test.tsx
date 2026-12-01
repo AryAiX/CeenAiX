@@ -541,7 +541,8 @@ describe('Claims chart and budget line come from the claims (QA-324)', () => {
         <InsurancePortal />
       </MemoryRouter>
     );
-    const text = chartCard().textContent ?? '';
+    // Money uses the shared formatter (QA-331), which puts a no-break space after "AED".
+    const text = (chartCard().textContent ?? '').replace(/\s/g, ' ');
     expect(text).toContain('November so far: AED 1,500 of AED 3,000 budget (50%)');
     expect(text).toContain('October: +20% claim value vs the month before');
     expect(text).not.toMatch(/April|March|on-track|21\.2%|4,800,000/);

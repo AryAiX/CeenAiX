@@ -29,14 +29,17 @@ export const openPreAuthsByUrgency = <T extends PreAuthTiming>(items: ReadonlyAr
       return (Date.parse(a.slaDueAt) || 0) - (Date.parse(b.slaDueAt) || 0);
     });
 
-/** "2h 15m remaining" / "45 min overdue" for an open pre-auth. */
-export const formatSlaRemaining = (slaDueAt: string, now: number = Date.now()): string => {
+/**
+ * Time left (or overdue) for an open pre-auth, in parts so the page can word it in
+ * the UI language (QA-331). null when the due time is unreadable.
+ */
+export const slaTimeParts = (
+  slaDueAt: string,
+  now: number = Date.now()
+): { hours: number; minutes: number; overdue: boolean } | null => {
   const due = Date.parse(slaDueAt);
-  if (!Number.isFinite(due)) return '—';
+  if (!Number.isFinite(due)) return null;
   const deltaMinutes = Math.round((due - now) / 60_000);
   const absolute = Math.abs(deltaMinutes);
-  const hours = Math.floor(absolute / 60);
-  const minutes = absolute % 60;
-  const label = hours > 0 ? `${hours}h ${minutes}m` : `${minutes} min`;
-  return deltaMinutes < 0 ? `${label} overdue` : `${label} remaining`;
+  return { hours: Math.floor(absolute / 60), minutes: absolute % 60, overdue: deltaMinutes < 0 };
 };

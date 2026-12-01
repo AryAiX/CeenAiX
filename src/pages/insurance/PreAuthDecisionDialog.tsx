@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 import {
   INSURANCE_DECISION_NOTE_MAX_LENGTH,
   approvePreAuthorization,
@@ -7,23 +8,21 @@ import {
   markPreAuthorizationForReview,
   type InsurancePreAuthorization,
 } from '../../hooks';
+import { formatLocaleCurrency } from '../../lib/i18n-ui';
 import { insuranceActionErrorMessage } from './insurance-errors';
 
 export type PreAuthDecisionKind = 'approve' | 'review' | 'deny';
 
-const formatAed = (value: number | null | undefined) =>
-  value == null ? '—' : `AED ${value.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
-
-const TITLES: Record<PreAuthDecisionKind, string> = {
-  approve: 'Approve pre-authorization',
-  review: 'Mark for review',
-  deny: 'Deny pre-authorization',
+const TITLE_KEYS: Record<PreAuthDecisionKind, string> = {
+  approve: 'insurance.decision.titleApprove',
+  review: 'insurance.decision.titleReview',
+  deny: 'insurance.decision.titleDeny',
 };
 
-const CONFIRM_LABELS: Record<PreAuthDecisionKind, string> = {
-  approve: 'Approve',
-  review: 'Mark for review',
-  deny: 'Deny',
+const CONFIRM_KEYS: Record<PreAuthDecisionKind, string> = {
+  approve: 'insurance.decision.confirmApprove',
+  review: 'insurance.decision.confirmReview',
+  deny: 'insurance.decision.confirmDeny',
 };
 
 /**
@@ -43,6 +42,8 @@ export const PreAuthDecisionDialog = ({
   onClose: () => void;
   onDone: () => void;
 }) => {
+  const { t, i18n } = useTranslation();
+  const formatAed = (value: number | null | undefined) => (value == null ? '—' : formatLocaleCurrency(value, i18n.language));
   const titleId = useId();
   const amountId = useId();
   const noteId = useId();
@@ -71,16 +72,16 @@ export const PreAuthDecisionDialog = ({
     decision !== 'approve'
       ? null
       : !Number.isFinite(parsedAmount) || parsedAmount <= 0
-        ? 'Enter an amount above 0.'
+        ? t('insurance.decision.amountAboveZero')
         : parsedAmount > row.requestedAmountAed
-          ? `The amount can't be more than the ${formatAed(row.requestedAmountAed)} requested.`
+          ? t('insurance.decision.amountTooHigh', { requested: formatAed(row.requestedAmountAed) })
           : null;
   const noteRequired = decision !== 'approve';
   const noteProblem =
     noteRequired && !trimmedNote
       ? decision === 'deny'
-        ? 'A reason is required to deny.'
-        : 'Say what needs reviewing.'
+        ? t('insurance.errors.reasonRequired')
+        : t('insurance.errors.reviewNoteRequired')
       : null;
   const canConfirm = !busy && !amountProblem && !noteProblem;
 
@@ -98,7 +99,7 @@ export const PreAuthDecisionDialog = ({
       }
       onDone();
     } catch (caught) {
-      setError(insuranceActionErrorMessage(caught));
+      setError(insuranceActionErrorMessage(caught, t));
       setBusy(false);
     }
   };
@@ -112,23 +113,23 @@ export const PreAuthDecisionDialog = ({
         className="w-full max-w-md rounded-2xl bg-white p-6 text-start shadow-2xl"
       >
         <h3 id={titleId} className="text-lg font-bold text-slate-900">
-          {TITLES[decision]}
+          {t(TITLE_KEYS[decision])}
         </h3>
         <dl className="mt-3 space-y-1 rounded-xl bg-slate-50 px-4 py-3 text-sm">
           <div className="flex justify-between gap-3">
-            <dt className="text-slate-500">Pre-auth</dt>
+            <dt className="text-slate-500">{t('insurance.decision.labelRef')}</dt>
             <dd className="font-mono font-bold text-slate-800">{row.externalRef}</dd>
           </div>
           <div className="flex justify-between gap-3">
-            <dt className="text-slate-500">Patient</dt>
+            <dt className="text-slate-500">{t('insurance.decision.labelPatient')}</dt>
             <dd className="font-semibold text-slate-800">{row.patientName}</dd>
           </div>
           <div className="flex justify-between gap-3">
-            <dt className="text-slate-500">Procedure</dt>
+            <dt className="text-slate-500">{t('insurance.decision.labelProcedure')}</dt>
             <dd className="text-end text-slate-800">{row.procedureName}</dd>
           </div>
           <div className="flex justify-between gap-3">
-            <dt className="text-slate-500">Requested</dt>
+            <dt className="text-slate-500">{t('insurance.decision.labelRequested')}</dt>
             <dd className="font-mono font-bold text-slate-800">{formatAed(row.requestedAmountAed)}</dd>
           </div>
         </dl>
@@ -136,7 +137,7 @@ export const PreAuthDecisionDialog = ({
         {decision === 'approve' ? (
           <div className="mt-4">
             <label htmlFor={amountId} className="text-sm font-semibold text-slate-700">
-              Approved amount (AED)
+              {t('insurance.decision.amountLabel')}
             </label>
             <input
               id={amountId}
@@ -159,7 +160,11 @@ export const PreAuthDecisionDialog = ({
 
         <div className="mt-4">
           <label htmlFor={noteId} className="text-sm font-semibold text-slate-700">
-            {decision === 'deny' ? 'Reason for denial' : decision === 'review' ? 'What needs reviewing' : 'Note (optional)'}
+            {decision === 'deny'
+              ? t('insurance.decision.noteDeny')
+              : decision === 'review'
+                ? t('insurance.decision.noteReview')
+                : t('insurance.decision.noteApprove')}
           </label>
           <textarea
             id={noteId}
@@ -177,7 +182,7 @@ export const PreAuthDecisionDialog = ({
             aria-invalid={noteProblem && note !== '' ? true : undefined}
             className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-[#1E3A5F] focus:outline-none"
           />
-          {noteRequired ? <p className="mt-1 text-xs text-slate-400">Required.</p> : null}
+          {noteRequired ? <p className="mt-1 text-xs text-slate-400">{t('insurance.decision.required')}</p> : null}
         </div>
 
         {error ? (
@@ -193,7 +198,7 @@ export const PreAuthDecisionDialog = ({
             disabled={busy}
             className="flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
           >
-            Cancel
+            {t('insurance.decision.cancel')}
           </button>
           <button
             type="button"
@@ -203,7 +208,7 @@ export const PreAuthDecisionDialog = ({
               decision === 'deny' ? 'bg-rose-600 hover:bg-rose-700' : decision === 'approve' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-[#1E3A5F] hover:bg-[#27537f]'
             }`}
           >
-            {busy ? 'Saving…' : CONFIRM_LABELS[decision]}
+            {busy ? t('insurance.decision.saving') : t(CONFIRM_KEYS[decision])}
           </button>
         </div>
       </div>

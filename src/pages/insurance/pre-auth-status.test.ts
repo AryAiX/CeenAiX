@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatSlaRemaining, isPreAuthOpen, isPreAuthOverdue, openPreAuthsByUrgency } from './pre-auth-status';
+import { isPreAuthOpen, isPreAuthOverdue, openPreAuthsByUrgency, slaTimeParts } from './pre-auth-status';
 
 const NOW = Date.parse('2026-11-30T10:00:00.000Z');
 
@@ -32,9 +32,9 @@ describe('pre-auth status rules (QA-325)', () => {
     expect(openPreAuthsByUrgency(rows, NOW).map((row) => row.id)).toEqual(['late', 'soon', 'later']);
   });
 
-  it('formats the time left or overdue', () => {
-    expect(formatSlaRemaining('2026-11-30T12:15:00.000Z', NOW)).toBe('2h 15m remaining');
-    expect(formatSlaRemaining('2026-11-30T09:15:00.000Z', NOW)).toBe('45 min overdue');
-    expect(formatSlaRemaining('bad', NOW)).toBe('—');
+  it('splits the time left or overdue into parts', () => {
+    expect(slaTimeParts('2026-11-30T12:15:00.000Z', NOW)).toEqual({ hours: 2, minutes: 15, overdue: false });
+    expect(slaTimeParts('2026-11-30T09:15:00.000Z', NOW)).toEqual({ hours: 0, minutes: 45, overdue: true });
+    expect(slaTimeParts('bad', NOW)).toBeNull();
   });
 });

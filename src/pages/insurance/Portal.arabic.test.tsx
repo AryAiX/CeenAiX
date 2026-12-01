@@ -1,0 +1,141 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../../lib/supabase', () => ({ supabase: { rpc: vi.fn(), from: vi.fn(), auth: { getUser: vi.fn() } } }));
+vi.mock('../../lib/auth-context', () => ({ useAuth: () => ({ signOut: vi.fn() }) }));
+vi.mock('../../hooks', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../hooks')>();
+  return { ...actual, useInsurancePortal: vi.fn() };
+});
+
+import i18n from '../../i18n';
+import { useInsurancePortal, type InsurancePortalData, type InsurancePreAuthorization } from '../../hooks';
+import { InsurancePortal } from './Portal';
+
+const preAuth = (id: string, status: InsurancePreAuthorization['status'], extra: Partial<InsurancePreAuthorization> = {}): InsurancePreAuthorization => ({
+  id,
+  externalRef: `PA-${id}`,
+  patientName: `Patient ${id}`,
+  patientAge: 40,
+  patientGender: 'female',
+  planTier: null,
+  planLabel: null,
+  clinicianName: 'Dr. Test',
+  providerName: 'Test Clinic',
+  procedureName: `Procedure ${id}`,
+  procedureIcdCode: null,
+  priority: 'urgent',
+  status,
+  requestedAmountAed: 2400,
+  approvedAmountAed: null,
+  coverageLabel: null,
+  coveragePercent: null,
+  isCeenaixEprescribed: false,
+  requestedAt: '2026-11-30T06:00:00.000Z',
+  slaDueAt: '2026-11-30T09:00:00.000Z',
+  decisionAt: null,
+  ...extra,
+});
+
+const data: InsurancePortalData = {
+  organization: { id: 'org-1', name: 'QA Insurer', slug: 'qa-insurer', city: 'Dubai' },
+  profile: null,
+  preAuthorizations: [preAuth('LATE', 'review'), preAuth('OK', 'review', { slaDueAt: '2026-11-30T12:15:00.000Z', priority: 'routine' })],
+  claims: [
+    { id: 'c1', externalRef: 'CLM-1', patientName: 'Demo', planName: 'Plan', planTier: null, claimType: null, providerName: 'Clinic', amountAed: 1950, status: 'approved', submittedAt: '2026-11-30T07:00:00.000Z' },
+  ],
+  members: [],
+  fraudAlerts: [
+    { id: 'F1', externalRef: 'FRD-1', subjectName: 'Demo Clinic', subjectType: 'provider', reason: 'Repeat claims', score: 82, exposureAmountAed: 6400, severity: 'high', status: 'open' },
+  ],
+  networkProviders: [
+    { id: 'p1', providerName: 'Provider A', specialty: 'General', claimsCount: 1200, approvalRatePercent: 90, averageCostAed: 500, performanceFlag: 'Standard', denialRatePercent: 8, fraudScore: 'low', networkNote: null },
+  ],
+  riskSegments: [],
+  reportRuns: [],
+  settings: [],
+};
+
+const renderDashboard = () =>
+  render(
+    <MemoryRouter>
+      <InsurancePortal />
+    </MemoryRouter>
+  );
+
+describe('Insurance dashboard in Arabic (QA-331)', () => {
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-30T10:00:00.000Z')); // 14:00 Dubai
+    vi.mocked(useInsurancePortal).mockReturnValue({ data, loading: false, error: null, refetch: vi.fn() });
+    await i18n.changeLanguage('ar');
+  });
+
+  afterEach(async () => {
+    vi.useRealTimers();
+    await i18n.changeLanguage('en');
+  });
+
+  it('shows the dashboard texts in Arabic, with no English left in them', () => {
+    renderDashboard();
+    for (const text of ['موافقات مسبقة معلّقة', 'قائمة الموافقات المسبقة', 'مطالبات اليوم', 'عدد المطالبات وقيمتها', 'تنبيهات الاحتيال', 'أبرز مقدّمي الخدمة في الشبكة', 'مراجعة الموافقات المسبقة']) {
+      expect(screen.getAllByText(text).length).toBeGreaterThan(0);
+    }
+    expect(screen.getByText('موافقتان معلّقتان')).toBeInTheDocument(); // Arabic dual form
+    for (const english of ['Pending Pre-Authorizations', 'Pre-Authorization Queue', 'Claims Today', 'Fraud Alerts', 'Top Network Providers', 'View All →', 'Approve', 'Deny', 'OVERDUE']) {
+      expect(screen.queryByText(english)).not.toBeInTheDocument();
+    }
+  });
+
+  it('uses Arabic digits, Arabic money and Arabic month names', () => {
+    renderDashboard();
+    const main = screen.getByRole('main');
+    const text = main.textContent ?? '';
+    expect(text).toContain('١٬٩٥٠'); // AED 1,950 claim, Arabic digits
+    expect(text).toContain('د.إ.');
+    expect(text).toContain('نوفمبر');
+    expect(text).not.toMatch(/\bNov\b|\bAED\b/);
+  });
+
+  it('words the SLA time and the overdue badge in Arabic', () => {
+    renderDashboard();
+    const lateRow = screen.getByText('PA-LATE').closest('tr') as HTMLElement;
+    expect(within(lateRow).getByText('متأخرة', { selector: 'span.rounded-full' })).toBeInTheDocument();
+    expect(within(lateRow).getByText('متأخرة ١ س ٠ د')).toBeInTheDocument();
+    const okRow = screen.getByText('PA-OK').closest('tr') as HTMLElement;
+    expect(within(okRow).getByText('متبقٍ ٢ س ١٥ د')).toBeInTheDocument();
+  });
+
+  it('opens the decision dialog in Arabic', () => {
+    renderDashboard();
+    const row = screen.getByText('PA-OK').closest('tr') as HTMLElement;
+    fireEvent.click(within(row).getByRole('button', { name: 'رفض' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'رفض الطلب المسبق' }));
+    expect(dialog.getByLabelText('سبب الرفض')).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'إلغاء' })).toBeInTheDocument();
+  });
+
+  it('shows a failed load in Arabic', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.mocked(useInsurancePortal).mockReturnValue({ data: null, loading: false, error: 'permission denied', refetch: vi.fn() });
+    renderDashboard();
+    expect(screen.getByText('تعذّر تحميل بوابة التأمين. حاول مرة أخرى.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'حاول مرة أخرى' })).toBeInTheDocument();
+  });
+});
+
+describe('Insurance dashboard layout works right-to-left (QA-331)', () => {
+  beforeEach(() => {
+    vi.mocked(useInsurancePortal).mockReturnValue({ data, loading: false, error: null, refetch: vi.fn() });
+  });
+
+  it('uses logical classes only (no left / right) in the dashboard content', () => {
+    renderDashboard();
+    const physical = /(^|\s)(rtl:)?(text-left|text-right|[mp][lr]-\S+|left-\S+|right-\S+|border-[lr](-\S+)?|rounded-[lr](-\S+)?)(?=\s|$)/;
+    const offenders = [...screen.getByRole('main').querySelectorAll<HTMLElement>('[class]')]
+      .map((element) => element.getAttribute('class') ?? '')
+      .filter((cls) => physical.test(cls));
+    expect(offenders).toEqual([]);
+  });
+});
