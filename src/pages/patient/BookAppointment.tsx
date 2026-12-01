@@ -927,7 +927,7 @@ export const BookAppointment: React.FC = () => {
             <p className="font-semibold text-slate-900">{t('patient.book.chooseDoctorFirst')}</p>
             <p className="text-sm text-slate-500">{t('patient.book.chooseDoctorFirstSub')}</p>
             {!doctorFixed ? (
-              <button type="button" onClick={() => goToStep(2)} className={`${ui.btnSecondary} mt-3`}>
+              <button type="button" onClick={() => goToStep(2)} className={`${ui.btnSmallSecondary} mt-3`}>
                 {t('patientUi.book.step2', { defaultValue: 'Choose a doctor' })}
               </button>
             ) : null}

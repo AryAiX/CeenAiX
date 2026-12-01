@@ -670,9 +670,9 @@ export const PatientDashboard: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('/patient/appointments/book')}
-                className={`${ui.btnPrimary} mt-2.5 min-w-[200px]`}
+                className={`${ui.btnSmallPrimary} mt-2.5`}
               >
-                <Plus className="h-[18px] w-[18px]" />
+                <Plus className="h-4 w-4" />
                 {t('patient.appointments.book')}
               </button>
             </div>
@@ -1107,7 +1107,7 @@ export const PatientDashboard: React.FC = () => {
                 </div>
               </div>
             )}
-            <button type="button" onClick={() => navigate('/patient/messages')} className={`${ui.btnSecondary} mt-3 w-full`}>
+            <button type="button" onClick={() => navigate('/patient/messages')} className={`${ui.btnSmallSecondary} mt-3 w-full`}>
               <Plus className="h-[18px] w-[18px]" />
               {localCopy.newMessage.replace('+ ', '')}
             </button>
@@ -1270,7 +1270,7 @@ export const PatientDashboard: React.FC = () => {
                 <p className="text-sm font-bold uppercase tracking-[0.04em] text-teal-600">{localCopy.aiTipTitle}</p>
                 <p className="mt-1 text-base leading-relaxed text-slate-800">{aiTip}</p>
                 <div className="mt-3 flex items-center gap-2.5">
-                  <button type="button" onClick={() => navigate('/patient/ai-chat')} className={`${ui.btnPrimary} min-h-[48px]`}>
+                  <button type="button" onClick={() => navigate('/patient/ai-chat')} className={ui.btnSmallPrimary}>
                     {localCopy.askMore}
                   </button>
                   <button

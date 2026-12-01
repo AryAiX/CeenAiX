@@ -1577,9 +1577,9 @@ export const PatientAppointments: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('/patient/appointments/book')}
-              className={`${ui.btnPrimary} mt-3 min-w-[220px]`}
+              className={`${ui.btnSmallPrimary} mt-3`}
             >
-              <Plus className="h-5 w-5" />
+              <Plus className="h-4 w-4" />
               {t('patient.appointments.book')}
             </button>
           </div>
@@ -1588,7 +1588,7 @@ export const PatientAppointments: React.FC = () => {
             <ToneIcon name="calendar" hue="slate" size={52} className="mb-1.5" />
             <h2 className="text-[17px] font-bold text-slate-900">{t('patient.appointments.noResultsFilters')}</h2>
             <p className="max-w-sm text-sm text-slate-500">{t('patient.appointments.noResultsFiltersSub')}</p>
-            <button type="button" onClick={clearAllFilters} className={`${ui.btnSecondary} mt-3`}>
+            <button type="button" onClick={clearAllFilters} className={`${ui.btnSmallSecondary} mt-3`}>
               {t('patient.appointments.clearFilters')}
             </button>
           </div>

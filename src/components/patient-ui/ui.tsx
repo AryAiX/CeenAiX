@@ -16,6 +16,11 @@ export const ui = {
     'inline-flex min-h-[48px] items-center justify-center gap-2 rounded-[14px] px-3 text-base font-semibold text-teal-700 transition hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-60',
   btnDanger:
     'inline-flex min-h-[48px] items-center justify-center gap-2 rounded-[14px] px-3 text-base font-semibold text-[#B42318] transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60',
+  /** Small inline buttons (same size as "Add reading"): 40px tall, 14px text. */
+  btnSmallPrimary:
+    'inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-[14px] bg-teal-600 px-3.5 text-sm font-semibold text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-60',
+  btnSmallSecondary:
+    'inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-[14px] border border-slate-300 bg-white px-3.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60',
   /** Chip / pill control, 40px tall. */
   chip: 'inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition',
   chipOn: 'border-slate-800 bg-slate-800 text-white',
