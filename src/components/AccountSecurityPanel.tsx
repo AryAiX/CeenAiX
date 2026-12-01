@@ -369,7 +369,7 @@ export const PatientAccountSecurityBody = () => {
           type="button"
           onClick={() => void handlePasswordUpdate()}
           disabled={isUpdatingPassword}
-          className={`${ui.btnSmallPrimary} bg-gradient-to-b from-blue-500 to-blue-700 shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_8px_16px_-8px_rgba(29,78,216,0.75)] hover:brightness-105`}
+          className={ui.btnSmallPrimary}
         >
           <KeyRound className="h-4 w-4" />
           {isUpdatingPassword ? t('accountSecurity.updatingPassword') : t('accountSecurity.updatePassword')}
@@ -421,7 +421,7 @@ export const PatientAccountSecurityBody = () => {
           type="button"
           onClick={() => void handleDeleteAccount()}
           disabled={isDeletingAccount}
-          className={`${ui.btnSmallPrimary} mt-3 !bg-[#B42318] hover:!bg-[#912018]`}
+          className={`${ui.btnSmallPrimary} mt-3 !bg-none !bg-[#B42318] hover:!bg-[#912018]`}
         >
           <Trash2 className="h-4 w-4" />
           {isDeletingAccount

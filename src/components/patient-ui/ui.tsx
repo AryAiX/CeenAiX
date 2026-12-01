@@ -3,33 +3,34 @@ import type { ReactNode } from 'react';
 /**
  * Shared look for the patient redesign (size system: text 26/20/17/16/14/13, cards radius 20 + padding 16,
  * controls radius 14 and 48px tall, main buttons 52px, gaps 10-12px). Ink (slate-800) marks selections,
- * teal is for the main action only, green/amber/red only for status.
+ * logo ocean blue (#0E8FC2 to #0A6A96) is for buttons and links; teal is only the Appointments hue;
+ * green/amber/red only for status.
  */
 export const ui = {
   card: 'rounded-[20px] border border-slate-900/[0.04] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.05),0_6px_16px_-6px_rgba(15,23,42,0.10)]',
   cardDashed: 'rounded-[20px] border-[1.5px] border-dashed border-slate-300 bg-[#FAFBFC] p-4',
   btnPrimary:
-    'inline-flex min-h-[52px] items-center justify-center gap-2 rounded-[14px] bg-gradient-to-b from-[#14B8A6] to-[#0F766E] px-5 text-base font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_8px_18px_-8px_rgba(13,148,136,0.7)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none outline-none focus-visible:ring-[3px] focus-visible:ring-teal-200 focus-visible:ring-offset-1',
+    'inline-flex min-h-[52px] items-center justify-center gap-2 rounded-[14px] bg-gradient-to-b from-[#0E8FC2] to-[#0A6A96] px-5 text-base font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_8px_18px_-8px_rgba(10,106,150,0.7)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] focus-visible:ring-offset-1',
   btnSecondary:
-    'inline-flex min-h-[48px] items-center justify-center gap-2 rounded-[14px] border border-slate-300 bg-white px-4 text-base font-semibold text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)] transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 outline-none focus-visible:ring-[3px] focus-visible:ring-teal-200 focus-visible:ring-offset-1',
+    'inline-flex min-h-[48px] items-center justify-center gap-2 rounded-[14px] border border-slate-300 bg-white px-4 text-base font-semibold text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)] transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] focus-visible:ring-offset-1',
   btnGhost:
-    'inline-flex min-h-[48px] items-center justify-center gap-2 rounded-[14px] px-3 text-base font-semibold text-teal-700 transition hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-60 outline-none focus-visible:ring-[3px] focus-visible:ring-teal-200 focus-visible:ring-offset-1',
+    'inline-flex min-h-[48px] items-center justify-center gap-2 rounded-[14px] px-3 text-base font-semibold text-[#0A6A96] transition hover:bg-[#EAF5FB] disabled:cursor-not-allowed disabled:opacity-60 outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] focus-visible:ring-offset-1',
   btnDanger:
-    'inline-flex min-h-[48px] items-center justify-center gap-2 rounded-[14px] px-3 text-base font-semibold text-[#B42318] transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60 outline-none focus-visible:ring-[3px] focus-visible:ring-teal-200 focus-visible:ring-offset-1',
+    'inline-flex min-h-[48px] items-center justify-center gap-2 rounded-[14px] px-3 text-base font-semibold text-[#B42318] transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60 outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] focus-visible:ring-offset-1',
   /** Small inline buttons (same size as "Add reading"): 40px tall, 14px text. */
   btnSmallPrimary:
-    'inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-[14px] bg-teal-600 px-3.5 text-sm font-semibold text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-60 outline-none focus-visible:ring-[3px] focus-visible:ring-teal-200 focus-visible:ring-offset-1',
+    'inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-[14px] bg-gradient-to-b from-[#0E8FC2] to-[#0A6A96] px-3.5 text-sm font-semibold text-white transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60 outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] focus-visible:ring-offset-1',
   btnSmallSecondary:
-    'inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-[14px] border border-slate-300 bg-white px-3.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 outline-none focus-visible:ring-[3px] focus-visible:ring-teal-200 focus-visible:ring-offset-1',
+    'inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-[14px] border border-slate-300 bg-white px-3.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] focus-visible:ring-offset-1',
   /** Chip / pill control, 40px tall. */
   chip: 'inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition',
   chipOn: 'border-slate-800 bg-slate-800 text-white',
   chipOff: 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50',
   input:
-    'min-h-[48px] w-full rounded-[14px] border border-slate-300 bg-white px-3.5 text-base text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.05)] outline-none focus:border-teal-600 focus:ring-[3px] focus:ring-teal-100',
+    'min-h-[48px] w-full rounded-[14px] border border-slate-300 bg-white px-3.5 text-base text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.05)] outline-none focus:border-[#0A6A96] focus:ring-[3px] focus:ring-[#D3ECF7]',
   pageTitle: 'text-[26px] font-bold leading-tight tracking-[-0.02em] text-slate-900',
   sectionTitle: 'text-[17px] font-bold text-slate-900',
-  link: 'text-sm font-semibold text-teal-700 hover:text-teal-800',
+  link: 'text-sm font-semibold text-[#0A6A96] hover:text-[#08587D]',
 };
 
 export type StatusTone = 'green' | 'grey' | 'red' | 'amber' | 'teal';

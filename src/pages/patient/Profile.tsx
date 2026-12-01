@@ -154,17 +154,17 @@ const ProfileSection = ({
         onClick={onToggle}
         aria-expanded={open}
         aria-controls={`profile-${id}-body`}
-        className={`grid w-full grid-cols-[36px_minmax(0,1fr)_28px] items-center gap-x-2.5 bg-gradient-to-r px-3 py-2.5 text-start text-white ${SECTION_GRADIENT[id]}`}
+        className={`grid w-full grid-cols-[32px_minmax(0,1fr)_26px] items-center gap-x-2.5 bg-gradient-to-r px-3 py-2 text-start text-white ${SECTION_GRADIENT[id]}`}
       >
-        <span className="grid h-9 w-9 place-items-center rounded-[10px] bg-white/20">
-          <Icon className="h-5 w-5" />
+        <span className="grid h-8 w-8 place-items-center rounded-[9px] bg-white/20">
+          <Icon className="h-[18px] w-[18px]" />
         </span>
         <span className="min-w-0">
-          <span className="block text-base font-bold tracking-[-0.01em]">{title}</span>
-          <span className="mt-px block truncate text-[13px] font-normal text-white/85">{subtitle}</span>
+          <span className="block text-[15px] font-bold leading-tight tracking-[-0.01em]">{title}</span>
+          <span className="mt-0.5 block truncate text-[12.5px] font-normal leading-tight text-white/85">{subtitle}</span>
         </span>
-        <span className="grid h-7 w-7 place-items-center rounded-full bg-white/20">
-          <ChevronDown className={`h-[18px] w-[18px] transition-transform ${open ? 'rotate-180' : ''}`} />
+        <span className="grid h-[26px] w-[26px] place-items-center rounded-full bg-white/20">
+          <ChevronDown className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`} />
         </span>
       </button>
     </h3>
@@ -180,7 +180,7 @@ const ProfileSection = ({
       </div>
       {action ? action('desktop') : null}
     </div>
-    <div id={`profile-${id}-body`} className={`${open ? 'block' : 'hidden'} p-4 lg:block`}>
+    <div id={`profile-${id}-body`} className={`${open ? 'block' : 'hidden'} p-3 lg:block lg:p-4`}>
       {action ? <div className="-mt-1 mb-3 flex justify-end lg:hidden">{action('phone')}</div> : null}
       {children}
     </div>
@@ -233,14 +233,14 @@ const SummaryTile = ({
   <button
     type="button"
     onClick={onClick}
-    className={`rounded-xl border bg-gradient-to-br px-3.5 py-[11px] text-start transition ${TILE_TONE[tone].box} ${
+    className={`rounded-xl border bg-gradient-to-br px-3 py-2 text-start lg:px-3.5 lg:py-[11px] transition ${TILE_TONE[tone].box} ${
       wide
         ? 'col-span-2 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 lg:col-span-1'
         : 'lg:grid lg:grid-cols-[auto_minmax(0,1fr)] lg:items-center lg:gap-x-3'
     }`}
   >
     <small
-      className={`mb-[3px] flex items-center text-[11px] font-semibold uppercase tracking-[0.03em] ${TILE_TONE[tone].label} ${
+      className={`mb-0.5 flex items-center text-[11px] font-semibold uppercase tracking-[0.03em] ${TILE_TONE[tone].label} ${
         wide ? 'mb-0' : 'lg:mb-0'
       }`}
     >
@@ -248,8 +248,8 @@ const SummaryTile = ({
       {showPencil ? <Pencil className="ms-1.5 h-3 w-3 shrink-0" aria-hidden="true" /> : null}
     </small>
     <span className={`min-w-0 ${wide ? 'text-end' : 'lg:text-end'}`}>
-      <b className="block break-words text-[15px] font-bold leading-[1.3] text-gray-900">{value}</b>
-      {sub ? <span className="mt-px block text-[13px] text-gray-600">{sub}</span> : null}
+      <b className="block break-words text-sm font-bold leading-[1.3] text-gray-900 lg:text-[15px]">{value}</b>
+      {sub ? <span className="mt-px block text-xs text-gray-600 lg:text-[13px]">{sub}</span> : null}
     </span>
   </button>
 );
@@ -784,7 +784,7 @@ export const Profile: React.FC = () => {
     />
   );
 
-  const personalInput = 'mt-1 min-h-[40px] w-full rounded-[10px] border border-slate-300 bg-white px-3 text-base font-medium text-slate-900 outline-none focus:border-teal-600 focus:ring-[3px] focus:ring-teal-100';
+  const personalInput = 'mt-1 min-h-[40px] w-full rounded-[10px] border border-slate-300 bg-white px-3 text-base font-medium text-slate-900 outline-none focus:border-[#0A6A96] focus:ring-[3px] focus:ring-[#D3ECF7]';
 
   const personalField = (
     id: string,
@@ -885,22 +885,22 @@ export const Profile: React.FC = () => {
   );
 
   const hero = (
-    <div className={`${CARD} grid grid-cols-[84px_minmax(0,1fr)] items-center gap-4 px-4 py-[18px]`}>
-      <div className="relative h-[84px] w-[84px]">
+    <div className={`${CARD} grid grid-cols-[64px_minmax(0,1fr)] items-center gap-x-3.5 gap-y-3 px-3.5 py-3.5 lg:grid-cols-[84px_minmax(0,1fr)] lg:gap-4 lg:px-4 lg:py-[18px]`}>
+      <div className="relative h-16 w-16 lg:h-[84px] lg:w-[84px]">
         <div className="grid h-full w-full place-items-center overflow-hidden rounded-full border-[3px] border-white bg-gradient-to-br from-blue-500 via-blue-400 to-cyan-400 shadow-[0_0_0_3px_#EFF6FF,0_10px_18px_-10px_rgba(15,23,42,0.25)]">
           {profileImage ? (
             <img src={profileImage} alt={t('patient.profile.altProfile')} className="h-full w-full object-cover" />
           ) : (
-            <User className="h-11 w-11 text-white" />
+            <User className="h-8 w-8 text-white lg:h-11 lg:w-11" />
           )}
         </div>
         <button
           type="button"
           onClick={() => handleImageUpload('profile')}
-          className="absolute -bottom-0.5 -end-0.5 grid h-[30px] w-[30px] place-items-center rounded-full bg-gradient-to-br from-blue-600 to-blue-700 text-white shadow-[0_0_0_3px_#fff] transition hover:brightness-110"
+          className="absolute -bottom-1 -end-1 grid h-[26px] w-[26px] place-items-center lg:-bottom-0.5 lg:-end-0.5 lg:h-[30px] lg:w-[30px] rounded-full bg-gradient-to-br from-blue-600 to-blue-700 text-white shadow-[0_0_0_3px_#fff] transition hover:brightness-110"
           aria-label={t('patient.profile.changePhoto', { defaultValue: 'Change profile photo' })}
         >
-          <Camera className="h-4 w-4" />
+          <Camera className="h-3.5 w-3.5 lg:h-4 lg:w-4" />
         </button>
         {profileImage ? (
           <button
@@ -914,7 +914,7 @@ export const Profile: React.FC = () => {
         ) : null}
       </div>
       <div className="min-w-0">
-        <h2 className="break-words text-xl font-bold leading-tight tracking-[-0.01em] text-slate-900">
+        <h2 className="break-words text-lg font-bold leading-tight tracking-[-0.01em] text-slate-900 lg:text-xl">
           {personalInfo.fullName || t('patient.profile.addYourName')}
         </h2>
         <p className="mt-1 text-[13px] font-medium text-gray-500">
@@ -924,7 +924,7 @@ export const Profile: React.FC = () => {
         </p>
       </div>
       {photoError?.target === 'profile' ? <div className="col-span-2 -my-3">{photoErrorFor('profile')}</div> : null}
-      <div className="col-span-2 mt-0.5 grid grid-cols-2 gap-2 lg:grid-cols-1">
+      <div className="col-span-2 grid grid-cols-2 gap-2 lg:mt-0.5 lg:grid-cols-1">
         <SummaryTile
           tone="blood"
           label={t('patient.profile.cardBloodType')}
@@ -987,7 +987,7 @@ export const Profile: React.FC = () => {
     <>
       <div className="mx-auto w-full max-w-6xl pb-6 lg:pb-24">
         <h1 className={ui.pageTitle}>{t('patient.profile.title')}</h1>
-        <p className="mb-[18px] mt-1 text-[15px] leading-[1.45] text-slate-500">{t('patient.profile.subtitle')}</p>
+        <p className="mb-4 mt-1 text-[15px] leading-[1.45] text-slate-500 lg:mb-[18px]">{t('patient.profile.subtitle')}</p>
 
         {saveError ? (
           <div role="alert" className="mb-3 rounded-[14px] border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
@@ -999,12 +999,12 @@ export const Profile: React.FC = () => {
         ) : null}
 
         <div className="lg:grid lg:grid-cols-[330px_minmax(0,1fr)] lg:items-start lg:gap-7">
-          <div className="mb-3 space-y-3 lg:sticky lg:top-4 lg:mb-0">
+          <div className="mb-2.5 space-y-3 lg:sticky lg:top-4 lg:mb-0">
             {hero}
             {jumpCard}
           </div>
 
-          <div className="space-y-2.5 lg:space-y-3">
+          <div className="space-y-2 lg:space-y-3">
             <ProfileSection
               id="personal"
               icon={User}

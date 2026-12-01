@@ -37,7 +37,7 @@ const isSameDay = (left: Date, right: Date) =>
 const BoxHeader = ({ icon, title, hint }: { icon: React.ReactNode; title: string; hint: string }) => (
   <div className="mb-3">
     <div className="flex items-center gap-2.5">
-      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-[linear-gradient(150deg,#F0FDFA,#CCFBF1)] text-teal-700">
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-[linear-gradient(150deg,#F1F8FC,#CFE6F3)] text-[#0A6A96]">
         {icon}
       </span>
       <h2 className={ui.sectionTitle}>{title}</h2>
@@ -245,7 +245,7 @@ export const PatientNotifications: React.FC = () => {
         key={item.id}
         type="button"
         onClick={() => navigate(item.actionUrl)}
-        className={`flex w-full items-start gap-3 p-3.5 text-start outline-none transition hover:bg-slate-50 focus-visible:ring-[3px] focus-visible:ring-teal-200 ${
+        className={`flex w-full items-start gap-3 p-3.5 text-start outline-none transition hover:bg-slate-50 focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] ${
           previous && previous.kind !== 'upcoming_appointment' ? 'border-t border-[#EEF2F6]' : ''
         }`}
       >
@@ -274,7 +274,7 @@ export const PatientNotifications: React.FC = () => {
       />
       {liveAttentionItems.length === 0 ? (
         <div className="flex items-start gap-3 rounded-2xl bg-slate-50 p-3.5 ring-1 ring-inset ring-[#E8EDF3]">
-          <ToneIcon name="bell" hue="teal" size={40} flat />
+          <ToneIcon name="bell" hue="navy" size={40} flat />
           <div>
             <b className="block text-base font-bold text-slate-900">
               {t('patientUi.notifications.allCaughtUp', { defaultValue: "You're all caught up" })}
@@ -329,7 +329,7 @@ export const PatientNotifications: React.FC = () => {
             aria-label={t('patientUi.notifications.typeLabel', { defaultValue: 'Type' })}
             value={typeFilterActive ? notificationFilter : 'all'}
             onChange={(event) => setNotificationFilter(event.target.value as NotificationFilter)}
-            className={`h-14 w-full appearance-none rounded-[14px] border bg-white pe-8 ps-3 text-sm font-semibold outline-none focus:ring-[3px] focus:ring-teal-100 ${
+            className={`h-14 w-full appearance-none rounded-[14px] border bg-white pe-8 ps-3 text-sm font-semibold outline-none focus:ring-[3px] focus:ring-[#D3ECF7] ${
               typeFilterActive ? 'border-slate-800 text-slate-900' : 'border-slate-300 text-slate-700'
             }`}
           >
@@ -348,7 +348,7 @@ export const PatientNotifications: React.FC = () => {
 
   const emptyState = (title: string, body: string) => (
     <div className="flex flex-col items-center px-4 py-8 text-center">
-      <ToneIcon name="bell" hue="teal" size={48} flat />
+      <ToneIcon name="bell" hue="navy" size={48} flat />
       <b className="mt-3 text-base font-bold text-slate-900">{title}</b>
       <p className="mt-1 text-sm text-slate-500">{body}</p>
     </div>
