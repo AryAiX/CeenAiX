@@ -591,10 +591,10 @@ export const PatientDashboard: React.FC = () => {
           {dashboardLoading ? (
             <Skeleton className="h-52 w-full rounded-[20px]" />
           ) : nextAppointment ? (
-            <div className={`${ui.card} relative isolate overflow-hidden lg:px-4 lg:py-3`}>
+            <div className={`${ui.card} relative isolate overflow-hidden px-3.5 py-3 lg:px-4 lg:py-3`}>
               {/* Same soft Appointments tint as the Appointments list cards: edge to edge at the top, then white. */}
               <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-24 bg-gradient-to-b from-[#E3FAF5] to-transparent lg:h-16" />
-              <div className="mb-2.5 flex items-center justify-between gap-2">
+              <div className="mb-2 flex items-center justify-between gap-2">
                 <span className="text-[13px] font-bold uppercase tracking-[0.03em] text-teal-600">{nextAppointmentWhen}</span>
                 <StatusPill tone={nextAppointment.status === 'confirmed' ? 'green' : 'teal'}>
                   {appointmentStatusLabel(t, nextAppointment.status)}
@@ -615,7 +615,7 @@ export const PatientDashboard: React.FC = () => {
                   <div className="truncate text-sm text-slate-600">{nextAppointment.specialty ?? t('shared.careVisit')}</div>
                 </div>
               </div>
-              <div className="mt-3 space-y-1 border-t border-slate-100 pt-3 text-sm text-slate-600 lg:mt-0 lg:min-w-0 lg:flex-1 lg:border-s lg:border-t-0 lg:ps-6 lg:pt-0">
+              <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[13px] text-slate-600 lg:mt-0 lg:block lg:min-w-0 lg:flex-1 lg:space-y-1 lg:border-s lg:border-slate-100 lg:ps-6 lg:text-sm">
                 <div className="flex min-w-0 items-center gap-1.5">
                   {nextAppointment.type === 'virtual' ? (
                     <Video className="h-3.5 w-3.5 shrink-0" />
@@ -644,25 +644,31 @@ export const PatientDashboard: React.FC = () => {
                 </div>
               </div>
               </div>
-              <div className="mt-3.5 grid grid-cols-2 gap-2.5 lg:mt-2.5 lg:flex lg:items-center lg:justify-end lg:border-t lg:border-slate-100 lg:pt-3">
+              <div className={`mt-3 grid ${nextAppointment.type !== 'virtual' ? 'grid-cols-[1fr_1fr_auto]' : 'grid-cols-2'} gap-2 lg:mt-2.5 lg:flex lg:items-center lg:justify-end lg:border-t lg:border-slate-100 lg:pt-3`}>
                 <button
                   type="button"
                   onClick={() => navigate(`/patient/appointments/${nextAppointment.id}`)}
-                  className={`${appointmentUi.btnPrimary} min-h-[48px] px-3 lg:order-3 lg:min-h-[40px] lg:px-5 lg:text-sm`}
+                  className={`${appointmentUi.btnPrimary} min-h-[44px] px-3 text-[15px] lg:order-3 lg:min-h-[40px] lg:px-5 lg:text-sm`}
                 >
                   {t('patient.appointments.viewDetails', { defaultValue: 'View details' })}
                 </button>
                 <button
                   type="button"
                   onClick={() => navigate(`/patient/appointments/book?reschedule=${nextAppointment.id}`)}
-                  className={`${ui.btnSecondary} lg:order-2 lg:min-h-[40px] lg:px-5 lg:text-sm`}
+                  className={`${ui.btnSecondary} min-h-[44px] px-3 text-[15px] lg:order-2 lg:min-h-[40px] lg:px-5 lg:text-sm`}
                 >
                   {t('patient.appointments.reschedule')}
                 </button>
                 {nextAppointment.type !== 'virtual' ? (
-                  <button type="button" onClick={() => setDirectionsOpen(true)} className={`${appointmentUi.btnGhost} col-span-2 -mb-1 w-full lg:order-1 lg:mb-0 lg:me-auto lg:min-h-[40px] lg:w-auto lg:px-2 lg:text-sm`}>
+                  <button
+                    type="button"
+                    onClick={() => setDirectionsOpen(true)}
+                    aria-label={localCopy.directions}
+                    title={localCopy.directions}
+                    className={`${appointmentUi.btnGhost} min-h-[44px] w-11 border border-teal-200 px-0 lg:order-1 lg:me-auto lg:min-h-[40px] lg:w-auto lg:border-0 lg:px-2 lg:text-sm`}
+                  >
                     <MapPin className="h-4 w-4" />
-                    {localCopy.directions}
+                    <span className="hidden lg:inline">{localCopy.directions}</span>
                   </button>
                 ) : null}
               </div>
