@@ -214,9 +214,11 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
       );
 
       if (nextConversationId) {
+        // QA-274: searchParams.get() gives the decoded text, so it must be encoded again before it
+        // goes back into the address ("1% cream", "A & B" or "#2" used to break or crash the page).
         const draftValue = searchParams.get('draft');
         const target = draftValue
-          ? `/${role}/messages/${nextConversationId}?draft=${draftValue}`
+          ? `/${role}/messages/${nextConversationId}?draft=${encodeURIComponent(draftValue)}`
           : `/${role}/messages/${nextConversationId}`;
         navigate(target, { replace: true });
       }
@@ -228,7 +230,8 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
     if (!draftParam || !activeConversationId) return;
     if (draftPrefillRef.current === activeConversationId) return;
     draftPrefillRef.current = activeConversationId;
-    const decoded = decodeURIComponent(draftParam);
+    // QA-274: already decoded by searchParams.get(); decoding a second time threw on a "%" in the text.
+    const decoded = draftParam;
     if (role === 'doctor') {
       setDoctorComposerBody(decoded);
       setTimeout(() => {
@@ -1478,7 +1481,11 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
                       : 'bg-blue-100 text-blue-700'
                   }`}
                 >
-                  {role === 'patient' ? t('messaging.roleDoctor') : role === 'clinic' ? t('messaging.roleContact') : t('messaging.rolePatient')}
+                  {role === 'patient'
+                    ? t('messaging.roleDoctor')
+                    : role === 'clinic' || role === 'pharmacy'
+                      ? t('messaging.roleContact')
+                      : t('messaging.rolePatient')}
                 </span>
               </div>
 
@@ -1497,7 +1504,11 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
                   <span className='text-base'>👤</span>
                   <span className='text-gray-500'>{t('messaging.role')}</span>
                   <span className='ms-auto font-medium text-gray-800'>
-                    {role === 'patient' ? t('messaging.roleHealthcareProvider') : role === 'clinic' ? t('messaging.roleContact') : t('messaging.rolePatient')}
+                    {role === 'patient'
+                      ? t('messaging.roleHealthcareProvider')
+                      : role === 'clinic' || role === 'pharmacy'
+                        ? t('messaging.roleContact')
+                        : t('messaging.rolePatient')}
                   </span>
                 </div>
               </div>

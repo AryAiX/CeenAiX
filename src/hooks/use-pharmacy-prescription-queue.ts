@@ -1,9 +1,10 @@
 import i18n from 'i18next';
+import type { PrescriptionClinicalVocabRow } from '../lib/prescription-vocab';
 import { supabase } from '../lib/supabase';
+import { fetchAllPages, ID_CHUNK_SIZE } from '../lib/supabase-batches';
+import { clinicTodayKey, formatClinicDate } from '../lib/clinic-booking-time';
 import { useQuery } from './use-query';
 
-const linkedDispensingTaskFallback = () =>
-  i18n.t('pharmacy.queue.linkedDispensingTask', { defaultValue: 'Linked dispensing task' });
 
 export interface PharmacyOrganization {
   id: string;
@@ -41,7 +42,16 @@ export interface PharmacyStaffMember {
 
 export interface PharmacyQueuePrescriptionItem {
   id: string;
+  /**
+   * The prescription this medicine belongs to (QA-251): the real prescription id, so all medicines
+   * of one prescription group together. Tasks without a prescription (old demo rows) use their own
+   * reference instead.
+   */
   prescriptionId: string;
+  /** The task's own reference (`external_ref`), one per medicine. */
+  externalRef: string;
+  /** QA-253: the doctor's prescription line (dosage, frequency, …) this medicine comes from. */
+  prescriptionItemId: string | null;
   patientName: string;
   medication: string;
   prescriber: string;
@@ -63,9 +73,22 @@ export interface PharmacyInventoryDerivedItem {
   id: string;
   name: string;
   sku: string;
+  /** QA-265: usable stock only; expired batches are not counted. */
   stock: number;
+  /** QA-265: units in batches past their expiry date (to take off the shelf, not to dispense). */
+  expiredStock: number;
+  /** QA-265: the earliest expiry (YYYY-MM-DD) of a usable batch that still has stock. */
+  nextExpiryDate: string | null;
+  /** QA-265: a usable batch expires within 45 days (Dubai dates). */
+  expiringSoon: boolean;
+  /** QA-267: the item's batches, earliest expiry first (the one to use first). */
+  batches: PharmacyInventoryBatch[];
   reorderPoint: number;
   expiryMonth: string | null;
+  /**
+   * The most urgent stock state: out > low > expiring soon > healthy (QA-265: low stock is no
+   * longer hidden by a batch that expires soon). Expired stock is in `expiredStock`.
+   */
   status: 'healthy' | 'low' | 'near_expiry' | 'out';
   genericName: string;
   brandName: string;
@@ -79,30 +102,31 @@ export interface PharmacyInventoryDerivedItem {
   batchCount: number;
 }
 
+/** QA-267: one stock batch of an inventory item. */
+export interface PharmacyInventoryBatch {
+  id: string;
+  batchNumber: string;
+  quantity: number;
+  /** YYYY-MM-DD, or null when no expiry is recorded. */
+  expiryDate: string | null;
+  receivedAt: string | null;
+  /** Dubai dates: expired after the expiry date; expiring soon within 45 days; empty when no units. */
+  state: 'usable' | 'expiring_soon' | 'expired' | 'empty';
+}
+
 export interface PharmacyClaimLedgerItem {
   id: string;
   dispensingTaskId: string | null;
   externalRef: string;
-  patientName: string;
-  medication: string;
+  /** QA-281: null when the claim is not linked to a prescription in this pharmacy's queue. */
+  patientName: string | null;
+  medication: string | null;
+  prescriptionId: string | null;
   payerName: string;
   amountAed: number;
   status: 'paid' | 'review' | 'pending' | 'denied';
   submittedAt: string | null;
   paidAt: string | null;
-}
-
-export interface PharmacyMessageThread {
-  id: string;
-  contactName: string;
-  specialty: string;
-  messageType: 'doctor' | 'patient' | 'system' | 'dha';
-  status: 'awaiting' | 'sent' | 'resolved' | 'info';
-  unreadCount: number;
-  lastMessage: string;
-  contactMessage: string;
-  pharmacyResponse: string | null;
-  lastMessageAt: string;
 }
 
 export interface PharmacySettingItem {
@@ -113,27 +137,18 @@ export interface PharmacySettingItem {
   enabled: boolean;
 }
 
-export interface PharmacyReportMetrics {
-  dispensingAccuracyPercent: number;
-  controlledCompliancePercent: number;
-  dhaSubmittedCount: number;
-  lastSubmittedLabel: string;
-}
-
 export interface PharmacyPrescriptionQueueData {
   organization: PharmacyOrganization | null;
   profile: PharmacyFacilityProfile | null;
   staff: PharmacyStaffMember[];
-  pendingPrescriptions: number;
-  dispensedToday: number;
   lowStockAlerts: number;
   claimsInReview: number;
   queue: PharmacyQueuePrescriptionItem[];
   inventory: PharmacyInventoryDerivedItem[];
   claims: PharmacyClaimLedgerItem[];
-  messages: PharmacyMessageThread[];
   settings: PharmacySettingItem[];
-  reportMetrics: PharmacyReportMetrics;
+  /** QA-259: more dispensing tasks than the safety limit; the oldest are not shown. */
+  tasksTruncated: boolean;
 }
 
 interface OrganizationRow {
@@ -172,6 +187,8 @@ interface StaffRow {
 
 interface DispensingTaskRow {
   id: string;
+  prescription_id: string | null;
+  prescription_item_id: string | null;
   external_ref: string;
   patient_name: string;
   prescriber_name: string;
@@ -205,8 +222,10 @@ interface InventoryItemRow {
 interface InventoryBatchRow {
   id: string;
   inventory_item_id: string;
+  batch_number?: string | null;
   quantity_on_hand: number;
   expiry_date: string | null;
+  received_at?: string | null;
 }
 
 interface ClaimRow {
@@ -218,19 +237,6 @@ interface ClaimRow {
   status: PharmacyClaimLedgerItem['status'];
   submitted_at: string | null;
   paid_at: string | null;
-}
-
-interface MessageRow {
-  id: string;
-  contact_name: string;
-  specialty: string;
-  message_type: PharmacyMessageThread['messageType'];
-  status: PharmacyMessageThread['status'];
-  unread_count: number;
-  last_message: string;
-  contact_message: string;
-  pharmacy_response: string | null;
-  last_message_at: string;
 }
 
 interface SettingRow {
@@ -245,21 +251,13 @@ const emptyData = (): PharmacyPrescriptionQueueData => ({
   organization: null,
   profile: null,
   staff: [],
-  pendingPrescriptions: 0,
-  dispensedToday: 0,
   lowStockAlerts: 0,
   claimsInReview: 0,
   queue: [],
   inventory: [],
   claims: [],
-  messages: [],
   settings: [],
-  reportMetrics: {
-    dispensingAccuracyPercent: 0,
-    controlledCompliancePercent: 0,
-    dhaSubmittedCount: 0,
-    lastSubmittedLabel: 'No submissions',
-  },
+  tasksTruncated: false,
 });
 
 const toNumber = (value: number | string | null | undefined) => {
@@ -277,54 +275,121 @@ const workflowToQueueStatus = (
   return 'verifying';
 };
 
-const inventoryStatus = (
-  stock: number,
-  reorderPoint: number,
-  nextExpiry: string | null
-): PharmacyInventoryDerivedItem['status'] => {
-  if (stock <= 0) return 'out';
-  if (nextExpiry) {
-    const daysUntilExpiry = Math.ceil((new Date(nextExpiry).getTime() - Date.now()) / 86_400_000);
-    if (daysUntilExpiry <= 45) return 'near_expiry';
-  }
-  if (stock < reorderPoint) return 'low';
-  return 'healthy';
-};
+/** QA-265: a batch expiring within this many days counts as "expiring soon". */
+export const EXPIRING_SOON_DAYS = 45;
 
-const formatExpiry = (value: string | null) => {
-  if (!value) return null;
-  return new Date(value).toLocaleDateString(undefined, { day: '2-digit', month: 'short' });
+/** Whole days from one YYYY-MM-DD date to another (calendar days, no time zone). */
+const daysBetweenDateKeys = (fromKey: string, toKey: string) => {
+  const [fy, fm, fd] = fromKey.split('-').map(Number);
+  const [ty, tm, td] = toKey.split('-').map(Number);
+  return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / 86_400_000);
 };
 
 /**
- * Toggle a `pharmacy_settings` row's `enabled` boolean. Used by the pharmacy
- * Settings toggles so preference changes are persisted instead of being
- * presentational only.
+ * QA-265: split an item's batches into usable and expired stock, using today's date in Dubai.
+ * A batch is expired after its expiry date; batches with no units are ignored.
  */
-export async function setPharmacySettingEnabled(
-  settingId: string,
-  enabled: boolean
-): Promise<void> {
-  const { error } = await supabase
-    .from('pharmacy_settings')
-    .update({ enabled, updated_at: new Date().toISOString() })
-    .eq('id', settingId);
-  if (error) throw error;
-}
+export const summarizeInventoryBatches = (
+  batches: Array<{ quantity_on_hand: number; expiry_date: string | null }>,
+  todayKey: string
+) => {
+  let stock = 0;
+  let expiredStock = 0;
+  let nextExpiryDate: string | null = null;
+  for (const batch of batches) {
+    const quantity = Math.max(0, batch.quantity_on_hand);
+    if (quantity === 0) continue;
+    const expiry = batch.expiry_date ? batch.expiry_date.slice(0, 10) : null;
+    if (expiry && expiry < todayKey) {
+      expiredStock += quantity;
+      continue;
+    }
+    stock += quantity;
+    if (expiry && (nextExpiryDate === null || expiry < nextExpiryDate)) nextExpiryDate = expiry;
+  }
+  const expiringSoon =
+    nextExpiryDate !== null && daysBetweenDateKeys(todayKey, nextExpiryDate) <= EXPIRING_SOON_DAYS;
+  return { stock, expiredStock, nextExpiryDate, expiringSoon };
+};
+
+/** QA-267: the batches of an item with their state, earliest expiry first (no expiry last). */
+export const describeInventoryBatches = (
+  batches: InventoryBatchRow[],
+  todayKey: string
+): PharmacyInventoryBatch[] =>
+  batches
+    .map((batch): PharmacyInventoryBatch => {
+      const quantity = Math.max(0, batch.quantity_on_hand);
+      const expiryDate = batch.expiry_date ? batch.expiry_date.slice(0, 10) : null;
+      const state: PharmacyInventoryBatch['state'] =
+        quantity === 0
+          ? 'empty'
+          : expiryDate && expiryDate < todayKey
+            ? 'expired'
+            : expiryDate && daysBetweenDateKeys(todayKey, expiryDate) <= EXPIRING_SOON_DAYS
+              ? 'expiring_soon'
+              : 'usable';
+      return {
+        id: batch.id,
+        batchNumber: batch.batch_number?.trim() || '—',
+        quantity,
+        expiryDate,
+        receivedAt: batch.received_at ?? null,
+        state,
+      };
+    })
+    .sort((a, b) => {
+      if (a.expiryDate === b.expiryDate) return a.batchNumber.localeCompare(b.batchNumber);
+      if (a.expiryDate === null) return 1;
+      if (b.expiryDate === null) return -1;
+      return a.expiryDate < b.expiryDate ? -1 : 1;
+    });
+
+const inventoryStatus = (
+  stock: number,
+  reorderPoint: number,
+  expiringSoon: boolean
+): PharmacyInventoryDerivedItem['status'] => {
+  if (stock <= 0) return 'out';
+  if (stock < reorderPoint) return 'low';
+  if (expiringSoon) return 'near_expiry';
+  return 'healthy';
+};
+
+/**
+ * QA-269: the expiry date as a Dubai date with the year, in the UI language. It used to be the
+ * browser's language and time zone with no year ("01 Dec"), a day early west of UTC.
+ */
+const formatExpiry = (value: string | null) => {
+  if (!value) return null;
+  return formatClinicDate(value.slice(0, 10), i18n.language ?? 'en');
+};
 
 /**
  * Update a pharmacy dispensing task workflow status (`new` / `in_progress` /
  * `on_hold` / `dispensed` / `cancelled`). Wraps the canonical
  * `pharmacy_dispensing_tasks` row write.
  */
+/**
+ * QA-255: the database refused a change to a dispensing task: the step is not allowed (for example
+ * from dispensed back to new), the task belongs to another pharmacy, or another pharmacist changed
+ * it first. Nothing was saved.
+ */
+export class PharmacyTaskChangeNotAllowedError extends Error {
+  constructor(detail?: string) {
+    super(detail ? `Dispensing task change not allowed: ${detail}` : 'Dispensing task change not allowed');
+    this.name = 'PharmacyTaskChangeNotAllowedError';
+  }
+}
+
 export async function updatePharmacyDispensingTaskStatus(
   taskId: string,
   workflowStatus: PharmacyQueuePrescriptionItem['workflowStatus'],
   options?: { holdReasonCode?: string; holdNote?: string }
 ): Promise<void> {
+  // updated_at is set by the database (QA-255).
   const payload: Record<string, unknown> = {
     workflow_status: workflowStatus,
-    updated_at: new Date().toISOString(),
   };
 
   if (workflowStatus === 'on_hold') {
@@ -335,107 +400,266 @@ export async function updatePharmacyDispensingTaskStatus(
     payload.hold_note = null;
   }
 
-  const { error } = await supabase.from('pharmacy_dispensing_tasks').update(payload).eq('id', taskId);
-  if (error) throw error;
+  const { data, error } = await supabase
+    .from('pharmacy_dispensing_tasks')
+    .update(payload)
+    .eq('id', taskId)
+    .select('id');
+  if (error) {
+    // 42501: the database guard refused the step (QA-255).
+    if ((error as { code?: string }).code === '42501') {
+      throw new PharmacyTaskChangeNotAllowedError(error.message);
+    }
+    throw error;
+  }
+  // QA-255: a change refused by the access rules updates 0 rows without an error.
+  if (!data || data.length === 0) {
+    throw new PharmacyTaskChangeNotAllowedError('0 rows updated');
+  }
 }
 
+/** QA-254: what reached the patient after a hold. */
+export interface PharmacyHoldOutreachResult {
+  /** The CeenAiX notification was saved. */
+  notified: boolean;
+  /** The message from the pharmacy was sent in Messages. */
+  messaged: boolean;
+}
+
+/**
+ * Tells the patient a prescription is on hold: a notification (written by the database, QA-263)
+ * and a message from the pharmacy in Messages (QA-254). It never throws: it reports what got
+ * through, so the page can say so plainly. Database errors are logged for operators, not shown.
+ */
 export async function sendPharmacyHoldNotificationAndMessage({
+  taskIds,
   patientUserId,
   medications,
   holdReasonLabel,
   holdNote,
   pharmacyUserId,
 }: {
+  taskIds: string[];
   patientUserId: string;
   medications: string[];
   holdReasonLabel: string;
   holdNote: string;
   pharmacyUserId: string | null;
-}): Promise<void> {
+}): Promise<PharmacyHoldOutreachResult> {
   const medList = medications.slice(0, 2).join(', ');
   const messageBody = `Your prescription for ${medList} has been placed on hold.\n\nReason: ${holdReasonLabel}${holdNote ? `\n\nNote: ${holdNote}` : ''}\n\nPlease contact us if you have any questions.`;
+  const result: PharmacyHoldOutreachResult = { notified: false, messaged: false };
 
-  const { error: notificationError } = await supabase.from('notifications').insert({
-    user_id: patientUserId,
-    type: 'medication',
-    title: 'Prescription On Hold',
-    body: `Your prescription for ${medList} is on hold: ${holdReasonLabel}. Tap to message the pharmacy.`,
-    action_url: '/patient/messages',
+  // QA-263: the database writes the patient's notification from the tasks on hold (only a member
+  // of that pharmacy may ask); the app can no longer write into another user's inbox.
+  const { error: notificationError } = await supabase.rpc('notify_patient_prescription_on_hold', {
+    p_task_ids: taskIds,
   });
+  if (notificationError) {
+    console.warn(`[pharmacy] hold notification failed: ${notificationError.message}`);
+  } else {
+    result.notified = true;
+  }
 
-  if (notificationError) throw notificationError;
+  if (!pharmacyUserId) return result;
 
-  if (!pharmacyUserId) return;
+  try {
+    // QA-254: the real function is get_or_create_direct_conversation (there is no
+    // ensure_direct_conversation) and it returns the conversation id itself. It only lets a
+    // pharmacy write to a patient whose prescription it holds.
+    const { data: conversationId, error: conversationError } = await supabase.rpc(
+      'get_or_create_direct_conversation',
+      {
+        p_other_user_id: patientUserId,
+        p_subject: `Prescription Update - ${medList}`,
+      }
+    );
+    if (conversationError) throw conversationError;
+    if (typeof conversationId !== 'string' || !conversationId) {
+      throw new Error('No conversation id returned');
+    }
 
-  const { data: conversation, error: conversationError } = await supabase.rpc('ensure_direct_conversation', {
-    p_other_user_id: patientUserId,
-    p_subject: `Prescription Update - ${medList}`,
-  });
-
-  if (conversationError) throw conversationError;
-
-  if (conversation?.id) {
+    const sentAt = new Date().toISOString();
     const { error: messageError } = await supabase.from('messages').insert({
-      conversation_id: conversation.id,
+      conversation_id: conversationId,
       sender_id: pharmacyUserId,
       body: messageBody,
+      sent_at: sentAt,
       is_deleted: false,
     });
-
     if (messageError) throw messageError;
+    result.messaged = true;
+
+    // Best effort, like Messages: the message is sent even if the list order is not updated.
+    const { error: conversationUpdateError } = await supabase
+      .from('conversations')
+      .update({ last_message_at: sentAt })
+      .eq('id', conversationId);
+    if (conversationUpdateError) {
+      console.warn(`[pharmacy] hold message sent but conversation time not updated: ${conversationUpdateError.message}`);
+    }
+  } catch (error) {
+    console.warn(`[pharmacy] hold message failed: ${error instanceof Error ? error.message : String(error)}`);
   }
+
+  return result;
 }
+
+/** QA-253: what the doctor wrote for one medicine, so the pharmacist knows what to dispense. */
+export interface PharmacyPrescriptionItemDetail {
+  id: string;
+  medicationName: string;
+  medicationNameAr: string | null;
+  dosage: string | null;
+  frequency: string | null;
+  frequencyCode: string | null;
+  duration: string | null;
+  durationCode: string | null;
+  quantity: number | null;
+  instructions: string | null;
+}
+
+export interface PharmacyPrescriptionDetails {
+  items: PharmacyPrescriptionItemDetail[];
+  /** Translated labels for frequency / duration codes; empty if they could not be loaded. */
+  vocab: PrescriptionClinicalVocabRow[];
+}
+
+interface PrescriptionItemDetailRow {
+  id: string;
+  medication_name: string;
+  medication_name_ar: string | null;
+  dosage: string | null;
+  frequency: string | null;
+  frequency_code: string | null;
+  duration: string | null;
+  duration_code: string | null;
+  quantity: number | null;
+  instructions: string | null;
+}
+
+const blankToNull = (value: string | null | undefined) => {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : null;
+};
 
 /**
- * Persists a pharmacist reply on a `pharmacy_messages` row. The Bolt prototype
- * silently cleared the draft; this writes back to the canonical table so the
- * thread keeps the pharmacy response, marks it as resolved, and clears the
- * unread counter.
+ * QA-253: load the doctor's lines (dosage, frequency, duration, quantity, instructions) for the
+ * medicines of one prescription. The pharmacy may read the lines of prescriptions sent to it.
  */
-export async function sendPharmacyResponse(
-  messageId: string,
-  body: string
-): Promise<void> {
-  const trimmed = body.trim();
-  if (!trimmed) {
-    throw new Error('Message body is empty.');
+export async function fetchPharmacyPrescriptionDetails(
+  prescriptionItemIds: string[]
+): Promise<PharmacyPrescriptionDetails> {
+  const ids = Array.from(new Set(prescriptionItemIds.filter(Boolean)));
+  if (ids.length === 0) {
+    return { items: [], vocab: [] };
   }
-  const { error } = await supabase
-    .from('pharmacy_messages')
-    .update({
-      pharmacy_response: trimmed,
-      status: 'resolved',
-      unread_count: 0,
-      last_message: trimmed.slice(0, 240),
-      last_message_at: new Date().toISOString(),
-    })
-    .eq('id', messageId);
-  if (error) throw error;
+
+  const [itemResult, vocabResult] = await Promise.all([
+    supabase
+      .from('prescription_items')
+      .select(
+        'id, medication_name, medication_name_ar, dosage, frequency, frequency_code, duration, duration_code, quantity, instructions'
+      )
+      .in('id', ids),
+    supabase.from('prescription_clinical_vocab').select('category, code, label_en, label_ar, legacy_match'),
+  ]);
+
+  if (itemResult.error) throw itemResult.error;
+
+  return {
+    items: ((itemResult.data ?? []) as PrescriptionItemDetailRow[]).map((row) => ({
+      id: row.id,
+      medicationName: row.medication_name,
+      medicationNameAr: blankToNull(row.medication_name_ar),
+      dosage: blankToNull(row.dosage),
+      frequency: blankToNull(row.frequency),
+      frequencyCode: blankToNull(row.frequency_code),
+      duration: blankToNull(row.duration),
+      durationCode: blankToNull(row.duration_code),
+      quantity: row.quantity,
+      instructions: blankToNull(row.instructions),
+    })),
+    // The labels only translate codes; without them the doctor's own text is shown.
+    vocab: vocabResult.error ? [] : ((vocabResult.data ?? []) as PrescriptionClinicalVocabRow[]),
+  };
 }
+
+export interface PharmacyMembershipRow {
+  organization_id: string;
+  is_primary: boolean | null;
+  starts_at: string | null;
+  ends_at: string | null;
+}
+
+/** QA-313: memberships that are running now (started, not ended). */
+export const activePharmacyMemberships = (rows: ReadonlyArray<PharmacyMembershipRow>, now: Date = new Date()) =>
+  rows.filter(
+    (row) =>
+      (!row.starts_at || new Date(row.starts_at) <= now) && (!row.ends_at || new Date(row.ends_at) > now)
+  );
+
+/**
+ * QA-313: of the active pharmacies the person is a member of, the primary one, otherwise the oldest.
+ * Pharmacies the person is not a member of are never chosen (even when the account may see them).
+ */
+export const pickMemberPharmacy = <T extends { id: string; created_at?: string }>(
+  memberships: ReadonlyArray<PharmacyMembershipRow>,
+  organizations: ReadonlyArray<T>
+): T | null => {
+  const memberIds = new Set(memberships.map((membership) => membership.organization_id));
+  const primaryIds = new Set(memberships.filter((membership) => membership.is_primary).map((m) => m.organization_id));
+  const candidates = organizations
+    .filter((organization) => memberIds.has(organization.id))
+    .sort(
+      (a, b) =>
+        Number(primaryIds.has(b.id)) - Number(primaryIds.has(a.id)) ||
+        (a.created_at ?? '').localeCompare(b.created_at ?? '')
+    );
+  return candidates[0] ?? null;
+};
 
 export function usePharmacyPrescriptionQueue() {
   return useQuery<PharmacyPrescriptionQueueData>(async () => {
-    const { data: organization, error: orgError } = await supabase
+    // QA-313: the pharmacy the signed-in person is a member of. It used to take the oldest active
+    // pharmacy the account could see; on dev a rule lets every account see every active pharmacy
+    // (so patients can choose one), so a pharmacist opened "Al Shifa Pharmacy" instead of their own.
+    const { data: userResult, error: userError } = await supabase.auth.getUser();
+    if (userError) throw userError;
+    const userId = userResult.user?.id;
+    if (!userId) return emptyData();
+
+    const { data: membershipRows, error: membershipError } = await supabase
+      .from('organization_members')
+      .select('organization_id, is_primary, starts_at, ends_at')
+      .eq('user_id', userId);
+    if (membershipError) throw membershipError;
+    const memberships = activePharmacyMemberships((membershipRows ?? []) as PharmacyMembershipRow[]);
+    if (memberships.length === 0) return emptyData();
+
+    const { data: organizationRows, error: orgError } = await supabase
       .from('organizations')
-      .select('id, name, slug, city, notes')
+      .select('id, name, slug, city, notes, created_at')
+      .in('id', memberships.map((membership) => membership.organization_id))
       .eq('kind', 'pharmacy')
       .eq('status', 'active')
-      .order('created_at', { ascending: true })
-      .limit(1)
-      .maybeSingle();
+      .order('created_at', { ascending: true });
 
     if (orgError) throw orgError;
+    const organization = pickMemberPharmacy(memberships, (organizationRows ?? []) as Array<OrganizationRow & { created_at?: string }>);
     if (!organization) return emptyData();
 
     const org = organization as OrganizationRow;
 
+    // QA-259: every list is read page by page. The API returns at most 1,000 rows per request and
+    // does not say when it stopped, so older tasks, items, claims or threads used to vanish.
+    // Each query ends with a unique column (id) so the pages do not overlap.
     const [
       profileResult,
       staffResult,
       taskResult,
       itemResult,
       claimResult,
-      messageResult,
       settingResult,
     ] = await Promise.all([
       supabase
@@ -443,68 +667,93 @@ export function usePharmacyPrescriptionQueue() {
         .select('display_name, license_number, license_valid_until, address, operating_hours, pharmacist_in_charge, dha_connected, nabidh_connected, phone, email, website, emergency_contact, working_hours_json, logo_url, description')
         .eq('organization_id', org.id)
         .maybeSingle(),
-      supabase
-        .from('organization_staff_members')
-        .select('id, full_name, role_title, credential_number, shift_status')
-        .eq('organization_id', org.id)
-        .order('created_at', { ascending: true }),
-      supabase
-        .from('pharmacy_dispensing_tasks')
-        .select('id, external_ref, patient_name, prescriber_name, medication_name, quantity, priority, workflow_status, received_at, insurance_provider, copay_aed, allergy_flag, assigned_to, patient_user_id')
-        .eq('organization_id', org.id)
-        .order('received_at', { ascending: false }),
-      supabase
-        .from('pharmacy_inventory_items')
-        .select('id, sku, generic_name, brand_name, strength, dosage_form, atc_code, category, unit, reorder_level, is_controlled, is_dha_formulary')
-        .eq('organization_id', org.id)
-        .order('generic_name', { ascending: true }),
-      supabase
-        .from('pharmacy_claims')
-        .select('id, dispensing_task_id, external_ref, payer_name, amount_aed, status, submitted_at, paid_at')
-        .eq('organization_id', org.id)
-        .order('submitted_at', { ascending: false }),
-      supabase
-        .from('pharmacy_messages')
-        .select('id, contact_name, specialty, message_type, status, unread_count, last_message, contact_message, pharmacy_response, last_message_at')
-        .eq('organization_id', org.id)
-        .order('last_message_at', { ascending: false }),
-      supabase
-        .from('pharmacy_settings')
-        .select('id, setting_key, title, description, enabled')
-        .eq('organization_id', org.id)
-        .order('created_at', { ascending: true }),
+      fetchAllPages<StaffRow>((from, to) =>
+        supabase
+          .from('organization_staff_members')
+          .select('id, full_name, role_title, credential_number, shift_status')
+          .eq('organization_id', org.id)
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllPages<DispensingTaskRow>((from, to) =>
+        supabase
+          .from('pharmacy_dispensing_tasks')
+          .select('id, prescription_id, prescription_item_id, external_ref, patient_name, prescriber_name, medication_name, quantity, priority, workflow_status, received_at, insurance_provider, copay_aed, allergy_flag, assigned_to, patient_user_id')
+          .eq('organization_id', org.id)
+          .order('received_at', { ascending: false })
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllPages<InventoryItemRow>((from, to) =>
+        supabase
+          .from('pharmacy_inventory_items')
+          .select('id, sku, generic_name, brand_name, strength, dosage_form, atc_code, category, unit, reorder_level, is_controlled, is_dha_formulary')
+          .eq('organization_id', org.id)
+          .order('generic_name', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllPages<ClaimRow>((from, to) =>
+        supabase
+          .from('pharmacy_claims')
+          .select('id, dispensing_task_id, external_ref, payer_name, amount_aed, status, submitted_at, paid_at')
+          .eq('organization_id', org.id)
+          .order('submitted_at', { ascending: false })
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllPages<SettingRow>((from, to) =>
+        supabase
+          .from('pharmacy_settings')
+          .select('id, setting_key, title, description, enabled')
+          .eq('organization_id', org.id)
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
     ]);
 
     if (profileResult.error) throw profileResult.error;
-    if (staffResult.error) throw staffResult.error;
-    if (taskResult.error) throw taskResult.error;
-    if (itemResult.error) throw itemResult.error;
-    if (claimResult.error) throw claimResult.error;
-    if (messageResult.error) throw messageResult.error;
-    if (settingResult.error) throw settingResult.error;
+    for (const [name, result] of [
+      ['staff', staffResult],
+      ['inventory items', itemResult],
+      ['claims', claimResult],
+      ['settings', settingResult],
+    ] as const) {
+      if (result.truncated) console.warn(`[pharmacy] ${name} list stopped at the safety limit`);
+    }
 
-    const inventoryRows = (itemResult.data ?? []) as InventoryItemRow[];
+    const inventoryRows = itemResult.rows;
     const inventoryIds = inventoryRows.map((item) => item.id);
-    const { data: batchesData, error: batchesError } =
-      inventoryIds.length > 0
-        ? await supabase
-            .from('pharmacy_inventory_batches')
-            .select('id, inventory_item_id, quantity_on_hand, expiry_date')
-            .in('inventory_item_id', inventoryIds)
-        : { data: [], error: null };
-
-    if (batchesError) throw batchesError;
+    // QA-259: ids in small batches (a long id list breaks the web address), each batch paged.
+    const batchesData: InventoryBatchRow[] = [];
+    for (let start = 0; start < inventoryIds.length; start += ID_CHUNK_SIZE) {
+      const chunk = inventoryIds.slice(start, start + ID_CHUNK_SIZE);
+      const { rows } = await fetchAllPages<InventoryBatchRow>((from, to) =>
+        supabase
+          .from('pharmacy_inventory_batches')
+          .select('id, inventory_item_id, batch_number, quantity_on_hand, expiry_date, received_at')
+          .in('inventory_item_id', chunk)
+          .order('id', { ascending: true })
+          .range(from, to)
+      );
+      batchesData.push(...rows);
+    }
 
     const batchesByItem = new Map<string, InventoryBatchRow[]>();
-    for (const batch of (batchesData ?? []) as InventoryBatchRow[]) {
+    for (const batch of batchesData) {
       batchesByItem.set(batch.inventory_item_id, [...(batchesByItem.get(batch.inventory_item_id) ?? []), batch]);
     }
 
-    const queue = ((taskResult.data ?? []) as DispensingTaskRow[]).map((task): PharmacyQueuePrescriptionItem => {
+    const queue = taskResult.rows.map((task): PharmacyQueuePrescriptionItem => {
       const waitMinutes = Math.max(0, Math.round((Date.now() - new Date(task.received_at).getTime()) / 60000));
       return {
         id: task.id,
-        prescriptionId: task.external_ref,
+        // QA-251: group by the real prescription; every medicine has its own external_ref.
+        prescriptionId: task.prescription_id ?? task.external_ref,
+        externalRef: task.external_ref,
+        prescriptionItemId: task.prescription_item_id,
         patientName: task.patient_name,
         medication: task.medication_name,
         prescriber: task.prescriber_name,
@@ -525,14 +774,11 @@ export function usePharmacyPrescriptionQueue() {
 
     const queueByTaskId = new Map(queue.map((task) => [task.id, task]));
 
+    const todayKey = clinicTodayKey();
     const inventory = inventoryRows.map((item): PharmacyInventoryDerivedItem => {
       const batches = batchesByItem.get(item.id) ?? [];
-      const stock = batches.reduce((sum, batch) => sum + batch.quantity_on_hand, 0);
-      const nextExpiry =
-        batches
-          .map((batch) => batch.expiry_date)
-          .filter((value): value is string => Boolean(value))
-          .sort()[0] ?? null;
+      // QA-265: expired batches are not usable stock.
+      const { stock, expiredStock, nextExpiryDate, expiringSoon } = summarizeInventoryBatches(batches, todayKey);
       const name = [item.generic_name, item.strength].filter(Boolean).join(' ');
 
       return {
@@ -540,9 +786,13 @@ export function usePharmacyPrescriptionQueue() {
         name,
         sku: item.sku,
         stock,
+        expiredStock,
+        nextExpiryDate,
+        expiringSoon,
+        batches: describeInventoryBatches(batches, todayKey),
         reorderPoint: item.reorder_level,
-        expiryMonth: formatExpiry(nextExpiry),
-        status: inventoryStatus(stock, item.reorder_level, nextExpiry),
+        expiryMonth: formatExpiry(nextExpiryDate),
+        status: inventoryStatus(stock, item.reorder_level, expiringSoon),
         genericName: item.generic_name,
         brandName: item.brand_name,
         strength: item.strength,
@@ -556,14 +806,16 @@ export function usePharmacyPrescriptionQueue() {
       };
     });
 
-    const claims = ((claimResult.data ?? []) as ClaimRow[]).map((claim): PharmacyClaimLedgerItem => {
+    const claims = claimResult.rows.map((claim): PharmacyClaimLedgerItem => {
       const task = claim.dispensing_task_id ? queueByTaskId.get(claim.dispensing_task_id) : undefined;
       return {
         id: claim.id,
         dispensingTaskId: claim.dispensing_task_id,
         externalRef: claim.external_ref,
-        patientName: task?.patientName ?? linkedDispensingTaskFallback(),
-        medication: task?.medication ?? claim.external_ref,
+        // QA-281: no made-up "Linked dispensing task" patient, and no claim reference shown as the medicine.
+        patientName: task?.patientName ?? null,
+        medication: task?.medication ?? null,
+        prescriptionId: task?.prescriptionId ?? null,
         payerName: claim.payer_name,
         amountAed: toNumber(claim.amount_aed),
         status: claim.status,
@@ -572,8 +824,8 @@ export function usePharmacyPrescriptionQueue() {
       };
     });
 
-    const dispensedCount = queue.filter((item) => item.workflowStatus === 'dispensed').length;
-    const controlledCount = inventory.filter((item) => item.isControlled).length;
+    // QA-301: no made-up report figures ("DHA submitted" = number of tasks, "last submitted: Today",
+    // "controlled compliance 100 %"): they are worked out from real data on Reports and the Dashboard.
 
     return {
       organization: {
@@ -602,45 +854,27 @@ export function usePharmacyPrescriptionQueue() {
             description: (profileResult.data as ProfileRow).description,
           }
         : null,
-      staff: ((staffResult.data ?? []) as StaffRow[]).map((staff) => ({
+      staff: staffResult.rows.map((staff) => ({
         id: staff.id,
         fullName: staff.full_name,
         roleTitle: staff.role_title,
         credentialNumber: staff.credential_number,
         shiftStatus: staff.shift_status,
       })),
-      pendingPrescriptions: queue.filter((item) => item.workflowStatus !== 'dispensed' && item.workflowStatus !== 'cancelled').length,
-      dispensedToday: dispensedCount,
-      lowStockAlerts: inventory.filter((item) => item.status === 'low' || item.status === 'out' || item.status === 'near_expiry').length,
+      // QA-265: expired stock on the shelf is an alert too.
+      lowStockAlerts: inventory.filter((item) => item.expiredStock > 0 || item.status === 'low' || item.status === 'out' || item.status === 'near_expiry').length,
       claimsInReview: claims.filter((claim) => claim.status === 'review').length,
       queue,
       inventory,
       claims,
-      messages: ((messageResult.data ?? []) as MessageRow[]).map((message) => ({
-        id: message.id,
-        contactName: message.contact_name,
-        specialty: message.specialty,
-        messageType: message.message_type,
-        status: message.status,
-        unreadCount: message.unread_count,
-        lastMessage: message.last_message,
-        contactMessage: message.contact_message,
-        pharmacyResponse: message.pharmacy_response,
-        lastMessageAt: message.last_message_at,
-      })),
-      settings: ((settingResult.data ?? []) as SettingRow[]).map((setting) => ({
+      settings: settingResult.rows.map((setting) => ({
         id: setting.id,
         settingKey: setting.setting_key,
         title: setting.title,
         description: setting.description,
         enabled: setting.enabled,
       })),
-      reportMetrics: {
-        dispensingAccuracyPercent: queue.length ? Math.round((dispensedCount / queue.length) * 1000) / 10 : 0,
-        controlledCompliancePercent: controlledCount > 0 ? 100 : 0,
-        dhaSubmittedCount: queue.length,
-        lastSubmittedLabel: queue.length > 0 ? 'Today' : 'No submissions',
-      },
+      tasksTruncated: taskResult.truncated,
     };
   }, []);
 }

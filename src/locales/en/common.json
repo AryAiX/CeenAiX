@@ -62,11 +62,20 @@
     "signOut": "Sign out"
   },
   "opsShell": {
-    "defaultSubtitle": "Live operations",
-    "rxSync": "New prescription queue synced from Supabase",
-    "viewCta": "View",
-    "scanBarcode": "Scan Barcode",
-    "newManualRx": "New Manual Rx"
+    "pharmacyTeam": "Pharmacy team",
+    "pharmacyPortal": "Pharmacy portal",
+    "sectionMain": "Main",
+    "sectionAnalytics": "Analytics",
+    "sectionAccount": "Account",
+    "expandSidebar": "Expand the menu",
+    "collapseSidebar": "Collapse the menu",
+    "signOutTitle": "Sign out",
+    "signOutQuestion": "Are you sure you want to sign out?",
+    "signOutFailed": "Could not sign out. Please try again.",
+    "cancel": "Cancel",
+    "signingOut": "Signing out…",
+    "signOutConfirm": "Yes, sign out",
+    "menu": "Menu"
   },
   "header": {
     "doctors": "Doctors",

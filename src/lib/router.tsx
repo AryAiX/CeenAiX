@@ -99,6 +99,7 @@ import { PharmacyProfile } from '../pages/pharmacy/Profile';
 import { PharmacyReports } from '../pages/pharmacy/Reports';
 import { PharmacyRevenue } from '../pages/pharmacy/Revenue';
 import { PharmacySettings } from '../pages/pharmacy/Settings';
+import { PharmacyNotifications } from '../pages/pharmacy/Notifications';
 import {
   InsuranceClaims,
   InsuranceFraudDetection,
@@ -602,6 +603,12 @@ export const router = createBrowserRouter([
     path: '/pharmacy/settings',
     element: (
       <ProtectedRoute allowedRoles={['pharmacy']}>{withLayout(<PharmacySettings />)}</ProtectedRoute>
+    ),
+  },
+  {
+    path: '/pharmacy/notifications',
+    element: (
+      <ProtectedRoute allowedRoles={['pharmacy']}>{withLayout(<PharmacyNotifications />)}</ProtectedRoute>
     ),
   },
   {

@@ -96,18 +96,21 @@ export type {
   NabidhStatus,
 } from './use-lab-ops-portal';
 export {
+  fetchPharmacyPrescriptionDetails,
+  PharmacyTaskChangeNotAllowedError,
   sendPharmacyHoldNotificationAndMessage,
-  sendPharmacyResponse,
-  setPharmacySettingEnabled,
   updatePharmacyDispensingTaskStatus,
   usePharmacyPrescriptionQueue,
 } from './use-pharmacy-prescription-queue';
 export type {
   PharmacyClaimLedgerItem,
   PharmacyFacilityProfile,
+  PharmacyHoldOutreachResult,
+  PharmacyInventoryBatch,
   PharmacyInventoryDerivedItem,
-  PharmacyMessageThread,
   PharmacyOrganization,
+  PharmacyPrescriptionDetails,
+  PharmacyPrescriptionItemDetail,
   PharmacyPrescriptionQueueData,
   PharmacyQueuePrescriptionItem,
   PharmacySettingItem,
@@ -224,3 +227,4 @@ export type {
   InsurancePlanSummary,
   InsuranceClaimSummary,
 } from './use-phase-stub';
+export { usePharmacyUnreadMessages } from './use-pharmacy-unread-messages';
