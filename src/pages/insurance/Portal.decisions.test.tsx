@@ -1922,3 +1922,28 @@ describe('Members: active / inactive shown (QA-350)', () => {
     expect(screen.getAllByTestId('member-active').map((badge) => badge.textContent)).toEqual(['Active', 'Inactive']);
   });
 });
+
+describe('Members: claim count without "YTD" (QA-351)', () => {
+  it('shows "N claims", not "claims YTD"', () => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: {
+        ...data([]),
+        members: [
+          { id: '1', externalMemberId: 'M-1', patientName: 'Member 1', planName: 'Plan', utilizationPercent: 10, claimCount: 12, riskLevel: 'low', isActive: true },
+          { id: '2', externalMemberId: 'M-2', patientName: 'Member 2', planName: 'Plan', utilizationPercent: 10, claimCount: 1, riskLevel: 'low', isActive: true },
+        ],
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    render(
+      <MemoryRouter>
+        <InsuranceMembers />
+      </MemoryRouter>
+    );
+    expect(screen.getByText('12 claims')).toBeInTheDocument();
+    expect(screen.getByText('1 claim')).toBeInTheDocument();
+    expect(screen.queryByText(/YTD/)).not.toBeInTheDocument();
+  });
+});

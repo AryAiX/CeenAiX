@@ -4617,7 +4617,13 @@
       "tabInactive": "غير النشطين",
       "tabAll": "الكل",
       "badgeActive": "نشط",
-      "badgeInactive": "غير نشط"
+      "badgeInactive": "غير نشط",
+      "claimCount_zero": "لا توجد مطالبات",
+      "claimCount_one": "مطالبة واحدة",
+      "claimCount_two": "مطالبتان",
+      "claimCount_few": "{{count}} مطالبات",
+      "claimCount_many": "{{count}} مطالبة",
+      "claimCount_other": "{{count}} مطالبة"
     }
   }
 }

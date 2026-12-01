@@ -2064,7 +2064,8 @@ export const InsuranceMembers = () => {
               </div>
               <div className="mt-2 flex justify-between text-xs text-slate-500">
                 <span className="font-mono">{member.utilizationPercent}% utilization</span>
-                <span>{member.claimCount} claims YTD</span>
+                {/* QA-351: the stored claim count, not this year's claims ("YTD" was wrong). */}
+                <span>{t('insurance.membersPage.claimCount', { count: member.claimCount })}</span>
               </div>
             </div>
           ))}
