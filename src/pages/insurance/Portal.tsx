@@ -1695,6 +1695,40 @@ export const InsuranceClaims = () => {
     return rows;
   }, [claims, statusFilter, search]);
 
+  // QA-347: the same actions in the table and on phone cards.
+  const isPhone = useIsPhone();
+  const claimActions = (claim: InsuranceClaim) =>
+    isClaimDecided(claim.status) ? (
+      <ClaimDecisionSummary claim={claim} />
+    ) : (
+      <>
+        <button
+          type="button"
+          onClick={() => setPendingClaim({ claim, decision: 'approve' })}
+          disabled={isClaimDecided(claim.status)}
+          className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          Approve
+        </button>
+        <button
+          type="button"
+          onClick={() => setPendingClaim({ claim, decision: 'review' })}
+          disabled={claim.status === 'under_review' || isClaimDecided(claim.status)}
+          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          Review
+        </button>
+        <button
+          type="button"
+          onClick={() => setPendingClaim({ claim, decision: 'deny' })}
+          disabled={isClaimDecided(claim.status)}
+          className="rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          Deny
+        </button>
+      </>
+    );
+
   const tabs: Array<{ id: typeof statusFilter; label: string; count: number; tone: string }> = [
     { id: 'open', label: t('insurance.claimsPage.tabToDecide'), count: submitted + review + appealed, tone: 'bg-slate-100 text-slate-700' },
     { id: 'submitted', label: t('insurance.claimsPage.tabSubmitted'), count: submitted, tone: 'bg-blue-100 text-blue-700' },
@@ -1782,85 +1816,89 @@ export const InsuranceClaims = () => {
           </div>
         </div>
         <div className="p-5">
-          <div className="overflow-hidden rounded-xl border border-slate-100">
-            <div className="overflow-x-auto">
-              <table className="min-w-[840px] w-full text-sm">
-                <thead className="bg-slate-50 text-left text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
-                  <tr>
-                    <th className="px-3 py-2.5">Claim Ref</th>
-                    <th className="px-3 py-2.5">Member</th>
-                    <th className="px-3 py-2.5">Provider</th>
-                    <th className="px-3 py-2.5">Type</th>
-                    <th className="px-3 py-2.5 text-right">Amount</th>
-                    <th className="px-3 py-2.5">Status</th>
-                    <th className="px-3 py-2.5">Submitted</th>
-                    <th className="px-3 py-2.5 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 bg-white">
-                  {filtered.slice(0, limit).map((claim) => (
-                    <tr key={claim.id}>
-                      <td className="px-3 py-3 font-mono text-xs font-bold text-slate-700">{claim.externalRef}</td>
-                      <td className="px-3 py-3">
-                        <div className="text-sm font-semibold text-slate-900">{claim.patientName}</div>
-                        <div className="text-[11px] text-slate-500">
-                          {claim.planTier ? <span className={`mr-1 rounded-full px-1.5 py-0.5 text-[10px] font-bold ring-1 ${planTierTone(claim.planTier)}`}>{claim.planTier}</span> : null}
-                          {claim.planName}
+          {/* QA-347: on a phone the 840 px table needed sideways scrolling; one card per claim instead. */}
+          {isPhone ? (
+            filtered.length === 0 ? (
+              <p className="rounded-xl border border-slate-100 px-3 py-6 text-center text-sm text-slate-500">No claims match this filter.</p>
+            ) : (
+              <ul className="space-y-3">
+                {filtered.slice(0, limit).map((claim) => (
+                  <li key={claim.id} data-testid="claim-card" className="rounded-xl border border-slate-100 bg-white p-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="break-all font-mono text-xs font-bold text-slate-700" dir="ltr">
+                          {claim.externalRef}
                         </div>
-                      </td>
-                      <td className="px-3 py-3 text-sm text-slate-700">{claim.providerName}</td>
-                      <td className="px-3 py-3 text-xs text-slate-500">{claimTypeLabel(claim.claimType, t)}</td>
-                      <td className="px-3 py-3 text-right font-mono text-sm font-bold text-slate-800">{formatCurrency(claim.amountAed)}</td>
-                      <td className="px-3 py-3">
-                        <StatusPill tone={statusTone(claim.status)}>{t(`insurance.claimsPage.status.${claim.status}`)}</StatusPill>
-                      </td>
-                      {/* QA-345: Dubai date in the UI language (was the browser's time zone). */}
-                      <td className="px-3 py-3 text-xs text-slate-500">
+                        <div className="mt-0.5 text-sm font-semibold text-slate-900">{claim.patientName}</div>
+                      </div>
+                      <StatusPill tone={statusTone(claim.status)}>{t(`insurance.claimsPage.status.${claim.status}`)}</StatusPill>
+                    </div>
+                    <div className="mt-2 text-xs text-slate-500">
+                      {claim.providerName} · {claimTypeLabel(claim.claimType, t)}
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-mono text-sm font-bold text-slate-800">{formatCurrency(claim.amountAed)}</span>
+                      <span className="text-xs text-slate-500">
                         {Number.isFinite(Date.parse(claim.submittedAt)) ? formatClinicDate(claim.submittedAt, i18n.language) : '—'}
-                      </td>
-                      <td className="px-3 py-3">
-                        <div className="flex flex-wrap justify-end gap-1.5">
-                          {isClaimDecided(claim.status) ? (
-                            <ClaimDecisionSummary claim={claim} />
-                          ) : (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => setPendingClaim({ claim, decision: 'approve' })}
-                                disabled={isClaimDecided(claim.status)}
-                                className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
-                              >
-                                Approve
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setPendingClaim({ claim, decision: 'review' })}
-                                disabled={claim.status === 'under_review' || isClaimDecided(claim.status)}
-                                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-                              >
-                                Review
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setPendingClaim({ claim, decision: 'deny' })}
-                                disabled={isClaimDecided(claim.status)}
-                                className="rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
-                              >
-                                Deny
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </td>
+                      </span>
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-1.5">{claimActions(claim)}</div>
+                  </li>
+                ))}
+              </ul>
+            )
+          ) : (
+            <div className="overflow-hidden rounded-xl border border-slate-100">
+              <div className="overflow-x-auto">
+                <table className="min-w-[840px] w-full text-sm">
+                  <thead className="bg-slate-50 text-left text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
+                    <tr>
+                      <th className="px-3 py-2.5">Claim Ref</th>
+                      <th className="px-3 py-2.5">Member</th>
+                      <th className="px-3 py-2.5">Provider</th>
+                      <th className="px-3 py-2.5">Type</th>
+                      <th className="px-3 py-2.5 text-right">Amount</th>
+                      <th className="px-3 py-2.5">Status</th>
+                      <th className="px-3 py-2.5">Submitted</th>
+                      <th className="px-3 py-2.5 text-right">Actions</th>
                     </tr>
-                  ))}
-                  {filtered.length === 0 ? (
-                    <tr><td colSpan={8} className="px-3 py-6 text-center text-sm text-slate-500">No claims match this filter.</td></tr>
-                  ) : null}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 bg-white">
+                    {filtered.slice(0, limit).map((claim) => (
+                      <tr key={claim.id}>
+                        <td className="px-3 py-3 font-mono text-xs font-bold text-slate-700">{claim.externalRef}</td>
+                        <td className="px-3 py-3">
+                          <div className="text-sm font-semibold text-slate-900">{claim.patientName}</div>
+                          <div className="text-[11px] text-slate-500">
+                            {claim.planTier ? <span className={`mr-1 rounded-full px-1.5 py-0.5 text-[10px] font-bold ring-1 ${planTierTone(claim.planTier)}`}>{claim.planTier}</span> : null}
+                            {claim.planName}
+                          </div>
+                        </td>
+                        <td className="px-3 py-3 text-sm text-slate-700">{claim.providerName}</td>
+                        <td className="px-3 py-3 text-xs text-slate-500">{claimTypeLabel(claim.claimType, t)}</td>
+                        <td className="px-3 py-3 text-right font-mono text-sm font-bold text-slate-800">{formatCurrency(claim.amountAed)}</td>
+                        <td className="px-3 py-3">
+                          <StatusPill tone={statusTone(claim.status)}>{t(`insurance.claimsPage.status.${claim.status}`)}</StatusPill>
+                        </td>
+                        {/* QA-345: Dubai date in the UI language (was the browser's time zone). */}
+                        <td className="px-3 py-3 text-xs text-slate-500">
+                          {Number.isFinite(Date.parse(claim.submittedAt)) ? formatClinicDate(claim.submittedAt, i18n.language) : '—'}
+                        </td>
+                        <td className="px-3 py-3">
+                          <div className="flex flex-wrap justify-end gap-1.5">
+                            {claimActions(claim)}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                    {filtered.length === 0 ? (
+                      <tr><td colSpan={8} className="px-3 py-6 text-center text-sm text-slate-500">No claims match this filter.</td></tr>
+                    ) : null}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
+          )}
           {filtered.length > 0 ? (
             <div className="mt-3 flex flex-col items-center gap-2 text-xs text-slate-500">
               <span>

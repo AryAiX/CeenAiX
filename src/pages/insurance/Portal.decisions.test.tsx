@@ -1724,3 +1724,77 @@ describe('Claims page shows 50 at a time (QA-346)', () => {
     expect(screen.getByText('Showing 50 of 100')).toBeInTheDocument();
   });
 });
+
+describe('Claims on a phone (QA-347)', () => {
+  let restoreMatchMedia: (() => void) | null = null;
+  const mockPhone = (isPhone: boolean) => {
+    const previous = window.matchMedia;
+    window.matchMedia = vi.fn(() => ({ matches: isPhone, addEventListener: vi.fn(), removeEventListener: vi.fn() })) as unknown as typeof window.matchMedia;
+    restoreMatchMedia = () => {
+      window.matchMedia = previous;
+    };
+  };
+  const claim = (id: string, status: 'submitted' | 'denied', extra: Record<string, unknown> = {}) => ({
+    id,
+    externalRef: `CLM-${id}`,
+    patientName: `Member ${id}`,
+    planName: 'Plan',
+    planTier: null,
+    claimType: 'lab',
+    providerName: 'Demo Lab',
+    amountAed: 320,
+    status,
+    submittedAt: '2026-11-30T07:00:00.000Z',
+    ...extra,
+  });
+
+  beforeEach(() => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: { ...data([]), claims: [claim('OPEN', 'submitted'), claim('NO', 'denied', { adjudicatedAt: '2026-11-29T10:00:00.000Z', adjudicationNote: 'Not covered' })] },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+  });
+
+  afterEach(() => {
+    restoreMatchMedia?.();
+    restoreMatchMedia = null;
+  });
+
+  const renderClaims = () =>
+    render(
+      <MemoryRouter>
+        <InsuranceClaims />
+      </MemoryRouter>
+    );
+
+  it('shows one card per claim with amount, status, type and the buttons (no wide table)', () => {
+    mockPhone(true);
+    renderClaims();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    const card = within(screen.getByTestId('claim-card'));
+    expect(card.getByText('CLM-OPEN')).toBeInTheDocument();
+    expect(card.getByText('AED 320')).toBeInTheDocument();
+    expect(card.getByText('Submitted')).toBeInTheDocument();
+    expect(card.getByText(/Demo Lab · Lab/)).toBeInTheDocument();
+    fireEvent.click(card.getByRole('button', { name: 'Deny' }));
+    expect(screen.getByRole('dialog', { name: 'Deny claim' })).toBeInTheDocument();
+  });
+
+  it('a decided claim card shows the decision instead of buttons', () => {
+    mockPhone(true);
+    renderClaims();
+    fireEvent.click(screen.getByRole('button', { name: /^Denied \d/ }));
+    const card = within(screen.getByTestId('claim-card'));
+    expect(card.getByTestId('claim-decision')).toHaveTextContent('Reason: Not covered');
+    expect(card.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the table on wider screens', () => {
+    mockPhone(false);
+    renderClaims();
+    expect(screen.getByRole('table')).toBeInTheDocument();
+    expect(screen.queryAllByTestId('claim-card')).toHaveLength(0);
+  });
+});
