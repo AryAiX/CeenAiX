@@ -1496,7 +1496,7 @@ export const InsurancePortal = () => {
   );
 };
 
-/** QA-338 / QA-346: rows drawn at a time on the Pre-Authorizations and Claims pages. */
+/** QA-338 / QA-346 / QA-352: rows drawn at a time on the Pre-Authorizations, Claims and Members pages. */
 const PRE_AUTH_PAGE_SIZE = 50;
 
 export const InsurancePreAuthorizations = () => {
@@ -1946,6 +1946,8 @@ export const InsuranceMembers = () => {
   const members = useMemo(() => data?.members ?? [], [data?.members]);
   const activeCount = members.filter((member) => member.isActive).length;
   const [search, setSearch] = useState('');
+  // QA-352: every member was drawn at once (thousands since QA-329 loads all rows).
+  const [limit, setLimit] = useState(PRE_AUTH_PAGE_SIZE);
   const [riskFilter, setRiskFilter] = useState<'all' | 'low' | 'medium' | 'high'>('all');
   // QA-350: inactive members were listed with no sign of it; the list opens on active members.
   const [activeFilter, setActiveFilter] = useState<'active' | 'inactive' | 'all'>('active');
@@ -2006,7 +2008,10 @@ export const InsuranceMembers = () => {
               <input
                 value={search}
                 maxLength={FORM_FIELD_LIMITS.searchQuery}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setLimit(PRE_AUTH_PAGE_SIZE);
+                }}
                 className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-blue-400"
                 placeholder="Search by name, member ID, or plan..."
               />
@@ -2017,7 +2022,10 @@ export const InsuranceMembers = () => {
                   key={tab.id}
                   type="button"
                   aria-pressed={activeFilter === tab.id}
-                  onClick={() => setActiveFilter(tab.id)}
+                  onClick={() => {
+                    setActiveFilter(tab.id);
+                    setLimit(PRE_AUTH_PAGE_SIZE);
+                  }}
                   className={`rounded-full px-3 py-1 text-[11px] font-bold ${activeFilter === tab.id ? 'bg-[#1E3A5F] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
                 >
                   {tab.label} <span className="opacity-70">{formatNumber(tab.count)}</span>
@@ -2028,7 +2036,10 @@ export const InsuranceMembers = () => {
               {(['all', 'high', 'medium', 'low'] as const).map((tone) => (
                 <button
                   key={tone}
-                  onClick={() => setRiskFilter(tone)}
+                  onClick={() => {
+                    setRiskFilter(tone);
+                    setLimit(PRE_AUTH_PAGE_SIZE);
+                  }}
                   className={`rounded-full px-3 py-1 text-[11px] font-bold capitalize ${riskFilter === tone ? 'bg-[#1E3A5F] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
                 >
                   {tone === 'all' ? 'All' : `${tone} risk`}
@@ -2038,7 +2049,7 @@ export const InsuranceMembers = () => {
           </div>
         </div>
         <div className="grid grid-cols-1 gap-3 p-5 xl:grid-cols-2">
-          {filtered.map((member) => (
+          {filtered.slice(0, limit).map((member) => (
             <div key={member.id} className={`rounded-xl border border-slate-100 p-4 ${member.isActive ? 'bg-slate-50' : 'bg-white opacity-75'}`}>
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -2073,6 +2084,25 @@ export const InsuranceMembers = () => {
             <div className="col-span-full rounded-xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">No members match.</div>
           ) : null}
         </div>
+        {filtered.length > 0 ? (
+          <div className="flex flex-col items-center gap-2 px-5 pb-5 text-xs text-slate-500">
+            <span>
+              {t('insurance.preAuthPage.showing', {
+                shown: formatNumber(Math.min(limit, filtered.length)),
+                total: formatNumber(filtered.length),
+              })}
+            </span>
+            {filtered.length > limit ? (
+              <button
+                type="button"
+                onClick={() => setLimit((current) => current + PRE_AUTH_PAGE_SIZE)}
+                className="rounded-lg bg-slate-50 px-4 py-2 font-bold text-[#1E3A5F] ring-1 ring-slate-200 hover:bg-slate-100"
+              >
+                {t('insurance.preAuthPage.showMore', { remaining: formatNumber(filtered.length - limit) })}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
       </article>
     </InsuranceShell>
   );

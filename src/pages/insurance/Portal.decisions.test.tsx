@@ -1947,3 +1947,47 @@ describe('Members: claim count without "YTD" (QA-351)', () => {
     expect(screen.queryByText(/YTD/)).not.toBeInTheDocument();
   });
 });
+
+describe('Members page shows 50 at a time (QA-352)', () => {
+  const many = Array.from({ length: 120 }, (_, i) => ({
+    id: `m${i}`,
+    externalMemberId: `M-${String(i).padStart(3, '0')}`,
+    patientName: `Member ${String(i).padStart(3, '0')}`,
+    planName: i < 100 ? 'Gold Plan' : 'Basic Plan',
+    utilizationPercent: 10,
+    claimCount: 1,
+    riskLevel: 'low' as const,
+    isActive: true,
+  }));
+
+  beforeEach(() => {
+    vi.mocked(useInsurancePortal).mockReturnValue({ data: { ...data([]), members: many }, loading: false, error: null, refetch: vi.fn() });
+  });
+
+  const renderMembers = () =>
+    render(
+      <MemoryRouter>
+        <InsuranceMembers />
+      </MemoryRouter>
+    );
+  const shown = () => screen.queryAllByTestId('member-active').length;
+
+  it('draws the first 50 only, and "Show more" adds 50 at a time', () => {
+    renderMembers();
+    expect(shown()).toBe(50);
+    expect(screen.getByText('Showing 50 of 120')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show more (70 left)' }));
+    expect(shown()).toBe(100);
+    fireEvent.click(screen.getByRole('button', { name: 'Show more (20 left)' }));
+    expect(shown()).toBe(120);
+    expect(screen.queryByRole('button', { name: /Show more/ })).not.toBeInTheDocument();
+  });
+
+  it('a new search starts again from the first 50', () => {
+    renderMembers();
+    fireEvent.click(screen.getByRole('button', { name: 'Show more (70 left)' }));
+    fireEvent.change(screen.getByPlaceholderText(/Search by name/), { target: { value: 'gold' } });
+    expect(shown()).toBe(50);
+    expect(screen.getByText('Showing 50 of 100')).toBeInTheDocument();
+  });
+});
