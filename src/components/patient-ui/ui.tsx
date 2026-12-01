@@ -34,6 +34,23 @@ export const ui = {
   link: 'text-sm font-semibold text-[#0A6A96] hover:text-[#08587D]',
 };
 
+/** Swap the general logo-blue for the Appointments teal-green (rezhina 2026-12-01: each section keeps its own colour). */
+const toAppointmentTeal = (cls: string) =>
+  cls
+    .replace('from-[#0E8FC2] to-[#0A6A96]', 'from-[#14B8A6] to-[#0F766E]')
+    .replace('rgba(10,106,150,0.7)', 'rgba(13,148,136,0.7)')
+    .replace('focus:ring-[#D3ECF7]', 'focus:ring-teal-100')
+    .replace('focus-visible:ring-[#D3ECF7]', 'focus-visible:ring-teal-200')
+    .replace('focus:border-[#0A6A96]', 'focus:border-teal-600')
+    .replace('hover:text-[#08587D]', 'hover:text-teal-800')
+    .replace('text-[#0A6A96]', 'text-teal-700')
+    .replace('hover:bg-[#EAF5FB]', 'hover:bg-teal-50');
+
+/** Same shapes as `ui`, in the Appointments teal-green. Use on Appointments, booking and appointment details. */
+export const appointmentUi: typeof ui = Object.fromEntries(
+  Object.entries(ui).map(([key, cls]) => [key, toAppointmentTeal(cls)]),
+) as typeof ui;
+
 export type StatusTone = 'green' | 'grey' | 'red' | 'amber' | 'teal';
 
 const STATUS_CLASS: Record<StatusTone, string> = {

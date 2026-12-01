@@ -5,7 +5,7 @@ import { dateTimeFormatWithNumerals, resolveLocale } from '../../lib/i18n-ui';
 import { saveTextFile } from '../../lib/save-file';
 import { BottomSheet } from './BottomSheet';
 import { ToneIcon } from './ToneIcon';
-import { ui } from './ui';
+import { appointmentUi as ui } from './ui';
 
 export interface CalendarAppointment {
   id: string;

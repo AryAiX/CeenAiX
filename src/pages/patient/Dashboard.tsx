@@ -49,7 +49,7 @@ import {
 import { ToneIcon, type ToneHue, type ToneIconName } from '../../components/patient-ui/ToneIcon';
 import { DateTile } from '../../components/patient-ui/DateTile';
 import { DirectionsSheet } from '../../components/patient-ui/AppointmentSheets';
-import { InitialsAvatar, SectionHeader, StatusPill, ui } from '../../components/patient-ui/ui';
+import { InitialsAvatar, SectionHeader, StatusPill, appointmentUi, ui } from '../../components/patient-ui/ui';
 import { profileCompletion } from '../../lib/profile-completion';
 import { careTeamCountLabel } from '../../lib/care-team-count';
 import { formatMedicationDetailLine } from '../../lib/medication-display';
@@ -583,7 +583,7 @@ export const PatientDashboard: React.FC = () => {
           <SectionHeader
             title={t('patient.dashboard.nextAppointment')}
             action={
-              <button type="button" onClick={() => navigate('/patient/appointments')} className={ui.link}>
+              <button type="button" onClick={() => navigate('/patient/appointments')} className={appointmentUi.link}>
                 {t('patientUi.seeAll', { defaultValue: 'See all' })}
               </button>
             }
@@ -643,7 +643,7 @@ export const PatientDashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate(`/patient/appointments/${nextAppointment.id}`)}
-                  className={`${ui.btnPrimary} min-h-[48px] px-3`}
+                  className={`${appointmentUi.btnPrimary} min-h-[48px] px-3`}
                 >
                   {t('patient.appointments.viewDetails', { defaultValue: 'View details' })}
                 </button>
@@ -656,7 +656,7 @@ export const PatientDashboard: React.FC = () => {
                 </button>
               </div>
               {nextAppointment.type !== 'virtual' ? (
-                <button type="button" onClick={() => setDirectionsOpen(true)} className={`${ui.btnGhost} mt-1 w-full`}>
+                <button type="button" onClick={() => setDirectionsOpen(true)} className={`${appointmentUi.btnGhost} mt-1 w-full`}>
                   <MapPin className="h-4 w-4" />
                   {localCopy.directions}
                 </button>
@@ -674,7 +674,7 @@ export const PatientDashboard: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('/patient/appointments/book')}
-                className={`${ui.btnSmallPrimary} w-full shrink-0 sm:w-auto`}
+                className={`${appointmentUi.btnSmallPrimary} w-full shrink-0 sm:w-auto`}
               >
                 <Plus className="h-4 w-4" />
                 {t('patient.appointments.book')}

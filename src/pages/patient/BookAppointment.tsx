@@ -5,7 +5,7 @@ import { Calendar, Check, ChevronLeft, ChevronRight, Clock, Lock, MapPin, Plus, 
 import { BottomSheet } from '../../components/patient-ui/BottomSheet';
 import { CalendarLegendDot, CalendarLegendToday, MonthCalendar } from '../../components/patient-ui/MonthCalendar';
 import { ToneIcon, type ToneHue, type ToneIconName } from '../../components/patient-ui/ToneIcon';
-import { InitialsAvatar, ui } from '../../components/patient-ui/ui';
+import { InitialsAvatar, appointmentUi as ui } from '../../components/patient-ui/ui';
 import { Skeleton } from '../../components/Skeleton';
 import { useBookableDoctors, useDoctorBookingAvailability, useQuery, useSpecializations } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';

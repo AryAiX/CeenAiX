@@ -6,7 +6,7 @@ import { AlertCircle, ArrowLeft, Calendar, Check, ClipboardList, MapPin, Video }
 import { AddToCalendarSheet, DirectionsSheet } from '../../components/patient-ui/AppointmentSheets';
 import { DateTile } from '../../components/patient-ui/DateTile';
 import { ToneIcon, type ToneHue, type ToneIconName } from '../../components/patient-ui/ToneIcon';
-import { InitialsAvatar, StatusPill, ui, type StatusTone } from '../../components/patient-ui/ui';
+import { InitialsAvatar, StatusPill, appointmentUi as ui, type StatusTone } from '../../components/patient-ui/ui';
 import { Skeleton } from '../../components/Skeleton';
 import { usePatientAppointmentDetail } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
@@ -184,7 +184,7 @@ export const PatientAppointmentDetail = () => {
         <Calendar className="mx-auto mb-4 h-12 w-12 text-slate-300" />
         <h1 className="text-xl font-bold text-slate-900">{t('patient.appointmentDetail.notFoundTitle', { defaultValue: 'Appointment not found' })}</h1>
         <p className="mt-2 text-sm text-slate-500">{t('patient.appointmentDetail.notFoundBody', { defaultValue: 'This appointment may have been removed or you may not have access to it.' })}</p>
-        <button type="button" onClick={() => navigate('/patient/appointments')} className="mt-6 rounded-xl bg-[#0A6A96] px-4 py-2 text-sm font-semibold text-white">
+        <button type="button" onClick={() => navigate('/patient/appointments')} className="mt-6 rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white">
           {t('patient.appointments.title', { defaultValue: 'Appointments' })}
         </button>
       </div>
