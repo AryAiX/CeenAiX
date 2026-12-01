@@ -692,7 +692,7 @@ export const PatientDashboard: React.FC = () => {
           />
           <div className="grid gap-3 xl:grid-cols-2">
             <div className={ui.card}>
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-start gap-2.5">
                 <ToneIcon name="pulse" hue="violet" size={44} />
                 <div className="min-w-0 flex-1">
                   <h3 className="text-base font-semibold text-slate-900">{localCopy.hba1c}</h3>
@@ -783,7 +783,7 @@ export const PatientDashboard: React.FC = () => {
             </div>
 
             <div className={ui.card}>
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-start gap-2.5">
                 <ToneIcon name="heart" hue="rose" size={44} />
                 <div className="min-w-0 flex-1">
                   <h3 className="whitespace-nowrap text-base font-semibold text-slate-900">{localCopy.bloodPressure}</h3>
@@ -914,7 +914,7 @@ export const PatientDashboard: React.FC = () => {
             </div>
 
             <div className={`${ui.card} xl:col-span-2`}>
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-start gap-2.5">
                 <ToneIcon name="lab" hue="violet" size={44} />
                 <div className="min-w-0 flex-1">
                   <h3 className="text-base font-semibold text-slate-900">{localCopy.lastLabs}</h3>
