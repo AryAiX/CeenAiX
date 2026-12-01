@@ -562,7 +562,7 @@ export const PatientDashboard: React.FC = () => {
       </section>
 
       <h2 className="sr-only">{localCopy.quickActions}</h2>
-      <div className="relative -mt-2 grid grid-cols-4 gap-2.5 sm:gap-3 lg:max-w-3xl">
+      <div className="relative -mt-2 grid grid-cols-4 gap-2.5 sm:gap-3 lg:w-[calc((100%_-_3rem)*2/3_+_1.5rem)]">
         {quickActions.map((action) => (
           <button
             key={action.to}
@@ -591,9 +591,9 @@ export const PatientDashboard: React.FC = () => {
           {dashboardLoading ? (
             <Skeleton className="h-52 w-full rounded-[20px]" />
           ) : nextAppointment ? (
-            <div className={`${ui.card} relative isolate overflow-hidden`}>
+            <div className={`${ui.card} relative isolate overflow-hidden lg:px-4 lg:py-3`}>
               {/* Same soft Appointments tint as the Appointments list cards: edge to edge at the top, then white. */}
-              <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-36 bg-gradient-to-b from-[#E3FAF5] via-[#F1FDFA] to-transparent" />
+              <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-24 bg-gradient-to-b from-[#E3FAF5] to-transparent lg:h-16" />
               <div className="mb-2.5 flex items-center justify-between gap-2">
                 <span className="text-[13px] font-bold uppercase tracking-[0.03em] text-teal-600">{nextAppointmentWhen}</span>
                 <StatusPill tone={nextAppointment.status === 'confirmed' ? 'green' : 'teal'}>
@@ -602,10 +602,10 @@ export const PatientDashboard: React.FC = () => {
               </div>
               {/* Phone: stacked. Desktop: date, doctor and visit facts on one row, compact buttons below. */}
               <div className="lg:flex lg:items-center lg:gap-6">
-              <div className="flex items-center gap-3.5 lg:min-w-0 lg:flex-1">
-                <DateTile date={new Date(nextAppointment.scheduledAt)} language={i18n.language} size="lg" />
+              <div className="flex items-center gap-3.5 lg:min-w-0 lg:shrink-0">
+                <DateTile date={new Date(nextAppointment.scheduledAt)} language={i18n.language} size="md" />
                 <div className="min-w-0">
-                  <div className="text-[22px] font-bold leading-tight tracking-[-0.01em] text-slate-900">
+                  <div className="text-[20px] font-bold leading-tight tracking-[-0.01em] text-slate-900">
                     {new Date(nextAppointment.scheduledAt).toLocaleTimeString(
                       locale,
                       dtOpts({ hour: 'numeric', minute: '2-digit' })
@@ -615,7 +615,7 @@ export const PatientDashboard: React.FC = () => {
                   <div className="truncate text-sm text-slate-600">{nextAppointment.specialty ?? t('shared.careVisit')}</div>
                 </div>
               </div>
-              <div className="mt-3 space-y-1 border-t border-slate-100 pt-3 text-sm text-slate-600 lg:mt-0 lg:w-[42%] lg:shrink-0 lg:border-s lg:border-t-0 lg:ps-6 lg:pt-0">
+              <div className="mt-3 space-y-1 border-t border-slate-100 pt-3 text-sm text-slate-600 lg:mt-0 lg:min-w-0 lg:flex-1 lg:border-s lg:border-t-0 lg:ps-6 lg:pt-0">
                 <div className="flex min-w-0 items-center gap-1.5">
                   {nextAppointment.type === 'virtual' ? (
                     <Video className="h-3.5 w-3.5 shrink-0" />
@@ -644,7 +644,7 @@ export const PatientDashboard: React.FC = () => {
                 </div>
               </div>
               </div>
-              <div className="mt-3.5 grid grid-cols-2 gap-2.5 lg:mt-3 lg:flex lg:items-center lg:justify-end lg:border-t lg:border-slate-100 lg:pt-3">
+              <div className="mt-3.5 grid grid-cols-2 gap-2.5 lg:mt-2.5 lg:flex lg:items-center lg:justify-end lg:border-t lg:border-slate-100 lg:pt-3">
                 <button
                   type="button"
                   onClick={() => navigate(`/patient/appointments/${nextAppointment.id}`)}
