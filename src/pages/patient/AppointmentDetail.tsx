@@ -150,11 +150,11 @@ export const PatientAppointmentDetail = () => {
   const isClosed = ['cancelled', 'no_show'].includes(appointment.status);
   const statusTone: StatusTone = isClosed
     ? 'red'
-    : appointment.status === 'completed' || appointment.status === 'confirmed'
+    : appointment.status === 'completed' || (appointment.status === 'confirmed' && isUpcoming)
       ? 'green'
       : isUpcoming
         ? 'teal'
-        : 'amber';
+        : 'grey';
   const dayGap = scheduledAt
     ? Math.round(
         (new Date(scheduledAt.toDateString()).getTime() - new Date(new Date().toDateString()).getTime()) / 86_400_000
@@ -213,7 +213,7 @@ export const PatientAppointmentDetail = () => {
 
       <section className={`${ui.card} overflow-hidden p-0`}>
         <div className="flex items-center gap-3 bg-gradient-to-b from-[#ECFDF9] to-white px-4 pb-3 pt-4">
-          {scheduledAt ? <DateTile date={scheduledAt} language={i18n.language} size="lg" muted={!isUpcoming} /> : null}
+          {scheduledAt ? <DateTile date={scheduledAt} language={i18n.language} size="lg" muted={isClosed} /> : null}
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-[20px] font-bold leading-tight text-slate-900">

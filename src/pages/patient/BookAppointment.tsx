@@ -1239,7 +1239,7 @@ export const BookAppointment: React.FC = () => {
   const stepCount = doctorFixed ? totalSteps - 2 : totalSteps;
 
   return (
-    <div className="mx-auto w-full max-w-2xl pb-28 sm:pb-8">
+    <div className="mx-auto w-full min-w-0 max-w-2xl pb-28 sm:pb-8">
       <div className="flex items-center gap-2">
         <button
           type="button"

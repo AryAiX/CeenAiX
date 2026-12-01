@@ -472,9 +472,9 @@ export const PatientAppointments: React.FC = () => {
   const statusToneFor = (appointment: Appointment): StatusTone => {
     if (CANCELLED_STATUSES.has(appointment.status)) return 'red';
     if (appointment.status === 'completed') return 'green';
-    if (appointment.status === 'confirmed') return 'green';
+    if (appointment.status === 'confirmed') return isUpcoming(appointment) ? 'green' : 'grey';
     if (appointment.status === 'in_progress') return 'teal';
-    return isUpcoming(appointment) ? 'teal' : 'amber';
+    return isUpcoming(appointment) ? 'teal' : 'grey';
   };
 
   const renderNotes = (appointment: Appointment) =>
@@ -513,7 +513,7 @@ export const PatientAppointments: React.FC = () => {
       return (
         <article key={appointment.id} className={`${ui.card} space-y-3`}>
           <div className="flex items-start gap-3">
-            <DateTile date={when} language={i18n.language} muted />
+            <DateTile date={when} language={i18n.language} muted={cancelled} />
             <div className="min-w-0 flex-1">
               <div className="flex items-start justify-between gap-2">
                 <p className="truncate text-base font-semibold text-slate-900">{doctorName}</p>
@@ -524,10 +524,10 @@ export const PatientAppointments: React.FC = () => {
                 <span>{timeLabel}</span>
                 <span aria-hidden="true">·</span>
                 <span>{typeLabel}</span>
-                {!isTeleconsult ? (
+                {!isTeleconsult && doctorProfile?.city ? (
                   <>
                     <span aria-hidden="true">·</span>
-                    <span>{clinicName}</span>
+                    <span>{doctorProfile.city}</span>
                   </>
                 ) : null}
               </p>
@@ -567,7 +567,7 @@ export const PatientAppointments: React.FC = () => {
             ) : (
               <button type="button" onClick={() => messageDoctorAbout(appointment)} className={ui.btnSecondary}>
                 <MessageSquare className="h-4 w-4 shrink-0" />
-                <span className="truncate">{t('patient.messages.followUpDoctor')}</span>
+                <span className="truncate">{t('patientUi.appointments.message', { defaultValue: 'Message' })}</span>
               </button>
             )}
             <button
@@ -871,11 +871,12 @@ export const PatientAppointments: React.FC = () => {
     setQuickSearch('');
   };
 
+  // One segmented row of four, so every tab fits on a phone without scrolling.
   const renderTabs = () => (
     <div
       role="tablist"
       aria-label={t('patient.appointments.filterStatus')}
-      className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0"
+      className="grid grid-cols-4 gap-1 rounded-[14px] bg-slate-100 p-1"
     >
       {statusOptions.map((opt) => {
         const active = statusFilter === opt.value;
@@ -886,12 +887,12 @@ export const PatientAppointments: React.FC = () => {
             role="tab"
             aria-selected={active}
             onClick={() => setStatusFilter(opt.value)}
-            className={`${ui.chip} shrink-0 ${active ? ui.chipOn : ui.chipOff}`}
+            className={`flex min-h-[48px] min-w-0 flex-col items-center justify-center rounded-[11px] px-1 transition ${
+              active ? 'bg-slate-800 text-white shadow-sm' : 'text-slate-600 hover:bg-white/70'
+            }`}
           >
-            {t(opt.labelKey)}
-            <span
-              className={`rounded-full px-1.5 text-xs font-bold ${active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'}`}
-            >
+            <span className="w-full truncate text-center text-[13px] font-semibold leading-tight">{t(opt.labelKey)}</span>
+            <span className={`text-xs font-bold leading-tight ${active ? 'text-white/75' : 'text-slate-500'}`}>
               {formatLocaleDigits(opt.count, i18n.language)}
             </span>
           </button>
@@ -1050,23 +1051,23 @@ export const PatientAppointments: React.FC = () => {
               }
               hint={t('patientUi.appointments.rangeHint', { defaultValue: 'Tap a day, then a later day to pick a range.' })}
             />
-            <div className="mt-3 grid grid-cols-2 gap-2.5">
-              <label className="block text-[13px] font-semibold text-slate-600">
+            <div className="mt-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2.5">
+              <label className="block min-w-0 text-[13px] font-semibold text-slate-600">
                 {t('patientUi.appointments.from', { defaultValue: 'From' })}
                 <input
                   type="date"
                   value={dateFrom}
                   onChange={(event) => setDateFrom(event.target.value)}
-                  className={`${ui.input} mt-1 text-sm`}
+                  className={`${ui.input} mt-1 block min-w-0 max-w-full appearance-none px-2.5 text-start text-sm [&::-webkit-date-and-time-value]:text-start`}
                 />
               </label>
-              <label className="block text-[13px] font-semibold text-slate-600">
+              <label className="block min-w-0 text-[13px] font-semibold text-slate-600">
                 {t('patientUi.appointments.to', { defaultValue: 'To' })}
                 <input
                   type="date"
                   value={dateTo}
                   onChange={(event) => setDateTo(event.target.value)}
-                  className={`${ui.input} mt-1 text-sm`}
+                  className={`${ui.input} mt-1 block min-w-0 max-w-full appearance-none px-2.5 text-start text-sm [&::-webkit-date-and-time-value]:text-start`}
                 />
               </label>
             </div>

@@ -2228,7 +2228,8 @@
       "rangeHint": "اضغط على يوم، ثم على يوم لاحق لاختيار فترة.",
       "rescheduledTitle": "تم حجز موعدك الجديد",
       "showResults": "عرض {{value}}",
-      "to": "إلى"
+      "to": "إلى",
+      "message": "مراسلة"
     },
     "book": {
       "addSpecialty": "إضافة",

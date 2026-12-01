@@ -2223,7 +2223,8 @@
       "hasVisit": "Has a visit",
       "rangeHint": "Tap a day, then a later day to pick a range.",
       "from": "From",
-      "to": "To"
+      "to": "To",
+      "message": "Message"
     },
     "book": {
       "morning": "Morning",
