@@ -772,7 +772,7 @@ export const PatientDashboard: React.FC = () => {
                   ))}
                 </svg>
               </div>
-              <p className="rounded-xl border border-[#F3DFA6] bg-[#FFF8E6] px-3 py-2.5 text-sm leading-snug text-[#8A5A0A]">
+              <p className="text-sm leading-snug text-slate-600">
                 {latestHba1c
                   ? isArabic
                     ? `آخر قراءة هي ${formatLocaleDecimal(latestHba1c.value, i18n.language)}${latestHba1c.unit ?? '%'}${
@@ -782,8 +782,8 @@ export const PatientDashboard: React.FC = () => {
                         latestHba1cDelta !== null && latestHba1cDelta <= 0 ? ', improving versus the previous result.' : '.'
                       }`
                   : isArabic
-                    ? 'لا توجد نتائج HbA1c كافية حتى الآن لعرض اتجاه تاريخي.'
-                    : 'Not enough HbA1c results yet to show a trend. Your target line is ready for when they arrive.'}
+                    ? 'لا توجد نتائج HbA1c بعد.'
+                    : 'No HbA1c results yet.'}
               </p>
             </div>
 
