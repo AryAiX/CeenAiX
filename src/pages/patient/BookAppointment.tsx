@@ -240,6 +240,7 @@ export const BookAppointment: React.FC = () => {
   const [showAllSpecialties, setShowAllSpecialties] = useState(false);
   const [showMonthSheet, setShowMonthSheet] = useState(false);
   const [reasonExtraDraft, setReasonExtraDraft] = useState<string | null>(null);
+  const [reasonOtherOpen, setReasonOtherOpen] = useState<boolean | null>(null);
   const [showCancelWarning, setShowCancelWarning] = useState(false);
 
   const isDoctorSelectionLocked = useMemo(
@@ -1190,6 +1191,16 @@ export const BookAppointment: React.FC = () => {
     if (step === 4) {
       const { picked, extra: savedExtra } = splitReason(chiefComplaint);
       const extra = reasonExtraDraft ?? savedExtra;
+      const otherOn = reasonOtherOpen ?? Boolean(extra.trim());
+      const toggleOther = () => {
+        if (otherOn) {
+          setReasonOtherOpen(false);
+          setReasonExtraDraft('');
+          setChiefComplaint(joinReason(picked, ''));
+        } else {
+          setReasonOtherOpen(true);
+        }
+      };
       return (
         <div className="space-y-5">
           <div>
@@ -1232,26 +1243,52 @@ export const BookAppointment: React.FC = () => {
                   </button>
                 );
               })}
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={otherOn}
+                onClick={toggleOther}
+                className={`relative col-span-2 flex min-h-[72px] items-center gap-3 rounded-[20px] border bg-white p-3.5 pe-12 text-start transition ${
+                  otherOn
+                    ? 'border-slate-800 shadow-[0_0_0_1px_#1E293B]'
+                    : 'border-slate-200 shadow-[0_1px_2px_rgba(15,23,42,0.05)] hover:border-slate-300'
+                }`}
+              >
+                <ToneIcon name="plus" hue="slate" size={44} />
+                <span className="min-w-0">
+                  <span className="block text-base font-semibold leading-tight text-slate-900">
+                    {t('patientUi.book.somethingElse', { defaultValue: 'Something else' })}
+                  </span>
+                  <span className="mt-0.5 block text-sm text-slate-500">
+                    {t('patientUi.book.describeOwnWords', { defaultValue: 'Describe it in your own words' })}
+                  </span>
+                </span>
+                <span
+                  aria-hidden="true"
+                  className={`absolute end-3 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-md border-2 ${
+                    otherOn ? 'border-slate-800 bg-slate-800 text-white' : 'border-slate-300 bg-white'
+                  }`}
+                >
+                  {otherOn ? <Check className="h-3.5 w-3.5" /> : null}
+                </span>
+              </button>
+              {otherOn ? (
+                <input
+                  type="text"
+                  value={extra}
+                  onChange={(event) => {
+                    setReasonExtraDraft(event.target.value);
+                    setChiefComplaint(joinReason(picked, event.target.value));
+                  }}
+                  maxLength={300}
+                  aria-label={t('patientUi.book.somethingElse', { defaultValue: 'Something else' })}
+                  className={`${ui.input} col-span-2`}
+                  placeholder={t('patient.book.reasonPh')}
+                  autoFocus={reasonOtherOpen === true && !extra}
+                />
+              ) : null}
             </div>
           </div>
-
-          <label className="block">
-            <span className="text-sm font-semibold text-slate-900">
-              {t('patientUi.book.otherReason', { defaultValue: 'Something else?' })}{' '}
-              <span className="font-normal text-slate-500">· {t('patientUi.book.inYourWords', { defaultValue: 'in your own words' })}</span>
-            </span>
-            <input
-              type="text"
-              value={extra}
-              onChange={(event) => {
-                setReasonExtraDraft(event.target.value);
-                setChiefComplaint(joinReason(picked, event.target.value));
-              }}
-              maxLength={300}
-              className={`${ui.input} mt-1.5`}
-              placeholder={t('patient.book.reasonPh')}
-            />
-          </label>
 
           <label className="block">
             <span className="text-sm font-semibold text-slate-900">

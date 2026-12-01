@@ -2243,7 +2243,9 @@
       "noDoctorsYet": "سيظهر هنا الأطباء الذين زرتهم.",
       "firstBookingTitle": "ابدأ بحجز موعدك الأول",
       "firstBookingBody": "يستغرق الأمر دقيقة تقريباً. إليك الخطوات.",
-      "startFirstBooking": "ابدأ الحجز"
+      "startFirstBooking": "ابدأ الحجز",
+      "noVisitNoteShort": "تظهر بعد أن يُكمل طبيبك الاستشارة.",
+      "noneLinkedYet": "لا يوجد شيء مرتبط بهذا الموعد بعد."
     },
     "book": {
       "addSpecialty": "إضافة",
@@ -2305,7 +2307,9 @@
       "otherReason": "سبب آخر؟",
       "inYourWords": "بكلماتك",
       "anythingElse": "هل من شيء آخر؟",
-      "optionalWord": "اختياري"
+      "optionalWord": "اختياري",
+      "somethingElse": "شيء آخر",
+      "describeOwnWords": "صِفه بكلماتك"
     },
     "chooseCalendarApp": "اختر تطبيق التقويم",
     "chooseMapsApp": "اختر تطبيق الخرائط",
