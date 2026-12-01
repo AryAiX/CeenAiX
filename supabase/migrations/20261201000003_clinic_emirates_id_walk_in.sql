@@ -668,10 +668,6 @@ BEGIN
     RAISE EXCEPTION 'This Emirates ID is already verified on another account.' USING ERRCODE = '23505';
   END IF;
 
-  UPDATE public.user_profiles
-  SET emirates_id = v_eid, emirates_id_verified_at = now(), is_provisional = false
-  WHERE user_id = p_user_id;
-
   SELECT up.user_id INTO v_provisional
   FROM public.user_profiles up
   WHERE public.normalize_emirates_id(up.emirates_id) = v_eid
@@ -682,6 +678,9 @@ BEGIN
   LIMIT 1;
 
   IF v_provisional IS NULL THEN
+    UPDATE public.user_profiles
+    SET emirates_id = v_eid, emirates_id_verified_at = now(), is_provisional = false
+    WHERE user_id = p_user_id;
     RETURN jsonb_build_object('merged_from', NULL);
   END IF;
 
@@ -723,6 +722,12 @@ BEGIN
   UPDATE public.user_profiles
   SET merged_into_user_id = p_user_id
   WHERE user_id = v_provisional;
+
+  -- Verify only after the provisional rows have moved: AFTER UPDATE triggers on the verification
+  -- (e.g. NABIDH unblocking) must see the merged records.
+  UPDATE public.user_profiles
+  SET emirates_id = v_eid, emirates_id_verified_at = now(), is_provisional = false
+  WHERE user_id = p_user_id;
 
   INSERT INTO public.audit_logs (user_id, action, table_name, record_id, old_value, new_value)
   VALUES (p_user_id, 'update', 'user_profiles', v_provisional,
