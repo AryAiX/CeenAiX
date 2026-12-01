@@ -713,6 +713,9 @@ BEGIN
   )
   WHERE participant_ids ? v_provisional::text;
 
+  -- Clinic threads (20261201000004_clinic_shared_inbox) name the outside person directly.
+  UPDATE public.conversations SET counterparty_user_id = p_user_id WHERE counterparty_user_id = v_provisional;
+
   UPDATE public.user_profiles target
   SET date_of_birth = coalesce(target.date_of_birth, prov.date_of_birth),
       gender = coalesce(target.gender, prov.gender)

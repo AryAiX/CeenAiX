@@ -16,6 +16,8 @@ import {
   X,
 } from 'lucide-react';
 import { useDoctorPatients, useMessagingHub } from '../hooks';
+import { useClinicInboxStaff } from '../hooks/use-clinic-inbox-staff';
+import { ClinicThreadAssignment } from './clinic/ClinicThreadAssignment';
 import { usePatientCareTeam } from '../hooks/use-patient-care-team';
 import { useAuth } from '../lib/auth-context';
 import { dateTimeFormatWithNumerals, formatRelativeTime, resolveLocale } from '../lib/i18n-ui';
@@ -117,6 +119,7 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
     deleteMessage,
     restoreMessage,
     updateMessage,
+    assignConversation,
   } = useMessagingHub(user?.id, conversationId ?? null);
 
   // QA-014: patients start a conversation from here by picking a doctor from their care team.
@@ -134,6 +137,12 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
   // QA-218: clinics start conversations too, with their doctors or patients with a visit there.
   const isClinic = role === 'clinic';
   const canStartConversations = isPatient || isDoctor || isClinic;
+  // CLN-06: shared clinic inbox (assignment and colleague names).
+  const clinicStaff = useClinicInboxStaff(isClinic && Boolean(user?.id));
+  const clinicStaffNames = useMemo(
+    () => new Map((clinicStaff.data ?? []).map((member) => [member.userId, member.fullName])),
+    [clinicStaff.data]
+  );
   const doctorPatients = useDoctorPatients(isDoctor && patientPickerOpen ? user?.id : null);
   const pickerPatients = useMemo(() => {
     const query = patientPickerQuery.trim().toLowerCase();
@@ -868,6 +877,18 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
                                 {conversation.counterpart.email ?? t(`${namespace}.noEmail`)}
                               </p>
                             ) : null}
+                            {conversation.clinic?.staffView ? (
+                              <p className="truncate text-xs text-teal-700">
+                                {conversation.clinic.assignedStaffId
+                                  ? t('messaging.clinicInbox.assignedToName', {
+                                      name:
+                                        conversation.clinic.assignedStaffId === user?.id
+                                          ? t('messaging.clinicInbox.you')
+                                          : conversation.clinic.assignedStaffName ?? t('messaging.clinicInbox.formerStaff'),
+                                    })
+                                  : t('messaging.clinicInbox.unassigned')}
+                              </p>
+                            ) : null}
                           </div>
                           {conversation.unreadCount > 0 ? (
                             <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${theme.badge}`}>
@@ -939,6 +960,15 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
                       {activeConversation.counterpart.email ?? t(`${namespace}.noEmail`)}
                     </p>
                   ) : null}
+                  {activeConversation.clinic?.staffView && user?.id ? (
+                    <ClinicThreadAssignment
+                      thread={activeConversation.clinic}
+                      currentUserId={user.id}
+                      staff={clinicStaff.data ?? []}
+                      disabled={working}
+                      onAssign={(staffUserId) => void assignConversation(activeConversation.id, staffUserId)}
+                    />
+                  ) : null}
                   <p className="mt-2 text-xs text-gray-500">
                     {activeConversation.lastMessageAt
                       ? t(`${namespace}.lastUpdated`, {
@@ -984,6 +1014,11 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
                 <div className="space-y-4">
                   {messages.map((message) => {
                     const isOwn = message.sender_id === user?.id;
+                    // CLN-06: in a clinic thread a colleague's message is from the clinic side.
+                    const isColleague =
+                      !isOwn &&
+                      Boolean(activeConversation.clinic?.staffView) &&
+                      message.sender_id !== activeConversation.counterpart.id;
 
               // Deleted messages are hidden; the Undo banner is shown below the list (QA-154).
               if (deletedMessageIds.has(message.id)) {
@@ -991,15 +1026,19 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
               }
 
               return (
-                <div key={message.id} className={`flex ${isOwn ? 'justify-end' : 'justify-start'}`}>
+                <div key={message.id} className={`flex ${isOwn || isColleague ? 'justify-end' : 'justify-start'}`}>
                   <div
                     className={`w-full max-w-xl rounded-2xl border px-4 py-3 shadow-sm ${
-                      isOwn ? theme.ownBubble : 'border-gray-200 bg-white text-gray-900'
+                      isOwn ? theme.ownBubble : isColleague ? 'border-teal-100 bg-teal-50 text-gray-900' : 'border-gray-200 bg-white text-gray-900'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-4 text-xs">
                       <span className={isOwn ? 'text-white/85' : 'text-gray-500'}>
-                        {isOwn ? t(`${namespace}.you`) : activeConversation.counterpart.name}
+                        {isOwn
+                          ? t(`${namespace}.you`)
+                          : isColleague
+                            ? clinicStaffNames.get(message.sender_id) ?? t('messaging.clinicInbox.formerStaff')
+                            : activeConversation.counterpart.name}
                       </span>
                       <div className="flex items-center gap-2">
                         <span className={isOwn ? 'text-white/80' : 'text-gray-400'}>

@@ -25,6 +25,8 @@ let rpcResults: Record<string, { data: unknown; error: unknown }>;
 let messageInsertError: unknown;
 let conversationUpdateError: unknown;
 let conversationsLoadError: unknown;
+let conversationsData: unknown[];
+let messagesData: unknown[];
 
 const mockSupabase = () => {
   vi.mocked(supabase.rpc).mockImplementation(((name: string) =>
@@ -32,13 +34,13 @@ const mockSupabase = () => {
   vi.mocked(supabase.from).mockImplementation(((table: string) => {
     if (table === 'conversations') {
       const builder = createSupabaseQueryBuilder({
-        data: conversationsLoadError ? null : [CONVERSATION],
+        data: conversationsLoadError ? null : conversationsData,
         error: conversationsLoadError,
       });
       builder.update = vi.fn(() => createSupabaseQueryBuilder({ data: null, error: conversationUpdateError }));
       return builder;
     }
-    const builder = createSupabaseQueryBuilder({ data: [], error: null });
+    const builder = createSupabaseQueryBuilder({ data: messagesData, error: null });
     builder.insert = vi.fn(() => createSupabaseQueryBuilder({ data: null, error: messageInsertError }));
     return builder;
   }) as never);
@@ -52,6 +54,8 @@ beforeEach(async () => {
   messageInsertError = null;
   conversationUpdateError = null;
   conversationsLoadError = null;
+  conversationsData = [CONVERSATION];
+  messagesData = [];
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   mockSupabase();
 });
@@ -159,5 +163,77 @@ describe('useMessagingHub read announcements (QA-220)', () => {
     } finally {
       window.removeEventListener(MESSAGES_READ_EVENT, listener);
     }
+  });
+});
+
+describe('useMessagingHub shared clinic inbox (CLN-06)', () => {
+  const CLINIC_THREAD = {
+    ...CONVERSATION,
+    id: 'clinic-thread',
+    created_by: 'former-staff',
+    participant_ids: ['former-staff', 'patient-1'],
+    facility_id: 'f1',
+    counterparty_user_id: 'patient-1',
+    assigned_staff_id: 'me',
+  };
+  const MESSAGES = [
+    { id: 'm2', conversation_id: 'clinic-thread', sender_id: 'colleague', body: 'We will call you', sent_at: '2026-11-19T09:00:00Z', read_at: null },
+    { id: 'm1', conversation_id: 'clinic-thread', sender_id: 'patient-1', body: 'Hello', sent_at: '2026-11-19T08:30:00Z', read_at: null },
+  ];
+  const DETAILS = {
+    data: [
+      { conversation_id: 'clinic-thread', facility_id: 'f1', facility_name: 'Marina Clinic', assigned_staff_id: 'me', assigned_staff_name: 'Me Staff' },
+    ],
+    error: null,
+  };
+
+  it('shows staff the patient as the other side and counts only the patient as unread', async () => {
+    conversationsData = [CLINIC_THREAD];
+    messagesData = MESSAGES;
+    rpcResults.get_conversation_clinic_details = DETAILS;
+    rpcResults.get_conversation_counterparty_profiles = { data: [{ user_id: 'patient-1', full_name: 'Pat One' }], error: null };
+
+    const { result } = renderHook(() => useMessagingHub('me', null));
+    await waitFor(() => expect(result.current.conversations).toHaveLength(1));
+    const [thread] = result.current.conversations;
+    expect(thread.counterpart).toMatchObject({ id: 'patient-1', name: 'Pat One' });
+    expect(thread.unreadCount).toBe(1);
+    expect(thread.clinic).toMatchObject({ facilityName: 'Marina Clinic', assignedStaffName: 'Me Staff', staffView: true });
+    expect(supabase.rpc).toHaveBeenCalledWith('get_conversation_clinic_details', { p_conversation_ids: ['clinic-thread'] });
+  });
+
+  it('shows the patient the clinic name, not the staff member who opened the thread', async () => {
+    conversationsData = [CLINIC_THREAD];
+    messagesData = MESSAGES;
+    rpcResults.get_conversation_clinic_details = DETAILS;
+    rpcResults.get_conversation_counterparty_profiles = { data: [{ user_id: 'former-staff', full_name: 'Former Staff' }], error: null };
+
+    const { result } = renderHook(() => useMessagingHub('patient-1', null));
+    await waitFor(() => expect(result.current.conversations).toHaveLength(1));
+    const [thread] = result.current.conversations;
+    expect(thread.counterpart.name).toBe('Marina Clinic');
+    expect(thread.unreadCount).toBe(1);
+    expect(thread.clinic?.staffView).toBe(false);
+  });
+
+  it('assigns through clinic_assign_conversation', async () => {
+    conversationsData = [CLINIC_THREAD];
+    rpcResults.get_conversation_clinic_details = DETAILS;
+    const { result } = renderHook(() => useMessagingHub('me', null));
+    await waitFor(() => expect(result.current.conversations).toHaveLength(1));
+    await act(async () => {
+      expect(await result.current.assignConversation('clinic-thread', 'colleague')).toBe(true);
+    });
+    expect(supabase.rpc).toHaveBeenCalledWith('clinic_assign_conversation', {
+      p_conversation_id: 'clinic-thread',
+      p_staff_user_id: 'colleague',
+    });
+  });
+
+  it('does not ask for clinic details when there are no clinic threads', async () => {
+    const { result } = renderHook(() => useMessagingHub('me', null));
+    await waitFor(() => expect(result.current.conversations).toHaveLength(1));
+    expect(result.current.conversations[0].clinic).toBeNull();
+    expect(supabase.rpc).not.toHaveBeenCalledWith('get_conversation_clinic_details', expect.anything());
   });
 });

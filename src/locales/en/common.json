@@ -43,7 +43,19 @@
     "messageButton": "Message",
     "errDeleteMessage": "Unable to delete message.",
     "errEditMessage": "Unable to edit message.",
-    "errRestoreMessage": "Unable to restore the message."
+    "errRestoreMessage": "Unable to restore the message.",
+    "errAssign": "Unable to assign this conversation.",
+    "clinicInbox": {
+      "sharedWith": "Shared with {{clinic}} staff",
+      "assignedTo": "Assigned to",
+      "assignedToName": "Assigned to {{name}}",
+      "unassigned": "Unassigned",
+      "me": "{{name}} (me)",
+      "you": "you",
+      "formerStaff": "Former staff member",
+      "takeThread": "Assign to me",
+      "release": "Unassign me"
+    }
   },
   "errorBoundary": {
     "title": "Something went wrong",

@@ -43,7 +43,19 @@
     "messageButton": "مراسلة",
     "errDeleteMessage": "تعذّر حذف الرسالة.",
     "errEditMessage": "تعذّر تعديل الرسالة.",
-    "errRestoreMessage": "تعذّرت استعادة الرسالة."
+    "errRestoreMessage": "تعذّرت استعادة الرسالة.",
+    "errAssign": "تعذّر إسناد هذه المحادثة.",
+    "clinicInbox": {
+      "sharedWith": "مشتركة مع موظفي {{clinic}}",
+      "assignedTo": "مسندة إلى",
+      "assignedToName": "مسندة إلى {{name}}",
+      "unassigned": "غير مسندة",
+      "me": "{{name}} (أنا)",
+      "you": "أنت",
+      "formerStaff": "موظف سابق",
+      "takeThread": "إسنادها إليّ",
+      "release": "إلغاء إسنادها إليّ"
+    }
   },
   "errorBoundary": {
     "title": "حدث خطأ",

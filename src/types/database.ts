@@ -377,6 +377,12 @@ export interface Conversation extends BaseRecord {
   participant_ids: string[];
   subject: string | null;
   last_message_at: string | null;
+  /** CLN-06: set when the thread belongs to a clinic's shared inbox. */
+  facility_id?: string | null;
+  /** CLN-06: the person outside the clinic in a clinic thread. */
+  counterparty_user_id?: string | null;
+  assigned_staff_id?: string | null;
+  assigned_at?: string | null;
 }
 
 export interface Message {

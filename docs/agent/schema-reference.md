@@ -158,6 +158,11 @@ vaccinations
 ```
 conversations
   - id (PK), created_by (FK → auth.users), participant_ids (JSONB), subject, last_message_at
+  - facility_id (FK → facilities), counterparty_user_id (FK → auth.users): set for clinic-owned threads
+  - assigned_staff_id (FK → auth.users), assigned_at: changed only via `clinic_assign_conversation`
+  - Access: `can_access_conversation_row` (direct: creator or participant; clinic thread: the
+    counterparty or any active clinic portal member). Clients read and update only; inserts go through
+    `get_or_create_direct_conversation`
 
 messages
   - id (PK), conversation_id (FK), sender_id (FK → auth.users)
