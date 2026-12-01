@@ -124,7 +124,7 @@ export const PatientNotifications: React.FC = () => {
   const titleBlock = (
     <div className="min-w-0">
       <h1 className={ui.pageTitle}>{t('patient.notifications.title')}</h1>
-      <p className="mt-1 text-[15px] leading-[1.45] text-slate-500">{t('patient.notifications.subtitle')}</p>
+      <p className="mt-1 text-sm leading-[1.45] text-slate-500 lg:text-[15px]">{t('patient.notifications.subtitle')}</p>
     </div>
   );
 

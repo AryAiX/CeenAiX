@@ -526,7 +526,7 @@ export const PatientDashboard: React.FC = () => {
           {SHOW_HEALTH_SCORE ? (
             <div className="hidden rounded-xl border border-slate-100 bg-white px-5 py-3 text-center shadow-sm sm:block">
               <p className="text-xs font-medium tracking-wide text-slate-500">{localCopy.healthScore}</p>
-              <span className="text-3xl font-bold text-teal-600">
+              <span className="text-3xl font-bold text-[#0A6A96]">
                 {healthScoreValue === null ? localCopy.noData : formatLocaleDigits(healthScoreValue, i18n.language)}
               </span>
               {scoreBand ? <p className={`mt-0.5 text-xs font-semibold ${scoreBand.className}`}>{scoreBand.label}</p> : null}
@@ -1022,7 +1022,7 @@ export const PatientDashboard: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => void handleMarkTaken(medication.id)}
-                          className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-[14px] bg-teal-600 px-3 text-sm font-semibold text-white transition hover:bg-teal-700"
+                          className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-[14px] bg-gradient-to-b from-[#0E8FC2] to-[#0A6A96] px-3 text-sm font-semibold text-white transition hover:brightness-105"
                         >
                           <CheckCircle2 className="h-4 w-4" />
                           {isArabic ? 'تأكيد' : 'Mark taken'}
@@ -1177,7 +1177,7 @@ export const PatientDashboard: React.FC = () => {
                       type="button"
                       onClick={() => navigate(`/patient/messages?doctor=${member.doctorId}`)}
                       aria-label={`${localCopy.messageShort} ${member.doctorName}`}
-                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 bg-teal-600 text-[13px] font-semibold text-white transition hover:bg-teal-700"
+                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 bg-gradient-to-b from-[#0E8FC2] to-[#0A6A96] text-[13px] font-semibold text-white transition hover:brightness-105"
                     >
                       <MessageSquare className="h-3.5 w-3.5" />
                       {localCopy.messageShort}
@@ -1197,10 +1197,10 @@ export const PatientDashboard: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('/patient/appointments/book')}
-                className={`grid ${careTeam.length === 0 ? 'w-full' : 'w-[140px]'} shrink-0 content-center justify-items-center gap-1 rounded-[20px] border-[1.5px] border-dashed border-[#99E6DA] bg-[#F0FDFA] px-2.5 py-4 text-center text-sm text-slate-900`}
+                className={`grid ${careTeam.length === 0 ? 'w-full' : 'w-[140px]'} shrink-0 content-center justify-items-center gap-1 rounded-[20px] border-[1.5px] border-dashed border-[#9CCFE6] bg-[#F1F8FC] px-2.5 py-4 text-center text-sm text-slate-900`}
               >
-                <span className="mb-1 grid h-[52px] w-[52px] place-items-center rounded-2xl bg-white shadow-[0_1px_2px_rgba(15,23,42,0.06),0_8px_14px_-8px_rgba(13,148,136,0.45)]">
-                  <ToneIcon name="userAdd" hue="teal" size={40} className="!bg-none !shadow-none" />
+                <span className="mb-1 grid h-[52px] w-[52px] place-items-center rounded-2xl bg-white shadow-[0_1px_2px_rgba(15,23,42,0.06),0_8px_14px_-8px_rgba(10,106,150,0.45)]">
+                  <ToneIcon name="userAdd" hue="navy" size={40} className="!bg-none !shadow-none" />
                 </span>
                 <b>{t('patientUi.dashboard.findDoctor', { defaultValue: 'Find a doctor' })}</b>
                 <span className="text-[13px] leading-snug text-slate-600">
@@ -1250,7 +1250,7 @@ export const PatientDashboard: React.FC = () => {
               </b>
             </div>
             <div className="h-2 overflow-hidden rounded bg-slate-200">
-              <div className="h-full rounded bg-teal-600" style={{ width: `${insuranceProgress}%` }} />
+              <div className="h-full rounded bg-gradient-to-r from-[#1E3A5F] to-[#1D4ED8]" style={{ width: `${insuranceProgress}%` }} />
             </div>
             <p className="mt-1.5 text-sm text-slate-600">
               {insurance && insurance.remainingAmount !== null
@@ -1267,11 +1267,11 @@ export const PatientDashboard: React.FC = () => {
             </div>
           </div>
 
-          <div className={`${ui.card} mt-6 border-teal-100`}>
+          <div className={`${ui.card} mt-6 border-[#D3ECF7]`}>
             <div className="flex items-start gap-3.5">
-              <ToneIcon name="bulb" hue="teal" size={48} />
+              <ToneIcon name="bulb" hue="navy" size={48} />
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-bold uppercase tracking-[0.04em] text-teal-600">{localCopy.aiTipTitle}</p>
+                <p className="text-sm font-bold uppercase tracking-[0.04em] text-[#0A6A96]">{localCopy.aiTipTitle}</p>
                 <p className="mt-1 text-base leading-relaxed text-slate-800">{aiTip}</p>
                 <div className="mt-3 flex items-center gap-2.5">
                   <button type="button" onClick={() => navigate('/patient/ai-chat')} className={ui.btnSmallPrimary}>
@@ -1282,7 +1282,7 @@ export const PatientDashboard: React.FC = () => {
                     onClick={handleRefreshTip}
                     title={isArabic ? 'نصيحة أخرى' : 'Another tip'}
                     aria-label={isArabic ? 'نصيحة أخرى' : 'Another tip'}
-                    className="grid h-12 w-12 place-items-center rounded-[14px] text-teal-600 transition hover:bg-teal-50"
+                    className="grid h-12 w-12 place-items-center rounded-[14px] text-[#0A6A96] transition hover:bg-[#EAF5FB]"
                   >
                     <RefreshCw className="h-5 w-5" />
                   </button>
@@ -1340,7 +1340,7 @@ export const PatientDashboard: React.FC = () => {
                   placeholder={isArabic ? 'مثال: 120' : 'e.g. 120'}
                   value={bpSystolic}
                   onChange={(e) => setBpSystolic(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none transition-colors focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none transition-colors focus:border-[#0A6A96] focus:ring-2 focus:ring-[#D3ECF7]"
                 />
               </div>
               <div>
@@ -1354,7 +1354,7 @@ export const PatientDashboard: React.FC = () => {
                   placeholder={isArabic ? 'مثال: 80' : 'e.g. 80'}
                   value={bpDiastolic}
                   onChange={(e) => setBpDiastolic(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none transition-colors focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none transition-colors focus:border-[#0A6A96] focus:ring-2 focus:ring-[#D3ECF7]"
                 />
               </div>
               {bpValidationError || bpSaveError ? (
@@ -1390,7 +1390,7 @@ export const PatientDashboard: React.FC = () => {
                 type="button"
                 onClick={handleBpSave}
                 disabled={!bpIsComplete || bpSaving}
-                className="flex-1 rounded-lg bg-teal-600 py-2 text-sm font-semibold text-white transition-colors hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex-1 rounded-lg bg-[#0A6A96] py-2 text-sm font-semibold text-white transition-colors hover:bg-[#08587D] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {bpSaving ? (isArabic ? 'جارٍ الحفظ...' : 'Saving...') : isArabic ? 'حفظ' : 'Save'}
               </button>

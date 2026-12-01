@@ -1254,7 +1254,7 @@ export const PatientAppointments: React.FC = () => {
                 placeholder={t('patient.appointments.cancelReasonOtherPlaceholder')}
                 required
                 rows={3}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 resize-none"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#0A6A96] resize-none"
               />
             ) : cancelReason !== '' ? (
               <textarea
@@ -1262,7 +1262,7 @@ export const PatientAppointments: React.FC = () => {
                 onChange={(e) => setCancelCustomReason(e.target.value)}
                 placeholder={t('patient.appointments.cancelReasonDetailsPlaceholder')}
                 rows={3}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 resize-none"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#0A6A96] resize-none"
               />
             ) : null}
 
@@ -1449,7 +1449,7 @@ export const PatientAppointments: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => { navigate(`/patient/pre-visit/${preVisitAssessment.id}`); closeIntakeModal(); }}
-                          className="rounded-lg border border-teal-200 bg-white px-3 py-1.5 text-xs font-semibold text-teal-700 transition hover:bg-teal-50"
+                          className="rounded-lg border border-[#9CCFE6] bg-white px-3 py-1.5 text-xs font-semibold text-[#0A6A96] transition hover:bg-[#EAF5FB]"
                         >
                           ✏️ Edit Intake Form
                         </button>
@@ -1464,7 +1464,7 @@ export const PatientAppointments: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => { navigate(`/patient/pre-visit/${preVisitAssessment.id}`); closeIntakeModal(); }}
-                        className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-teal-700"
+                        className="rounded-lg bg-[#0A6A96] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#08587D]"
                       >
                         Complete Intake Form
                       </button>
@@ -1486,7 +1486,7 @@ export const PatientAppointments: React.FC = () => {
             <button
               type="button"
               onClick={() => { navigate(`/patient/messages?doctor=${appointment.doctor_id}`); closeIntakeModal(); }}
-              className="flex-1 px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg font-medium text-sm transition-colors flex items-center justify-center gap-2"
+              className="flex-1 px-4 py-2.5 bg-[#0A6A96] hover:bg-[#08587D] text-white rounded-lg font-medium text-sm transition-colors flex items-center justify-center gap-2"
             >
               <MessageSquare className="h-4 w-4" />
               Message Doctor

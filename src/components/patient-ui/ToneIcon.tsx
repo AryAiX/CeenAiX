@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 
 /**
  * Patient redesign (2026-12): one icon style for the dashboard and appointments.
- * A soft tinted square (one hue per section) holding an ink line icon with one small teal detail.
+ * A soft tinted square (one hue per section) holding an ink line icon with one small logo-blue detail
+ * (teal only on the Appointments calendar).
  * Section hues: appointments teal, messages sky, lab results violet, medications amber,
  * blood pressure rose, insurance navy, AI and profile slate.
  */
@@ -32,8 +33,10 @@ export type ToneIconName =
   | 'lock';
 
 const INK = '#334155';
-const ACCENT = '#0D9488';
-const TINT = '#CCFBF1';
+/** Small detail colour: logo ocean blue (teal is kept only for the Appointments calendar). */
+const ACCENT = '#0078A8';
+const APPOINTMENT_ACCENT = '#0D9488';
+const TINT = '#CFE6F3';
 
 const PATHS: Record<ToneIconName, ReactNode> = {
   bell: (
@@ -69,7 +72,7 @@ const PATHS: Record<ToneIconName, ReactNode> = {
       <rect x="3" y="5" width="18" height="16" rx="3" fill="#fff" stroke={INK} />
       <path d="M3 10h18" stroke={INK} />
       <path d="M8 3v4M16 3v4" stroke={INK} />
-      <rect x="12.5" y="13" width="4.5" height="4.5" rx="1.2" fill={ACCENT} />
+      <rect x="12.5" y="13" width="4.5" height="4.5" rx="1.2" fill={APPOINTMENT_ACCENT} />
     </>
   ),
   chat: (
