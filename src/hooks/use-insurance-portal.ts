@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { fetchAllPages } from '../lib/supabase-batches';
 import { useQuery } from './use-query';
 
 export interface InsuranceOrganization {
@@ -164,6 +165,8 @@ interface OrganizationRow {
 
 export interface InsuranceOrganizationMembershipRow {
   organization_id: string;
+  is_primary: boolean | null;
+  starts_at: string | null;
   ends_at: string | null;
 }
 
@@ -326,33 +329,49 @@ export const INSURANCE_PORTAL_DECISION_RPC_NAMES = [
   'insurance_set_setting_enabled',
 ] as const;
 
-export const requireSingleActiveInsuranceMembership = (
-  memberships: InsuranceOrganizationMembershipRow[],
-  now: Date = new Date(),
-): string => {
+/** QA-329: memberships running now (started, not ended). */
+export const activeInsuranceMemberships = (
+  rows: ReadonlyArray<InsuranceOrganizationMembershipRow>,
+  now: Date = new Date()
+): InsuranceOrganizationMembershipRow[] => {
   const nowMs = now.getTime();
-  const activeOrganizationIds = [
-    ...new Set(
-      memberships
-        .filter((membership) => {
-          if (membership.ends_at === null) return true;
-          const endsAtMs = Date.parse(membership.ends_at);
-          return Number.isFinite(endsAtMs) && endsAtMs > nowMs;
-        })
-        .map((membership) => membership.organization_id),
-    ),
-  ];
-
-  if (activeOrganizationIds.length === 0) {
-    throw new Error('No active insurance organization membership found.');
-  }
-
-  if (activeOrganizationIds.length > 1) {
-    throw new Error('Select an insurance organization before opening the insurance portal.');
-  }
-
-  return activeOrganizationIds[0];
+  const started = (value: string | null) => {
+    if (!value) return true;
+    const time = Date.parse(value);
+    return Number.isFinite(time) && time <= nowMs;
+  };
+  const notEnded = (value: string | null) => {
+    if (!value) return true;
+    const time = Date.parse(value);
+    return Number.isFinite(time) && time > nowMs;
+  };
+  return rows.filter((row) => started(row.starts_at) && notEnded(row.ends_at));
 };
+
+/**
+ * QA-329: of the active insurers the person is a member of, the primary one, otherwise the
+ * oldest (same rule as the pharmacy portal, QA-313). It used to refuse to open ("Select an
+ * insurance organization…", with nothing to select) as soon as the person had a second
+ * membership of ANY kind (a clinic or pharmacy too), and ignored memberships not started yet.
+ * Organisations the person is not a member of are never chosen.
+ */
+export const pickMemberInsurer = <T extends { id: string; created_at?: string | null }>(
+  memberships: ReadonlyArray<InsuranceOrganizationMembershipRow>,
+  organizations: ReadonlyArray<T>
+): T | null => {
+  const memberIds = new Set(memberships.map((membership) => membership.organization_id));
+  const primaryIds = new Set(memberships.filter((membership) => membership.is_primary).map((m) => m.organization_id));
+  const candidates = organizations
+    .filter((organization) => memberIds.has(organization.id))
+    .sort(
+      (a, b) =>
+        Number(primaryIds.has(b.id)) - Number(primaryIds.has(a.id)) ||
+        (a.created_at ?? '').localeCompare(b.created_at ?? '')
+    );
+  return candidates[0] ?? null;
+};
+
+export const INSURANCE_NO_MEMBERSHIP_MESSAGE = 'No active insurance organization membership found.';
 
 const throwIfRpcError = (error: Error | null, fallbackMessage: string) => {
   if (!error) return;
@@ -484,28 +503,33 @@ export function useInsurancePortal() {
 
     const { data: membershipRows, error: membershipError } = await supabase
       .from('organization_members')
-      .select('organization_id, ends_at')
+      .select('organization_id, is_primary, starts_at, ends_at')
       .eq('user_id', userResult.user.id);
     if (membershipError) throw membershipError;
 
-    const memberOrganizationId = requireSingleActiveInsuranceMembership(
-      (membershipRows ?? []) as InsuranceOrganizationMembershipRow[],
-    );
+    const memberships = activeInsuranceMemberships((membershipRows ?? []) as InsuranceOrganizationMembershipRow[]);
+    if (memberships.length === 0) throw new Error(INSURANCE_NO_MEMBERSHIP_MESSAGE);
 
-    const { data: organization, error: orgError } = await supabase
+    // Only insurance organisations count; a clinic or pharmacy membership no longer blocks the portal.
+    const { data: organizationRows, error: orgError } = await supabase
       .from('organizations')
-      .select('id, name, slug, city')
+      .select('id, name, slug, city, created_at')
+      .in('id', [...new Set(memberships.map((membership) => membership.organization_id))])
       .eq('kind', 'insurance')
       .eq('status', 'active')
-      .eq('id', memberOrganizationId)
-      .maybeSingle();
+      .order('created_at', { ascending: true });
 
     if (orgError) throw orgError;
+    const organization = pickMemberInsurer(memberships, (organizationRows ?? []) as Array<OrganizationRow & { created_at?: string | null }>);
     if (!organization) {
-      throw new Error('No active insurance organization membership found.');
+      throw new Error(INSURANCE_NO_MEMBERSHIP_MESSAGE);
     }
 
     const org = organization as OrganizationRow;
+
+    // QA-329: long lists are read page by page. The API returns at most 1,000 rows per request
+    // and does not say when it stopped, so older pre-auths, claims, members or alerts vanished.
+    // Each query ends with a unique column (id) so the pages do not overlap.
 
     const [
       profileResult,
@@ -525,33 +549,53 @@ export function useInsurancePortal() {
         )
         .eq('organization_id', org.id)
         .maybeSingle(),
-      supabase
-        .from('insurance_pre_authorizations')
-        .select(
-          'id, external_ref, patient_name, patient_age, patient_gender, plan_tier, plan_label, clinician_name, provider_name, procedure_name, procedure_icd_code, priority, status, requested_amount_aed, approved_amount_aed, coverage_label, coverage_percent, is_ceenaix_eprescribed, requested_at, sla_due_at, decision_at'
-        )
-        .eq('organization_id', org.id)
-        .order('sla_due_at', { ascending: true }),
-      supabase
-        .from('insurance_claims')
-        .select('id, external_ref, patient_name, plan_name, plan_tier, claim_type, provider_name, amount_aed, status, submitted_at')
-        .eq('organization_id', org.id)
-        .order('submitted_at', { ascending: false }),
-      supabase
-        .from('insurance_members')
-        .select('id, external_member_id, patient_name, plan_name, utilization_percent, claim_count, risk_level, is_active')
-        .eq('organization_id', org.id)
-        .order('patient_name', { ascending: true }),
-      supabase
-        .from('insurance_fraud_alerts')
-        .select('id, external_ref, subject_name, subject_type, reason, score, exposure_amount_aed, severity, status')
-        .eq('organization_id', org.id)
-        .order('score', { ascending: false }),
-      supabase
-        .from('insurance_network_providers')
-        .select('id, provider_name, specialty, claims_count, approval_rate_percent, average_cost_aed, performance_flag, denial_rate_percent, fraud_score, network_note')
-        .eq('organization_id', org.id)
-        .order('claims_count', { ascending: false }),
+      fetchAllPages((from, to) =>
+        supabase
+          .from('insurance_pre_authorizations')
+          .select(
+            'id, external_ref, patient_name, patient_age, patient_gender, plan_tier, plan_label, clinician_name, provider_name, procedure_name, procedure_icd_code, priority, status, requested_amount_aed, approved_amount_aed, coverage_label, coverage_percent, is_ceenaix_eprescribed, requested_at, sla_due_at, decision_at'
+          )
+          .eq('organization_id', org.id)
+          .order('sla_due_at', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllPages((from, to) =>
+        supabase
+          .from('insurance_claims')
+          .select('id, external_ref, patient_name, plan_name, plan_tier, claim_type, provider_name, amount_aed, status, submitted_at')
+          .eq('organization_id', org.id)
+          .order('submitted_at', { ascending: false })
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllPages((from, to) =>
+        supabase
+          .from('insurance_members')
+          .select('id, external_member_id, patient_name, plan_name, utilization_percent, claim_count, risk_level, is_active')
+          .eq('organization_id', org.id)
+          .order('patient_name', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllPages((from, to) =>
+        supabase
+          .from('insurance_fraud_alerts')
+          .select('id, external_ref, subject_name, subject_type, reason, score, exposure_amount_aed, severity, status')
+          .eq('organization_id', org.id)
+          .order('score', { ascending: false })
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllPages((from, to) =>
+        supabase
+          .from('insurance_network_providers')
+          .select('id, provider_name, specialty, claims_count, approval_rate_percent, average_cost_aed, performance_flag, denial_rate_percent, fraud_score, network_note')
+          .eq('organization_id', org.id)
+          .order('claims_count', { ascending: false })
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
       supabase
         .from('insurance_risk_segments')
         .select('id, segment_name, utilization_percent, loss_ratio_percent, forecast_note')
@@ -570,11 +614,6 @@ export function useInsurancePortal() {
     ]);
 
     if (profileResult.error) throw profileResult.error;
-    if (preAuthResult.error) throw preAuthResult.error;
-    if (claimResult.error) throw claimResult.error;
-    if (memberResult.error) throw memberResult.error;
-    if (fraudResult.error) throw fraudResult.error;
-    if (providerResult.error) throw providerResult.error;
     if (segmentResult.error) throw segmentResult.error;
     if (reportResult.error) throw reportResult.error;
     if (settingResult.error) throw settingResult.error;
@@ -621,7 +660,7 @@ export function useInsurancePortal() {
             priorMonthGrowthPercent: toNullableNumber(profile.prior_month_growth_percent),
           }
         : null,
-      preAuthorizations: ((preAuthResult.data ?? []) as PreAuthRow[]).map((row) => ({
+      preAuthorizations: ((preAuthResult.rows) as PreAuthRow[]).map((row) => ({
         id: row.id,
         externalRef: row.external_ref,
         patientName: row.patient_name,
@@ -644,7 +683,7 @@ export function useInsurancePortal() {
         slaDueAt: row.sla_due_at,
         decisionAt: row.decision_at ?? null,
       })),
-      claims: ((claimResult.data ?? []) as ClaimRow[]).map((row) => ({
+      claims: ((claimResult.rows) as ClaimRow[]).map((row) => ({
         id: row.id,
         externalRef: row.external_ref,
         patientName: row.patient_name,
@@ -656,7 +695,7 @@ export function useInsurancePortal() {
         status: row.status,
         submittedAt: row.submitted_at,
       })),
-      members: ((memberResult.data ?? []) as MemberRow[]).map((row) => ({
+      members: ((memberResult.rows) as MemberRow[]).map((row) => ({
         id: row.id,
         externalMemberId: row.external_member_id,
         patientName: row.patient_name,
@@ -666,7 +705,7 @@ export function useInsurancePortal() {
         riskLevel: row.risk_level,
         isActive: row.is_active,
       })),
-      fraudAlerts: ((fraudResult.data ?? []) as FraudRow[]).map((row) => ({
+      fraudAlerts: ((fraudResult.rows) as FraudRow[]).map((row) => ({
         id: row.id,
         externalRef: row.external_ref,
         subjectName: row.subject_name,
@@ -677,7 +716,7 @@ export function useInsurancePortal() {
         severity: row.severity,
         status: row.status,
       })),
-      networkProviders: ((providerResult.data ?? []) as NetworkProviderRow[]).map((row) => ({
+      networkProviders: ((providerResult.rows) as NetworkProviderRow[]).map((row) => ({
         id: row.id,
         providerName: row.provider_name,
         specialty: row.specialty,

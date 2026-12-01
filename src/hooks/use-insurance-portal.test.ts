@@ -1,3 +1,4 @@
+import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { supabase } from '../lib/supabase';
 import {
@@ -7,7 +8,9 @@ import {
   decidePreAuthorization,
   denyPreAuthorization,
   markPreAuthorizationForReview,
-  requireSingleActiveInsuranceMembership,
+  activeInsuranceMemberships,
+  pickMemberInsurer,
+  useInsurancePortal,
   setInsuranceSettingEnabled,
   updateInsuranceFraudAlertStatus,
 } from './use-insurance-portal';
@@ -15,6 +18,8 @@ import {
 vi.mock('../lib/supabase', () => ({
   supabase: {
     rpc: vi.fn(),
+    from: vi.fn(),
+    auth: { getUser: vi.fn() },
   },
 }));
 
@@ -35,61 +40,6 @@ beforeEach(() => {
             : null
       )
     )) as never);
-});
-
-describe('requireSingleActiveInsuranceMembership', () => {
-  const now = new Date('2026-07-13T00:00:00.000Z');
-
-  it('returns the only active insurance organization membership', () => {
-    expect(
-      requireSingleActiveInsuranceMembership(
-        [{ organization_id: 'insurance-a', ends_at: null }],
-        now,
-      ),
-    ).toBe('insurance-a');
-  });
-
-  it('treats future-ended memberships as active', () => {
-    expect(
-      requireSingleActiveInsuranceMembership(
-        [{ organization_id: 'insurance-a', ends_at: '2026-07-14T00:00:00.000Z' }],
-        now,
-      ),
-    ).toBe('insurance-a');
-  });
-
-  it('deduplicates repeated rows for the same organization', () => {
-    expect(
-      requireSingleActiveInsuranceMembership(
-        [
-          { organization_id: 'insurance-a', ends_at: null },
-          { organization_id: 'insurance-a', ends_at: null },
-        ],
-        now,
-      ),
-    ).toBe('insurance-a');
-  });
-
-  it('fails closed when no active membership exists', () => {
-    expect(() =>
-      requireSingleActiveInsuranceMembership(
-        [{ organization_id: 'insurance-a', ends_at: '2026-07-12T00:00:00.000Z' }],
-        now,
-      ),
-    ).toThrow('No active insurance organization membership');
-  });
-
-  it('requires an explicit selector for multiple active memberships', () => {
-    expect(() =>
-      requireSingleActiveInsuranceMembership(
-        [
-          { organization_id: 'insurance-a', ends_at: null },
-          { organization_id: 'insurance-b', ends_at: null },
-        ],
-        now,
-      ),
-    ).toThrow('Select an insurance organization');
-  });
 });
 
 describe('insurance portal mutation surface', () => {
@@ -241,5 +191,152 @@ describe('fraud alert status changes (QA-328)', () => {
   it('reports "not saved" when the database returns no row', async () => {
     rpcMock.mockResolvedValueOnce(rpcOk(null) as never);
     await expect(updateInsuranceFraudAlertStatus(id, 'investigating')).rejects.toThrow('Insurance decision update failed');
+  });
+});
+
+describe('which insurer opens (QA-329)', () => {
+  const now = new Date('2026-11-30T10:00:00.000Z');
+  const m = (organization_id: string, extra: Partial<{ is_primary: boolean; starts_at: string | null; ends_at: string | null }> = {}) => ({
+    organization_id,
+    is_primary: extra.is_primary ?? false,
+    starts_at: extra.starts_at ?? null,
+    ends_at: extra.ends_at ?? null,
+  });
+
+  it('keeps memberships that have started and not ended', () => {
+    const rows = [
+      m('running'),
+      m('ends-later', { ends_at: '2026-12-01T00:00:00.000Z' }),
+      m('ended', { ends_at: '2026-11-29T00:00:00.000Z' }),
+      m('not-started', { starts_at: '2026-12-05T00:00:00.000Z' }),
+    ];
+    expect(activeInsuranceMemberships(rows, now).map((row) => row.organization_id)).toEqual(['running', 'ends-later']);
+  });
+
+  it('picks the primary insurer, otherwise the oldest; never one the person is not a member of', () => {
+    const orgs = [
+      { id: 'old', created_at: '2026-01-01' },
+      { id: 'new', created_at: '2026-06-01' },
+      { id: 'stranger', created_at: '2025-01-01' },
+    ];
+    expect(pickMemberInsurer([m('old'), m('new', { is_primary: true })], orgs)?.id).toBe('new');
+    expect(pickMemberInsurer([m('old'), m('new')], orgs)?.id).toBe('old');
+    expect(pickMemberInsurer([m('elsewhere')], orgs)).toBeNull();
+  });
+});
+
+describe('useInsurancePortal loader (QA-329)', () => {
+  const fromMock = vi.mocked(supabase.from);
+
+  /** A query builder that pages like the API: at most 1,000 rows when read without .range(). */
+  const tableBuilder = (rows: unknown[], single = false) => {
+    const builder: Record<string, unknown> = {};
+    const chain = () => builder;
+    for (const name of ['select', 'eq', 'in', 'order', 'neq', 'is']) builder[name] = vi.fn(chain);
+    builder.range = vi.fn((from: number, to: number) => Promise.resolve({ data: rows.slice(from, to + 1), error: null }));
+    builder.maybeSingle = vi.fn(() => Promise.resolve({ data: single ? rows[0] ?? null : null, error: null }));
+    const firstPage = Promise.resolve({ data: rows.slice(0, 1000), error: null });
+    builder.then = firstPage.then.bind(firstPage);
+    return builder;
+  };
+
+  const preAuthRow = (index: number) => ({
+    id: `pa-${String(index).padStart(5, '0')}`,
+    external_ref: `PA-${index}`,
+    patient_name: 'Demo',
+    patient_age: null,
+    patient_gender: null,
+    plan_tier: null,
+    plan_label: null,
+    clinician_name: 'Dr',
+    provider_name: 'Clinic',
+    procedure_name: 'Procedure',
+    procedure_icd_code: null,
+    priority: 'routine',
+    status: 'review',
+    requested_amount_aed: 100,
+    approved_amount_aed: null,
+    coverage_label: null,
+    coverage_percent: null,
+    is_ceenaix_eprescribed: false,
+    requested_at: '2026-11-30T06:00:00.000Z',
+    sla_due_at: '2026-11-30T14:00:00.000Z',
+    decision_at: null,
+  });
+
+  const setup = ({
+    memberships,
+    insurers,
+    preAuthCount = 0,
+  }: {
+    memberships: Array<{ organization_id: string; is_primary: boolean; starts_at: string | null; ends_at: string | null }>;
+    insurers: Array<{ id: string; name: string; slug: string; city: string | null; created_at: string }>;
+    preAuthCount?: number;
+  }) => {
+    vi.mocked(supabase.auth.getUser).mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null } as never);
+    const tables: Record<string, Record<string, unknown>> = {
+      organization_members: tableBuilder(memberships),
+      // The database applies kind = insurance; only insurers come back.
+      organizations: tableBuilder(insurers),
+      insurance_payer_profiles: tableBuilder([], true),
+      insurance_pre_authorizations: tableBuilder(Array.from({ length: preAuthCount }, (_, i) => preAuthRow(i))),
+      insurance_claims: tableBuilder([]),
+      insurance_members: tableBuilder([]),
+      insurance_fraud_alerts: tableBuilder([]),
+      insurance_network_providers: tableBuilder([]),
+      insurance_risk_segments: tableBuilder([]),
+      insurance_report_runs: tableBuilder([]),
+      insurance_settings: tableBuilder([]),
+    };
+    fromMock.mockImplementation(((table: string) => {
+      const builder = tables[table];
+      if (!builder) throw new Error(`Unexpected table ${table}`);
+      return builder;
+    }) as never);
+    return tables;
+  };
+
+  const insurer = (id: string, created_at = '2026-01-01T00:00:00.000Z') => ({ id, name: `Insurer ${id}`, slug: id, city: 'Dubai', created_at });
+  const membership = (organization_id: string, is_primary = false) => ({ organization_id, is_primary, starts_at: null, ends_at: null });
+
+  beforeEach(() => {
+    fromMock.mockReset();
+  });
+
+  it('opens the insurer even when the person also belongs to a pharmacy', async () => {
+    setup({ memberships: [membership('pharmacy-1', true), membership('insurer-1')], insurers: [insurer('insurer-1')] });
+    const { result } = renderHook(() => useInsurancePortal());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.error).toBeNull();
+    expect(result.current.data?.organization?.id).toBe('insurer-1');
+  });
+
+  it('opens the primary insurer when there are two', async () => {
+    setup({
+      memberships: [membership('insurer-a'), membership('insurer-b', true)],
+      insurers: [insurer('insurer-a', '2026-01-01T00:00:00.000Z'), insurer('insurer-b', '2026-05-01T00:00:00.000Z')],
+    });
+    const { result } = renderHook(() => useInsurancePortal());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.data?.organization?.id).toBe('insurer-b');
+  });
+
+  it('refuses a membership that has not started yet', async () => {
+    setup({
+      memberships: [{ organization_id: 'insurer-1', is_primary: true, starts_at: '2099-01-01T00:00:00.000Z', ends_at: null }],
+      insurers: [insurer('insurer-1')],
+    });
+    const { result } = renderHook(() => useInsurancePortal());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.data).toBeFalsy();
+    expect(String(result.current.error)).toContain('No active insurance organization membership');
+  });
+
+  it('reads every pre-auth, not only the first 1,000', async () => {
+    const tables = setup({ memberships: [membership('insurer-1', true)], insurers: [insurer('insurer-1')], preAuthCount: 1005 });
+    const { result } = renderHook(() => useInsurancePortal());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.data?.preAuthorizations).toHaveLength(1005);
+    expect(tables.insurance_pre_authorizations.order).toHaveBeenCalledWith('id', { ascending: true });
   });
 });
