@@ -1512,7 +1512,7 @@
       "kpiVisitedThisMonth": "زاروا هذا الشهر",
       "kpiUpcoming": "الزيارات القادمة",
       "truncated": "بناءً على أحدث {{value}} موعد.",
-      "searchPlaceholder": "ابحث عن المرضى بالاسم أو الهاتف أو الطبيب…",
+      "searchPlaceholder": "ابحث عن المرضى بالاسم أو الطبيب…",
       "searchLabel": "البحث عن المرضى",
       "doctorFilterLabel": "التصفية حسب الطبيب",
       "colPatient": "المريض",

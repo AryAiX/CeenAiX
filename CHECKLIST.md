@@ -412,6 +412,29 @@ the step (e.g., `feat(ui-parity): global chrome tokens + sidebar/topnav polish`)
 
 ---
 
+## 18. Clinic Portal Decisions (CLN) — from Slack #aryaix_ceenaix, 2026-11-30
+
+Source: Parnia's answers to Tooraj's open questions (thread `p1796028214340809`). Scope recorded in `docs/agent/mvp-scope.md` ("Decisions Added 2026-11-30").
+
+| ID     | Item | Status | Added | Justification | Completed | Notes |
+| ------ | ---- | ------ | ----- | ------------- | --------- | ----- |
+| CLN-01 | Emirates ID is the master identifier; mobile is contact-only (never identifier or search key) | pending | 2026-11-30 | Identity decision for patient, doctor, and clinic staff accounts | | Clinic Patients list filter still matches phone (`src/pages/clinic/ClinicPatients.tsx`); phone OTP sign-in exists (`src/lib/auth-context.tsx`, see CLN-14); `user_profiles.emirates_id` is unverified, unencrypted plain text typed by the patient |
+| CLN-02 | UAE Pass login linked to Emirates ID for patient, doctor, and clinic staff | pending | 2026-11-30 | Required by identity decision, QA-221 staff access, and every "verified Emirates ID" rule | | Blocked on UAE Pass credentials; build behind adapter |
+| CLN-03 | Walk-in lookup: exact full Emirates ID match, name + masked DOB, consent-gated record access, logged and rate-limited | pending | 2026-11-30 | QA-192 | | Replaces booking search `clinic_search_patients` (migration `20261123000008`: partial name match, returning patients only). Exact match needs a keyed hash of `emirates_id`. Consent via in-app approval or reception QR; log staff, clinic, time |
+| CLN-04 | Provisional patient on no-match; auto-merge on UAE Pass login with same Emirates ID | pending | 2026-11-30 | QA-192 | | Provisional patients flagged until ID verified (feeds CLN-07); depends on CLN-02 |
+| CLN-05 | Clinic service prices feed booking; price shown at booking and copied onto the appointment | pending | 2026-11-30 | QA-216 | | Today nothing reads `ClinicPricing` prices (QA-216 note); visit fees come from `facility_staff` doctor links; `appointments` has no price column. Billing and insurance claims later use the same table, matched by Emirates ID + insurance record |
+| CLN-06 | Shared clinic inbox: threads owned by clinic, assigned staff, access via UAE Pass identity + clinic role | pending | 2026-11-30 | QA-221 | | `ClinicMessages` uses `MessagesWorkspace role="clinic"`; conversations belong to individual staff. Removing staff removes role only; threads stay with clinic |
+| CLN-07 | NABIDH per clinic: clinic is submitting facility (DHA facility licence + NABIDH credentials), EID-verified patients only, on encounter close submit with status sent/accepted/failed, retry queue | pending | 2026-11-30 | QA-231 | | Clinic portal sends nothing to NABIDH today. Blocked on NABIDH sandbox credentials for live submission; adapter and queue can be built now. Depends on CLN-02 for verified IDs |
+| CLN-08 | NABIDH alerts: failed submissions, EID-blocked encounters, unsent encounters after 48 hours, licence or credential expiry | pending | 2026-11-30 | QA-231 | | 48-hour threshold confirmed by product (2026-11-30) |
+| CLN-09 | Remove the false "NABIDH sync is active" claim from `ClinicSettings` | done | 2026-11-30 | UI claimed a live feature that does not exist | 2026-11-29 | Already fixed in PR #135 (QA-231); settings now show a not-available note |
+| CLN-10 | `dha_status` enum `pending \| active \| expired \| suspended \| rejected` with super-admin verification fields (licence no., expiry, evidence, verifier, verified_at) | pending | 2026-11-30 | QA-238 | | Doctor licence today: `doctor_profiles.dha_license_verified` boolean + `dha_verified_at`, super-admin only (`20261120000006`). Clinic badge today: `facilities.dha_status` free text, licensed only when `'licensed'` (`ClinicPortal.tsx`), super-admin only (`20261124000005`). Migrating means mapping `'licensed'` to `active`. Confirm facilities use the same enum |
+| CLN-11 | Licence badge shows only when `active` and not expired; nightly job sets `expired` | pending | 2026-11-30 | QA-238 | | Automatic lookup by Emirates ID on Sheryan deferred until DHA API access |
+| CLN-12 | Medication-change approval queue for pharmacy, patient, and AI Scribe changes, approval recorded against doctor UAE Pass identity | pending | 2026-11-30 | #131 | | Extends `DOC-14`, which covers patient-reported medications with a "reviewed" acknowledgement only |
+| CLN-13 | Consultation fee: clinic and admin own it for clinic doctors (view only); independent doctors manage their own fee | pending | 2026-11-30 | #131 | | Doctor Profile already shows clinic fees read-only. No doctor-side edit path for `doctor_profiles.consultation_fee` exists, so independent doctors cannot set their own fee yet |
+| CLN-14 | Decide phone OTP sign-in given "mobile is never an identifier" | pending | 2026-11-30 | Identity decision conflicts with existing `signInWithOtp` phone login | | Product decision needed: keep until UAE Pass ships, or remove |
+
+---
+
 ## 16. Assumptions Made
 
 | ID     | Assumption | Added | Notes |

@@ -117,6 +117,26 @@ See `docs/agent/schema-reference.md` — use only tables marked **Phase 1**.
 
 Bolt's UI components are the **visual reference** — preserve their look and feel. Replace data-fetching, types, and business logic to match the spec. See `AGENTS.md` for the full rule.
 
+## Decisions Added 2026-11-30 (Clinic Portal Q&A, Slack #aryaix_ceenaix)
+
+These decisions moved items out of Phase 3 into the current build. Source: Parnia's answers to Tooraj's open questions (QA-192, QA-216, QA-221, QA-231, QA-238, #131).
+
+- **Identity**: Emirates ID via UAE Pass is the master identifier for patient, doctor, and clinic staff accounts. Mobile is a contact field only and is never used as an identifier or for search.
+- **Walk-in lookup (QA-192)**: exact full Emirates ID match only. Unmatched IDs create a provisional patient that merges on UAE Pass login. Every lookup is logged (staff, clinic, time) and rate-limited. Record access requires patient consent via UAE Pass (in-app approval or QR at reception).
+- **Service prices (QA-216)**: clinic service prices feed booking now. The price is copied onto the appointment at booking. Billing and insurance claims remain later.
+- **Clinic inbox (QA-221)**: shared clinic inbox. Threads belong to the clinic with an assigned staff member. Access comes from UAE Pass identity plus role at that clinic. Removing staff removes their role; conversations stay with the clinic.
+- **NABIDH for clinics (QA-231)**: each clinic is the submitting facility with its own DHA facility licence and NABIDH credentials. Only verified Emirates IDs are submitted. Each encounter has a tracked status (sent / accepted / failed) and failures retry from a queue. Alerts: failed submissions, encounters blocked by unverified Emirates ID, unsent encounters after 48 hours, licence or credentials expiring.
+- **DHA licence badge (QA-238)**: `dha_status` enum `pending | active | expired | suspended | rejected`. For doctors, the Emirates ID (via UAE Pass) is the key to their DHA professional licence on Sheryan. Super admin verifies against the Emirates ID and records licence number, expiry, evidence, verifier, and time. Badge shows only when `active` and not expired. Nightly job sets `expired`. Automatic DHA lookup by Emirates ID waits for DHA API access.
+- **Doctor portal (#131)**: medication-change review is in scope. Changes from pharmacies, patients, or the AI Scribe require doctor approval recorded against the doctor's UAE Pass identity. Consultation fee is owned by clinic and admin (doctors view only) for clinic-affiliated doctors; independent doctors manage their own fee.
+
+External blockers: UAE Pass credentials and NABIDH sandbox/production credentials are required before live integration. Build behind an adapter so the flows can be tested without them.
+
+Open points to confirm with product:
+
+- QA-238 was raised for the **clinic facility** badge (`facilities.dha_status`, currently treated as licensed only when the value is `'licensed'`), but the answer describes the **doctor** professional licence (currently `doctor_profiles.dha_license_verified` boolean). Confirm the same enum and verification fields apply to facilities.
+- Phone OTP sign-in (`supabase.auth.signInWithOtp` in `src/lib/auth-context.tsx`) uses the mobile number as a login identifier, which conflicts with "mobile is never an identifier". Confirm whether phone OTP stays as a sign-in method until UAE Pass ships.
+- `user_profiles.emirates_id` is plain text typed by the patient and is not verified or encrypted. "Verified Emirates ID" (needed for NABIDH and the walk-in merge) only exists once UAE Pass is connected.
+
 ## NOT in MVP
 
 - Virtual consultation (video/audio) — Phase 2
@@ -126,8 +146,7 @@ Bolt's UI components are the **visual reference** — preserve their look and fe
 - Arabic / RTL — Phase 2
 - Push notifications (FCM) — Phase 2
 - Nurse, Pharmacy, Lab, Facility Admin roles — Phase 3
-- DHA Nabidh/Salama integration — Phase 3
-- UAE Pass — Phase 3
+- DHA Salama integration, DHA Practitioner/Facility registry APIs, Shafafiya eClaims — Phase 3
 - Insurance claims processing — Phase 3
 - Emergency access — Phase 3
 - Analytics dashboards — Phase 4

@@ -1496,7 +1496,7 @@
       "kpiVisitedThisMonth": "Visited This Month",
       "kpiUpcoming": "Upcoming Visits",
       "truncated": "Based on the most recent {{value}} appointments.",
-      "searchPlaceholder": "Search patients by name, phone, or doctor…",
+      "searchPlaceholder": "Search patients by name or doctor…",
       "searchLabel": "Search patients",
       "doctorFilterLabel": "Filter by doctor",
       "colPatient": "Patient",

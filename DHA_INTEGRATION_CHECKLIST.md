@@ -4,6 +4,8 @@
 >
 > **Statuses**: `pending` | `in-progress` | `done` | `deprecated`
 >
+> **Scope update (2026-11-30)**: Clinic-side NABIDH submission (per clinic, EID-verified patients, sent/accepted/failed queue, alerts), the DHA licence badge (`dha_status`), and UAE Pass Emirates ID identity are now in MVP scope per `docs/agent/mvp-scope.md`. Tracked as `CLN-01` to `CLN-14` in `CHECKLIST.md`. Live NABIDH and UAE Pass connectivity still requires external credentials. DHA-S1-04, DHA-S2-*, DHA-S3-01/02 (registry APIs), and DHA-S4-06 are unchanged until those credentials and approvals exist.
+>
 > **Staging note**: "Stage 1" below means the **must-add readiness slice** for the DHA program. It does **not** override the current app MVP scope in `docs/agent/mvp-scope.md`; live DHA integrations remain scheduled for post-MVP delivery unless product direction changes.
 
 Stage 1 is enough for the current MVP because the MVP scope is centered on core CeenAiX product workflows, not on live DHA-connected data exchange. For MVP, the DHA work only needs to be de-risked and made implementation-ready: define the regulatory scope, prepare the approval and HRD documentation set, document the FHIR/auth/security model, confirm residency and compliance controls, and establish sandbox test readiness. That gives the team a complete foundation for later NABIDH and related integrations without pulling external approval timelines and post-MVP portal dependencies into the MVP critical path.
