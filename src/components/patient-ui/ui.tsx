@@ -84,10 +84,10 @@ export const InitialsAvatar = ({
 }: {
   name: string;
   seed?: string;
-  size?: 40 | 44 | 48;
+  size?: 40 | 44 | 48 | 60;
   muted?: boolean;
 }) => {
-  const box = size === 40 ? 'h-10 w-10 rounded-xl text-sm' : size === 44 ? 'h-11 w-11 rounded-[13px] text-[15px]' : 'h-12 w-12 rounded-[14px] text-base';
+  const box = size === 60 ? 'h-[60px] w-[60px] rounded-2xl text-lg' : size === 40 ? 'h-10 w-10 rounded-xl text-sm' : size === 44 ? 'h-11 w-11 rounded-[13px] text-[15px]' : 'h-12 w-12 rounded-[14px] text-base';
   return (
     <div
       aria-hidden="true"

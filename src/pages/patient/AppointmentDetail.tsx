@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, ArrowLeft, Calendar, Check, ChevronRight, ClipboardList, MapPin, Video } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Calendar, Check, ClipboardList, MapPin, Video } from 'lucide-react';
 import { AddToCalendarSheet, DirectionsSheet } from '../../components/patient-ui/AppointmentSheets';
 import { DateTile } from '../../components/patient-ui/DateTile';
 import { ToneIcon, type ToneHue, type ToneIconName } from '../../components/patient-ui/ToneIcon';
@@ -38,25 +38,46 @@ const textList = (value: unknown): string[] => {
 
 
 const BURST_COLOURS = ['#0D9488', '#F79009', '#6E3FD8', '#1E6FD9', '#D92D51', '#059669'];
+// Plays once when the page opens: the tick pops in, the dots travel out from the centre to the ring,
+// and one soft ripple fades. Switched off for people who turn off motion.
 function BookedBurst() {
   return (
-    <div className="relative h-[104px] w-[104px]" aria-hidden="true">
-      <svg viewBox="0 0 112 112" className="absolute inset-0 h-full w-full">
-        <circle cx="56" cy="56" r="46" fill="#E6FBF7" />
+    <div className="relative h-[112px] w-[112px]" aria-hidden="true">
+      <svg viewBox="0 0 112 112" className="absolute inset-0 h-full w-full overflow-visible">
+        <circle cx="56" cy="56" r="44" fill="#E6FBF7" className="origin-center [transform-box:fill-box] motion-safe:animate-booked-halo" />
+        <circle
+          cx="56"
+          cy="56"
+          r="40"
+          fill="none"
+          stroke="#2DD4BF"
+          strokeWidth="2"
+          className="origin-center opacity-0 [transform-box:fill-box] motion-safe:animate-booked-wave"
+        />
         {Array.from({ length: 12 }, (_, index) => {
-          const angle = (index * 30 * Math.PI) / 180;
+          const angle = ((index * 30 - 90) * Math.PI) / 180;
+          const x = 56 + 50 * Math.cos(angle);
+          const y = 56 + 50 * Math.sin(angle);
           return (
             <circle
               key={index}
-              cx={(56 + 51 * Math.cos(angle)).toFixed(1)}
-              cy={(56 + 51 * Math.sin(angle)).toFixed(1)}
-              r={index % 2 ? 2.5 : 3.5}
+              cx={x.toFixed(1)}
+              cy={y.toFixed(1)}
+              r={index % 2 ? 2.6 : 3.6}
               fill={BURST_COLOURS[index % BURST_COLOURS.length]}
+              className="origin-center [transform-box:fill-box] motion-safe:animate-booked-dot"
+              style={
+                {
+                  '--dx': `${(56 - x).toFixed(1)}px`,
+                  '--dy': `${(56 - y).toFixed(1)}px`,
+                  animationDelay: `${(0.28 + index * 0.04).toFixed(2)}s`,
+                } as CSSProperties
+              }
             />
           );
         })}
       </svg>
-      <div className="absolute inset-[17px] grid place-items-center rounded-full bg-gradient-to-b from-[#14B8A6] to-[#0F766E] text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.3),0_14px_28px_-10px_rgba(13,148,136,0.75)]">
+      <div className="absolute inset-[22px] grid place-items-center rounded-full bg-gradient-to-b from-[#14B8A6] to-[#0F766E] text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.3),0_14px_26px_-10px_rgba(13,148,136,0.7)] motion-safe:animate-booked-pop">
         <Check className="h-9 w-9" strokeWidth={3} />
       </div>
     </div>
@@ -196,8 +217,42 @@ export const PatientAppointmentDetail = () => {
           ? t('patientUi.when.tomorrow', { defaultValue: 'Tomorrow' })
           : t('patientUi.when.inDays', { value: formatLocaleDigits(dayGap, i18n.language), defaultValue: 'In {{value}} days' });
 
+  const celebrate = justBooked || justRescheduled;
+  const reasonParts = (appointment.chief_complaint ?? '')
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const showCalendar = isUpcoming;
+  const showDirections = isUpcoming && !isTeleconsult && Boolean(doctor?.address || doctor?.city);
+  const actionTiles: Array<{ key: string; icon: ToneIconName; hue: ToneHue; label: string; onClick: () => void }> = [
+    ...(showCalendar
+      ? [{ key: 'calendar', icon: 'calendar' as const, hue: 'teal' as const, label: t('patient.appointments.addToCalendar', { defaultValue: 'Add to calendar' }), onClick: () => setCalendarOpen(true) }]
+      : []),
+    ...(showDirections
+      ? [{ key: 'directions', icon: 'pin' as const, hue: 'teal' as const, label: t('patient.appointments.getDirections', { defaultValue: 'Get directions' }), onClick: () => setDirectionsOpen(true) }]
+      : []),
+    !isClosed
+      ? {
+          key: 'message',
+          icon: 'chat' as const,
+          hue: 'sky' as const,
+          label: isUpcoming
+            ? t('patient.messages.messageDoctor', { defaultValue: 'Message doctor' })
+            : t('patient.messages.followUpDoctor', { defaultValue: 'Follow up with doctor' }),
+          onClick: messageDoctor,
+        }
+      : {
+          key: 'again',
+          icon: 'calendar' as const,
+          hue: 'teal' as const,
+          label: t('patientUi.appointments.bookAgain', { defaultValue: 'Book again' }),
+          onClick: () => navigate(`/patient/appointments/book?doctor=${appointment.doctor_id}`),
+        },
+  ];
+  const tileCols = actionTiles.length === 3 ? 'grid-cols-3' : actionTiles.length === 2 ? 'grid-cols-2' : 'grid-cols-1';
+
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-4 pb-6 animate-fadeIn">
+    <div className="mx-auto w-full max-w-3xl space-y-4 pb-6 animate-fadeIn lg:max-w-6xl">
       <button
         type="button"
         onClick={() => navigate('/patient/appointments')}
@@ -218,300 +273,271 @@ export const PatientAppointmentDetail = () => {
         </div>
       ) : null}
 
-      {justBooked || justRescheduled ? (
-        <div className={`${ui.card} overflow-hidden !p-0`}>
-          <div className="grid justify-items-center gap-1 px-5 pb-5 pt-6 text-center">
-            <BookedBurst />
-            <h2 className="mt-1 text-[22px] font-bold tracking-tight text-slate-900">
-              {justRescheduled
-                ? t('patientUi.appointments.rescheduledTitle', { defaultValue: 'Your new time is booked' })
-                : t('patientUi.appointments.bookedTitle', { defaultValue: "You're booked" })}
-            </h2>
-            {!isTeleconsult ? (
-              <p className="max-w-sm text-sm text-slate-500">
-                {t('patientUi.appointments.bringDocs', {
-                  defaultValue: 'Please bring your Emirates ID and insurance card to the visit.',
-                })}
-              </p>
-            ) : null}
-          </div>
-          {scheduledAt ? (
-            <div className="flex items-center justify-between gap-3 bg-gradient-to-br from-[#1E293B] via-[#134E6F] to-[#0E7490] px-5 py-4 text-white">
-              <div className="min-w-0">
-                <p className="text-[19px] font-bold leading-tight">
-                  {scheduledAt.toLocaleDateString(locale, dtOpts({ weekday: 'short', day: 'numeric', month: 'short' }))}
-                  {', '}
-                  {scheduledAt.toLocaleTimeString(locale, dtOpts({ hour: 'numeric', minute: '2-digit' }))}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
+        <section className={`${ui.card} overflow-hidden !p-0`}>
+          {celebrate ? (
+            <div className="grid justify-items-center gap-1 border-b border-slate-100 px-5 pb-5 pt-6 text-center">
+              <BookedBurst />
+              <h2 className="mt-1 text-[22px] font-bold tracking-tight text-slate-900">
+                {justRescheduled
+                  ? t('patientUi.appointments.rescheduledTitle', { defaultValue: 'Your new time is booked' })
+                  : t('patientUi.appointments.bookedTitle', { defaultValue: "You're booked" })}
+              </h2>
+              {!isTeleconsult ? (
+                <p className="max-w-sm text-sm text-slate-500">
+                  {t('patientUi.appointments.bringDocs', {
+                    defaultValue: 'Please bring your Emirates ID and insurance card to the visit.',
+                  })}
                 </p>
-                <p className="mt-0.5 text-sm text-cyan-100">
-                  {isTeleconsult
-                    ? t('patientUi.book.videoCall', { defaultValue: 'Video call' })
-                    : t('patient.appointments.filterInPerson', { defaultValue: 'In person' })}
-                  {' · '}
-                  {t('shared.minutesUnit', { count: appointment.duration_minutes })}
-                </p>
-              </div>
-              <Calendar className="h-8 w-8 shrink-0 text-cyan-100" strokeWidth={1.6} />
+              ) : null}
             </div>
           ) : null}
-        </div>
-      ) : null}
 
-      <section className={`${ui.card} overflow-hidden p-0`}>
-        <div className="flex items-center gap-3 bg-gradient-to-b from-[#ECFDF9] to-white px-4 pb-3 pt-4">
-          {scheduledAt ? <DateTile date={scheduledAt} language={i18n.language} size="lg" muted={isClosed} /> : null}
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[20px] font-bold leading-tight text-slate-900">
-                {scheduledAt?.toLocaleTimeString(locale, dtOpts({ hour: 'numeric', minute: '2-digit' })) ?? ''}
+          <div className="divide-y divide-slate-100 px-4">
+            <DetailRow lead={scheduledAt ? <DateTile date={scheduledAt} language={i18n.language} muted={isClosed} /> : null}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[22px] font-bold leading-tight tracking-tight text-slate-900">
+                  {scheduledAt?.toLocaleTimeString(locale, dtOpts({ hour: 'numeric', minute: '2-digit' })) ?? ''}
+                </p>
+                <StatusPill tone={statusTone}>{appointmentStatusLabel(t, appointment.status)}</StatusPill>
+              </div>
+              <p className="text-sm text-slate-600">
+                {scheduledAt?.toLocaleDateString(locale, dtOpts({ weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })) ?? ''}
               </p>
-              <StatusPill tone={statusTone}>{appointmentStatusLabel(t, appointment.status)}</StatusPill>
-            </div>
-            <p className="mt-0.5 text-sm text-slate-600">
-              {scheduledAt?.toLocaleDateString(locale, dtOpts({ weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })) ?? ''}
-            </p>
-            <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[13px] text-slate-500">
-              {isTeleconsult ? <Video className="h-3.5 w-3.5 shrink-0" /> : <MapPin className="h-3.5 w-3.5 shrink-0" />}
-              <span>
-                {isTeleconsult
-                  ? t('patient.appointments.filterTeleconsult', { defaultValue: 'Teleconsultation' })
-                  : t('patient.appointments.filterInPerson', { defaultValue: 'In person' })}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>{t('shared.minutesUnit', { count: appointment.duration_minutes })}</span>
-              {relative ? (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-semibold text-teal-700">{relative}</span>
-                </>
-              ) : null}
-            </p>
-          </div>
-        </div>
+              <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px] text-slate-500">
+                {isTeleconsult ? <Video className="h-3.5 w-3.5 shrink-0" /> : <MapPin className="h-3.5 w-3.5 shrink-0" />}
+                <span>
+                  {isTeleconsult
+                    ? t('patient.appointments.filterTeleconsult', { defaultValue: 'Teleconsultation' })
+                    : t('patient.appointments.filterInPerson', { defaultValue: 'In person' })}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>{t('shared.minutesUnit', { count: appointment.duration_minutes })}</span>
+                {relative ? (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-semibold text-teal-700">{relative}</span>
+                  </>
+                ) : null}
+              </p>
+            </DetailRow>
 
-        <div className="space-y-3 px-4 pb-4 pt-1">
-          <div className="flex items-center gap-3">
-            <InitialsAvatar name={doctorName} seed={appointment.doctor_id} size={48} muted={!isUpcoming} />
-            <div className="min-w-0">
+            <DetailRow lead={<InitialsAvatar name={doctorName} seed={appointment.doctor_id} size={60} muted={!isUpcoming} />}>
               <h1 className="truncate text-[17px] font-bold text-slate-900">{doctorName}</h1>
               <p className="truncate text-sm text-slate-600">{doctor?.specialty ?? t('shared.careVisit', { defaultValue: 'Care visit' })}</p>
-            </div>
-          </div>
+            </DetailRow>
 
-          {!isTeleconsult ? (
-            <p className="flex items-start gap-2 text-sm text-slate-600">
-              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
-              <span>{facilityLabel}</span>
-            </p>
-          ) : null}
+            {!isTeleconsult ? (
+              <DetailRow lead={<ToneIcon name="pin" hue="teal" size={40} />}>
+                <p className="text-[15px] font-semibold text-slate-900">{facilityLabel}</p>
+              </DetailRow>
+            ) : null}
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[13px] text-slate-500">{t('patient.appointments.reason', { defaultValue: 'Reason' })}:</span>
-            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[13px] font-medium text-slate-700">
-              {appointment.chief_complaint ?? t('shared.notProvided', { defaultValue: 'Not provided' })}
-            </span>
-          </div>
+            <DetailRow lead={<ToneIcon name="note" hue="slate" size={40} />}>
+              <p className="text-[13px] font-medium text-slate-500">{t('patient.appointments.reason', { defaultValue: 'Reason for visit' })}</p>
+              <div className="mt-1 flex flex-wrap gap-1.5">
+                {reasonParts.length > 0 ? (
+                  reasonParts.map((part) => (
+                    <span key={part} className="rounded-full bg-slate-100 px-2.5 py-1 text-[13px] font-semibold text-slate-800">
+                      {part}
+                    </span>
+                  ))
+                ) : (
+                  <span className="text-sm text-slate-500">{t('shared.notProvided', { defaultValue: 'Not provided' })}</span>
+                )}
+              </div>
+            </DetailRow>
 
-          {appointment.notes ? (
-            <div className="flex items-start gap-2.5 rounded-2xl bg-slate-50 p-3">
-              <ToneIcon name="note" hue="slate" size={36} />
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-slate-900">
+            {appointment.notes ? (
+              <DetailRow lead={<ToneIcon name="clipboard" hue="slate" size={40} />}>
+                <p className="text-[13px] font-medium text-slate-500">
                   {t('patient.appointments.preparationNotes', { defaultValue: 'Preparation notes' })}
                 </p>
-                <p className="mt-0.5 whitespace-pre-wrap text-sm text-slate-600">{appointment.notes}</p>
-              </div>
-            </div>
-          ) : null}
-
-          {isTeleconsult ? (
-            <button
-              type="button"
-              onClick={() => navigate(`/patient/telemedicine/${appointment.id}`)}
-              disabled={!canJoinTelemedicine}
-              className={`${ui.btnPrimary} w-full`}
-            >
-              <Video className="h-5 w-5" />
-              {canJoinTelemedicine
-                ? t('patient.appointments.joinCall', { defaultValue: 'Join call' })
-                : t('patient.appointments.joinCallDisabled', { defaultValue: 'Join opens near appointment time' })}
-            </button>
-          ) : null}
-
-          {isUpcoming ? (
-            <button
-              type="button"
-              onClick={() => navigate(`/patient/appointments/book?reschedule=${appointment.id}`)}
-              className={`${isTeleconsult ? ui.btnSecondary : ui.btnPrimary} w-full`}
-            >
-              <Calendar className="h-5 w-5" />
-              {t('patient.appointments.reschedule', { defaultValue: 'Reschedule' })}
-            </button>
-          ) : null}
-        </div>
-      </section>
-
-      <section className={ui.card}>
-        <h2 className={`${ui.sectionTitle} mb-2`}>{t('patient.appointmentDetail.actions', { defaultValue: 'Actions' })}</h2>
-        <div className="divide-y divide-slate-100">
-          {isUpcoming ? (
-            <ActionRow
-              icon="calendar"
-              hue="teal"
-              label={t('patient.appointments.addToCalendar', { defaultValue: 'Add to calendar' })}
-              onClick={() => setCalendarOpen(true)}
-            />
-          ) : null}
-          {isUpcoming && !isTeleconsult && (doctor?.address || doctor?.city) ? (
-            <ActionRow
-              icon="pin"
-              hue="teal"
-              label={t('patient.appointments.getDirections', { defaultValue: 'Get directions' })}
-              onClick={() => setDirectionsOpen(true)}
-            />
-          ) : null}
-          {!isClosed ? (
-            <ActionRow
-              icon="chat"
-              hue="sky"
-              label={isUpcoming
-                ? t('patient.messages.messageDoctor', { defaultValue: 'Message doctor' })
-                : t('patient.messages.followUpDoctor', { defaultValue: 'Follow up with doctor' })}
-              onClick={messageDoctor}
-            />
-          ) : (
-            <ActionRow
-              icon="calendar"
-              hue="teal"
-              label={t('patientUi.appointments.bookAgain', { defaultValue: 'Book again' })}
-              onClick={() => navigate(`/patient/appointments/book?doctor=${appointment.doctor_id}`)}
-            />
-          )}
-        </div>
-      </section>
-
-      <h2 className={`${ui.sectionTitle} pt-2`}>{t('patientUi.appointments.beforeVisit', { defaultValue: 'Before your visit' })}</h2>
-      <ClinicalCard title={t('patient.appointmentDetail.preVisit', { defaultValue: 'Pre-visit intake' })} icon="clipboard" hue="teal">
-        {data.preVisitAssessment ? (
-          <div className="space-y-3 text-sm text-slate-600">
-            <p>
-              <span className="font-semibold text-slate-900">{t('patient.appointments.preVisitPrefix', { defaultValue: 'Status:' })}</span>{' '}
-              {preVisitStatusLabel(t, data.preVisitAssessment.status)}
-            </p>
-            {data.preVisitSummary?.summary_text ? <p>{data.preVisitSummary.summary_text}</p> : null}
-            {summaryPoints.length > 0 ? (
-              <ul className="list-disc space-y-1 ps-5">
-                {summaryPoints.slice(0, 4).map((point) => <li key={point}>{point}</li>)}
-              </ul>
+                <p className="mt-0.5 whitespace-pre-wrap text-sm text-slate-700">{appointment.notes}</p>
+              </DetailRow>
             ) : null}
-            {riskFlags.length > 0 ? (
-              <div className="rounded-xl border border-amber-100 bg-amber-50 p-3 text-amber-800">
-                {riskFlags.slice(0, 3).join(', ')}
-              </div>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => navigate(`/patient/pre-visit/${data.preVisitAssessment?.id}`)}
-              className={`${ui.btnSecondary} w-full`}
-            >
-              <ClipboardList className="h-4 w-4" />
-              {data.preVisitAssessment.status === 'completed' || data.preVisitAssessment.status === 'reviewed'
-                ? t('patient.appointments.reviewIntake', { defaultValue: 'Review intake' })
-                : t('patient.appointments.continueIntake', { defaultValue: 'Continue intake' })}
-            </button>
           </div>
-        ) : (
-          <EmptyState>{t('patient.appointmentDetail.noPreVisit', { defaultValue: 'No intake form is attached to this appointment.' })}</EmptyState>
-        )}
-      </ClinicalCard>
 
-      <h2 className={`${ui.sectionTitle} pt-2`}>{t('patientUi.appointments.afterVisit', { defaultValue: 'After your visit' })}</h2>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <ClinicalCard title={t('patient.appointmentDetail.visitNote', { defaultValue: 'Visit note' })} icon="note" hue="slate">
-          {data.consultationNote ? (
-            <div className="space-y-3 text-sm text-slate-600">
-              {[
-                [t('doctor.appointmentDetail.assessment', { defaultValue: 'Assessment' }), data.consultationNote.assessment],
-                [t('doctor.appointmentDetail.plan', { defaultValue: 'Plan' }), data.consultationNote.plan],
-              ].map(([label, value]) => value ? (
-                <div key={label}>
-                  <h3 className="font-semibold text-slate-900">{label}</h3>
-                  <p className="mt-1 whitespace-pre-wrap">{value}</p>
+          <div className={`grid ${tileCols} gap-2 border-t border-slate-100 px-4 pt-3`}>
+            {actionTiles.map((tile) => (
+              <button
+                key={tile.key}
+                type="button"
+                onClick={tile.onClick}
+                className="flex min-h-[92px] flex-col items-center justify-center gap-2 rounded-[14px] border border-slate-200 bg-white px-1 py-3 text-center text-[13px] font-semibold leading-tight text-slate-900 outline-none transition hover:border-teal-200 hover:bg-[#FBFEFE] focus-visible:ring-[3px] focus-visible:ring-teal-200"
+              >
+                <ToneIcon name={tile.icon} hue={tile.hue} size={40} />
+                <span>{tile.label}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="space-y-2.5 px-4 pb-4 pt-3">
+            {isTeleconsult ? (
+              <button
+                type="button"
+                onClick={() => navigate(`/patient/telemedicine/${appointment.id}`)}
+                disabled={!canJoinTelemedicine}
+                className={`${ui.btnPrimary} w-full`}
+              >
+                <Video className="h-5 w-5" />
+                {canJoinTelemedicine
+                  ? t('patient.appointments.joinCall', { defaultValue: 'Join call' })
+                  : t('patient.appointments.joinCallDisabled', { defaultValue: 'Join opens near appointment time' })}
+              </button>
+            ) : null}
+            {isUpcoming ? (
+              <button
+                type="button"
+                onClick={() => navigate(`/patient/appointments/book?reschedule=${appointment.id}`)}
+                className={`${ui.btnSecondary} w-full`}
+              >
+                <Calendar className="h-5 w-5" />
+                {t('patient.appointments.reschedule', { defaultValue: 'Reschedule' })}
+              </button>
+            ) : null}
+          </div>
+        </section>
+
+        <div className="space-y-3">
+          <h2 className={`${ui.sectionTitle} lg:pt-0`}>{t('patientUi.appointments.beforeVisit', { defaultValue: 'Before your visit' })}</h2>
+          <section className={`${ui.card} !py-1`}>
+            <ListRow
+              icon="clipboard"
+              hue="teal"
+              title={t('patient.appointmentDetail.preVisit', { defaultValue: 'Pre-visit intake' })}
+              empty={data.preVisitAssessment ? null : t('patient.appointmentDetail.noPreVisit', { defaultValue: 'No intake form is attached to this appointment.' })}
+            >
+              {data.preVisitAssessment ? (
+                <div className="space-y-3 text-sm text-slate-600">
+                  <p>
+                    <span className="font-semibold text-slate-900">{t('patient.appointments.preVisitPrefix', { defaultValue: 'Status:' })}</span>{' '}
+                    {preVisitStatusLabel(t, data.preVisitAssessment.status)}
+                  </p>
+                  {data.preVisitSummary?.summary_text ? <p>{data.preVisitSummary.summary_text}</p> : null}
+                  {summaryPoints.length > 0 ? (
+                    <ul className="list-disc space-y-1 ps-5">
+                      {summaryPoints.slice(0, 4).map((point) => <li key={point}>{point}</li>)}
+                    </ul>
+                  ) : null}
+                  {riskFlags.length > 0 ? (
+                    <div className="rounded-xl border border-amber-100 bg-amber-50 p-3 text-amber-800">
+                      {riskFlags.slice(0, 3).join(', ')}
+                    </div>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/patient/pre-visit/${data.preVisitAssessment?.id}`)}
+                    className={`${ui.btnSecondary} w-full`}
+                  >
+                    <ClipboardList className="h-4 w-4" />
+                    {data.preVisitAssessment.status === 'completed' || data.preVisitAssessment.status === 'reviewed'
+                      ? t('patient.appointments.reviewIntake', { defaultValue: 'Review intake' })
+                      : t('patient.appointments.continueIntake', { defaultValue: 'Continue intake' })}
+                  </button>
                 </div>
-              ) : null)}
-            </div>
-          ) : (
-            <EmptyState>{t('patient.appointmentDetail.noVisitNote', { defaultValue: 'Visit notes will appear here after your doctor completes the consultation.' })}</EmptyState>
-          )}
-        </ClinicalCard>
+              ) : null}
+            </ListRow>
+          </section>
 
-        <ClinicalCard title={t('patient.appointmentDetail.prescriptions', { defaultValue: 'Prescriptions' })} icon="pill" hue="amber">
-          {data.prescriptions.length > 0 ? (
-            <div className="space-y-3">
-              {data.prescriptions.map((prescription) => (
-                <div key={prescription.id} className="rounded-2xl border border-slate-100 p-3">
-                  <div className="mb-2 flex items-center justify-between gap-3">
-                    <span className="font-semibold text-slate-900">{prescription.status}</span>
-                    <span className="text-xs text-slate-500">{new Date(prescription.prescribed_at).toLocaleDateString(locale, dtOpts({ month: 'short', day: 'numeric', year: 'numeric' }))}</span>
-                  </div>
-                  <div className="space-y-2">
-                    {prescription.items.map((item) => (
-                      <div key={item.id} className="rounded-xl bg-slate-50 p-3 text-sm">
-                        <p className="font-semibold text-slate-900">{item.medication_name}</p>
-                        <p className="text-slate-500">{[item.dosage, item.frequency, item.duration].filter(Boolean).join(' - ')}</p>
+          <h2 className={`${ui.sectionTitle} pt-2`}>{t('patientUi.appointments.afterVisit', { defaultValue: 'After your visit' })}</h2>
+          <section className={`${ui.card} divide-y divide-slate-100 !py-1`}>
+            <ListRow
+              icon="note"
+              hue="slate"
+              title={t('patient.appointmentDetail.visitNote', { defaultValue: 'Visit note' })}
+              empty={data.consultationNote ? null : t('patientUi.appointments.noVisitNoteShort', { defaultValue: 'Appears after your doctor completes the consultation.' })}
+            >
+              {data.consultationNote ? (
+                <div className="space-y-3 text-sm text-slate-600">
+                  {[
+                    [t('doctor.appointmentDetail.assessment', { defaultValue: 'Assessment' }), data.consultationNote.assessment],
+                    [t('doctor.appointmentDetail.plan', { defaultValue: 'Plan' }), data.consultationNote.plan],
+                  ].map(([label, value]) => value ? (
+                    <div key={label}>
+                      <h3 className="font-semibold text-slate-900">{label}</h3>
+                      <p className="mt-1 whitespace-pre-wrap">{value}</p>
+                    </div>
+                  ) : null)}
+                </div>
+              ) : null}
+            </ListRow>
+
+            <ListRow
+              icon="pill"
+              hue="amber"
+              title={t('patient.appointmentDetail.prescriptions', { defaultValue: 'Prescriptions' })}
+              empty={data.prescriptions.length > 0 ? null : t('patientUi.appointments.noneLinkedYet', { defaultValue: 'None linked to this appointment yet.' })}
+            >
+              {data.prescriptions.length > 0 ? (
+                <div className="space-y-3">
+                  {data.prescriptions.map((prescription) => (
+                    <div key={prescription.id} className="rounded-2xl border border-slate-100 p-3">
+                      <div className="mb-2 flex items-center justify-between gap-3">
+                        <span className="font-semibold text-slate-900">{prescription.status}</span>
+                        <span className="text-xs text-slate-500">{new Date(prescription.prescribed_at).toLocaleDateString(locale, dtOpts({ month: 'short', day: 'numeric', year: 'numeric' }))}</span>
                       </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <EmptyState>{t('patient.appointmentDetail.noPrescriptions', { defaultValue: 'No prescriptions are linked to this appointment yet.' })}</EmptyState>
-          )}
-        </ClinicalCard>
-
-        <ClinicalCard title={t('patient.appointmentDetail.labOrders', { defaultValue: 'Lab orders' })} icon="lab" hue="violet">
-          {data.labOrders.length > 0 ? (
-            <div className="space-y-3">
-              {data.labOrders.map((labOrder) => (
-                <div key={labOrder.id} className="rounded-2xl border border-slate-100 p-3">
-                  <div className="mb-2 flex items-center justify-between gap-3">
-                    <span className="font-semibold text-slate-900">{labOrder.lab_order_code ?? t('patient.appointmentDetail.labOrder', { defaultValue: 'Lab order' })}</span>
-                    <span className="text-xs font-semibold text-slate-600">{labOrder.status}</span>
-                  </div>
-                  <div className="space-y-2">
-                    {labOrder.items.map((item) => (
-                      <div key={item.id} className="rounded-xl bg-slate-50 p-3 text-sm">
-                        <p className="font-semibold text-slate-900">{item.test_name}</p>
-                        <p className="text-slate-500">
-                          {item.result_value
-                            ? `${item.result_value}${item.result_unit ? ` ${item.result_unit}` : ''}`
-                            : t('patient.imaging.resultPending', { defaultValue: 'Pending' })}
-                        </p>
+                      <div className="space-y-2">
+                        {prescription.items.map((item) => (
+                          <div key={item.id} className="rounded-xl bg-slate-50 p-3 text-sm">
+                            <p className="font-semibold text-slate-900">{item.medication_name}</p>
+                            <p className="text-slate-500">{[item.dosage, item.frequency, item.duration].filter(Boolean).join(' - ')}</p>
+                          </div>
+                        ))}
                       </div>
-                    ))}
-                  </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          ) : (
-            <EmptyState>{t('patient.appointmentDetail.noLabOrders', { defaultValue: 'No lab orders are linked to this appointment yet.' })}</EmptyState>
-          )}
-        </ClinicalCard>
+              ) : null}
+            </ListRow>
+
+            <ListRow
+              icon="lab"
+              hue="violet"
+              title={t('patient.appointmentDetail.labOrders', { defaultValue: 'Lab orders' })}
+              empty={data.labOrders.length > 0 ? null : t('patientUi.appointments.noneLinkedYet', { defaultValue: 'None linked to this appointment yet.' })}
+            >
+              {data.labOrders.length > 0 ? (
+                <div className="space-y-3">
+                  {data.labOrders.map((labOrder) => (
+                    <div key={labOrder.id} className="rounded-2xl border border-slate-100 p-3">
+                      <div className="mb-2 flex items-center justify-between gap-3">
+                        <span className="font-semibold text-slate-900">{labOrder.lab_order_code ?? t('patient.appointmentDetail.labOrder', { defaultValue: 'Lab order' })}</span>
+                        <span className="text-xs font-semibold text-slate-600">{labOrder.status}</span>
+                      </div>
+                      <div className="space-y-2">
+                        {labOrder.items.map((item) => (
+                          <div key={item.id} className="rounded-xl bg-slate-50 p-3 text-sm">
+                            <p className="font-semibold text-slate-900">{item.test_name}</p>
+                            <p className="text-slate-500">
+                              {item.result_value
+                                ? `${item.result_value}${item.result_unit ? ` ${item.result_unit}` : ''}`
+                                : t('patient.imaging.resultPending', { defaultValue: 'Pending' })}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </ListRow>
+          </section>
+
+          {isCancellable ? (
+            <button
+              type="button"
+              onClick={() => void cancelAppointment()}
+              disabled={busyAction === 'cancel'}
+              className={`${ui.btnDanger} w-full`}
+            >
+              {busyAction === 'cancel'
+                ? t('patient.appointmentDetail.cancelling', { defaultValue: 'Cancelling...' })
+                : t('patientUi.appointments.cancelAppointment', { defaultValue: 'Cancel appointment' })}
+            </button>
+          ) : null}
+        </div>
       </div>
-
-      {isCancellable ? (
-        <button
-          type="button"
-          onClick={() => void cancelAppointment()}
-          disabled={busyAction === 'cancel'}
-          className={`${ui.btnDanger} w-full`}
-        >
-          {busyAction === 'cancel'
-            ? t('patient.appointmentDetail.cancelling', { defaultValue: 'Cancelling...' })
-            : t('patientUi.appointments.cancelAppointment', { defaultValue: 'Cancel appointment' })}
-        </button>
-      ) : null}
 
       {calendarOpen ? (
         <AddToCalendarSheet
@@ -532,50 +558,36 @@ export const PatientAppointmentDetail = () => {
   );
 };
 
-const ActionRow = ({
-  icon,
-  hue,
-  label,
-  onClick,
-}: {
-  icon: ToneIconName;
-  hue: ToneHue;
-  label: string;
-  onClick: () => void;
-}) => (
-  <button
-    type="button"
-    onClick={onClick}
-    className="flex min-h-[56px] w-full items-center gap-3 py-1 text-start text-base font-semibold text-slate-900 transition hover:text-teal-700"
-  >
-    <ToneIcon name={icon} hue={hue} size={40} />
-    <span className="flex-1">{label}</span>
-    <ChevronRight className="h-4 w-4 text-slate-400 rtl:rotate-180" />
-  </button>
-);
-
-const ClinicalCard = ({
-  title,
-  icon,
-  hue,
-  children,
-}: {
-  title: string;
-  icon: ToneIconName;
-  hue: ToneHue;
-  children: ReactNode;
-}) => (
-  <div className={ui.card}>
-    <div className="mb-3 flex items-center gap-3">
-      <ToneIcon name={icon} hue={hue} size={40} />
-      <h3 className="text-base font-bold text-slate-900">{title}</h3>
-    </div>
-    {children}
+// One row of the appointment card: a fixed 60px picture column, so every line of text starts at the same point.
+const DetailRow = ({ lead, children }: { lead: ReactNode; children: ReactNode }) => (
+  <div className="flex items-center gap-3.5 py-3">
+    <div className="grid w-[60px] shrink-0 place-items-center">{lead}</div>
+    <div className="min-w-0 flex-1">{children}</div>
   </div>
 );
 
-const EmptyState = ({ children }: { children: ReactNode }) => (
-  <div className="rounded-2xl border border-dashed border-slate-200 bg-[#FAFBFC] p-4 text-sm text-slate-500">
-    {children}
+// A row in the Before / After your visit cards: icon, title and a one-line empty text; real data shows underneath.
+const ListRow = ({
+  icon,
+  hue,
+  title,
+  empty,
+  children,
+}: {
+  icon: ToneIconName;
+  hue: ToneHue;
+  title: string;
+  empty: string | null;
+  children?: ReactNode;
+}) => (
+  <div className="py-3">
+    <div className="flex items-center gap-3">
+      <ToneIcon name={icon} hue={hue} size={40} />
+      <div className="min-w-0">
+        <h3 className="text-base font-bold text-slate-900">{title}</h3>
+        {empty ? <p className="text-sm leading-snug text-slate-500">{empty}</p> : null}
+      </div>
+    </div>
+    {children ? <div className="mt-3">{children}</div> : null}
   </div>
 );

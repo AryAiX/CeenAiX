@@ -29,13 +29,21 @@ export type ToneIconName =
   | 'bell'
   | 'key'
   | 'trash'
-  | 'lock';
+  | 'lock'
+  | 'plus';
 
 const INK = '#334155';
 const ACCENT = '#0D9488';
 const TINT = '#CCFBF1';
 
 const PATHS: Record<ToneIconName, ReactNode> = {
+  plus: (
+    <>
+      <circle cx="12" cy="12" r="8.5" fill="#fff" stroke={INK} />
+      <path d="M12 8v8M8 12h8" stroke={INK} />
+      <circle cx="18.2" cy="5.8" r="2" fill={ACCENT} />
+    </>
+  ),
   bell: (
     <>
       <path d="M6 9.5a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15.5 6 9.5z" fill="#fff" stroke={INK} />

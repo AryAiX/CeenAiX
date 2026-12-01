@@ -2238,7 +2238,9 @@
       "noDoctorsYet": "Doctors you have visited will show here.",
       "firstBookingTitle": "Get started with your first booking",
       "firstBookingBody": "It takes about a minute. Here is how it works.",
-      "startFirstBooking": "Start booking"
+      "startFirstBooking": "Start booking",
+      "noVisitNoteShort": "Appears after your doctor completes the consultation.",
+      "noneLinkedYet": "None linked to this appointment yet."
     },
     "book": {
       "morning": "Morning",
@@ -2281,7 +2283,9 @@
       "otherReason": "Something else?",
       "inYourWords": "in your own words",
       "anythingElse": "Anything else?",
-      "optionalWord": "optional"
+      "optionalWord": "optional",
+      "somethingElse": "Something else",
+      "describeOwnWords": "Describe it in your own words"
     },
     "notifications": {
       "unread": "unread",
