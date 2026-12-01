@@ -711,8 +711,10 @@ export const PatientDashboard: React.FC = () => {
                   <StatusPill tone="grey" dot={false}>{t('patientUi.dashboard.noResults', { defaultValue: 'No results' })}</StatusPill>
                 )}
               </div>
-              {latestHba1c ? (
-                <div className="mt-3 flex items-baseline gap-2">
+              {/* Same row as the Blood Pressure legend, so both cards line up side by side. */}
+              <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2">
+                {latestHba1c ? (
+                <span className="flex items-baseline gap-2">
                   <span className="text-xl font-bold text-slate-900">{`${formatLocaleDecimal(latestHba1c.value, i18n.language)}%`}</span>
                   <span className="inline-flex items-center gap-1 text-[13px] text-slate-600">
                     {latestHba1cDelta !== null && latestHba1cDelta <= 0 ? (
@@ -725,8 +727,21 @@ export const PatientDashboard: React.FC = () => {
                     {hba1cTrendLabel}
                     {latestHba1cDelta !== null && latestHba1cDelta <= 0 ? ` · ${localCopy.improving}` : ''}
                   </span>
-                </div>
-              ) : null}
+                </span>
+                ) : (
+                  <span />
+                )}
+                <span className="flex gap-2.5 whitespace-nowrap text-xs text-slate-600">
+                  <span className="inline-flex items-center gap-1">
+                    <i className="inline-block h-[3px] w-3.5 rounded bg-[#7C5CDB]" />
+                    {isArabic ? 'نتائجك' : 'Your results'}
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <i className="inline-block w-3.5 border-t-2 border-dashed border-[#E39A3B]" />
+                    {isArabic ? 'الهدف' : 'Target'}
+                  </span>
+                </span>
+              </div>
               <div className="my-2.5 h-36 rounded-[14px] bg-gradient-to-b from-[#F3F0FF] to-[#FAF8FF] p-2">
                 {/* Time runs left to right in both languages, like the page's other charts. */}
                 <svg
@@ -772,7 +787,7 @@ export const PatientDashboard: React.FC = () => {
                   ))}
                 </svg>
               </div>
-              <p className="text-sm leading-snug text-slate-600">
+              <p className="flex min-h-[40px] items-center text-sm leading-snug text-slate-600">
                 {latestHba1c
                   ? isArabic
                     ? `آخر قراءة هي ${formatLocaleDecimal(latestHba1c.value, i18n.language)}${latestHba1c.unit ?? '%'}${
