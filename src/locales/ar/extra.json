@@ -4393,12 +4393,7 @@
       "mediumAlerts_many": "{{count}} تنبيهًا متوسط الخطورة ←",
       "mediumAlerts_other": "{{count}} تنبيه متوسط الخطورة ←",
       "providersTitle": "أبرز مقدّمي الخدمة في الشبكة",
-      "providersSubtitle": "حسب عدد المطالبات",
-      "quickReviewPreAuths": "مراجعة الموافقات المسبقة",
-      "quickReviewFraud": "مراجعة الاحتيال",
-      "quickReports": "إنشاء تقرير",
-      "quickMembers": "البحث عن عضو",
-      "quickProviders": "الاستعلام عن مقدّم خدمة"
+      "providersSubtitle": "حسب عدد المطالبات"
     },
     "chart": {
       "modeVolume": "العدد",

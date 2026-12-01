@@ -79,7 +79,7 @@ describe('Insurance dashboard in Arabic (QA-331)', () => {
 
   it('shows the dashboard texts in Arabic, with no English left in them', () => {
     renderDashboard();
-    for (const text of ['موافقات مسبقة معلّقة', 'قائمة الموافقات المسبقة', 'مطالبات اليوم', 'عدد المطالبات وقيمتها', 'تنبيهات الاحتيال', 'أبرز مقدّمي الخدمة في الشبكة', 'مراجعة الموافقات المسبقة']) {
+    for (const text of ['موافقات مسبقة معلّقة', 'قائمة الموافقات المسبقة', 'مطالبات اليوم', 'عدد المطالبات وقيمتها', 'تنبيهات الاحتيال', 'أبرز مقدّمي الخدمة في الشبكة']) {
       expect(screen.getAllByText(text).length).toBeGreaterThan(0);
     }
     expect(screen.getByText('موافقتان معلّقتان')).toBeInTheDocument(); // Arabic dual form

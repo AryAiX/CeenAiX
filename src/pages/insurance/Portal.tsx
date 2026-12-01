@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertOctagon,
-  AlertTriangle,
   BarChart3,
   Bell,
   BookOpen,
@@ -35,6 +34,7 @@ import {
   type InsurancePortalData,
   type InsurancePreAuthorization,
 } from '../../hooks';
+import { useIsPhone } from '../../hooks/use-is-phone';
 import i18n from '../../i18n';
 import { useAuth } from '../../lib/auth-context';
 import { formatLocaleCurrency, resolveLocale, usesArabicEasternNumerals } from '../../lib/i18n-ui';
@@ -757,9 +757,104 @@ const PreAuthHostedTable = ({
   onApproved?: () => void;
 }) => {
   const { t } = useTranslation();
+  const isPhone = useIsPhone();
   const visible = max ? rows.slice(0, max) : rows;
   // QA-326: each decision opens a confirmation (amount / reason) instead of acting on one click.
   const [pending, setPending] = useState<{ row: InsurancePreAuthorization; decision: PreAuthDecisionKind } | null>(null);
+
+  const actionButtons = (row: InsurancePreAuthorization) => (
+    <>
+      <button
+        type="button"
+        onClick={() => setPending({ row, decision: 'approve' })}
+        disabled={isPreAuthorizationDecided(row.status)}
+        className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {row.status === 'approved' ? t('insurance.preAuth.approved') : t('insurance.preAuth.approve')}
+      </button>
+      <button
+        type="button"
+        onClick={() => setPending({ row, decision: 'review' })}
+        disabled={isPreAuthorizationDecided(row.status)}
+        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {t('insurance.preAuth.review')}
+      </button>
+      <button
+        type="button"
+        onClick={() => setPending({ row, decision: 'deny' })}
+        disabled={isPreAuthorizationDecided(row.status)}
+        className="rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {row.status === 'denied' ? t('insurance.preAuth.denied') : t('insurance.preAuth.deny')}
+      </button>
+    </>
+  );
+
+  const decisionDialog = pending ? (
+    <PreAuthDecisionDialog
+      key={`${pending.row.id}:${pending.decision}`}
+      row={pending.row}
+      decision={pending.decision}
+      onClose={() => setPending(null)}
+      onDone={() => {
+        setPending(null);
+        onApproved?.();
+      }}
+    />
+  ) : null;
+
+  // QA-332: on a phone the 1,080 px table needed sideways scrolling to reach the SLA and the
+  // buttons. One card per pre-auth instead (only one layout is rendered, see useIsPhone).
+  if (isPhone) {
+    return (
+      <div>
+        {visible.length === 0 ? (
+          <p className="rounded-xl border border-slate-100 px-3 py-6 text-center text-sm text-slate-500">{t('insurance.preAuth.empty')}</p>
+        ) : (
+          <ul className="space-y-3">
+            {visible.map((row) => {
+              const overdue = isPreAuthOverdue(row);
+              const slaLabel = isPreAuthOpen(row) ? slaLabelFor(row.slaDueAt, t) : t('insurance.preAuth.decided');
+              const ageGender = ageGenderShort(row.patientAge, row.patientGender, t);
+              return (
+                <li
+                  key={row.id}
+                  data-testid="preauth-card"
+                  className={`rounded-xl border p-3 ${overdue ? 'border-red-200 bg-red-50/60' : 'border-slate-100 bg-white'}`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-mono text-xs font-bold text-slate-700">{row.externalRef.replace(/^PA-\d+-/, 'PA-')}</div>
+                      <div className="mt-0.5 text-sm font-semibold text-slate-900">
+                        {row.patientName}
+                        {ageGender ? <span className="ms-1.5 font-mono text-[10px] font-normal text-slate-500">{ageGender}</span> : null}
+                      </div>
+                    </div>
+                    {overdue ? (
+                      <span className="shrink-0 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700 ring-1 ring-red-200">
+                        {t('insurance.preAuth.overdueBadge')}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="mt-2 text-sm text-slate-800">{row.procedureName}</div>
+                  <div className="text-xs text-slate-500">
+                    {row.clinicianName} · {row.providerName}
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-sm font-bold text-slate-800">{formatCurrency(row.requestedAmountAed)}</span>
+                    <span className={`text-xs font-bold ${overdue ? 'text-red-700' : 'text-slate-600'}`}>{slaLabel}</span>
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-1.5">{actionButtons(row)}</div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {decisionDialog}
+      </div>
+    );
+  }
 
   return (
     <div className="overflow-hidden rounded-xl border border-slate-100">
@@ -827,32 +922,7 @@ const PreAuthHostedTable = ({
                     <span className={`text-xs font-bold ${overdue ? 'text-red-700' : 'text-slate-600'}`}>{slaLabel}</span>
                   </td>
                   <td className="px-3 py-3 text-end">
-                    <div className="flex flex-wrap justify-end gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setPending({ row, decision: 'approve' })}
-                        disabled={isPreAuthorizationDecided(row.status)}
-                        className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        {row.status === 'approved' ? t('insurance.preAuth.approved') : t('insurance.preAuth.approve')}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPending({ row, decision: 'review' })}
-                        disabled={isPreAuthorizationDecided(row.status)}
-                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        {t('insurance.preAuth.review')}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPending({ row, decision: 'deny' })}
-                        disabled={isPreAuthorizationDecided(row.status)}
-                        className="rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        {row.status === 'denied' ? t('insurance.preAuth.denied') : t('insurance.preAuth.deny')}
-                      </button>
-                    </div>
+                    <div className="flex flex-wrap justify-end gap-1.5">{actionButtons(row)}                    </div>
                   </td>
                 </tr>
               );
@@ -865,18 +935,7 @@ const PreAuthHostedTable = ({
           </tbody>
         </table>
       </div>
-      {pending ? (
-        <PreAuthDecisionDialog
-          key={`${pending.row.id}:${pending.decision}`}
-          row={pending.row}
-          decision={pending.decision}
-          onClose={() => setPending(null)}
-          onDone={() => {
-            setPending(null);
-            onApproved?.();
-          }}
-        />
-      ) : null}
+      {decisionDialog}
     </div>
   );
 };
@@ -1352,29 +1411,6 @@ export const InsurancePortal = () => {
         </div>
       </section>
 
-      {/* Bottom action button row */}
-      <section className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        {[
-          { label: t('insurance.dashboard.quickReviewPreAuths'), icon: ClipboardList, href: '/insurance/preauth' },
-          { label: t('insurance.dashboard.quickReviewFraud'), icon: AlertTriangle, href: '/insurance/fraud' },
-          { label: t('insurance.dashboard.quickReports'), icon: FileText, href: '/insurance/reports' },
-          { label: t('insurance.dashboard.quickMembers'), icon: Users, href: '/insurance/members' },
-          { label: t('insurance.dashboard.quickProviders'), icon: Building2, href: '/insurance/network' },
-        ].map((btn) => {
-          const Icon = btn.icon;
-          return (
-            <button
-              key={btn.href}
-              type="button"
-              onClick={() => navigate(btn.href)}
-              className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-start text-sm font-semibold text-slate-700 shadow-sm transition hover:border-[#1E3A5F] hover:bg-slate-50"
-            >
-              <Icon className="h-4 w-4 text-[#1E3A5F]" />
-              <span>{btn.label}</span>
-            </button>
-          );
-        })}
-      </section>
     </InsuranceShell>
   );
 };

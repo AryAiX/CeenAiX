@@ -959,3 +959,76 @@ describe('Plain error messages, raw error to the console only (QA-330)', () => {
     expect(screen.queryByText(/JWT/)).not.toBeInTheDocument();
   });
 });
+
+describe('Dashboard on a phone, no duplicate buttons (QA-332)', () => {
+  let restoreMatchMedia: (() => void) | null = null;
+  const mockPhone = (isPhone: boolean) => {
+    const previous = window.matchMedia;
+    window.matchMedia = vi.fn(() => ({ matches: isPhone, addEventListener: vi.fn(), removeEventListener: vi.fn() })) as unknown as typeof window.matchMedia;
+    restoreMatchMedia = () => {
+      window.matchMedia = previous;
+    };
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-30T10:00:00.000Z'));
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: data([
+        { ...preAuth('LATE', 'review'), slaDueAt: '2026-11-30T09:00:00.000Z' },
+        { ...preAuth('OK', 'review'), slaDueAt: '2026-11-30T12:15:00.000Z' },
+      ]),
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    restoreMatchMedia?.();
+    restoreMatchMedia = null;
+  });
+
+  const renderDashboard = () =>
+    render(
+      <MemoryRouter>
+        <InsurancePortal />
+      </MemoryRouter>
+    );
+  const queueCard = () => within(screen.getByRole('heading', { name: 'Pre-Authorization Queue' }).closest('article') as HTMLElement);
+
+  it('shows one card per pre-auth on a phone, with SLA, overdue badge and buttons (no wide table)', () => {
+    mockPhone(true);
+    renderDashboard();
+    expect(queueCard().queryByRole('table')).not.toBeInTheDocument();
+    const cards = screen.getAllByTestId('preauth-card');
+    expect(cards).toHaveLength(2);
+    const late = within(cards.find((card) => card.textContent?.includes('PA-LATE')) as HTMLElement);
+    expect(late.getByText('OVERDUE')).toBeInTheDocument();
+    expect(late.getByText('1h 0m overdue')).toBeInTheDocument();
+    expect(late.getByRole('button', { name: 'Approve' })).toBeEnabled();
+  });
+
+  it('the buttons on a phone card open the same confirmation', () => {
+    mockPhone(true);
+    renderDashboard();
+    const ok = within(screen.getAllByTestId('preauth-card').find((card) => card.textContent?.includes('PA-OK')) as HTMLElement);
+    fireEvent.click(ok.getByRole('button', { name: 'Deny' }));
+    expect(screen.getByRole('dialog', { name: 'Deny pre-authorization' })).toBeInTheDocument();
+  });
+
+  it('keeps the table on wider screens', () => {
+    mockPhone(false);
+    renderDashboard();
+    expect(queueCard().getByRole('table')).toBeInTheDocument();
+    expect(screen.queryAllByTestId('preauth-card')).toHaveLength(0);
+  });
+
+  it('has no bottom row of buttons that repeat the menu and the "View All" links', () => {
+    renderDashboard();
+    for (const label of ['Review Pre-Auths', 'Review Fraud', 'Generate Report', 'Member Search', 'Provider Query']) {
+      expect(screen.queryByRole('button', { name: label })).not.toBeInTheDocument();
+    }
+  });
+});

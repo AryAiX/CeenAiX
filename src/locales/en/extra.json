@@ -4131,12 +4131,7 @@
       "mediumAlerts_one": "{{count}} medium risk alert →",
       "mediumAlerts_other": "{{count}} medium risk alerts →",
       "providersTitle": "Top Network Providers",
-      "providersSubtitle": "By number of claims",
-      "quickReviewPreAuths": "Review Pre-Auths",
-      "quickReviewFraud": "Review Fraud",
-      "quickReports": "Generate Report",
-      "quickMembers": "Member Search",
-      "quickProviders": "Provider Query"
+      "providersSubtitle": "By number of claims"
     },
     "chart": {
       "modeVolume": "Volume",
