@@ -4550,6 +4550,22 @@
       "noteApprove": "ملاحظة (اختيارية)",
       "noteReview": "ما الذي يحتاج إلى مراجعة",
       "noteDeny": "سبب الرفض"
+    },
+    "claimsPage": {
+      "kpiTotal": "إجمالي قيمة المطالبات",
+      "kpiApproved": "المعتمدة",
+      "kpiPending": "المعلّقة",
+      "kpiDenied": "المرفوضة",
+      "kpiAppealed": "المُستأنفة",
+      "totalCaption_zero": "لا توجد مطالبات",
+      "totalCaption_one": "مطالبة واحدة (منذ البداية)",
+      "totalCaption_two": "مطالبتان (منذ البداية)",
+      "totalCaption_few": "{{count}} مطالبات (منذ البداية)",
+      "totalCaption_many": "{{count}} مطالبة (منذ البداية)",
+      "totalCaption_other": "{{count}} مطالبة (منذ البداية)",
+      "pendingCaption": "{{review}} قيد المراجعة · {{submitted}} مقدّمة",
+      "valueCaption": "الإجمالي {{amount}}",
+      "appealedCaption": "بانتظار قرار جديد"
     }
   }
 }

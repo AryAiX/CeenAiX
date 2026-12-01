@@ -1493,3 +1493,55 @@ describe('Claim decisions ask first, with a reason to deny (QA-341)', () => {
     expect(refetch).not.toHaveBeenCalled();
   });
 });
+
+describe('Claims KPI cards use real figures (QA-343)', () => {
+  const claim = (id: string, status: 'submitted' | 'under_review' | 'approved' | 'denied' | 'appealed', amountAed: number) => ({
+    id,
+    externalRef: `CLM-${id}`,
+    patientName: 'Demo',
+    planName: 'Plan',
+    planTier: null,
+    claimType: null,
+    providerName: 'Clinic',
+    amountAed,
+    status,
+    submittedAt: '2026-11-30T07:00:00.000Z',
+  });
+
+  beforeEach(() => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: {
+        ...data([]),
+        // The fixed "auto-approval" number from the setup data must not show.
+        profile: { aiAutoApprovalPercent: 78.2 } as InsurancePortalData['profile'],
+        claims: [claim('1', 'approved', 1000), claim('2', 'approved', 500), claim('3', 'denied', 300), claim('4', 'submitted', 200), claim('5', 'under_review', 100), claim('6', 'appealed', 50)],
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+  });
+
+  // The KPI card is the article that has the big number (tabs and status pills use the same words).
+  const card = (label: string) =>
+    (screen
+      .getAllByText(label)
+      .map((element) => element.closest('article'))
+      .find((article) => article?.querySelector('.text-2xl')) as HTMLElement).textContent?.replace(/\s/g, ' ') ?? '';
+
+  it('shows approved and denied counts with their amounts, and no made-up captions', () => {
+    render(
+      <MemoryRouter>
+        <InsuranceClaims />
+      </MemoryRouter>
+    );
+    expect(card('Total claim value')).toContain('AED 2,150');
+    expect(card('Total claim value')).toContain('6 claims (all time)');
+    expect(card('Approved')).toContain('2');
+    expect(card('Approved')).toContain('Total AED 1,500');
+    expect(card('Denied')).toContain('Total AED 300');
+    expect(card('Pending')).toContain('1 under review · 1 submitted');
+    expect(card('Appealed')).toContain('Waiting for a new decision');
+    expect(screen.queryByText(/Auto-Approved|auto-rate|AI auto-approved|this period|Awaiting appeal window|Re-adjudication queue|78\.2/)).not.toBeInTheDocument();
+  });
+});

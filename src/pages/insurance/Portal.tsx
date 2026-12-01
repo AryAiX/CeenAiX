@@ -1624,9 +1624,11 @@ export const InsurancePreAuthorizations = () => {
 };
 
 export const InsuranceClaims = () => {
+  const { t } = useTranslation();
   const { data, loading, error, claimTotal, refetch } = useInsurancePageData();
   const claims = useMemo(() => data?.claims ?? [], [data?.claims]);
-  const profile = data?.profile;
+  const sumOf = (status: InsuranceClaim['status']) =>
+    claims.filter((claim) => claim.status === status).reduce((sum, claim) => sum + claim.amountAed, 0);
   const submitted = claims.filter((claim) => claim.status === 'submitted').length;
   const review = claims.filter((claim) => claim.status === 'under_review').length;
   const approved = claims.filter((claim) => claim.status === 'approved').length;
@@ -1664,11 +1666,38 @@ export const InsuranceClaims = () => {
   return (
     <InsuranceShell data={data} loadError={error ?? null} onRetry={() => void refetch()}>
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
-        <KpiHostedCard label="Total Value" value={loading ? '...' : formatCurrency(claimTotal)} caption={`${formatNumber(claims.length)} claims this period`} tone="blue" />
-        <KpiHostedCard label="Auto-Approved" value={loading ? '...' : formatNumber(approved)} caption={profile?.aiAutoApprovalPercent != null ? `${profile.aiAutoApprovalPercent}% auto-rate` : 'AI auto-approved'} tone="emerald" />
-        <KpiHostedCard label="Pending" value={loading ? '...' : formatNumber(submitted + review)} caption={`${review} under review · ${submitted} submitted`} tone="amber" />
-        <KpiHostedCard label="Denied" value={loading ? '...' : formatNumber(denied)} caption="Awaiting appeal window" tone="red" />
-        <KpiHostedCard label="Appealed" value={loading ? '...' : formatNumber(appealed)} caption="Re-adjudication queue" tone="violet" />
+        {/* QA-343: "Auto-Approved" with an "auto-rate" from the profile, "claims this period" (all-time), "Awaiting appeal
+            window" and "Re-adjudication queue" were made up. Real counts and amounts instead. */}
+        <KpiHostedCard
+          label={t('insurance.claimsPage.kpiTotal')}
+          value={loading ? '...' : formatCurrency(claimTotal)}
+          caption={t('insurance.claimsPage.totalCaption', { count: claims.length })}
+          tone="blue"
+        />
+        <KpiHostedCard
+          label={t('insurance.claimsPage.kpiApproved')}
+          value={loading ? '...' : formatNumber(approved)}
+          caption={t('insurance.claimsPage.valueCaption', { amount: formatCurrency(sumOf('approved')) })}
+          tone="emerald"
+        />
+        <KpiHostedCard
+          label={t('insurance.claimsPage.kpiPending')}
+          value={loading ? '...' : formatNumber(submitted + review)}
+          caption={t('insurance.claimsPage.pendingCaption', { review: formatNumber(review), submitted: formatNumber(submitted) })}
+          tone="amber"
+        />
+        <KpiHostedCard
+          label={t('insurance.claimsPage.kpiDenied')}
+          value={loading ? '...' : formatNumber(denied)}
+          caption={t('insurance.claimsPage.valueCaption', { amount: formatCurrency(sumOf('denied')) })}
+          tone="red"
+        />
+        <KpiHostedCard
+          label={t('insurance.claimsPage.kpiAppealed')}
+          value={loading ? '...' : formatNumber(appealed)}
+          caption={t('insurance.claimsPage.appealedCaption')}
+          tone="violet"
+        />
       </section>
       <article className="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">

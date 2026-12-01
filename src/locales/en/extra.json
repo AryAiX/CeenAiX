@@ -4284,6 +4284,18 @@
       "noteApprove": "Note (optional)",
       "noteReview": "What needs reviewing",
       "noteDeny": "Reason for denial"
+    },
+    "claimsPage": {
+      "kpiTotal": "Total claim value",
+      "kpiApproved": "Approved",
+      "kpiPending": "Pending",
+      "kpiDenied": "Denied",
+      "kpiAppealed": "Appealed",
+      "totalCaption_one": "{{count}} claim (all time)",
+      "totalCaption_other": "{{count}} claims (all time)",
+      "pendingCaption": "{{review}} under review · {{submitted}} submitted",
+      "valueCaption": "Total {{amount}}",
+      "appealedCaption": "Waiting for a new decision"
     }
   }
 }
