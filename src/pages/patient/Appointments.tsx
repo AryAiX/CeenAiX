@@ -919,7 +919,7 @@ export const PatientAppointments: React.FC = () => {
         <button
           type="button"
           onClick={() => setShowFilterSheet(true)}
-          className={`${ui.btnSecondary} relative shrink-0 px-3.5`}
+          className={`${ui.btnSecondary} relative shrink-0 px-3.5 lg:hidden`}
           aria-label={t('patientUi.appointments.filters', { defaultValue: 'Filters' })}
         >
           <SlidersHorizontal className="h-5 w-5" />
@@ -952,20 +952,114 @@ export const PatientAppointments: React.FC = () => {
     </div>
   );
 
+  const optionChip = (label: string, active: boolean, onClick: () => void, key?: string) => (
+    <button
+      key={key ?? label}
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`${ui.chip} ${active ? ui.chipOn : ui.chipOff}`}
+    >
+      {label}
+    </button>
+  );
+
+  // The filter controls: in a sheet on a phone, always visible beside the list on a wide screen.
+  const renderFilterBody = () => (
+    <div className="space-y-5 pb-4">
+      <section>
+        <p className="mb-2 text-sm font-semibold text-slate-900">{t('patient.appointments.filterType')}</p>
+        <div className="grid grid-cols-3 gap-1 rounded-[14px] bg-slate-100 p-1">
+          {typeOptions.map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              aria-pressed={typeFilter === opt.value}
+              onClick={() => setTypeFilter(opt.value)}
+              className={`min-h-[40px] rounded-[11px] px-2 text-sm font-semibold transition ${
+                typeFilter === opt.value ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+              }`}
+            >
+              {t(opt.labelKey)}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {specialtyChoices.length > 0 ? (
+        <section>
+          <p className="mb-2 text-sm font-semibold text-slate-900">{t('patient.appointments.filterSpecialty')}</p>
+          <div className="flex flex-wrap gap-2">
+            {specialtyChoices.map((choice) =>
+              optionChip(choice, specialtyQuery.trim().toLowerCase() === choice.toLowerCase(), () =>
+                setSpecialtyQuery(specialtyQuery.trim().toLowerCase() === choice.toLowerCase() ? '' : choice)
+              )
+            )}
+          </div>
+        </section>
+      ) : null}
+
+      {providerChoices.length > 0 ? (
+        <section>
+          <p className="mb-2 text-sm font-semibold text-slate-900">{t('patient.appointments.filterProvider')}</p>
+          <div className="flex flex-wrap gap-2">
+            {providerChoices.map((choice) =>
+              optionChip(choice, providerQuery.trim().toLowerCase() === choice.toLowerCase(), () =>
+                setProviderQuery(providerQuery.trim().toLowerCase() === choice.toLowerCase() ? '' : choice)
+              )
+            )}
+          </div>
+        </section>
+      ) : null}
+
+      <section>
+        <p className="mb-2 text-sm font-semibold text-slate-900">{t('patient.appointments.filterDateRange')}</p>
+        <MonthCalendar
+          month={calendarMonth}
+          onMonthChange={setCalendarMonth}
+          rangeStart={rangeStartDate}
+          rangeEnd={rangeEndDate}
+          onSelect={pickCalendarDay}
+          hasDot={(date) =>
+            date.getFullYear() === calendarMonth.getFullYear() &&
+            date.getMonth() === calendarMonth.getMonth() &&
+            appointmentDaysInMonth.has(date.getDate())
+          }
+          legend={
+            <>
+              <CalendarLegendDot label={t('patientUi.appointments.hasVisit', { defaultValue: 'Has a visit' })} />
+              <CalendarLegendToday label={t('patientUi.when.today', { defaultValue: 'Today' })} />
+            </>
+          }
+          hint={t('patientUi.appointments.rangeHint', { defaultValue: 'Tap a day, then a later day to pick a range.' })}
+        />
+        <div className="mt-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2.5">
+          <label className="block min-w-0 text-[13px] font-semibold text-slate-600">
+            {t('patientUi.appointments.from', { defaultValue: 'From' })}
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={(event) => setDateFrom(event.target.value)}
+              className={`${ui.input} mt-1 block min-w-0 max-w-full appearance-none px-2.5 text-start text-sm [&::-webkit-date-and-time-value]:text-start`}
+            />
+          </label>
+          <label className="block min-w-0 text-[13px] font-semibold text-slate-600">
+            {t('patientUi.appointments.to', { defaultValue: 'To' })}
+            <input
+              type="date"
+              value={dateTo}
+              onChange={(event) => setDateTo(event.target.value)}
+              className={`${ui.input} mt-1 block min-w-0 max-w-full appearance-none px-2.5 text-start text-sm [&::-webkit-date-and-time-value]:text-start`}
+            />
+          </label>
+        </div>
+      </section>
+    </div>
+  );
+
   const renderFilterSheet = () => {
     if (!showFilterSheet) return null;
     const close = () => setShowFilterSheet(false);
-    const optionChip = (label: string, active: boolean, onClick: () => void, key?: string) => (
-      <button
-        key={key ?? label}
-        type="button"
-        aria-pressed={active}
-        onClick={onClick}
-        className={`${ui.chip} ${active ? ui.chipOn : ui.chipOff}`}
-      >
-        {label}
-      </button>
-    );
     return (
       <BottomSheet
         title={t('patientUi.appointments.filters', { defaultValue: 'Filters' })}
@@ -984,98 +1078,24 @@ export const PatientAppointments: React.FC = () => {
           </div>
         }
       >
-        <div className="space-y-5 pb-4">
-          <section>
-            <p className="mb-2 text-sm font-semibold text-slate-900">{t('patient.appointments.filterType')}</p>
-            <div className="grid grid-cols-3 gap-1 rounded-[14px] bg-slate-100 p-1">
-              {typeOptions.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  aria-pressed={typeFilter === opt.value}
-                  onClick={() => setTypeFilter(opt.value)}
-                  className={`min-h-[40px] rounded-[11px] px-2 text-sm font-semibold transition ${
-                    typeFilter === opt.value ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
-                  }`}
-                >
-                  {t(opt.labelKey)}
-                </button>
-              ))}
-            </div>
-          </section>
-
-          {specialtyChoices.length > 0 ? (
-            <section>
-              <p className="mb-2 text-sm font-semibold text-slate-900">{t('patient.appointments.filterSpecialty')}</p>
-              <div className="flex flex-wrap gap-2">
-                {specialtyChoices.map((choice) =>
-                  optionChip(choice, specialtyQuery.trim().toLowerCase() === choice.toLowerCase(), () =>
-                    setSpecialtyQuery(specialtyQuery.trim().toLowerCase() === choice.toLowerCase() ? '' : choice)
-                  )
-                )}
-              </div>
-            </section>
-          ) : null}
-
-          {providerChoices.length > 0 ? (
-            <section>
-              <p className="mb-2 text-sm font-semibold text-slate-900">{t('patient.appointments.filterProvider')}</p>
-              <div className="flex flex-wrap gap-2">
-                {providerChoices.map((choice) =>
-                  optionChip(choice, providerQuery.trim().toLowerCase() === choice.toLowerCase(), () =>
-                    setProviderQuery(providerQuery.trim().toLowerCase() === choice.toLowerCase() ? '' : choice)
-                  )
-                )}
-              </div>
-            </section>
-          ) : null}
-
-          <section>
-            <p className="mb-2 text-sm font-semibold text-slate-900">{t('patient.appointments.filterDateRange')}</p>
-            <MonthCalendar
-              month={calendarMonth}
-              onMonthChange={setCalendarMonth}
-              rangeStart={rangeStartDate}
-              rangeEnd={rangeEndDate}
-              onSelect={pickCalendarDay}
-              hasDot={(date) =>
-                date.getFullYear() === calendarMonth.getFullYear() &&
-                date.getMonth() === calendarMonth.getMonth() &&
-                appointmentDaysInMonth.has(date.getDate())
-              }
-              legend={
-                <>
-                  <CalendarLegendDot label={t('patientUi.appointments.hasVisit', { defaultValue: 'Has a visit' })} />
-                  <CalendarLegendToday label={t('patientUi.when.today', { defaultValue: 'Today' })} />
-                </>
-              }
-              hint={t('patientUi.appointments.rangeHint', { defaultValue: 'Tap a day, then a later day to pick a range.' })}
-            />
-            <div className="mt-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2.5">
-              <label className="block min-w-0 text-[13px] font-semibold text-slate-600">
-                {t('patientUi.appointments.from', { defaultValue: 'From' })}
-                <input
-                  type="date"
-                  value={dateFrom}
-                  onChange={(event) => setDateFrom(event.target.value)}
-                  className={`${ui.input} mt-1 block min-w-0 max-w-full appearance-none px-2.5 text-start text-sm [&::-webkit-date-and-time-value]:text-start`}
-                />
-              </label>
-              <label className="block min-w-0 text-[13px] font-semibold text-slate-600">
-                {t('patientUi.appointments.to', { defaultValue: 'To' })}
-                <input
-                  type="date"
-                  value={dateTo}
-                  onChange={(event) => setDateTo(event.target.value)}
-                  className={`${ui.input} mt-1 block min-w-0 max-w-full appearance-none px-2.5 text-start text-sm [&::-webkit-date-and-time-value]:text-start`}
-                />
-              </label>
-            </div>
-          </section>
-        </div>
+        {renderFilterBody()}
       </BottomSheet>
     );
   };
+
+  const renderFilterPanel = () => (
+    <aside className={`${ui.card} sticky top-4 hidden lg:block`}>
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h2 className={ui.sectionTitle}>{t('patientUi.appointments.filters', { defaultValue: 'Filters' })}</h2>
+        {activeFilterChips.length > 0 ? (
+          <button type="button" onClick={clearAllFilters} className={ui.link}>
+            {t('patient.appointments.clearFilters')}
+          </button>
+        ) : null}
+      </div>
+      {renderFilterBody()}
+    </aside>
+  );
 
   const renderPastTable = () => (
     <section>
@@ -1480,7 +1500,7 @@ export const PatientAppointments: React.FC = () => {
   );
 
   return (
-    <div className="mx-auto w-full max-w-3xl pb-6">
+    <div className="mx-auto w-full max-w-6xl pb-6">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className={ui.pageTitle}>{t('patient.appointments.title')}</h1>
@@ -1558,12 +1578,12 @@ export const PatientAppointments: React.FC = () => {
           </div>
         ) : null}
 
-        {hasAnyAppointments ? (
-          <div className="mb-4">
-            {renderTabs()}
-            {renderSearchRow()}
-          </div>
-        ) : null}
+        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6">
+        <div className="min-w-0">
+        <div className="mb-4">
+          {renderTabs()}
+          {renderSearchRow()}
+        </div>
 
         {isLoadingPage ? (
           <div className="min-h-[24rem] space-y-4">
@@ -1635,6 +1655,9 @@ export const PatientAppointments: React.FC = () => {
             ) : null}
           </div>
         )}
+        </div>
+        {renderFilterPanel()}
+        </div>
       </div>
 
       {renderFilterSheet()}

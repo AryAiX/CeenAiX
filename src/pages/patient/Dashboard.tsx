@@ -1193,7 +1193,7 @@ export const PatientDashboard: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('/patient/appointments/book')}
-                className="grid w-[140px] shrink-0 content-center justify-items-center gap-1 rounded-[20px] border-[1.5px] border-dashed border-[#99E6DA] bg-[#F0FDFA] px-2.5 py-4 text-center text-sm text-slate-900"
+                className={`grid ${careTeam.length === 0 ? 'w-full' : 'w-[140px]'} shrink-0 content-center justify-items-center gap-1 rounded-[20px] border-[1.5px] border-dashed border-[#99E6DA] bg-[#F0FDFA] px-2.5 py-4 text-center text-sm text-slate-900`}
               >
                 <span className="mb-1 grid h-[52px] w-[52px] place-items-center rounded-2xl bg-white shadow-[0_1px_2px_rgba(15,23,42,0.06),0_8px_14px_-8px_rgba(13,148,136,0.45)]">
                   <ToneIcon name="userAdd" hue="teal" size={40} className="!bg-none !shadow-none" />
