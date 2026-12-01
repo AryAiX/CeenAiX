@@ -218,6 +218,52 @@ describe('Pre-Authorizations page in Arabic (QA-339)', () => {
   });
 });
 
+describe('Claims page in Arabic (QA-348)', () => {
+  beforeEach(async () => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: { ...data, claims: data.claims.map((claim) => ({ ...claim, status: 'submitted' as const, claimType: 'lab' })) },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    await i18n.changeLanguage('ar');
+  });
+
+  afterEach(async () => {
+    await i18n.changeLanguage('en');
+  });
+
+  const renderClaims = () =>
+    render(
+      <MemoryRouter>
+        <InsuranceClaims />
+      </MemoryRouter>
+    );
+
+  it('shows the title, search box, table headers and buttons in Arabic', () => {
+    renderClaims();
+    const page = within(screen.getByRole('heading', { name: 'قائمة المطالبات' }).closest('article') as HTMLElement);
+    expect(page.getByRole('searchbox', { name: 'البحث في المطالبات' })).toBeInTheDocument();
+    for (const header of ['رقم المطالبة', 'العضو', 'مقدّم الخدمة', 'النوع', 'المبلغ', 'الحالة', 'تاريخ التقديم', 'الإجراءات']) {
+      expect(page.getByRole('columnheader', { name: header })).toBeInTheDocument();
+    }
+    const row = within(page.getByText('CLM-1').closest('tr') as HTMLElement);
+    expect(row.getByRole('button', { name: 'موافقة' })).toBeInTheDocument();
+    expect(row.getByRole('button', { name: 'رفض' })).toBeInTheDocument();
+    expect(row.getByText('مختبر')).toBeInTheDocument();
+    expect(page.queryByText(/Claims Worklist|Search claim|Claim Ref|^Approve$|^Deny$/)).not.toBeInTheDocument();
+  });
+
+  it('uses logical classes only (no left / right) in the page content', () => {
+    renderClaims();
+    const physical = /(^|\s)(rtl:)?(text-left|text-right|[mp][lr]-\S+|left-\S+|right-\S+|border-[lr](-\S+)?|rounded-[lr](-\S+)?)(?=\s|$)/;
+    const offenders = [...screen.getByRole('main').querySelectorAll<HTMLElement>('[class]')]
+      .map((element) => element.getAttribute('class') ?? '')
+      .filter((cls) => physical.test(cls));
+    expect(offenders).toEqual([]);
+  });
+});
+
 describe('Insurance dashboard layout works right-to-left (QA-331)', () => {
   beforeEach(() => {
     vi.mocked(useInsurancePortal).mockReturnValue({ data, loading: false, error: null, refetch: vi.fn() });

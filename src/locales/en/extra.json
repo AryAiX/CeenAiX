@@ -4321,7 +4321,20 @@
         "pharmacy": "Pharmacy",
         "dental": "Dental",
         "emergency": "Emergency"
-      }
+      },
+      "title": "Claims Worklist",
+      "subtitle": "Claims to decide and their payment decisions",
+      "searchLabel": "Search claims",
+      "searchPlaceholder": "Reference, member, provider or type…",
+      "empty": "No claims match this filter.",
+      "colRef": "Claim Ref",
+      "colMember": "Member",
+      "colProvider": "Provider",
+      "colType": "Type",
+      "colAmount": "Amount",
+      "colStatus": "Status",
+      "colSubmitted": "Submitted",
+      "colActions": "Actions"
     }
   }
 }

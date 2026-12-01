@@ -1719,7 +1719,7 @@ describe('Claims page shows 50 at a time (QA-346)', () => {
   it('a new search starts again from the first 50', () => {
     renderClaims();
     fireEvent.click(screen.getByRole('button', { name: 'Show more (70 left)' }));
-    fireEvent.change(screen.getByPlaceholderText(/Search claim/), { target: { value: 'north' } });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search claims' }), { target: { value: 'north' } });
     expect(rowCount()).toBe(50);
     expect(screen.getByText('Showing 50 of 100')).toBeInTheDocument();
   });
@@ -1796,5 +1796,37 @@ describe('Claims on a phone (QA-347)', () => {
     renderClaims();
     expect(screen.getByRole('table')).toBeInTheDocument();
     expect(screen.queryAllByTestId('claim-card')).toHaveLength(0);
+  });
+});
+
+describe('Claims search (QA-348)', () => {
+  const claim = (id: string, claimType: string) => ({
+    id,
+    externalRef: `CLM-${id}`,
+    patientName: `Member ${id}`,
+    planName: 'Plan',
+    planTier: null,
+    claimType,
+    providerName: 'Clinic',
+    amountAed: 100,
+    status: 'submitted' as const,
+    submittedAt: '2026-11-30T07:00:00.000Z',
+  });
+
+  it('has a labelled search box that also finds a claim by its type, ignoring extra spaces', () => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: { ...data([]), claims: [claim('LAB', 'lab'), claim('IMG', 'imaging')] },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    render(
+      <MemoryRouter>
+        <InsuranceClaims />
+      </MemoryRouter>
+    );
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search claims' }), { target: { value: '  imaging ' } });
+    expect(screen.getByText('CLM-IMG')).toBeInTheDocument();
+    expect(screen.queryByText('CLM-LAB')).not.toBeInTheDocument();
   });
 });

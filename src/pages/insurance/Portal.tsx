@@ -1683,17 +1683,17 @@ export const InsuranceClaims = () => {
     if (statusFilter === 'approved' || statusFilter === 'denied') {
       rows = rows.slice().sort((x, y) => (Date.parse(y.adjudicatedAt ?? '') || 0) - (Date.parse(x.adjudicatedAt ?? '') || 0));
     }
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      rows = rows.filter(
-        (c) =>
-          c.externalRef.toLowerCase().includes(q) ||
-          c.patientName.toLowerCase().includes(q) ||
-          c.providerName.toLowerCase().includes(q),
+    // QA-348: also by claim type (stored or translated); leading / trailing spaces ignored.
+    const q = search.trim().toLowerCase();
+    if (q) {
+      rows = rows.filter((c) =>
+        [c.externalRef, c.patientName, c.providerName, c.claimType, claimTypeLabel(c.claimType, t)].some((value) =>
+          (value ?? '').toLowerCase().includes(q),
+        ),
       );
     }
     return rows;
-  }, [claims, statusFilter, search]);
+  }, [claims, statusFilter, search, t]);
 
   // QA-347: the same actions in the table and on phone cards.
   const isPhone = useIsPhone();
@@ -1708,7 +1708,7 @@ export const InsuranceClaims = () => {
           disabled={isClaimDecided(claim.status)}
           className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          Approve
+          {t('insurance.preAuth.approve')}
         </button>
         <button
           type="button"
@@ -1716,7 +1716,7 @@ export const InsuranceClaims = () => {
           disabled={claim.status === 'under_review' || isClaimDecided(claim.status)}
           className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          Review
+          {t('insurance.preAuth.review')}
         </button>
         <button
           type="button"
@@ -1724,7 +1724,7 @@ export const InsuranceClaims = () => {
           disabled={isClaimDecided(claim.status)}
           className="rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          Deny
+          {t('insurance.preAuth.deny')}
         </button>
       </>
     );
@@ -1746,31 +1746,31 @@ export const InsuranceClaims = () => {
             window" and "Re-adjudication queue" were made up. Real counts and amounts instead. */}
         <KpiHostedCard
           label={t('insurance.claimsPage.kpiTotal')}
-          value={loading ? '...' : formatCurrency(claimTotal)}
+          value={loading ? t('insurance.dashboard.loadingValue') : formatCurrency(claimTotal)}
           caption={t('insurance.claimsPage.totalCaption', { count: claims.length })}
           tone="blue"
         />
         <KpiHostedCard
           label={t('insurance.claimsPage.kpiApproved')}
-          value={loading ? '...' : formatNumber(approved)}
+          value={loading ? t('insurance.dashboard.loadingValue') : formatNumber(approved)}
           caption={t('insurance.claimsPage.valueCaption', { amount: formatCurrency(sumOf('approved')) })}
           tone="emerald"
         />
         <KpiHostedCard
           label={t('insurance.claimsPage.kpiPending')}
-          value={loading ? '...' : formatNumber(submitted + review)}
+          value={loading ? t('insurance.dashboard.loadingValue') : formatNumber(submitted + review)}
           caption={t('insurance.claimsPage.pendingCaption', { review: formatNumber(review), submitted: formatNumber(submitted) })}
           tone="amber"
         />
         <KpiHostedCard
           label={t('insurance.claimsPage.kpiDenied')}
-          value={loading ? '...' : formatNumber(denied)}
+          value={loading ? t('insurance.dashboard.loadingValue') : formatNumber(denied)}
           caption={t('insurance.claimsPage.valueCaption', { amount: formatCurrency(sumOf('denied')) })}
           tone="red"
         />
         <KpiHostedCard
           label={t('insurance.claimsPage.kpiAppealed')}
-          value={loading ? '...' : formatNumber(appealed)}
+          value={loading ? t('insurance.dashboard.loadingValue') : formatNumber(appealed)}
           caption={t('insurance.claimsPage.appealedCaption')}
           tone="violet"
         />
@@ -1778,23 +1778,25 @@ export const InsuranceClaims = () => {
       <article className="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
           <div>
-            <h2 className="text-[15px] font-bold text-slate-900">Claims Worklist</h2>
-            <p className="mt-0.5 text-xs text-slate-400">Claims oversight and payment decisions</p>
+            <h2 className="text-[15px] font-bold text-slate-900">{t('insurance.claimsPage.title')}</h2>
+            <p className="mt-0.5 text-xs text-slate-400">{t('insurance.claimsPage.subtitle')}</p>
           </div>
         </div>
         <div className="border-b border-slate-100 px-5 py-3">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
               <input
+                type="search"
+                aria-label={t('insurance.claimsPage.searchLabel')}
                 value={search}
                 maxLength={FORM_FIELD_LIMITS.searchQuery}
                 onChange={(e) => {
                   setSearch(e.target.value);
                   setLimit(PRE_AUTH_PAGE_SIZE);
                 }}
-                className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-blue-400"
-                placeholder="Search claim ref, member, or provider..."
+                className="w-full rounded-lg border border-slate-200 py-2 pe-3 ps-9 text-sm outline-none focus:border-blue-400"
+                placeholder={t('insurance.claimsPage.searchPlaceholder')}
               />
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -1819,7 +1821,7 @@ export const InsuranceClaims = () => {
           {/* QA-347: on a phone the 840 px table needed sideways scrolling; one card per claim instead. */}
           {isPhone ? (
             filtered.length === 0 ? (
-              <p className="rounded-xl border border-slate-100 px-3 py-6 text-center text-sm text-slate-500">No claims match this filter.</p>
+              <p className="rounded-xl border border-slate-100 px-3 py-6 text-center text-sm text-slate-500">{t('insurance.claimsPage.empty')}</p>
             ) : (
               <ul className="space-y-3">
                 {filtered.slice(0, limit).map((claim) => (
@@ -1851,32 +1853,34 @@ export const InsuranceClaims = () => {
             <div className="overflow-hidden rounded-xl border border-slate-100">
               <div className="overflow-x-auto">
                 <table className="min-w-[840px] w-full text-sm">
-                  <thead className="bg-slate-50 text-left text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
+                  <thead className="bg-slate-50 text-start text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400 rtl:tracking-normal">
                     <tr>
-                      <th className="px-3 py-2.5">Claim Ref</th>
-                      <th className="px-3 py-2.5">Member</th>
-                      <th className="px-3 py-2.5">Provider</th>
-                      <th className="px-3 py-2.5">Type</th>
-                      <th className="px-3 py-2.5 text-right">Amount</th>
-                      <th className="px-3 py-2.5">Status</th>
-                      <th className="px-3 py-2.5">Submitted</th>
-                      <th className="px-3 py-2.5 text-right">Actions</th>
+                      <th className="px-3 py-2.5 text-start">{t('insurance.claimsPage.colRef')}</th>
+                      <th className="px-3 py-2.5 text-start">{t('insurance.claimsPage.colMember')}</th>
+                      <th className="px-3 py-2.5 text-start">{t('insurance.claimsPage.colProvider')}</th>
+                      <th className="px-3 py-2.5 text-start">{t('insurance.claimsPage.colType')}</th>
+                      <th className="px-3 py-2.5 text-end">{t('insurance.claimsPage.colAmount')}</th>
+                      <th className="px-3 py-2.5 text-start">{t('insurance.claimsPage.colStatus')}</th>
+                      <th className="px-3 py-2.5 text-start">{t('insurance.claimsPage.colSubmitted')}</th>
+                      <th className="px-3 py-2.5 text-end">{t('insurance.claimsPage.colActions')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 bg-white">
                     {filtered.slice(0, limit).map((claim) => (
                       <tr key={claim.id}>
-                        <td className="px-3 py-3 font-mono text-xs font-bold text-slate-700">{claim.externalRef}</td>
+                        <td className="whitespace-nowrap px-3 py-3 font-mono text-xs font-bold text-slate-700" dir="ltr">
+                          {claim.externalRef}
+                        </td>
                         <td className="px-3 py-3">
                           <div className="text-sm font-semibold text-slate-900">{claim.patientName}</div>
                           <div className="text-[11px] text-slate-500">
-                            {claim.planTier ? <span className={`mr-1 rounded-full px-1.5 py-0.5 text-[10px] font-bold ring-1 ${planTierTone(claim.planTier)}`}>{claim.planTier}</span> : null}
+                            {claim.planTier ? <span className={`me-1 rounded-full px-1.5 py-0.5 text-[10px] font-bold ring-1 ${planTierTone(claim.planTier)}`}>{claim.planTier}</span> : null}
                             {claim.planName}
                           </div>
                         </td>
                         <td className="px-3 py-3 text-sm text-slate-700">{claim.providerName}</td>
                         <td className="px-3 py-3 text-xs text-slate-500">{claimTypeLabel(claim.claimType, t)}</td>
-                        <td className="px-3 py-3 text-right font-mono text-sm font-bold text-slate-800">{formatCurrency(claim.amountAed)}</td>
+                        <td className="px-3 py-3 text-end font-mono text-sm font-bold text-slate-800">{formatCurrency(claim.amountAed)}</td>
                         <td className="px-3 py-3">
                           <StatusPill tone={statusTone(claim.status)}>{t(`insurance.claimsPage.status.${claim.status}`)}</StatusPill>
                         </td>
@@ -1892,7 +1896,7 @@ export const InsuranceClaims = () => {
                       </tr>
                     ))}
                     {filtered.length === 0 ? (
-                      <tr><td colSpan={8} className="px-3 py-6 text-center text-sm text-slate-500">No claims match this filter.</td></tr>
+                      <tr><td colSpan={8} className="px-3 py-6 text-center text-sm text-slate-500">{t('insurance.claimsPage.empty')}</td></tr>
                     ) : null}
                   </tbody>
                 </table>
