@@ -114,6 +114,19 @@ export function usePatientAppointmentDetail(
     ]);
 
     if (doctorUserProfileError) throw doctorUserProfileError;
+
+    // The clinic the visit was booked at. Booking shows this clinic's address, so the
+    // details page shows the same one instead of the doctor's personal profile address.
+    // A read failure here only means the address falls back, so it never blocks the page.
+    let clinic: { city: string | null; address: string | null } | null = null;
+    if (safeAppointment.facility_id) {
+      const { data: facility } = await supabase
+        .from('facilities')
+        .select('city, address')
+        .eq('id', safeAppointment.facility_id)
+        .maybeSingle();
+      clinic = facility ? { city: facility.city ?? null, address: facility.address ?? null } : null;
+    }
     if (doctorProfileError) throw doctorProfileError;
     if (consultationNotesError) throw consultationNotesError;
     if (preVisitAssessmentError) throw preVisitAssessmentError;
@@ -188,8 +201,8 @@ export function usePatientAppointmentDetail(
             userId: doctorUserProfile.user_id,
             fullName: doctorUserProfile.full_name ?? 'Doctor',
             specialty: doctorProfile?.specialization ?? null,
-            city: doctorUserProfile.city ?? null,
-            address: doctorUserProfile.address ?? null,
+            city: clinic?.city?.trim() || doctorUserProfile.city || null,
+            address: clinic ? clinic.address ?? null : doctorUserProfile.address ?? null,
           }
         : null,
       consultationNote: ((consultationNotes ?? [])[0] as ConsultationNote | undefined) ?? null,

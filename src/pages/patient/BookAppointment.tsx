@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Calendar, Check, ChevronLeft, ChevronRight, Clock, Lock, MapPin, Plus, Search, Video, X } from 'lucide-react';
 import { BottomSheet } from '../../components/patient-ui/BottomSheet';
 import { CalendarLegendDot, CalendarLegendToday, MonthCalendar } from '../../components/patient-ui/MonthCalendar';
-import { ToneIcon, type ToneIconName } from '../../components/patient-ui/ToneIcon';
+import { ToneIcon, type ToneHue, type ToneIconName } from '../../components/patient-ui/ToneIcon';
 import { InitialsAvatar, ui } from '../../components/patient-ui/ui';
 import { Skeleton } from '../../components/Skeleton';
 import { useBookableDoctors, useDoctorBookingAvailability, useQuery, useSpecializations } from '../../hooks';
@@ -64,12 +64,62 @@ const FEATURED_SPECIALTIES: Array<{ slug: string; label: string; labelKey: strin
 ];
 
 // The saved value stays English (the price check looks for "Follow-up Visit"); only the label is translated.
-const REASON_CHIPS = [
-  { value: 'Check-up', labelKey: 'patientUi.book.reasons.checkup' },
-  { value: 'Follow-up Visit', labelKey: 'patientUi.book.reasons.followUp' },
-  { value: 'New symptom', labelKey: 'patientUi.book.reasons.newSymptom' },
-  { value: 'Prescription refill', labelKey: 'patientUi.book.reasons.refill' },
-] as const;
+// A booking in progress is kept for this browser tab, so leaving mid-way (to check
+// something, take a screenshot, read a message) and coming back picks up where it was.
+const BOOKING_DRAFT_KEY = 'ceenaix.bookingDraft';
+type BookingDraft = {
+  userId: string | null;
+  step: number;
+  selectedDoctorId: string | null;
+  selectedDate: string | null;
+  selectedSlotIso: string | null;
+  searchTerm: string;
+  selectedSpecializationIds: string[];
+  chiefComplaint: string;
+  notes: string;
+  appointmentType: 'in_person' | 'virtual';
+};
+const readBookingDraft = (): BookingDraft | null => {
+  try {
+    const raw = typeof window !== 'undefined' ? window.sessionStorage.getItem(BOOKING_DRAFT_KEY) : null;
+    return raw ? (JSON.parse(raw) as BookingDraft) : null;
+  } catch {
+    return null;
+  }
+};
+const writeBookingDraft = (draft: BookingDraft) => {
+  try {
+    window.sessionStorage.setItem(BOOKING_DRAFT_KEY, JSON.stringify(draft));
+  } catch {
+    // Storage can be unavailable (private mode). The booking still works, it just is not kept.
+  }
+};
+const clearBookingDraft = () => {
+  try {
+    window.sessionStorage.removeItem(BOOKING_DRAFT_KEY);
+  } catch {
+    // Nothing to clear.
+  }
+};
+
+const REASON_CHIPS: ReadonlyArray<{ value: string; labelKey: string; icon: ToneIconName; hue: ToneHue }> = [
+  { value: 'Check-up', labelKey: 'patientUi.book.reasons.checkup', icon: 'stethoscope', hue: 'teal' },
+  { value: 'Follow-up Visit', labelKey: 'patientUi.book.reasons.followUp', icon: 'calendar', hue: 'sky' },
+  { value: 'New symptom', labelKey: 'patientUi.book.reasons.newSymptom', icon: 'pulse', hue: 'amber' },
+  { value: 'Prescription refill', labelKey: 'patientUi.book.reasons.refill', icon: 'pill', hue: 'violet' },
+];
+
+// The reason is saved as one line of text: picked tiles first, then anything typed, joined by commas.
+const splitReason = (reason: string) => {
+  const parts = reason.split(',').map((part) => part.trim()).filter(Boolean);
+  const picked = REASON_CHIPS.filter((chip) => parts.includes(chip.value)).map((chip) => chip.value);
+  const extra = parts.filter((part) => !REASON_CHIPS.some((chip) => chip.value === part)).join(', ');
+  return { picked, extra };
+};
+const joinReason = (picked: string[], extra: string) =>
+  [...REASON_CHIPS.filter((chip) => picked.includes(chip.value)).map((chip) => chip.value), extra.trim()]
+    .filter(Boolean)
+    .join(', ');
 
 interface RescheduleAppointment {
   id: string;
@@ -128,22 +178,68 @@ export const BookAppointment: React.FC = () => {
     [specializationOptionsData]
   );
 
-  const [selectedDoctorId, setSelectedDoctorId] = useState<string | null>(null);
-  const [selectedDate, setSelectedDate] = useState<Date | null>(null);
-  const [selectedSlotIso, setSelectedSlotIso] = useState<string | null>(null);
-  const [currentMonth, setCurrentMonth] = useState(new Date());
-  const [searchTerm, setSearchTerm] = useState('');
-  const [selectedSpecializationIds, setSelectedSpecializationIds] = useState<string[]>([]);
-  const [chiefComplaint, setChiefComplaint] = useState('');
-  const [notes, setNotes] = useState('');
+  const [draft] = useState<BookingDraft | null>(() => {
+    if (rescheduleAppointmentId || requestedDoctorId) return null;
+    const saved = readBookingDraft();
+    return saved && saved.userId === (user?.id ?? null) ? saved : null;
+  });
+  const [selectedDoctorId, setSelectedDoctorId] = useState<string | null>(draft?.selectedDoctorId ?? null);
+  const [selectedDate, setSelectedDate] = useState<Date | null>(() =>
+    draft?.selectedDate ? new Date(draft.selectedDate) : null
+  );
+  const [selectedSlotIso, setSelectedSlotIso] = useState<string | null>(draft?.selectedSlotIso ?? null);
+  const [currentMonth, setCurrentMonth] = useState(() =>
+    draft?.selectedDate ? new Date(draft.selectedDate) : new Date()
+  );
+  const [searchTerm, setSearchTerm] = useState(draft?.searchTerm ?? '');
+  const [selectedSpecializationIds, setSelectedSpecializationIds] = useState<string[]>(
+    draft?.selectedSpecializationIds ?? []
+  );
+  const [chiefComplaint, setChiefComplaint] = useState(draft?.chiefComplaint ?? '');
+  const [notes, setNotes] = useState(draft?.notes ?? '');
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; message: string } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [didInitializeReschedule, setDidInitializeReschedule] = useState(false);
   const [didInitializeAiPrefill, setDidInitializeAiPrefill] = useState(false);
-  const [appointmentType, setAppointmentType] = useState<'in_person' | 'virtual'>('in_person');
-  const [step, setStep] = useState<BookingStep>(() => (rescheduleAppointmentId || requestedDoctorId ? 3 : 1));
+  const [appointmentType, setAppointmentType] = useState<'in_person' | 'virtual'>(
+    draft?.appointmentType ?? 'in_person'
+  );
+  const [step, setStep] = useState<BookingStep>(() =>
+    rescheduleAppointmentId || requestedDoctorId ? 3 : ((draft?.step as BookingStep | undefined) ?? 1)
+  );
+
+  // Keep the booking in progress as the patient goes (new bookings only).
+  useEffect(() => {
+    if (rescheduleAppointmentId || requestedDoctorId) return;
+    writeBookingDraft({
+      userId: user?.id ?? null,
+      step,
+      selectedDoctorId,
+      selectedDate: selectedDate ? selectedDate.toISOString() : null,
+      selectedSlotIso,
+      searchTerm,
+      selectedSpecializationIds,
+      chiefComplaint,
+      notes,
+      appointmentType,
+    });
+  }, [
+    appointmentType,
+    chiefComplaint,
+    notes,
+    requestedDoctorId,
+    rescheduleAppointmentId,
+    searchTerm,
+    selectedDate,
+    selectedDoctorId,
+    selectedSlotIso,
+    selectedSpecializationIds,
+    step,
+    user?.id,
+  ]);
   const [showAllSpecialties, setShowAllSpecialties] = useState(false);
   const [showMonthSheet, setShowMonthSheet] = useState(false);
+  const [reasonExtraDraft, setReasonExtraDraft] = useState<string | null>(null);
   const [showCancelWarning, setShowCancelWarning] = useState(false);
 
   const isDoctorSelectionLocked = useMemo(
@@ -323,7 +419,7 @@ export const BookAppointment: React.FC = () => {
   );
 
   useEffect(() => {
-    if (!selectedDoctorId) {
+    if (!selectedDoctorId || doctorsLoading) {
       return;
     }
 
@@ -336,7 +432,7 @@ export const BookAppointment: React.FC = () => {
     setSelectedDoctorId(null);
     setSelectedDate(null);
     setSelectedSlotIso(null);
-  }, [filteredDoctors, selectedDoctorId]);
+  }, [doctorsLoading, filteredDoctors, selectedDoctorId]);
 
   const availableSlotsForSelectedDate = useMemo<AvailableTimeSlot[]>(() => {
     if (!selectedDate || !availabilityData) {
@@ -354,6 +450,12 @@ export const BookAppointment: React.FC = () => {
 
   const selectedSlot =
     availableSlotsForSelectedDate.find((slot) => slot.iso === selectedSlotIso) ?? null;
+
+  // A saved booking whose time is no longer free (or has passed) goes back to the time step.
+  useEffect(() => {
+    if (step < 4 || isRescheduling || availabilityLoading || !availabilityData) return;
+    if (!selectedSlot) setStep(3);
+  }, [availabilityData, availabilityLoading, isRescheduling, selectedSlot, step]);
 
   const monthDateAvailability = useMemo(() => {
     if (!availabilityData) {
@@ -531,6 +633,7 @@ export const BookAppointment: React.FC = () => {
         }
 
         if (preVisitAssessment?.id) {
+          clearBookingDraft();
           navigate(`/patient/pre-visit/${preVisitAssessment.id}`, {
             replace: true,
           });
@@ -538,6 +641,7 @@ export const BookAppointment: React.FC = () => {
         }
       }
 
+      clearBookingDraft();
       navigate(
         appointmentId
           ? `/patient/appointments/${appointmentId}?${isRescheduling ? 'rescheduled=1' : 'booked=1'}`
@@ -571,6 +675,7 @@ export const BookAppointment: React.FC = () => {
     if (hasDraft) {
       setShowCancelWarning(true);
     } else {
+      clearBookingDraft();
       navigate('/patient/appointments');
     }
   };
@@ -1083,53 +1188,75 @@ export const BookAppointment: React.FC = () => {
     }
 
     if (step === 4) {
-      const customReason =
-        chiefComplaint.trim() && !REASON_CHIPS.some((chip) => chip.value === chiefComplaint.trim()) ? chiefComplaint.trim() : null;
+      const { picked, extra: savedExtra } = splitReason(chiefComplaint);
+      const extra = reasonExtraDraft ?? savedExtra;
       return (
-        <div className="space-y-4">
+        <div className="space-y-5">
           <div>
-            <p className="mb-2 text-sm font-semibold text-slate-900">{t('patientUi.book.quickPick', { defaultValue: 'Quick pick' })}</p>
-            <div className="flex flex-wrap gap-2">
+            <p className="mb-2.5 text-sm font-semibold text-slate-900">
+              {t('patient.book.reasonLabel')}{' '}
+              <span className="font-normal text-slate-500">· {t('patientUi.book.pickAny', { defaultValue: 'pick any that fit' })}</span>
+            </p>
+            <div className="grid grid-cols-2 gap-3">
               {REASON_CHIPS.map((chip) => {
-                const active = chiefComplaint.trim() === chip.value;
+                const active = picked.includes(chip.value);
                 return (
                   <button
                     key={chip.value}
                     type="button"
-                    aria-pressed={active}
-                    onClick={() => setChiefComplaint(active ? '' : chip.value)}
-                    className={`${ui.chip} ${active ? ui.chipOn : ui.chipOff}`}
+                    role="checkbox"
+                    aria-checked={active}
+                    onClick={() =>
+                      setChiefComplaint(
+                        joinReason(active ? picked.filter((value) => value !== chip.value) : [...picked, chip.value], extra)
+                      )
+                    }
+                    className={`relative flex min-h-[112px] flex-col justify-between rounded-[20px] border bg-white p-3.5 text-start transition ${
+                      active
+                        ? 'border-slate-800 shadow-[0_0_0_1px_#1E293B]'
+                        : 'border-slate-200 shadow-[0_1px_2px_rgba(15,23,42,0.05)] hover:border-slate-300'
+                    }`}
                   >
-                    {active ? <Check className="h-4 w-4" /> : null}
-                    {t(chip.labelKey, { defaultValue: chip.value })}
+                    <ToneIcon name={chip.icon} hue={chip.hue} size={44} />
+                    <span className="mt-3 text-base font-semibold leading-tight text-slate-900">
+                      {t(chip.labelKey, { defaultValue: chip.value })}
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className={`absolute end-3 top-3 grid h-6 w-6 place-items-center rounded-md border-2 ${
+                        active ? 'border-slate-800 bg-slate-800 text-white' : 'border-slate-300 bg-white'
+                      }`}
+                    >
+                      {active ? <Check className="h-3.5 w-3.5" /> : null}
+                    </span>
                   </button>
                 );
               })}
-              {customReason ? (
-                <span className={`${ui.chip} ${ui.chipOn} max-w-full`}>
-                  <Check className="h-4 w-4 shrink-0" />
-                  <span className="truncate">{customReason}</span>
-                </span>
-              ) : null}
             </div>
           </div>
 
           <label className="block">
-            <span className="text-sm font-semibold text-slate-900">{t('patient.book.reasonLabel')}</span>
-            <textarea
-              value={chiefComplaint}
-              onChange={(event) => setChiefComplaint(event.target.value)}
-              rows={2}
-              maxLength={500}
-              className={`${ui.input} mt-1.5 py-3`}
+            <span className="text-sm font-semibold text-slate-900">
+              {t('patientUi.book.otherReason', { defaultValue: 'Something else?' })}{' '}
+              <span className="font-normal text-slate-500">· {t('patientUi.book.inYourWords', { defaultValue: 'in your own words' })}</span>
+            </span>
+            <input
+              type="text"
+              value={extra}
+              onChange={(event) => {
+                setReasonExtraDraft(event.target.value);
+                setChiefComplaint(joinReason(picked, event.target.value));
+              }}
+              maxLength={300}
+              className={`${ui.input} mt-1.5`}
               placeholder={t('patient.book.reasonPh')}
             />
           </label>
 
           <label className="block">
             <span className="text-sm font-semibold text-slate-900">
-              {t('patient.book.notesLabel')}{' '}
-              <span className="font-normal text-slate-500">{t('patientUi.book.optional', { defaultValue: '(optional)' })}</span>
+              {t('patientUi.book.anythingElse', { defaultValue: 'Anything else?' })}{' '}
+              <span className="font-normal text-slate-500">· {t('patientUi.book.optionalWord', { defaultValue: 'optional' })}</span>
             </span>
             <textarea
               value={notes}
@@ -1376,7 +1503,10 @@ export const BookAppointment: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={() => navigate('/patient/appointments')}
+                onClick={() => {
+                  clearBookingDraft();
+                  navigate('/patient/appointments');
+                }}
                 className="inline-flex min-h-[48px] w-full items-center justify-center rounded-[14px] bg-[#B42318] px-4 text-base font-semibold text-white transition hover:bg-[#912018]"
               >
                 {t('patient.book.discard')}

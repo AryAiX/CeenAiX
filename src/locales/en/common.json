@@ -2235,7 +2235,10 @@
       "filterMineHint": "Narrow down your own visits. To find a new doctor, use Book appointment.",
       "filterEmptyHint": "These filters sort your own visits. They will be useful once you have booked one.",
       "noSpecialtiesYet": "Specialties from your visits will show here.",
-      "noDoctorsYet": "Doctors you have visited will show here."
+      "noDoctorsYet": "Doctors you have visited will show here.",
+      "firstBookingTitle": "Get started with your first booking",
+      "firstBookingBody": "It takes about a minute. Here is how it works.",
+      "startFirstBooking": "Start booking"
     },
     "book": {
       "morning": "Morning",
@@ -2273,7 +2276,12 @@
       "cancelBooking": "Cancel booking",
       "timesFree": "{{value}} times free",
       "hasTimes": "Has free times",
-      "doctorCountOne": "1 doctor"
+      "doctorCountOne": "1 doctor",
+      "pickAny": "pick any that fit",
+      "otherReason": "Something else?",
+      "inYourWords": "in your own words",
+      "anythingElse": "Anything else?",
+      "optionalWord": "optional"
     }
   }
 }

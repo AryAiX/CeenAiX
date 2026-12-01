@@ -1517,8 +1517,8 @@ export const PatientAppointments: React.FC = () => {
     cancelledAppointments.length === 0 &&
     pastAppointments.length === 0;
   const hasAnyAppointments = appointments.length > 0;
-  // One Book action at a time: the header button, or the one inside the empty card.
-  const showHeaderBook = isLoadingPage || hasAnyAppointments;
+  // The Book button always sits at the top right, so it is in the same place every time.
+  const showHeaderBook = true;
 
   const sectionHeading = (title: string, count: number) => (
     <div className="mb-3 mt-2 flex items-center gap-2">
@@ -1635,16 +1635,14 @@ export const PatientAppointments: React.FC = () => {
           <div className={`${ui.card} overflow-hidden !p-0`}>
             <div className="grid justify-items-center gap-2 bg-gradient-to-b from-[#ECFDF9] to-white px-6 pb-6 pt-10 text-center">
               <ToneIcon name="calendar" hue="teal" size={56} className="mb-1" />
-              <h2 className="text-[20px] font-bold text-slate-900">{t('patient.appointments.emptyTitle')}</h2>
-              <p className="max-w-md text-sm text-slate-500">{t('patient.appointments.emptyBody')}</p>
-              <button
-                type="button"
-                onClick={() => navigate('/patient/appointments/book')}
-                className={`${ui.btnPrimary} mt-3 min-w-[220px]`}
-              >
-                <Plus className="h-5 w-5" />
-                {t('patient.appointments.book')}
-              </button>
+              <h2 className="text-[20px] font-bold text-slate-900">
+                {t('patientUi.appointments.firstBookingTitle', { defaultValue: 'Get started with your first booking' })}
+              </h2>
+              <p className="max-w-md text-sm text-slate-500">
+                {t('patientUi.appointments.firstBookingBody', {
+                  defaultValue: 'It takes about a minute. Here is how it works.',
+                })}
+              </p>
             </div>
             <div className="grid gap-3 border-t border-slate-100 px-5 py-5 sm:grid-cols-3">
               {[
@@ -1665,6 +1663,16 @@ export const PatientAppointments: React.FC = () => {
                   </p>
                 </div>
               ))}
+            </div>
+            <div className="border-t border-slate-100 px-5 py-3.5 text-center">
+              <button
+                type="button"
+                onClick={() => navigate('/patient/appointments/book')}
+                className={`${ui.link} inline-flex items-center gap-1`}
+              >
+                {t('patientUi.appointments.startFirstBooking', { defaultValue: 'Start booking' })}
+                <ChevronRight className="h-4 w-4 rtl:rotate-180" />
+              </button>
             </div>
           </div>
         ) : totalFilteredEmpty ? (

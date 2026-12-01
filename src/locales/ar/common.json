@@ -2240,7 +2240,10 @@
       "filterMineHint": "صفِّ زياراتك أنت. للبحث عن طبيب جديد استخدم حجز موعد.",
       "filterEmptyHint": "هذه الفلاتر ترتّب زياراتك أنت، وستفيدك بعد أن تحجز موعدًا.",
       "noSpecialtiesYet": "ستظهر هنا تخصصات زياراتك.",
-      "noDoctorsYet": "سيظهر هنا الأطباء الذين زرتهم."
+      "noDoctorsYet": "سيظهر هنا الأطباء الذين زرتهم.",
+      "firstBookingTitle": "ابدأ بحجز موعدك الأول",
+      "firstBookingBody": "يستغرق الأمر دقيقة تقريباً. إليك الخطوات.",
+      "startFirstBooking": "ابدأ الحجز"
     },
     "book": {
       "addSpecialty": "إضافة",
@@ -2297,7 +2300,12 @@
       "timesFree": "{{value}} أوقات متاحة",
       "videoCall": "مكالمة فيديو",
       "visitLength": "مدة الزيارة: {{value}}",
-      "doctorCountOne": "طبيب واحد"
+      "doctorCountOne": "طبيب واحد",
+      "pickAny": "اختر كل ما ينطبق",
+      "otherReason": "سبب آخر؟",
+      "inYourWords": "بكلماتك",
+      "anythingElse": "هل من شيء آخر؟",
+      "optionalWord": "اختياري"
     },
     "chooseCalendarApp": "اختر تطبيق التقويم",
     "chooseMapsApp": "اختر تطبيق الخرائط",

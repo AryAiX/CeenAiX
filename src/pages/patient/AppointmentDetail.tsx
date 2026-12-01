@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, ArrowLeft, Calendar, CheckCircle2, ChevronRight, ClipboardList, MapPin, Video } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Calendar, Check, ChevronRight, ClipboardList, MapPin, Video } from 'lucide-react';
 import { AddToCalendarSheet, DirectionsSheet } from '../../components/patient-ui/AppointmentSheets';
 import { DateTile } from '../../components/patient-ui/DateTile';
 import { ToneIcon, type ToneHue, type ToneIconName } from '../../components/patient-ui/ToneIcon';
@@ -35,6 +35,33 @@ const textList = (value: unknown): string[] => {
     })
     .filter(Boolean);
 };
+
+
+const BURST_COLOURS = ['#0D9488', '#F79009', '#6E3FD8', '#1E6FD9', '#D92D51', '#059669'];
+function BookedBurst() {
+  return (
+    <div className="relative h-[104px] w-[104px]" aria-hidden="true">
+      <svg viewBox="0 0 112 112" className="absolute inset-0 h-full w-full">
+        <circle cx="56" cy="56" r="46" fill="#E6FBF7" />
+        {Array.from({ length: 12 }, (_, index) => {
+          const angle = (index * 30 * Math.PI) / 180;
+          return (
+            <circle
+              key={index}
+              cx={(56 + 51 * Math.cos(angle)).toFixed(1)}
+              cy={(56 + 51 * Math.sin(angle)).toFixed(1)}
+              r={index % 2 ? 2.5 : 3.5}
+              fill={BURST_COLOURS[index % BURST_COLOURS.length]}
+            />
+          );
+        })}
+      </svg>
+      <div className="absolute inset-[17px] grid place-items-center rounded-full bg-gradient-to-b from-[#14B8A6] to-[#0F766E] text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.3),0_14px_28px_-10px_rgba(13,148,136,0.75)]">
+        <Check className="h-9 w-9" strokeWidth={3} />
+      </div>
+    </div>
+  );
+}
 
 export const PatientAppointmentDetail = () => {
   const { appointmentId } = useParams();
@@ -192,22 +219,41 @@ export const PatientAppointmentDetail = () => {
       ) : null}
 
       {justBooked || justRescheduled ? (
-        <div className="flex items-start gap-3 rounded-[20px] border border-emerald-100 bg-[#ECFDF5] p-4">
-          <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-[#047857]" />
-          <div className="min-w-0">
-            <p className="text-base font-bold text-[#065F46]">
+        <div className={`${ui.card} overflow-hidden !p-0`}>
+          <div className="grid justify-items-center gap-1 px-5 pb-5 pt-6 text-center">
+            <BookedBurst />
+            <h2 className="mt-1 text-[22px] font-bold tracking-tight text-slate-900">
               {justRescheduled
                 ? t('patientUi.appointments.rescheduledTitle', { defaultValue: 'Your new time is booked' })
                 : t('patientUi.appointments.bookedTitle', { defaultValue: "You're booked" })}
-            </p>
+            </h2>
             {!isTeleconsult ? (
-              <p className="mt-0.5 text-sm text-[#047857]">
+              <p className="max-w-sm text-sm text-slate-500">
                 {t('patientUi.appointments.bringDocs', {
                   defaultValue: 'Please bring your Emirates ID and insurance card to the visit.',
                 })}
               </p>
             ) : null}
           </div>
+          {scheduledAt ? (
+            <div className="flex items-center justify-between gap-3 bg-gradient-to-br from-[#1E293B] via-[#134E6F] to-[#0E7490] px-5 py-4 text-white">
+              <div className="min-w-0">
+                <p className="text-[19px] font-bold leading-tight">
+                  {scheduledAt.toLocaleDateString(locale, dtOpts({ weekday: 'short', day: 'numeric', month: 'short' }))}
+                  {', '}
+                  {scheduledAt.toLocaleTimeString(locale, dtOpts({ hour: 'numeric', minute: '2-digit' }))}
+                </p>
+                <p className="mt-0.5 text-sm text-cyan-100">
+                  {isTeleconsult
+                    ? t('patientUi.book.videoCall', { defaultValue: 'Video call' })
+                    : t('patient.appointments.filterInPerson', { defaultValue: 'In person' })}
+                  {' · '}
+                  {t('shared.minutesUnit', { count: appointment.duration_minutes })}
+                </p>
+              </div>
+              <Calendar className="h-8 w-8 shrink-0 text-cyan-100" strokeWidth={1.6} />
+            </div>
+          ) : null}
         </div>
       ) : null}
 
