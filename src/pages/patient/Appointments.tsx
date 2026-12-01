@@ -128,6 +128,7 @@ export const PatientAppointments: React.FC = () => {
   });
   const [isPastExpanded, setIsPastExpanded] = useState(false);
   const [showFilterSheet, setShowFilterSheet] = useState(false);
+  const [panelCalendarOpen, setPanelCalendarOpen] = useState(false);
   const [moreOptionsId, setMoreOptionsId] = useState<string | null>(null);
   const [selectedPastId, setSelectedPastId] = useState<string | null>(null);
 
@@ -892,9 +893,11 @@ export const PatientAppointments: React.FC = () => {
             }`}
           >
             <span className="w-full truncate text-center text-[13px] font-semibold leading-tight">{t(opt.labelKey)}</span>
-            <span className={`text-xs font-bold leading-tight ${active ? 'text-white/75' : 'text-slate-500'}`}>
-              {formatLocaleDigits(opt.count, i18n.language)}
-            </span>
+            {opt.count > 0 ? (
+              <span className={`text-xs font-bold leading-tight ${active ? 'text-white/75' : 'text-slate-500'}`}>
+                {formatLocaleDigits(opt.count, i18n.language)}
+              </span>
+            ) : null}
           </button>
         );
       })}
@@ -965,7 +968,7 @@ export const PatientAppointments: React.FC = () => {
   );
 
   // The filter controls: in a sheet on a phone, always visible beside the list on a wide screen.
-  const renderFilterBody = () => (
+  const renderFilterBody = (compact = false) => (
     <div className="space-y-5 pb-4">
       <section>
         <p className="mb-2 text-sm font-semibold text-slate-900">{t('patient.appointments.filterType')}</p>
@@ -1014,26 +1017,7 @@ export const PatientAppointments: React.FC = () => {
 
       <section>
         <p className="mb-2 text-sm font-semibold text-slate-900">{t('patient.appointments.filterDateRange')}</p>
-        <MonthCalendar
-          month={calendarMonth}
-          onMonthChange={setCalendarMonth}
-          rangeStart={rangeStartDate}
-          rangeEnd={rangeEndDate}
-          onSelect={pickCalendarDay}
-          hasDot={(date) =>
-            date.getFullYear() === calendarMonth.getFullYear() &&
-            date.getMonth() === calendarMonth.getMonth() &&
-            appointmentDaysInMonth.has(date.getDate())
-          }
-          legend={
-            <>
-              <CalendarLegendDot label={t('patientUi.appointments.hasVisit', { defaultValue: 'Has a visit' })} />
-              <CalendarLegendToday label={t('patientUi.when.today', { defaultValue: 'Today' })} />
-            </>
-          }
-          hint={t('patientUi.appointments.rangeHint', { defaultValue: 'Tap a day, then a later day to pick a range.' })}
-        />
-        <div className="mt-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2.5">
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2.5">
           <label className="block min-w-0 text-[13px] font-semibold text-slate-600">
             {t('patientUi.appointments.from', { defaultValue: 'From' })}
             <input
@@ -1053,6 +1037,43 @@ export const PatientAppointments: React.FC = () => {
             />
           </label>
         </div>
+        {compact ? (
+          <button
+            type="button"
+            onClick={() => setPanelCalendarOpen((open) => !open)}
+            aria-expanded={panelCalendarOpen}
+            className={`${ui.link} mt-2.5 inline-flex items-center gap-1.5`}
+          >
+            <Calendar className="h-4 w-4" />
+            {panelCalendarOpen
+              ? t('patientUi.appointments.hideCalendar', { defaultValue: 'Hide calendar' })
+              : t('patientUi.appointments.showCalendar', { defaultValue: 'Pick on a calendar' })}
+            {panelCalendarOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+          </button>
+        ) : null}
+        {!compact || panelCalendarOpen ? (
+          <div className="mt-3">
+            <MonthCalendar
+              month={calendarMonth}
+              onMonthChange={setCalendarMonth}
+              rangeStart={rangeStartDate}
+              rangeEnd={rangeEndDate}
+              onSelect={pickCalendarDay}
+              hasDot={(date) =>
+                date.getFullYear() === calendarMonth.getFullYear() &&
+                date.getMonth() === calendarMonth.getMonth() &&
+                appointmentDaysInMonth.has(date.getDate())
+              }
+              legend={
+                <>
+                  <CalendarLegendDot label={t('patientUi.appointments.hasVisit', { defaultValue: 'Has a visit' })} />
+                  <CalendarLegendToday label={t('patientUi.when.today', { defaultValue: 'Today' })} />
+                </>
+              }
+              hint={t('patientUi.appointments.rangeHint', { defaultValue: 'Tap a day, then a later day to pick a range.' })}
+            />
+          </div>
+        ) : null}
       </section>
     </div>
   );
@@ -1084,7 +1105,16 @@ export const PatientAppointments: React.FC = () => {
   };
 
   const renderFilterPanel = () => (
-    <aside className={`${ui.card} sticky top-4 hidden lg:block`}>
+    <div className="sticky top-4 hidden space-y-4 lg:block">
+      <button
+        type="button"
+        onClick={() => navigate('/patient/appointments/book')}
+        className={`${ui.btnPrimary} w-full`}
+      >
+        <Plus className="h-5 w-5" />
+        {t('patient.appointments.book')}
+      </button>
+    <aside className={ui.card}>
       <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className={ui.sectionTitle}>{t('patientUi.appointments.filters', { defaultValue: 'Filters' })}</h2>
         {activeFilterChips.length > 0 ? (
@@ -1093,8 +1123,9 @@ export const PatientAppointments: React.FC = () => {
           </button>
         ) : null}
       </div>
-      {renderFilterBody()}
+      {renderFilterBody(true)}
     </aside>
+    </div>
   );
 
   const renderPastTable = () => (
@@ -1500,7 +1531,7 @@ export const PatientAppointments: React.FC = () => {
   );
 
   return (
-    <div className="mx-auto w-full max-w-6xl pb-6">
+    <div className="mx-auto w-full max-w-6xl pb-6 lg:pb-24">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className={ui.pageTitle}>{t('patient.appointments.title')}</h1>
@@ -1509,7 +1540,7 @@ export const PatientAppointments: React.FC = () => {
         <button
           type="button"
           onClick={() => navigate('/patient/appointments/book')}
-          className={`${ui.btnPrimary} hidden shrink-0 sm:inline-flex`}
+          className={`${ui.btnPrimary} hidden shrink-0 sm:inline-flex lg:hidden`}
         >
           <Plus className="h-5 w-5" />
           {t('patient.appointments.book')}
@@ -1591,18 +1622,40 @@ export const PatientAppointments: React.FC = () => {
             <Skeleton className="h-56 w-full rounded-[20px]" />
           </div>
         ) : !hasAnyAppointments ? (
-          <div className={`${ui.cardDashed} grid justify-items-center gap-1.5 px-4 py-8 text-center`}>
-            <ToneIcon name="calendar" hue="teal" size={56} className="mb-1.5" />
-            <h2 className="text-[17px] font-bold text-slate-900">{t('patient.appointments.emptyTitle')}</h2>
-            <p className="max-w-sm text-sm text-slate-500">{t('patient.appointments.emptyBody')}</p>
-            <button
-              type="button"
-              onClick={() => navigate('/patient/appointments/book')}
-              className={`${ui.btnSmallPrimary} mt-3`}
-            >
-              <Plus className="h-4 w-4" />
-              {t('patient.appointments.book')}
-            </button>
+          <div className={`${ui.card} overflow-hidden !p-0`}>
+            <div className="grid justify-items-center gap-2 bg-gradient-to-b from-[#ECFDF9] to-white px-6 pb-6 pt-10 text-center">
+              <ToneIcon name="calendar" hue="teal" size={56} className="mb-1" />
+              <h2 className="text-[20px] font-bold text-slate-900">{t('patient.appointments.emptyTitle')}</h2>
+              <p className="max-w-md text-sm text-slate-500">{t('patient.appointments.emptyBody')}</p>
+              <button
+                type="button"
+                onClick={() => navigate('/patient/appointments/book')}
+                className={`${ui.btnPrimary} mt-3 min-w-[220px]`}
+              >
+                <Plus className="h-5 w-5" />
+                {t('patient.appointments.book')}
+              </button>
+            </div>
+            <div className="grid gap-3 border-t border-slate-100 px-5 py-5 sm:grid-cols-3">
+              {[
+                { icon: 'stethoscope' as const, text: t('patientUi.appointments.howStep1', { defaultValue: 'Choose the kind of doctor you need' }) },
+                { icon: 'calendar' as const, text: t('patientUi.appointments.howStep2', { defaultValue: 'Pick a day and time that suits you' }) },
+                { icon: 'note' as const, text: t('patientUi.appointments.howStep3', { defaultValue: 'Your visit shows here with reminders and directions' }) },
+              ].map((item, index) => (
+                <div key={item.icon} className="flex items-start gap-3">
+                  <ToneIcon name={item.icon} hue="teal" size={40} />
+                  <p className="text-sm text-slate-600">
+                    <b className="block text-[13px] font-semibold text-teal-700">
+                      {t('patientUi.appointments.stepLabel', {
+                        value: formatLocaleDigits(index + 1, i18n.language),
+                        defaultValue: 'Step {{value}}',
+                      })}
+                    </b>
+                    {item.text}
+                  </p>
+                </div>
+              ))}
+            </div>
           </div>
         ) : totalFilteredEmpty ? (
           <div className={`${ui.cardDashed} grid justify-items-center gap-1.5 px-4 py-8 text-center`}>

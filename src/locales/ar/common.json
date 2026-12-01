@@ -2229,7 +2229,13 @@
       "rescheduledTitle": "تم حجز موعدك الجديد",
       "showResults": "عرض {{value}}",
       "to": "إلى",
-      "message": "مراسلة"
+      "message": "مراسلة",
+      "showCalendar": "اختر من التقويم",
+      "hideCalendar": "إخفاء التقويم",
+      "howStep1": "اختر نوع الطبيب الذي تحتاجه",
+      "howStep2": "اختر اليوم والوقت المناسبين لك",
+      "howStep3": "يظهر موعدك هنا مع التذكيرات والاتجاهات",
+      "stepLabel": "الخطوة {{value}}"
     },
     "book": {
       "addSpecialty": "إضافة",

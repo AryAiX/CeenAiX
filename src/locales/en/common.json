@@ -2224,7 +2224,13 @@
       "rangeHint": "Tap a day, then a later day to pick a range.",
       "from": "From",
       "to": "To",
-      "message": "Message"
+      "message": "Message",
+      "showCalendar": "Pick on a calendar",
+      "hideCalendar": "Hide calendar",
+      "howStep1": "Choose the kind of doctor you need",
+      "howStep2": "Pick a day and time that suits you",
+      "howStep3": "Your visit shows here with reminders and directions",
+      "stepLabel": "Step {{value}}"
     },
     "book": {
       "morning": "Morning",
