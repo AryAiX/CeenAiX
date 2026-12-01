@@ -1406,3 +1406,90 @@ describe('Claims page: decided claims cannot be reopened (QA-340)', () => {
     }
   });
 });
+
+describe('Claim decisions ask first, with a reason to deny (QA-341)', () => {
+  const refetch = vi.fn();
+  const rpc = () => vi.mocked(supabase.rpc);
+  const openClaim = {
+    id: 'C1',
+    externalRef: 'CLM-OPEN',
+    patientName: 'Demo Member',
+    planName: 'Plan',
+    planTier: null,
+    claimType: null,
+    providerName: 'Demo Clinic',
+    amountAed: 450,
+    status: 'submitted' as const,
+    submittedAt: '2026-11-30T07:00:00.000Z',
+  };
+
+  beforeEach(() => {
+    refetch.mockReset();
+    rpc().mockReset();
+    rpc().mockImplementation(((_name: string, args?: Record<string, unknown>) =>
+      Promise.resolve({ data: { id: args?.p_claim_id }, error: null })) as never);
+    vi.mocked(useInsurancePortal).mockReturnValue({ data: { ...data([]), claims: [openClaim] }, loading: false, error: null, refetch });
+  });
+
+  const renderClaims = () =>
+    render(
+      <MemoryRouter>
+        <InsuranceClaims />
+      </MemoryRouter>
+    );
+  const claimRowEl = () => within(screen.getByText('CLM-OPEN').closest('tr') as HTMLElement);
+
+  it('Approve opens a confirmation instead of approving on one click', () => {
+    renderClaims();
+    fireEvent.click(claimRowEl().getByRole('button', { name: 'Approve' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Approve claim' }));
+    expect(dialog.getByText('Demo Member')).toBeInTheDocument();
+    expect(rpc()).not.toHaveBeenCalled();
+  });
+
+  it('Deny needs the officer’s own reason (no fixed English note)', async () => {
+    renderClaims();
+    fireEvent.click(claimRowEl().getByRole('button', { name: 'Deny' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Deny claim' }));
+    expect(dialog.getByRole('button', { name: 'Deny' })).toBeDisabled();
+    fireEvent.change(dialog.getByLabelText('Reason for denial'), { target: { value: 'Service not covered' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Deny' }));
+    await waitFor(() => expect(refetch).toHaveBeenCalled());
+    expect(rpc()).toHaveBeenCalledWith('insurance_adjudicate_claim', {
+      p_claim_id: 'C1',
+      p_decision: 'deny',
+      p_adjudication_note: 'Service not covered',
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('an approval without a note saves no note', async () => {
+    renderClaims();
+    fireEvent.click(claimRowEl().getByRole('button', { name: 'Approve' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(refetch).toHaveBeenCalled());
+    expect(rpc()).toHaveBeenCalledWith('insurance_adjudicate_claim', { p_claim_id: 'C1', p_decision: 'approve', p_adjudication_note: null });
+  });
+
+  it('Cancel and Escape close without saving', () => {
+    renderClaims();
+    fireEvent.click(claimRowEl().getByRole('button', { name: 'Review' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Put claim under review' })).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(claimRowEl().getByRole('button', { name: 'Deny' }));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(rpc()).not.toHaveBeenCalled();
+  });
+
+  it('explains an already decided claim in plain words and keeps the dialog open', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    rpc().mockResolvedValueOnce({ data: null, error: { message: 'This claim has already been decided.' } } as never);
+    renderClaims();
+    fireEvent.click(claimRowEl().getByRole('button', { name: 'Approve' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approve' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('This claim has already been decided. Refresh the page to see the latest.');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(refetch).not.toHaveBeenCalled();
+  });
+});

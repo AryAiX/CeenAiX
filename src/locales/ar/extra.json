@@ -4518,7 +4518,9 @@
       "reviewNoteRequired": "اذكر ما الذي يحتاج إلى مراجعة.",
       "resolveNoteRequired": "يجب إضافة ملاحظة لإغلاق تنبيه الاحتيال.",
       "noPermission": "ليست لديك صلاحية لإجراء هذا التغيير.",
-      "notFound": "لم يعد هذا العنصر موجودًا. حدّث الصفحة."
+      "notFound": "لم يعد هذا العنصر موجودًا. حدّث الصفحة.",
+      "claimAlreadyDecided": "تم البتّ في هذه المطالبة بالفعل. حدّث الصفحة لرؤية آخر حالة.",
+      "claimAppealNotAllowed": "يمكن للمريض أو مقدّم الخدمة فقط استئناف المطالبة."
     },
     "preAuthPage": {
       "tabOpen": "المفتوحة",
@@ -4533,6 +4535,21 @@
       "subtitle": "راجع الطلبات العاجلة والعالية والعادية",
       "searchLabel": "البحث في الموافقات المسبقة",
       "searchPlaceholder": "الرقم أو المريض أو الطبيب أو العيادة أو الإجراء…"
+    },
+    "claimDecision": {
+      "titleApprove": "الموافقة على المطالبة",
+      "titleReview": "وضع المطالبة قيد المراجعة",
+      "titleDeny": "رفض المطالبة",
+      "confirmApprove": "موافقة",
+      "confirmReview": "وضعها قيد المراجعة",
+      "confirmDeny": "رفض",
+      "labelRef": "المطالبة",
+      "labelPatient": "العضو",
+      "labelProvider": "مقدّم الخدمة",
+      "labelAmount": "المبلغ",
+      "noteApprove": "ملاحظة (اختيارية)",
+      "noteReview": "ما الذي يحتاج إلى مراجعة",
+      "noteDeny": "سبب الرفض"
     }
   }
 }

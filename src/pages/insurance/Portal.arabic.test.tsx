@@ -11,7 +11,7 @@ vi.mock('../../hooks', async (importOriginal) => {
 
 import i18n from '../../i18n';
 import { useInsurancePortal, type InsurancePortalData, type InsurancePreAuthorization } from '../../hooks';
-import { InsurancePortal, InsurancePreAuthorizations } from './Portal';
+import { InsuranceClaims, InsurancePortal, InsurancePreAuthorizations } from './Portal';
 
 const preAuth = (id: string, status: InsurancePreAuthorization['status'], extra: Partial<InsurancePreAuthorization> = {}): InsurancePreAuthorization => ({
   id,
@@ -148,6 +148,25 @@ describe('Insurance dashboard in Arabic (QA-331)', () => {
     expect(within(lateRow).getByTestId('preauth-priority')).toHaveTextContent('عاجلة');
     const okRow = screen.getByText('PA-OK').closest('tr') as HTMLElement;
     expect(within(okRow).getByTestId('preauth-priority')).toHaveTextContent('عادية');
+  });
+
+  it('opens the claim decision dialog in Arabic (QA-341)', () => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: { ...data, claims: data.claims.map((claim) => ({ ...claim, status: 'submitted' as const })) },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    render(
+      <MemoryRouter>
+        <InsuranceClaims />
+      </MemoryRouter>
+    );
+    const row = screen.getByText('CLM-1').closest('tr') as HTMLElement;
+    fireEvent.click(within(row).getAllByRole('button')[2]);
+    const dialog = within(screen.getByRole('dialog', { name: 'رفض المطالبة' }));
+    expect(dialog.getByLabelText('سبب الرفض')).toBeInTheDocument();
+    expect(dialog.getByText('مقدّم الخدمة')).toBeInTheDocument();
   });
 
   it('shows a failed load in Arabic', () => {

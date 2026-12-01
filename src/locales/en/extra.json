@@ -4252,7 +4252,9 @@
       "reviewNoteRequired": "Say what needs reviewing.",
       "resolveNoteRequired": "A note is required to resolve a fraud alert.",
       "noPermission": "You don't have permission to make this change.",
-      "notFound": "This item no longer exists. Refresh the page."
+      "notFound": "This item no longer exists. Refresh the page.",
+      "claimAlreadyDecided": "This claim has already been decided. Refresh the page to see the latest.",
+      "claimAppealNotAllowed": "Only the patient or the provider can appeal a claim."
     },
     "preAuthPage": {
       "tabOpen": "Open",
@@ -4267,6 +4269,21 @@
       "subtitle": "Review urgent, high and routine requests",
       "searchLabel": "Search pre-authorizations",
       "searchPlaceholder": "Reference, patient, doctor, clinic or procedure…"
+    },
+    "claimDecision": {
+      "titleApprove": "Approve claim",
+      "titleReview": "Put claim under review",
+      "titleDeny": "Deny claim",
+      "confirmApprove": "Approve",
+      "confirmReview": "Put under review",
+      "confirmDeny": "Deny",
+      "labelRef": "Claim",
+      "labelPatient": "Member",
+      "labelProvider": "Provider",
+      "labelAmount": "Amount",
+      "noteApprove": "Note (optional)",
+      "noteReview": "What needs reviewing",
+      "noteDeny": "Reason for denial"
     }
   }
 }

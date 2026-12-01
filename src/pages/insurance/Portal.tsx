@@ -23,7 +23,6 @@ import {
 } from 'lucide-react';
 import {
   INSURANCE_PORTAL_DECISION_ACTION_UNAVAILABLE_MESSAGE,
-  adjudicateInsuranceClaim,
   isClaimDecided,
   isPreAuthorizationDecided,
   setInsuranceSettingEnabled,
@@ -41,6 +40,7 @@ import { useAuth } from '../../lib/auth-context';
 import { formatClinicDate, formatClinicTime } from '../../lib/clinic-booking-time';
 import { formatLocaleCurrency, resolveLocale, usesArabicEasternNumerals } from '../../lib/i18n-ui';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
+import { ClaimDecisionDialog, type ClaimDecisionKind } from './ClaimDecisionDialog';
 import { FraudResolveDialog } from './FraudResolveDialog';
 import { insuranceActionErrorMessage, insuranceLoadErrorMessage } from './insurance-errors';
 import { PreAuthDecisionDialog, type PreAuthDecisionKind } from './PreAuthDecisionDialog';
@@ -1635,8 +1635,8 @@ export const InsuranceClaims = () => {
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | InsuranceClaim['status']>('all');
-  const [claimBusyId, setClaimBusyId] = useState<string | null>(null);
-  const [claimError, setClaimError] = useState<string | null>(null);
+  // QA-341: each decision opens a confirmation (with the reason for a denial) instead of acting on one click.
+  const [pendingClaim, setPendingClaim] = useState<{ claim: InsuranceClaim; decision: ClaimDecisionKind } | null>(null);
   const filtered = useMemo(() => {
     let rows = claims;
     if (statusFilter !== 'all') rows = rows.filter((c) => c.status === statusFilter);
@@ -1661,26 +1661,6 @@ export const InsuranceClaims = () => {
     { id: 'appealed', label: 'Appealed', count: appealed, tone: 'bg-violet-100 text-violet-700' },
   ];
 
-  const handleClaimDecision = async (
-    claim: InsuranceClaim,
-    decision: 'approve' | 'review' | 'deny'
-  ) => {
-    setClaimError(null);
-    setClaimBusyId(`${claim.id}:${decision}`);
-    try {
-      await adjudicateInsuranceClaim(
-        claim.id,
-        decision,
-        `${titleCase(decision)} decision from insurance claims worklist`
-      );
-      refetch();
-    } catch (error) {
-      setClaimError(error instanceof Error ? error.message : 'Claim update failed.');
-    } finally {
-      setClaimBusyId(null);
-    }
-  };
-
   return (
     <InsuranceShell data={data} loadError={error ?? null} onRetry={() => void refetch()}>
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
@@ -1697,11 +1677,6 @@ export const InsuranceClaims = () => {
             <p className="mt-0.5 text-xs text-slate-400">Claims oversight and payment decisions</p>
           </div>
         </div>
-        {claimError ? (
-          <div className="border-b border-rose-100 bg-rose-50 px-5 py-3 text-xs font-semibold text-rose-700">
-            {claimError}
-          </div>
-        ) : null}
         <div className="border-b border-slate-100 px-5 py-3">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
             <div className="relative flex-1">
@@ -1765,35 +1740,27 @@ export const InsuranceClaims = () => {
                         <div className="flex flex-wrap justify-end gap-1.5">
                           <button
                             type="button"
-                            onClick={() => void handleClaimDecision(claim, 'approve')}
-                            disabled={
-                              claimBusyId !== null ||
-                              claim.status === 'approved' ||
-                              claim.status === 'denied'
-                            }
+                            onClick={() => setPendingClaim({ claim, decision: 'approve' })}
+                            disabled={isClaimDecided(claim.status)}
                             className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
                           >
-                            {claimBusyId === `${claim.id}:approve` ? '…' : 'Approve'}
+                            Approve
                           </button>
                           <button
                             type="button"
-                            onClick={() => void handleClaimDecision(claim, 'review')}
-                            disabled={claimBusyId !== null || claim.status === 'under_review' || isClaimDecided(claim.status)}
+                            onClick={() => setPendingClaim({ claim, decision: 'review' })}
+                            disabled={claim.status === 'under_review' || isClaimDecided(claim.status)}
                             className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
                           >
-                            {claimBusyId === `${claim.id}:review` ? '…' : 'Review'}
+                            Review
                           </button>
                           <button
                             type="button"
-                            onClick={() => void handleClaimDecision(claim, 'deny')}
-                            disabled={
-                              claimBusyId !== null ||
-                              claim.status === 'approved' ||
-                              claim.status === 'denied'
-                            }
+                            onClick={() => setPendingClaim({ claim, decision: 'deny' })}
+                            disabled={isClaimDecided(claim.status)}
                             className="rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
                           >
-                            {claimBusyId === `${claim.id}:deny` ? '…' : 'Deny'}
+                            Deny
                           </button>
                         </div>
                       </td>
@@ -1808,6 +1775,18 @@ export const InsuranceClaims = () => {
           </div>
         </div>
       </article>
+      {pendingClaim ? (
+        <ClaimDecisionDialog
+          key={`${pendingClaim.claim.id}:${pendingClaim.decision}`}
+          claim={pendingClaim.claim}
+          decision={pendingClaim.decision}
+          onClose={() => setPendingClaim(null)}
+          onDone={() => {
+            setPendingClaim(null);
+            refetch();
+          }}
+        />
+      ) : null}
     </InsuranceShell>
   );
 };

@@ -10,6 +10,9 @@ import { INSURANCE_NO_MEMBERSHIP_MESSAGE } from '../../hooks';
 
 /** Reasons we expect (our own checks and the database rules from QA-318 / QA-328). */
 const KNOWN_REASONS: Array<{ match: string; key: string }> = [
+  // Claims first (QA-340 / QA-341): "This claim has already been decided." also contains the pre-auth phrase.
+  { match: 'claim has already been decided', key: 'insurance.errors.claimAlreadyDecided' },
+  { match: 'can appeal a claim', key: 'insurance.errors.claimAppealNotAllowed' },
   { match: 'already been decided', key: 'insurance.errors.alreadyDecided' },
   { match: 'A reason is required to deny', key: 'insurance.errors.reasonRequired' },
   { match: 'approved amount must be above 0', key: 'insurance.errors.amountRange' },
