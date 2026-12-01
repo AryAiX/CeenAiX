@@ -13,6 +13,8 @@ auth.users (Supabase-managed)
 user_profiles
   - id (PK), user_id (FK → auth.users, unique), role (enum: patient/doctor/nurse/pharmacy/lab/facility_admin/super_admin)
   - full_name, first_name, last_name, date_of_birth, gender, emirates_id (encrypted)
+  - emirates_id_verified_at (timestamptz, set only by server-side code / super admin; cleared when emirates_id changes)
+  - is_provisional (bool, default false; provisional walk-in patient, never set by the patient)
   - phone, email, address, city, avatar_url
   - notification_preferences (JSONB), profile_completed (bool), terms_accepted (bool)
   - emirates_id_verified_at (set only by trusted paths, e.g. UAE Pass), is_provisional (bool),
@@ -107,6 +109,33 @@ patient_vitals
   - recorded_at, systolic_bp, diastolic_bp, heart_rate, temperature_c, spo2_percent, weight_kg, height_cm, bmi
   - source (text: manual/device/imported), notes
 ```
+
+### NABIDH (clinic submissions, QA-231)
+
+```
+facility_nabidh_settings
+  - facility_id (PK, FK → facilities), enabled (bool), nabidh_facility_code (required when enabled)
+  - credentials_secret_id (Supabase Vault id — never granted to clients), credentials_expiry (date)
+  - alert_failed, alert_blocked, alert_unsent, alert_expiry (bool, default true)
+  - unsent_after_hours (int 1–720, default 48), updated_by (FK → auth.users)
+  - RLS: active clinic members of the facility + super admin read (column grants hide the Vault id);
+    clinic admins insert/update their own non-credential columns. Credentials only via
+    set_facility_nabidh_credentials (service role, nabidh-credentials edge function)
+
+nabidh_submissions
+  - id (PK), facility_id (FK), appointment_id (FK → appointments, unique), patient_id, doctor_id (FK → auth.users)
+  - status (enum nabidh_submission_status: queued/blocked/sent/accepted/failed)
+  - blocked_reason ('unverified_emirates_id'), attempts, max_attempts (8), next_attempt_at
+  - last_outcome (sent/accepted/failed/rejected/not_configured), last_error, nabidh_message_id
+  - payload (FHIR bundle as sent; not granted to clients), encounter_closed_at, queued_at, sent_at, accepted_at, failed_at
+  - Written only by the appointment-completed trigger, the worker RPCs and clinic RPCs (SECURITY DEFINER)
+  - RLS: active clinic members of the facility + super admin read; no client writes
+  - Clinic RPCs: clinic_nabidh_overview(), clinic_update_nabidh_settings(...), clinic_retry_nabidh_submission(id)
+  - Worker RPCs (service role): nabidh_claim_due_submissions(limit), nabidh_record_submission_result(...),
+    get_facility_nabidh_credentials(facility_id); alerts: nabidh_raise_clinic_alerts() (hourly pg_cron)
+```
+
+See `docs/runbooks/nabidh-clinic-submissions.md`.
 
 ### Medical Records
 
