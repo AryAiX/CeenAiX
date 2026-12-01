@@ -1,0 +1,103 @@
+import type { ReactNode } from 'react';
+
+/**
+ * Shared look for the patient redesign (size system: text 26/20/17/16/14/13, cards radius 20 + padding 16,
+ * controls radius 14 and 48px tall, main buttons 52px, gaps 10-12px). Ink (slate-800) marks selections,
+ * teal is for the main action only, green/amber/red only for status.
+ */
+export const ui = {
+  card: 'rounded-[20px] border border-slate-900/[0.04] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.05),0_6px_16px_-6px_rgba(15,23,42,0.10)]',
+  cardDashed: 'rounded-[20px] border-[1.5px] border-dashed border-slate-300 bg-[#FAFBFC] p-4',
+  btnPrimary:
+    'inline-flex min-h-[52px] items-center justify-center gap-2 rounded-[14px] bg-gradient-to-b from-[#14B8A6] to-[#0F766E] px-5 text-base font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_8px_18px_-8px_rgba(13,148,136,0.7)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none',
+  btnSecondary:
+    'inline-flex min-h-[48px] items-center justify-center gap-2 rounded-[14px] border border-slate-300 bg-white px-4 text-base font-semibold text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)] transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60',
+  btnGhost:
+    'inline-flex min-h-[48px] items-center justify-center gap-2 rounded-[14px] px-3 text-base font-semibold text-teal-700 transition hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-60',
+  btnDanger:
+    'inline-flex min-h-[48px] items-center justify-center gap-2 rounded-[14px] px-3 text-base font-semibold text-[#B42318] transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60',
+  /** Chip / pill control, 40px tall. */
+  chip: 'inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition',
+  chipOn: 'border-slate-800 bg-slate-800 text-white',
+  chipOff: 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50',
+  input:
+    'min-h-[48px] w-full rounded-[14px] border border-slate-300 bg-white px-3.5 text-base text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.05)] outline-none focus:border-teal-600 focus:ring-[3px] focus:ring-teal-100',
+  pageTitle: 'text-[26px] font-bold leading-tight tracking-[-0.02em] text-slate-900',
+  sectionTitle: 'text-[17px] font-bold text-slate-900',
+  link: 'text-sm font-semibold text-teal-700 hover:text-teal-800',
+};
+
+export type StatusTone = 'green' | 'grey' | 'red' | 'amber' | 'teal';
+
+const STATUS_CLASS: Record<StatusTone, string> = {
+  green: 'bg-[#ECFDF5] text-[#047857]',
+  grey: 'bg-slate-100 text-slate-700',
+  red: 'bg-[#FEF3F2] text-[#B42318]',
+  amber: 'bg-amber-50 text-amber-800',
+  teal: 'bg-[#E6FBF7] text-teal-700',
+};
+
+export const StatusPill = ({ tone, children, dot = true }: { tone: StatusTone; children: ReactNode; dot?: boolean }) => (
+  <span
+    className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-[3px] text-[13px] font-semibold ${STATUS_CLASS[tone]}`}
+  >
+    {dot ? <i className="h-[7px] w-[7px] rounded-full bg-current" /> : null}
+    {children}
+  </span>
+);
+
+const AVATAR_SHADES = [
+  'from-[#14B8A6] to-[#0F766E]',
+  'from-[#334155] to-[#1E293B]',
+  'from-[#2DD4BF] to-[#134E4A]',
+  'from-[#7A8DA3] to-[#3F5167]',
+  'from-[#14B8A6] to-[#115E59]',
+  'from-[#3B6B70] to-[#134E4A]',
+];
+
+export const initialsOf = (name: string) =>
+  name
+    .replace(/^(dr\.?|د\.)\s+/i, '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('') || '?';
+
+const shadeFor = (seed: string) => {
+  let hash = 0;
+  for (let index = 0; index < seed.length; index += 1) hash = (hash * 31 + seed.charCodeAt(index)) | 0;
+  return AVATAR_SHADES[Math.abs(hash) % AVATAR_SHADES.length];
+};
+
+/** Initials avatar in ink / teal / slate shades (no photos in the data yet). */
+export const InitialsAvatar = ({
+  name,
+  seed,
+  size = 48,
+  muted = false,
+}: {
+  name: string;
+  seed?: string;
+  size?: 40 | 44 | 48;
+  muted?: boolean;
+}) => {
+  const box = size === 40 ? 'h-10 w-10 rounded-xl text-sm' : size === 44 ? 'h-11 w-11 rounded-[13px] text-[15px]' : 'h-12 w-12 rounded-[14px] text-base';
+  return (
+    <div
+      aria-hidden="true"
+      className={`grid shrink-0 place-items-center bg-gradient-to-br font-bold text-white shadow-[inset_0_-6px_12px_rgba(0,0,0,0.12),0_4px_10px_-4px_rgba(15,23,42,0.35)] ${box} ${
+        muted ? 'from-slate-300 to-slate-400' : shadeFor(seed ?? name)
+      }`}
+    >
+      {initialsOf(name)}
+    </div>
+  );
+};
+
+export const SectionHeader = ({ title, action }: { title: ReactNode; action?: ReactNode }) => (
+  <div className="mb-3 mt-6 flex items-baseline justify-between gap-3">
+    <h2 className={ui.sectionTitle}>{title}</h2>
+    {action}
+  </div>
+);

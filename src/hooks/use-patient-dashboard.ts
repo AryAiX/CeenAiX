@@ -36,6 +36,7 @@ interface DashboardAppointment {
   doctorCity: string | null;
   scheduledAt: string;
   type: 'in_person' | 'virtual';
+  status: string;
 }
 
 export interface DashboardCareTeamMember {
@@ -403,6 +404,7 @@ export function usePatientDashboard(userId: string | null | undefined, uiLanguag
         doctorCity: doctorProfile?.city ?? null,
         scheduledAt: nextAppointmentBase.scheduled_at,
         type: nextAppointmentBase.type,
+        status: nextAppointmentBase.status,
       };
     }
 
