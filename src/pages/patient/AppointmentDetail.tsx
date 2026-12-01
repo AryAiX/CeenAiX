@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, ArrowLeft, Calendar, ChevronRight, ClipboardList, MapPin, Video } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Calendar, CheckCircle2, ChevronRight, ClipboardList, MapPin, Video } from 'lucide-react';
 import { AddToCalendarSheet, DirectionsSheet } from '../../components/patient-ui/AppointmentSheets';
 import { DateTile } from '../../components/patient-ui/DateTile';
 import { ToneIcon, type ToneHue, type ToneIconName } from '../../components/patient-ui/ToneIcon';
@@ -39,6 +39,9 @@ const textList = (value: unknown): string[] => {
 export const PatientAppointmentDetail = () => {
   const { appointmentId } = useParams();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const justBooked = searchParams.get('booked') === '1';
+  const justRescheduled = searchParams.get('rescheduled') === '1';
   const { t, i18n } = useTranslation('common');
   const { user } = useAuth();
   const { data, loading, error, refetch } = usePatientAppointmentDetail(user?.id, appointmentId);
@@ -185,6 +188,26 @@ export const PatientAppointmentDetail = () => {
       {actionSuccess ? (
         <div className="rounded-2xl border border-emerald-100 bg-[#ECFDF5] px-4 py-3 text-sm text-[#047857]">
           {actionSuccess}
+        </div>
+      ) : null}
+
+      {justBooked || justRescheduled ? (
+        <div className="flex items-start gap-3 rounded-[20px] border border-emerald-100 bg-[#ECFDF5] p-4">
+          <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-[#047857]" />
+          <div className="min-w-0">
+            <p className="text-base font-bold text-[#065F46]">
+              {justRescheduled
+                ? t('patientUi.appointments.rescheduledTitle', { defaultValue: 'Your new time is booked' })
+                : t('patientUi.appointments.bookedTitle', { defaultValue: "You're booked" })}
+            </p>
+            {!isTeleconsult ? (
+              <p className="mt-0.5 text-sm text-[#047857]">
+                {t('patientUi.appointments.bringDocs', {
+                  defaultValue: 'Please bring your Emirates ID and insurance card to the visit.',
+                })}
+              </p>
+            ) : null}
+          </div>
         </div>
       ) : null}
 
