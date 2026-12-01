@@ -57,6 +57,7 @@ export interface PharmacyQueuePrescriptionItem {
   allergyFlag: boolean;
   assignedTo: string | null;
   patientUserId: string | null;
+  prescriptionItemId: string | null;
 }
 
 export interface PharmacyInventoryDerivedItem {
@@ -185,6 +186,7 @@ interface DispensingTaskRow {
   allergy_flag: boolean;
   assigned_to: string | null;
   patient_user_id: string | null;
+  prescription_item_id: string | null;
 }
 
 interface InventoryItemRow {
@@ -450,7 +452,7 @@ export function usePharmacyPrescriptionQueue() {
         .order('created_at', { ascending: true }),
       supabase
         .from('pharmacy_dispensing_tasks')
-        .select('id, external_ref, patient_name, prescriber_name, medication_name, quantity, priority, workflow_status, received_at, insurance_provider, copay_aed, allergy_flag, assigned_to, patient_user_id')
+        .select('id, external_ref, patient_name, prescriber_name, medication_name, quantity, priority, workflow_status, received_at, insurance_provider, copay_aed, allergy_flag, assigned_to, patient_user_id, prescription_item_id')
         .eq('organization_id', org.id)
         .order('received_at', { ascending: false }),
       supabase
@@ -520,6 +522,7 @@ export function usePharmacyPrescriptionQueue() {
         allergyFlag: task.allergy_flag,
         assignedTo: task.assigned_to,
         patientUserId: task.patient_user_id,
+        prescriptionItemId: task.prescription_item_id,
       };
     });
 

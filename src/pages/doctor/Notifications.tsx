@@ -96,6 +96,7 @@ export const DoctorNotifications: React.FC = () => {
   const readCount = Math.max(0, totalCount - unreadCount);
   const showingLatestOnly = totalCount > storedNotifications.length;
   const liveAttentionItems = data?.derivedNotifications ?? [];
+  const pendingMedicationChangeCount = data?.pendingMedicationChangeCount ?? 0;
 
   return (
     <>
@@ -160,6 +161,17 @@ export const DoctorNotifications: React.FC = () => {
             <MessageSquare className="h-4 w-4 text-teal-600" />
             <h2 className="text-base font-semibold text-slate-900">{t('doctor.notifications.liveAttention')}</h2>
           </div>
+
+          {pendingMedicationChangeCount > 0 ? (
+            <p
+              className="mb-3 inline-flex rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800"
+              data-testid="pending-medication-changes"
+            >
+              {t('medicationChanges.notifications.pendingSummary', {
+                value: formatLocaleDigits(pendingMedicationChangeCount, uiLang),
+              })}
+            </p>
+          ) : null}
 
           {liveAttentionItems.length === 0 ? (
             <p className="text-sm text-slate-500">{t('doctor.notifications.noLiveAttention')}</p>

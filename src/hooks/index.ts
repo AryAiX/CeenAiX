@@ -96,6 +96,19 @@ export type {
   NabidhStatus,
 } from './use-lab-ops-portal';
 export {
+  decideMedicationChangeRequest,
+  latestMedicationChangeBy,
+  loadMedicationChangeRequests,
+  submitMedicationChangeRequest,
+  useAiNoteMedicationChanges,
+  useDoctorPatientMedicationChanges,
+  useDoctorPendingMedicationChanges,
+  useMedicationChangeRequests,
+  usePatientMedicationChanges,
+  usePharmacyMedicationChanges,
+} from './use-medication-change-requests';
+export type { MedicationChangeRequestFilter } from './use-medication-change-requests';
+export {
   sendPharmacyHoldNotificationAndMessage,
   sendPharmacyResponse,
   setPharmacySettingEnabled,

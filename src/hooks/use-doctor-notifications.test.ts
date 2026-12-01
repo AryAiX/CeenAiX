@@ -183,6 +183,41 @@ describe('useDoctorNotifications log counts (QA-162)', () => {
     expect(bodies).toEqual(['راجع Allergies في مساحة المريض.', 'راجع السجل في مساحة المريض.']);
   });
 
+  it('groups pending medication changes into one card per patient (CLN-12)', async () => {
+    results.user_profiles = [
+      { user_id: 'pat-1', full_name: 'Sara Ali' },
+      { user_id: 'pat-2', full_name: 'Omar Said' },
+    ];
+    results.medication_change_requests = [
+      { id: 'r3', patient_id: 'pat-1', created_at: '2026-11-30T10:00:00Z' },
+      { id: 'r2', patient_id: 'pat-2', created_at: '2026-11-30T09:00:00Z' },
+      { id: 'r1', patient_id: 'pat-1', created_at: '2026-11-30T08:00:00Z' },
+    ];
+    counts.total = 3;
+
+    const data = await load();
+    const listCall = calls.find((call) => call.table === 'medication_change_requests' && !call.head);
+    expect(listCall?.filters).toContainEqual(['eq', 'status', 'pending']);
+    expect(listCall?.filters).toContainEqual(['eq', 'is_deleted', false]);
+
+    const cards = data.derivedNotifications.filter((item) => item.kind === 'medication_change');
+    expect(cards).toEqual([
+      expect.objectContaining({
+        id: 'medication-change-pat-1',
+        title: 'Sara Ali: medication changes awaiting your approval',
+        body: '2 changes to approve or reject on the patient page.',
+        createdAt: '2026-11-30T10:00:00Z',
+        actionUrl: '/doctor/patients/pat-1',
+      }),
+      expect.objectContaining({
+        id: 'medication-change-pat-2',
+        body: 'One change to approve or reject on the patient page.',
+        actionUrl: '/doctor/patients/pat-2',
+      }),
+    ]);
+    expect(data.pendingMedicationChangeCount).toBe(3);
+  });
+
   it('lower-cases the stored label inside the English sentence (QA-164)', async () => {
     results.appointments = [{ id: 'apt-1', patient_id: 'pat-1', status: 'scheduled' }];
     results.user_profiles = [{ user_id: 'pat-1', full_name: 'Sara Ali' }];

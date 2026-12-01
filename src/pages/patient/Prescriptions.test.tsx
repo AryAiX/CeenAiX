@@ -6,7 +6,11 @@ import { MemoryRouter } from 'react-router-dom';
 import { usePatientPrescriptions } from '../../hooks/use-patient-prescriptions';
 import { usePatientPrimaryInsurance } from '../../hooks/use-patient-primary-insurance';
 import { usePatientDashboardAlert } from '../../hooks/use-patient-dashboard-alert';
+import { usePatientMedicationChanges } from '../../hooks/use-medication-change-requests';
 import { useAuth } from '../../lib/auth-context';
+import { supabase } from '../../lib/supabase';
+import { createSupabaseQueryBuilder } from '../../test/supabase-mock';
+import type { MedicationChangeRequestWithDecider } from '../../types';
 import { PatientPrescriptions } from './Prescriptions';
 
 function renderWithRouter(ui: ReactElement) {
@@ -33,6 +37,14 @@ vi.mock('../../lib/auth-context', () => ({
   useAuth: vi.fn(),
 }));
 
+vi.mock('../../hooks/use-medication-change-requests', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../hooks/use-medication-change-requests')>();
+  return {
+    latestMedicationChangeBy: actual.latestMedicationChangeBy,
+    usePatientMedicationChanges: vi.fn(),
+  };
+});
+
 describe('PatientPrescriptions', () => {
   const usePatientPrescriptionsMock = vi.mocked(usePatientPrescriptions);
   const usePatientPrimaryInsuranceMock = vi.mocked(usePatientPrimaryInsurance);
@@ -46,6 +58,7 @@ describe('PatientPrescriptions', () => {
     } as never);
     usePatientPrimaryInsuranceMock.mockReturnValue({ data: null, loading: false, error: null, refetch: vi.fn() } as never);
     usePatientDashboardAlertMock.mockReturnValue({ data: [], loading: false, error: null, refetch: vi.fn() } as never);
+    vi.mocked(usePatientMedicationChanges).mockReturnValue({ data: [], loading: false, error: null, refetch: vi.fn() });
   });
 
   it('renders active and historical prescriptions from normalized data', async () => {
@@ -314,5 +327,43 @@ describe('PatientPrescriptions', () => {
     expect(await screen.findByText('Coverage Breakdown')).toBeInTheDocument();
     expect(screen.getAllByText(/With Enhanced Care/i).length).toBeGreaterThan(0);
     expect(screen.getByText('Medication Coverage Table')).toBeInTheDocument();
+  });
+
+  it('shows the doctor approval status of reported medications (CLN-12)', async () => {
+    usePatientPrescriptionsMock.mockReturnValue({ data: [], loading: false, error: null, refetch: vi.fn() } as never);
+    const originalFrom = supabase.from.bind(supabase);
+    const fromSpy = vi.spyOn(supabase, 'from').mockImplementation(((table: string) =>
+      table === 'patient_reported_medications'
+        ? createSupabaseQueryBuilder({
+            data: [
+              { id: 'med-1', medication_name: 'Metformin', dosage: null, frequency: null, duration: null, instructions: null, is_current: true, review_status: 'pending_review' },
+              { id: 'med-2', medication_name: 'Ibuprofen', dosage: null, frequency: null, duration: null, instructions: null, is_current: true, review_status: 'reviewed' },
+              { id: 'med-3', medication_name: 'Vitamin D', dosage: null, frequency: null, duration: null, instructions: null, is_current: true, review_status: 'reviewed' },
+            ],
+            error: null,
+          })
+        : originalFrom(table)) as never);
+    const change = (overrides: Partial<MedicationChangeRequestWithDecider>) =>
+      ({ source: 'patient', change_kind: 'add', created_at: '2026-11-30T10:00:00Z', decision_note: null, ...overrides }) as MedicationChangeRequestWithDecider;
+    vi.mocked(usePatientMedicationChanges).mockReturnValue({
+      data: [
+        change({ id: 'r1', patient_reported_medication_id: 'med-1', medication_name: 'Metformin', status: 'pending' }),
+        change({ id: 'r2', patient_reported_medication_id: 'med-2', medication_name: 'Ibuprofen', status: 'rejected', decision_note: 'Avoid with your kidney results' }),
+        change({ id: 'r3', patient_reported_medication_id: 'med-3', medication_name: 'Vitamin D', status: 'approved' }),
+        change({ id: 'r4', patient_reported_medication_id: 'med-old', medication_name: 'Aspirin', status: 'pending', change_kind: 'stop' }),
+      ],
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    renderWithRouter(<PatientPrescriptions />);
+
+    expect(await screen.findByText(/Waiting for doctor approval/)).toBeInTheDocument();
+    expect(screen.getByText(/Not approved by your doctor/)).toBeInTheDocument();
+    expect(screen.getByText('Doctor’s note: Avoid with your kidney results')).toBeInTheDocument();
+    expect(screen.getByText(/Approved by your doctor/)).toBeInTheDocument();
+    expect(screen.getByTestId('pending-medication-stops')).toHaveTextContent('Stop Aspirin — waiting for doctor approval');
+    fromSpy.mockRestore();
   });
 });

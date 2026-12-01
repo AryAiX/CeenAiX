@@ -1920,5 +1920,81 @@
     "continue": "Continue",
     "invalidPin": "That code is not valid. Try again.",
     "footerNote": "You will stay signed in to this preview until you log out of your account or close this browser tab."
+  },
+  "medicationChanges": {
+    "source": {
+      "patient": "Patient",
+      "pharmacy": "Pharmacy",
+      "ai_scribe": "AI Scribe"
+    },
+    "kind": {
+      "add": "Add",
+      "stop": "Stop",
+      "modify": "Change"
+    },
+    "status": {
+      "pending": "Waiting for approval",
+      "approved": "Approved",
+      "rejected": "Not approved"
+    },
+    "aiGenerated": "AI-generated",
+    "noDetails": "No dose details",
+    "reason": "Reason: {{reason}}",
+    "proposedAt": "Proposed {{date}}",
+    "queue": {
+      "title": "Medication changes awaiting your approval",
+      "subtitle": "Changes from the patient, pharmacies and the AI Scribe wait for your approval. Your decision is recorded against your account.",
+      "empty": "No medication changes are waiting for your approval.",
+      "historyTitle": "Decision history",
+      "historyEmpty": "No decisions yet.",
+      "approve": "Approve",
+      "reject": "Reject",
+      "confirmReject": "Confirm rejection",
+      "cancel": "Cancel",
+      "noteLabel": "Note for {{name}}",
+      "notePlaceholder": "Why are you rejecting this change? (required)",
+      "noteRequired": "Add a note to explain why you are rejecting this change.",
+      "saving": "Saving…",
+      "errDecide": "Could not save your decision. Please try again.",
+      "errLoad": "Could not load medication changes.",
+      "decidedBy": "{{status}} by {{name}} · {{date}}",
+      "decidedByYou": "{{status}} by you · {{date}}",
+      "decidedNoName": "{{status}} · {{date}}",
+      "decisionNote": "Note: {{note}}",
+      "writePrescription": "Update prescription"
+    },
+    "notifications": {
+      "pendingTitle": "{{name}}: medication changes awaiting your approval",
+      "pendingBody_zero": "No medication changes to review.",
+      "pendingBody_one": "One change to approve or reject on the patient page.",
+      "pendingBody_two": "{{value}} changes to approve or reject on the patient page.",
+      "pendingBody_few": "{{value}} changes to approve or reject on the patient page.",
+      "pendingBody_many": "{{value}} changes to approve or reject on the patient page.",
+      "pendingBody_other": "{{value}} changes to approve or reject on the patient page.",
+      "pendingSummary": "Medication changes awaiting your approval: {{value}}"
+    },
+    "scribe": {
+      "sendForApproval": "Send for approval",
+      "sendAll": "Send all for approval",
+      "sending": "Sending…",
+      "errSend": "Could not send the medication for approval.",
+      "hint": "Medications from the AI Scribe reach the chart only after you approve them in the patient’s approval queue."
+    },
+    "pharmacy": {
+      "sendToPrescriber": "Send a change request to the prescriber",
+      "sendHint": "The prescriber must approve the change. Describe it in the note below.",
+      "noteRequired": "Describe the change you propose to the prescriber.",
+      "noLinkedItem": "This prescription is not linked to a prescribed item, so a change request cannot be sent.",
+      "prescriberStatus": "Prescriber: {{status}}",
+      "errSend": "The hold was saved, but the change request to the prescriber failed: {{message}}"
+    },
+    "patient": {
+      "waiting": "Waiting for doctor approval",
+      "approved": "Approved by your doctor",
+      "rejected": "Not approved by your doctor",
+      "doctorNote": "Doctor’s note: {{note}}",
+      "pendingStopsTitle": "Removals waiting for your doctor",
+      "stopWaiting": "Stop {{name}} — waiting for doctor approval"
+    }
   }
 }
