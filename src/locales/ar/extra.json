@@ -4623,7 +4623,21 @@
       "claimCount_two": "مطالبتان",
       "claimCount_few": "{{count}} مطالبات",
       "claimCount_many": "{{count}} مطالبة",
-      "claimCount_other": "{{count}} مطالبة"
+      "claimCount_other": "{{count}} مطالبة",
+      "title": "الأعضاء",
+      "subtitle": "أعضاء الخطط وحالتهم ومستوى خطورة الاستخدام",
+      "searchLabel": "البحث في الأعضاء",
+      "searchPlaceholder": "الاسم أو رقم العضوية أو الخطة…",
+      "statusFilterLabel": "حالة العضوية",
+      "riskFilterLabel": "مستوى الخطورة",
+      "riskAny": "كل المستويات",
+      "risk": {
+        "low": "خطورة منخفضة",
+        "medium": "خطورة متوسطة",
+        "high": "خطورة عالية"
+      },
+      "utilization": "الاستخدام {{percent}}٪",
+      "empty": "لا يوجد أعضاء يطابقون هذا التصفية."
     }
   }
 }

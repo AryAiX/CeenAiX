@@ -11,7 +11,7 @@ vi.mock('../../hooks', async (importOriginal) => {
 
 import i18n from '../../i18n';
 import { useInsurancePortal, type InsurancePortalData, type InsurancePreAuthorization } from '../../hooks';
-import { InsuranceClaims, InsurancePortal, InsurancePreAuthorizations } from './Portal';
+import { InsuranceClaims, InsuranceMembers, InsurancePortal, InsurancePreAuthorizations } from './Portal';
 
 const preAuth = (id: string, status: InsurancePreAuthorization['status'], extra: Partial<InsurancePreAuthorization> = {}): InsurancePreAuthorization => ({
   id,
@@ -256,6 +256,63 @@ describe('Claims page in Arabic (QA-348)', () => {
 
   it('uses logical classes only (no left / right) in the page content', () => {
     renderClaims();
+    const physical = /(^|\s)(rtl:)?(text-left|text-right|[mp][lr]-\S+|left-\S+|right-\S+|border-[lr](-\S+)?|rounded-[lr](-\S+)?)(?=\s|$)/;
+    const offenders = [...screen.getByRole('main').querySelectorAll<HTMLElement>('[class]')]
+      .map((element) => element.getAttribute('class') ?? '')
+      .filter((cls) => physical.test(cls));
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe('Members page in Arabic (QA-353)', () => {
+  beforeEach(async () => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: {
+        ...data,
+        members: [
+          { id: 'm1', externalMemberId: 'MBR-001', patientName: 'Demo Member', planName: 'Gold Plan', utilizationPercent: 82, claimCount: 3, riskLevel: 'high', isActive: true },
+        ],
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    await i18n.changeLanguage('ar');
+  });
+
+  afterEach(async () => {
+    await i18n.changeLanguage('en');
+  });
+
+  const renderMembers = () =>
+    render(
+      <MemoryRouter>
+        <InsuranceMembers />
+      </MemoryRouter>
+    );
+
+  it('shows the title, search box, filters and member card in Arabic', () => {
+    renderMembers();
+    const page = within(screen.getByRole('heading', { name: 'الأعضاء' }).closest('article') as HTMLElement);
+    expect(page.getByText('أعضاء الخطط وحالتهم ومستوى خطورة الاستخدام')).toBeInTheDocument();
+    expect(page.getByRole('searchbox', { name: 'البحث في الأعضاء' })).toBeInTheDocument();
+    const risk = within(page.getByRole('group', { name: 'مستوى الخطورة' }));
+    for (const label of ['كل المستويات', 'خطورة عالية', 'خطورة متوسطة', 'خطورة منخفضة']) {
+      expect(risk.getByRole('button', { name: label })).toBeInTheDocument();
+    }
+    expect(page.getByText('خطورة عالية', { selector: 'span' })).toBeInTheDocument();
+    expect(page.getByText('الاستخدام ٨٢٪')).toBeInTheDocument();
+    expect(page.queryByText(/Members|Search by|utilization|risk|^All$/)).not.toBeInTheDocument();
+  });
+
+  it('words "no match" in Arabic', () => {
+    renderMembers();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'البحث في الأعضاء' }), { target: { value: 'zzz' } });
+    expect(screen.getByText('لا يوجد أعضاء يطابقون هذا التصفية.')).toBeInTheDocument();
+  });
+
+  it('uses logical classes only (no left / right) in the page content', () => {
+    renderMembers();
     const physical = /(^|\s)(rtl:)?(text-left|text-right|[mp][lr]-\S+|left-\S+|right-\S+|border-[lr](-\S+)?|rounded-[lr](-\S+)?)(?=\s|$)/;
     const offenders = [...screen.getByRole('main').querySelectorAll<HTMLElement>('[class]')]
       .map((element) => element.getAttribute('class') ?? '')

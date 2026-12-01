@@ -1956,11 +1956,11 @@ export const InsuranceMembers = () => {
     if (activeFilter === 'active') rows = rows.filter((m) => m.isActive);
     else if (activeFilter === 'inactive') rows = rows.filter((m) => !m.isActive);
     if (riskFilter !== 'all') rows = rows.filter((m) => m.riskLevel === riskFilter);
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      rows = rows.filter(
-        (m) => m.patientName.toLowerCase().includes(q) || m.externalMemberId.toLowerCase().includes(q) || m.planName.toLowerCase().includes(q),
-      );
+    // QA-353: extra spaces (before, after or between words) are ignored.
+    const normalize = (value: string | null | undefined) => (value ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+    const q = normalize(search);
+    if (q) {
+      rows = rows.filter((m) => [m.patientName, m.externalMemberId, m.planName].some((value) => normalize(value).includes(q)));
     }
     return rows;
   }, [members, riskFilter, activeFilter, search]);
@@ -1997,26 +1997,28 @@ export const InsuranceMembers = () => {
       <article className="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
           <div>
-            <h2 className="text-[15px] font-bold text-slate-900">Members</h2>
-            <p className="mt-0.5 text-xs text-slate-400">Active plan members and utilization risk</p>
+            <h2 className="text-[15px] font-bold text-slate-900">{t('insurance.membersPage.title')}</h2>
+            <p className="mt-0.5 text-xs text-slate-400">{t('insurance.membersPage.subtitle')}</p>
           </div>
         </div>
         <div className="border-b border-slate-100 px-5 py-3">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
               <input
+                type="search"
+                aria-label={t('insurance.membersPage.searchLabel')}
                 value={search}
                 maxLength={FORM_FIELD_LIMITS.searchQuery}
                 onChange={(e) => {
                   setSearch(e.target.value);
                   setLimit(PRE_AUTH_PAGE_SIZE);
                 }}
-                className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-blue-400"
-                placeholder="Search by name, member ID, or plan..."
+                className="w-full rounded-lg border border-slate-200 py-2 pe-3 ps-9 text-sm outline-none focus:border-blue-400"
+                placeholder={t('insurance.membersPage.searchPlaceholder')}
               />
             </div>
-            <div className="flex flex-wrap gap-1.5" role="group">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('insurance.membersPage.statusFilterLabel')}>
               {activeTabs.map((tab) => (
                 <button
                   key={tab.id}
@@ -2032,17 +2034,19 @@ export const InsuranceMembers = () => {
                 </button>
               ))}
             </div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('insurance.membersPage.riskFilterLabel')}>
               {(['all', 'high', 'medium', 'low'] as const).map((tone) => (
                 <button
                   key={tone}
+                  type="button"
+                  aria-pressed={riskFilter === tone}
                   onClick={() => {
                     setRiskFilter(tone);
                     setLimit(PRE_AUTH_PAGE_SIZE);
                   }}
-                  className={`rounded-full px-3 py-1 text-[11px] font-bold capitalize ${riskFilter === tone ? 'bg-[#1E3A5F] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                  className={`rounded-full px-3 py-1 text-[11px] font-bold ${riskFilter === tone ? 'bg-[#1E3A5F] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
                 >
-                  {tone === 'all' ? 'All' : `${tone} risk`}
+                  {tone === 'all' ? t('insurance.membersPage.riskAny') : t(`insurance.membersPage.risk.${tone}`)}
                 </button>
               ))}
             </div>
@@ -2055,7 +2059,7 @@ export const InsuranceMembers = () => {
                 <div>
                   <div className="text-sm font-bold text-slate-900">{member.patientName}</div>
                   <div className="text-xs text-slate-500">
-                    <span className="font-mono">{member.externalMemberId}</span> · {member.planName}
+                    <span className="font-mono" dir="ltr">{member.externalMemberId}</span> · {member.planName}
                   </div>
                 </div>
                 <div className="flex shrink-0 flex-wrap justify-end gap-1">
@@ -2067,21 +2071,23 @@ export const InsuranceMembers = () => {
                   >
                     {member.isActive ? t('insurance.membersPage.badgeActive') : t('insurance.membersPage.badgeInactive')}
                   </span>
-                  <StatusPill tone={statusTone(member.riskLevel)}>{member.riskLevel} risk</StatusPill>
+                  <StatusPill tone={statusTone(member.riskLevel)}>
+                    {t(`insurance.membersPage.risk.${member.riskLevel}`, { defaultValue: member.riskLevel })}
+                  </StatusPill>
                 </div>
               </div>
               <div className="mt-3 h-2 rounded-full bg-white">
                 <div className={`h-2 rounded-full ${member.utilizationPercent >= 75 ? 'bg-red-500' : member.utilizationPercent >= 50 ? 'bg-amber-500' : 'bg-emerald-500'}`} style={{ width: `${Math.min(100, member.utilizationPercent)}%` }} />
               </div>
               <div className="mt-2 flex justify-between text-xs text-slate-500">
-                <span className="font-mono">{member.utilizationPercent}% utilization</span>
+                <span className="font-mono">{t('insurance.membersPage.utilization', { percent: formatNumber(member.utilizationPercent) })}</span>
                 {/* QA-351: the stored claim count, not this year's claims ("YTD" was wrong). */}
                 <span>{t('insurance.membersPage.claimCount', { count: member.claimCount })}</span>
               </div>
             </div>
           ))}
           {filtered.length === 0 ? (
-            <div className="col-span-full rounded-xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">No members match.</div>
+            <div className="col-span-full rounded-xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">{t('insurance.membersPage.empty')}</div>
           ) : null}
         </div>
         {filtered.length > 0 ? (

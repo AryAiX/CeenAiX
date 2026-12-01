@@ -4349,7 +4349,21 @@
       "badgeActive": "Active",
       "badgeInactive": "Inactive",
       "claimCount_one": "{{count}} claim",
-      "claimCount_other": "{{count}} claims"
+      "claimCount_other": "{{count}} claims",
+      "title": "Members",
+      "subtitle": "Plan members, their status and utilization risk",
+      "searchLabel": "Search members",
+      "searchPlaceholder": "Name, member ID or plan…",
+      "statusFilterLabel": "Membership status",
+      "riskFilterLabel": "Risk level",
+      "riskAny": "Any risk",
+      "risk": {
+        "low": "Low risk",
+        "medium": "Medium risk",
+        "high": "High risk"
+      },
+      "utilization": "{{percent}}% utilization",
+      "empty": "No members match this filter."
     }
   }
 }

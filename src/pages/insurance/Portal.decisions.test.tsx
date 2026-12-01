@@ -1986,8 +1986,32 @@ describe('Members page shows 50 at a time (QA-352)', () => {
   it('a new search starts again from the first 50', () => {
     renderMembers();
     fireEvent.click(screen.getByRole('button', { name: 'Show more (70 left)' }));
-    fireEvent.change(screen.getByPlaceholderText(/Search by name/), { target: { value: 'gold' } });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search members' }), { target: { value: 'gold' } });
     expect(shown()).toBe(50);
     expect(screen.getByText('Showing 50 of 100')).toBeInTheDocument();
+  });
+});
+
+describe('Members search ignores extra spaces (QA-353)', () => {
+  const member = (id: string, name: string, plan: string) => ({
+    id, externalMemberId: `M-${id}`, patientName: name, planName: plan, utilizationPercent: 10, claimCount: 0, riskLevel: 'low' as const, isActive: true,
+  });
+
+  beforeEach(() => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: { ...data([]), members: [member('1', 'Sara Ahmed', 'Gold Plan'), member('2', 'Omar Ali', 'Basic Plan')] },
+      loading: false, error: null, refetch: vi.fn(),
+    });
+  });
+
+  it.each(['  sara', 'sara   ahmed ', ' GOLD  plan'])('finds Sara for %j', (query) => {
+    render(
+      <MemoryRouter>
+        <InsuranceMembers />
+      </MemoryRouter>
+    );
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search members' }), { target: { value: query } });
+    expect(screen.getByText('Sara Ahmed')).toBeInTheDocument();
+    expect(screen.queryByText('Omar Ali')).not.toBeInTheDocument();
   });
 });
