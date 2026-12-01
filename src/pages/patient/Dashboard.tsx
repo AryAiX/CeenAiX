@@ -663,14 +663,18 @@ export const PatientDashboard: React.FC = () => {
               ) : null}
             </div>
           ) : (
-            <div className={`${ui.cardDashed} grid justify-items-center gap-1.5 px-4 py-6 text-center`}>
-              <ToneIcon name="calendar" hue="teal" size={56} className="mb-1.5" />
-              <b className="text-[17px] text-slate-900">{t('patientUi.dashboard.noApptTitle', { defaultValue: 'No appointments yet' })}</b>
-              <p className="max-w-[280px] text-sm leading-relaxed text-slate-600">{t('patient.dashboard.noUpcomingBody')}</p>
+            <div className={`${ui.cardDashed} flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center`}>
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                <ToneIcon name="calendar" hue="teal" size={40} />
+                <div className="min-w-0">
+                  <b className="block text-base text-slate-900">{t('patientUi.dashboard.noApptTitle', { defaultValue: 'No appointments yet' })}</b>
+                  <p className="text-sm text-slate-600">{t('patient.dashboard.noUpcomingBody')}</p>
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={() => navigate('/patient/appointments/book')}
-                className={`${ui.btnSmallPrimary} mt-2.5`}
+                className={`${ui.btnSmallPrimary} w-full shrink-0 sm:w-auto`}
               >
                 <Plus className="h-4 w-4" />
                 {t('patient.appointments.book')}
