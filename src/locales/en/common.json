@@ -2230,7 +2230,12 @@
       "howStep1": "Choose the kind of doctor you need",
       "howStep2": "Pick a day and time that suits you",
       "howStep3": "Your visit shows here with reminders and directions",
-      "stepLabel": "Step {{value}}"
+      "stepLabel": "Step {{value}}",
+      "filterMine": "Filter my appointments",
+      "filterMineHint": "Narrow down your own visits. To find a new doctor, use Book appointment.",
+      "filterEmptyHint": "These filters sort your own visits. They will be useful once you have booked one.",
+      "noSpecialtiesYet": "Specialties from your visits will show here.",
+      "noDoctorsYet": "Doctors you have visited will show here."
     },
     "book": {
       "morning": "Morning",
