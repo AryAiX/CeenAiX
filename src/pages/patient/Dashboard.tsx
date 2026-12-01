@@ -1255,7 +1255,7 @@ export const PatientDashboard: React.FC = () => {
                   ? 'لا توجد قيمة متبقية متاحة'
                   : 'No remaining value available'}
             </p>
-            <div className="mt-3 flex justify-end border-t border-slate-100 pt-2">
+            <div className="mt-3 flex justify-center border-t border-slate-100 pt-2">
               <button type="button" onClick={() => navigate('/patient/insurance')} className={`${ui.btnGhost} min-h-[44px] px-1`}>
                 {localCopy.viewFullDetails.replace(/\s*[←→]\s*$/, '')}
                 <ArrowRight className="h-4 w-4 rtl:rotate-180" />
