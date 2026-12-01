@@ -54,10 +54,10 @@ export default function ClinicAnalytics() {
       setClinicName(facilityData?.name ?? null);
 
       // QA-226: read every visit in pages (one request stops at 1,000 rows without saying so)
-      const { rows: apptRows, truncated: listTruncated } = await fetchAllPages<AnalyticsVisit & { type: string | null; chief_complaint: string | null }>((from, to) =>
+      const { rows: apptRows, truncated: listTruncated } = await fetchAllPages<AnalyticsVisit & { type: string | null; chief_complaint: string | null; price_source?: string | null; price_amount?: number | string | null }>((from, to) =>
         supabase
           .from('appointments')
-          .select('id, patient_id, doctor_id, scheduled_at, status, type, chief_complaint')
+          .select('id, patient_id, doctor_id, scheduled_at, status, type, chief_complaint, price_source, price_amount')
           .eq('facility_id', fId)
           .eq('is_deleted', false)
           .order('scheduled_at', { ascending: false })
@@ -86,7 +86,12 @@ export default function ClinicAnalytics() {
 
       const feeLinks = new Map(((staffFeeData ?? []) as ClinicFeeLink[]).map(s => [s.doctor_user_id, s]));
       const feeFor = (a: (typeof appts)[number]) =>
-        estimatedVisitFee(feeLinks.get(a.doctor_id), { visitType: a.type ?? 'in_person', reason: a.chief_complaint ?? '' });
+        estimatedVisitFee(feeLinks.get(a.doctor_id), {
+          visitType: a.type ?? 'in_person',
+          reason: a.chief_complaint ?? '',
+          priceSource: a.price_source,
+          priceAmount: a.price_amount,
+        });
 
       const { data: doctorProfiles } = await supabase
         .from('user_profiles')

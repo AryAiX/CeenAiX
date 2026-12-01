@@ -10,14 +10,19 @@ import {
   clinicTodayKey,
   formatClinicSlot,
 } from '../../lib/clinic-booking-time';
+import { fetchAppointmentPriceQuote, type AppointmentPriceQuote } from '../../lib/appointment-price';
+import { formatLocaleCurrency } from '../../lib/i18n-ui';
+import { serviceText } from '../../lib/clinic-services';
 import {
   CLINIC_APPOINTMENT_REASONS,
+  appointmentTypeForReason,
   bookClinicAppointment,
   clinicBookingErrorKey,
   isClinicSlotUnavailable,
   visitReasonLabel,
 } from '../../lib/clinic-booking';
-import { searchClinicPatients } from '../../lib/clinic-patients';
+import { WalkInPatientLookup } from '../../components/clinic/WalkInPatientLookup';
+import type { WalkInMatch } from '../../lib/clinic-walk-in';
 
 export interface ClinicBookingDoctor {
   userId: string;
@@ -32,6 +37,13 @@ export interface ClinicBookingPatient {
   phone: string;
 }
 
+export interface ClinicBookingService {
+  id: string;
+  name: string;
+  nameAr: string;
+  price: number;
+}
+
 export interface ClinicBookedAppointment {
   id: string;
   scheduledAt: string;
@@ -41,7 +53,12 @@ export interface ClinicBookedAppointment {
   patient: ClinicBookingPatient;
   reason: string;
   notes: string;
+  serviceId: string | null;
+  /** CLN-05: price shown when booking (the database copies the same price onto the appointment) */
+  price: AppointmentPriceQuote | null;
 }
+
+type PriceState = { status: 'loading' } | { status: 'ready'; quote: AppointmentPriceQuote | null } | { status: 'error' };
 
 /**
  * QA-191: one booking popup for the clinic Appointments and Patients pages (they had two copies).
@@ -67,14 +84,14 @@ export default function ClinicBookAppointmentModal({
     date: '',
     time: '',
     notes: '',
+    service: '',
   });
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  const [patientSearch, setPatientSearch] = useState('');
-  const [patientResults, setPatientResults] = useState<ClinicBookingPatient[]>([]);
-  const [selectedPatient, setSelectedPatient] = useState<ClinicBookingPatient | null>(fixedPatient ?? null);
-  const [showDropdown, setShowDropdown] = useState(false);
+  const [walkInMatch, setWalkInMatch] = useState<WalkInMatch | null>(null);
+  const selectedPatient: ClinicBookingPatient | null =
+    fixedPatient ?? (walkInMatch ? { userId: walkInMatch.patientId, fullName: walkInMatch.fullName, phone: '' } : null);
 
   const [availableSlots, setAvailableSlots] = useState<string[]>([]);
   const [slotsLoading, setSlotsLoading] = useState(false);
@@ -82,6 +99,57 @@ export default function ClinicBookAppointmentModal({
 
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+
+  const [services, setServices] = useState<ClinicBookingService[]>([]);
+  const [price, setPrice] = useState<PriceState>({ status: 'loading' });
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const { data, error } = await supabase
+        .from('facility_services')
+        .select('id, name_en, name_ar, default_price')
+        .eq('is_active', true)
+        .eq('is_deleted', false)
+        .order('name_en');
+      if (cancelled || error) return;
+      setServices(
+        ((data ?? []) as { id: string; name_en: string; name_ar: string | null; default_price: number | string }[]).map((s) => ({
+          id: s.id,
+          name: s.name_en,
+          nameAr: s.name_ar ?? '',
+          price: Number(s.default_price),
+        }))
+      );
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!form.doctor) {
+      setPrice({ status: 'ready', quote: null });
+      return;
+    }
+    let cancelled = false;
+    setPrice({ status: 'loading' });
+    fetchAppointmentPriceQuote(supabase, {
+      doctorId: form.doctor,
+      type: appointmentTypeForReason(form.reason),
+      reason: form.reason,
+      serviceId: form.service || null,
+    })
+      .then((quote) => {
+        if (!cancelled) setPrice({ status: 'ready', quote });
+      })
+      .catch(() => {
+        if (!cancelled) setPrice({ status: 'error' });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [form.doctor, form.reason, form.service]);
 
   const loadSlots = useCallback(async (doctorId: string, dateStr: string) => {
     if (!doctorId || !dateStr) {
@@ -144,26 +212,6 @@ export default function ClinicBookAppointmentModal({
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [saving, onClose]);
 
-  const searchPatients = async (query: string) => {
-    setPatientSearch(query);
-    setSelectedPatient(null);
-    setFormError(null);
-    if (query.length < 2) {
-      setPatientResults([]);
-      setShowDropdown(false);
-      return;
-    }
-    // QA-208: name and phone of this clinic's patients only
-    let data: Awaited<ReturnType<typeof searchClinicPatients>> = [];
-    try {
-      data = await searchClinicPatients(supabase, query);
-    } catch {
-      data = [];
-    }
-    setPatientResults(data.map((p) => ({ userId: p.user_id, fullName: p.full_name ?? t('clinic.appointments.unknownPatient'), phone: p.phone ?? '—' })));
-    setShowDropdown(true);
-  };
-
   const submit = async () => {
     const doctor = doctors.find((d) => d.userId === form.doctor);
     if (!selectedPatient) {
@@ -188,6 +236,7 @@ export default function ClinicBookAppointmentModal({
         time: form.time,
         reason: form.reason,
         notes: form.notes,
+        serviceId: form.service || null,
       });
       onBooked({
         id,
@@ -198,6 +247,8 @@ export default function ClinicBookAppointmentModal({
         patient: selectedPatient,
         reason: form.reason,
         notes: form.notes.trim(),
+        serviceId: form.service || null,
+        price: price.status === 'ready' ? price.quote : null,
       });
     } catch (err) {
       setFormError(clinicBookingErrorKey(err));
@@ -234,49 +285,19 @@ export default function ClinicBookAppointmentModal({
               <Check size={15} className="text-teal-600" />
               <div>
                 <div className="text-sm font-semibold text-slate-800">{fixedPatient.fullName}</div>
-                <div className="text-xs text-slate-400" dir="ltr">{fixedPatient.phone}</div>
+                {fixedPatient.phone ? <div className="text-xs text-slate-400" dir="ltr">{fixedPatient.phone}</div> : null}
               </div>
             </div>
           ) : (
-            <div className="col-span-2 relative">
-              <label htmlFor="clinic-book-patient" className="block text-xs font-semibold text-slate-600 mb-1">{t('clinic.booking.patientName')}</label>
-              <div className="relative">
-                <input
-                  id="clinic-book-patient"
-                  type="text"
-                  value={patientSearch}
-                  onChange={(e) => void searchPatients(e.target.value)}
-                  placeholder={t('clinic.booking.patientSearchPlaceholder')}
-                  aria-describedby="clinic-book-patient-hint"
-                  className="w-full h-10 px-3 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
-                />
-                {selectedPatient && <Check size={16} aria-hidden="true" className="absolute end-3 top-1/2 -translate-y-1/2 text-teal-500" />}
-              </div>
-              {showDropdown && patientResults.length > 0 && (
-                <div className="absolute z-50 mt-1 w-full bg-white border border-slate-200 rounded-xl shadow-lg max-h-48 overflow-y-auto">
-                  {patientResults.map((p) => (
-                    <button
-                      type="button"
-                      key={p.userId}
-                      onClick={() => {
-                        setSelectedPatient(p);
-                        setPatientSearch(p.fullName);
-                        setShowDropdown(false);
-                      }}
-                      className="block w-full text-start px-3 py-2 hover:bg-teal-50 focus:bg-teal-50 focus:outline-none cursor-pointer text-sm"
-                    >
-                      <div className="font-medium text-slate-800">{p.fullName}</div>
-                      <div className="text-xs text-slate-400" dir="ltr">{p.phone}</div>
-                    </button>
-                  ))}
-                </div>
-              )}
-              {patientSearch.length >= 2 && showDropdown && patientResults.length === 0 && !selectedPatient && (
-                <p className="text-xs text-amber-600 mt-1">{t('clinic.booking.noPatients')}</p>
-              )}
-              {selectedPatient && <p className="text-xs text-slate-400 mt-1" dir="ltr">{selectedPatient.phone}</p>}
-              {/* QA-192: clinics only see patients who already have a visit here (database rule). */}
-              <p id="clinic-book-patient-hint" className="text-xs text-slate-400 mt-1">{t('clinic.booking.patientHint')}</p>
+            <div className="col-span-2">
+              {/* QA-192: exact full Emirates ID only; no name, mobile or partial search */}
+              <WalkInPatientLookup
+                selected={walkInMatch}
+                onSelect={(patient) => {
+                  setWalkInMatch(patient);
+                  setFormError(null);
+                }}
+              />
             </div>
           )}
           {doctors.length === 0 && (
@@ -331,6 +352,31 @@ export default function ClinicBookAppointmentModal({
                   </button>
                 ))}
               </div>
+            )}
+          </div>
+          {services.length > 0 && (
+            <div className="col-span-2">
+              <label htmlFor="clinic-book-service" className="block text-xs font-semibold text-slate-600 mb-1">{t('clinic.booking.service')}</label>
+              <select id="clinic-book-service" value={form.service} onChange={set('service')} className="w-full h-10 px-3 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white">
+                <option value="">{t('clinic.booking.serviceNone')}</option>
+                {services.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {serviceText({ ...s, description: '', descriptionAr: '' }, i18n.language).name} — {formatLocaleCurrency(s.price, i18n.language)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          <div className="col-span-2 flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2" data-testid="clinic-book-price">
+            <span className="text-xs font-semibold text-slate-600">{t('clinic.booking.price')}</span>
+            {price.status === 'loading' ? (
+              <span aria-hidden="true" className="h-4 w-20 rounded bg-slate-200 animate-pulse" />
+            ) : price.status === 'error' ? (
+              <span className="text-xs text-amber-600">{t('clinic.booking.priceFailed')}</span>
+            ) : price.quote?.amount != null ? (
+              <span className="text-sm font-bold text-slate-900">{formatLocaleCurrency(price.quote.amount, i18n.language, price.quote.currency)}</span>
+            ) : (
+              <span className="text-xs text-slate-500">{t('clinic.booking.priceNotSet')}</span>
             )}
           </div>
           <div className="col-span-2">

@@ -18,9 +18,16 @@ import { SpecializationMultiSelect } from '../../components/SpecializationMultiS
 import { useBookableDoctors, useDoctorBookingAvailability, useQuery, useSpecializations } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
 import { generateAvailableTimeSlots, type AvailableTimeSlot } from '../../lib/appointment-booking';
+import { fetchAppointmentPriceQuote, priceReasonForPatientBooking } from '../../lib/appointment-price';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import { supabase } from '../../lib/supabase';
-import { calendarWeekdayShort, dateTimeFormatWithNumerals, formatLocaleDigits, resolveLocale } from '../../lib/i18n-ui';
+import {
+  calendarWeekdayShort,
+  dateTimeFormatWithNumerals,
+  formatLocaleCurrency,
+  formatLocaleDigits,
+  resolveLocale,
+} from '../../lib/i18n-ui';
 
 const getMonthDays = (date: Date) => {
   const year = date.getFullYear();
@@ -234,6 +241,23 @@ export const BookAppointment: React.FC = () => {
     [doctors, selectedDoctorId]
   );
 
+  // CLN-05: the price shown here is the price the database saves on the appointment.
+  const priceReason = priceReasonForPatientBooking(chiefComplaint);
+  const { data: priceQuote, loading: priceLoading, error: priceError } = useQuery(
+    async () =>
+      selectedDoctor && !isRescheduling
+        ? fetchAppointmentPriceQuote(supabase, { doctorId: selectedDoctor.userId, type: appointmentType, reason: priceReason })
+        : null,
+    [selectedDoctor?.userId, appointmentType, priceReason, isRescheduling]
+  );
+  const priceLabel = priceLoading
+    ? null
+    : priceError
+      ? t('patient.book.priceUnavailable')
+      : priceQuote?.amount != null
+        ? formatLocaleCurrency(priceQuote.amount, i18n.language, priceQuote.currency)
+        : t('patient.book.priceNotSet');
+
   const {
     data: availabilityData,
     loading: availabilityLoading,
@@ -383,16 +407,13 @@ export const BookAppointment: React.FC = () => {
             p_notes: notes.trim(),
           })
         : await (async () => {
-            // Look up doctor's facility
-            let doctorFacilityId: string | null = null;
-            const { data: staffData } = await supabase
-              .from('facility_staff')
-              .select('facility_id')
-              .eq('doctor_user_id', selectedDoctor.userId)
-              .eq('is_active', true)
-              .eq('invitation_status', 'accepted')
-              .maybeSingle();
-            doctorFacilityId = staffData?.facility_id ?? null;
+            // CLN-05: the clinic the doctor is booked at (accepted or active link), as priced above
+            const quote = await fetchAppointmentPriceQuote(supabase, {
+              doctorId: selectedDoctor.userId,
+              type: appointmentType,
+              reason: priceReason,
+            });
+            const doctorFacilityId = quote?.facilityId ?? null;
 
             return supabase
               .from('appointments')
@@ -998,6 +1019,16 @@ export const BookAppointment: React.FC = () => {
                             )}`
                           : ` • ${t('patient.book.selectDateTime')}`}
                       </p>
+                      {!isRescheduling ? (
+                        <p className="mt-2 flex items-center justify-between text-sm" data-testid="booking-price">
+                          <span className="text-gray-600">{t('patient.book.price')}</span>
+                          {priceLabel === null ? (
+                            <span aria-hidden="true" className="h-4 w-20 animate-pulse rounded bg-gray-200" />
+                          ) : (
+                            <span className="font-semibold text-gray-900">{priceLabel}</span>
+                          )}
+                        </p>
+                      ) : null}
                     </div>
 
                     <div className="mt-6 flex flex-col gap-3 sm:flex-row">
@@ -1136,6 +1167,12 @@ export const BookAppointment: React.FC = () => {
                     {t('shared.minutesUnit', { count: selectedSlot.durationMinutes })}
                   </span>
                 </div>
+                {!isRescheduling && priceLabel !== null ? (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-slate-500">{t('patient.book.price')}</span>
+                    <span className="font-semibold text-slate-800">{priceLabel}</span>
+                  </div>
+                ) : null}
                 <div className="flex justify-between text-sm">
                   <span className="text-slate-500">Reason</span>
                   <span className="font-semibold text-slate-800 text-right max-w-[60%] truncate">

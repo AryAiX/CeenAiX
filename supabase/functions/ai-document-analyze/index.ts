@@ -1,4 +1,9 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.49.8';
+import {
+  AI_CONSENT_REQUIRED_CODE,
+  AI_CONSENT_REQUIRED_MESSAGE,
+  hasAiDataConsent,
+} from '../_shared/ai-consent.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -536,6 +541,10 @@ Deno.serve(async (request) => {
 
       if (authData.user.id !== body.patientId) {
         return json({ error: 'Patients may only generate summaries for their own intake.' }, 403);
+      }
+
+      if (!hasAiDataConsent(authData.user)) {
+        return json({ error: AI_CONSENT_REQUIRED_MESSAGE, code: AI_CONSENT_REQUIRED_CODE }, 403);
       }
 
       const summary = await generatePreVisitSummary({

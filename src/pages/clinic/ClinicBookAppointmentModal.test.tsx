@@ -1,11 +1,12 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { supabase } from '../../lib/supabase';
-import { installClinicRpc, type PatientFixture } from '../../test/clinic-rpc-mock';
+import { installClinicRpc, RECEPTION_CODE, type PatientFixture } from '../../test/clinic-rpc-mock';
 import { createSupabaseQueryBuilder, type MockSupabaseQueryBuilder } from '../../test/supabase-mock';
 import ClinicBookAppointmentModal from './ClinicBookAppointmentModal';
 
 vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn(), rpc: vi.fn() } }));
+vi.mock('qrcode', () => ({ default: { toDataURL: vi.fn(() => Promise.resolve('data:image/png;base64,qr')) } }));
 
 // QA-208: patient functions answered from rpcPatients; other functions return rpcResult
 let rpcPatients: PatientFixture[] = [];
@@ -23,7 +24,7 @@ const DOCTORS = [{ userId: 'doctor-1', name: 'Dr Test Doctor', specialty: 'Cardi
 const PATIENT = { userId: 'patient-1', fullName: 'Test Patient', phone: '+971500000000' };
 
 const setupSupabase = () => {
-  rpcPatients = [{ user_id: PATIENT.userId, full_name: PATIENT.fullName, phone: PATIENT.phone }];
+  rpcPatients = [{ user_id: PATIENT.userId, full_name: PATIENT.fullName, phone: PATIENT.phone, emirates_id: '784199012345671' }];
   const calls: Record<string, MockSupabaseQueryBuilder<unknown>[]> = {};
   vi.mocked(supabase.from).mockImplementation(((table: string) => {
     const data =
@@ -42,6 +43,10 @@ const setupSupabase = () => {
 const pickSlot = async (time: string) => {
   fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-11-24' } });
   fireEvent.click(await screen.findByRole('button', { name: time }));
+};
+const lookUp = (emiratesId: string) => {
+  fireEvent.change(screen.getByLabelText("Patient's Emirates ID"), { target: { value: emiratesId } });
+  fireEvent.click(screen.getByRole('button', { name: 'Look up' }));
 };
 const bookButton = () => within(screen.getByRole('dialog')).getByRole('button', { name: /Book Appointment|Booking…/ });
 
@@ -79,6 +84,7 @@ describe('ClinicBookAppointmentModal (QA-191)', () => {
       p_type: 'virtual',
       p_chief_complaint: 'Telemedicine',
       p_notes: 'bring reports',
+      p_service_id: null,
     });
     // no direct writes: no appointment insert, no separate notification insert
     expect(calls.notifications).toBeUndefined();
@@ -123,18 +129,18 @@ describe('ClinicBookAppointmentModal (QA-191)', () => {
     expect(screen.getByRole('button', { name: '09:00' })).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('lets staff search for a patient when none is fixed', async () => {
+  it('lets staff find the patient by Emirates ID when none is fixed', async () => {
     setupSupabase();
     setRpcResult({ data: 'appt-new', error: null } as never);
     const onBooked = vi.fn();
     render(<ClinicBookAppointmentModal doctors={DOCTORS} onClose={vi.fn()} onBooked={onBooked} />);
 
     fireEvent.click(bookButton());
-    expect(await screen.findByRole('alert')).toHaveTextContent('Please search and select a patient from the list.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Look up the patient by their Emirates ID first.');
     expect(supabase.rpc).not.toHaveBeenCalledWith('clinic_book_appointment', expect.anything());
 
-    fireEvent.change(screen.getByLabelText('Patient Name'), { target: { value: 'Test' } });
-    fireEvent.click(await screen.findByText('Test Patient', { selector: 'div' }));
+    lookUp('784-1990-1234567-1');
+    expect(await screen.findByTestId('walk-in-match')).toHaveTextContent('Test Patient');
     await pickSlot('09:00');
     fireEvent.click(bookButton());
     await waitFor(() => expect(onBooked).toHaveBeenCalled());
@@ -143,24 +149,53 @@ describe('ClinicBookAppointmentModal (QA-191)', () => {
   });
 });
 
-describe('ClinicBookAppointmentModal patient search note (QA-192)', () => {
-  it('explains that only returning patients can be found, and what new patients can do', async () => {
-    vi.mocked(supabase.from).mockImplementation((() => createSupabaseQueryBuilder({ data: [], error: null })) as never);
+describe('ClinicBookAppointmentModal Emirates ID lookup (QA-192)', () => {
+  it('only accepts a full Emirates ID: names, mobiles and partial IDs are not searched', async () => {
+    setupSupabase();
     render(<ClinicBookAppointmentModal doctors={DOCTORS} onClose={vi.fn()} onBooked={vi.fn()} />);
+    expect(screen.getByLabelText("Patient's Emirates ID")).toHaveAccessibleDescription(
+      'Type the full Emirates ID from the card. Names, mobile numbers and partial IDs are not searched.'
+    );
 
-    const search = screen.getByLabelText('Patient Name');
-    expect(search).toHaveAccessibleDescription('Only patients who have visited this clinic before are shown.');
-
-    fireEvent.change(search, { target: { value: 'Nobody' } });
-    expect(
-      await screen.findByText("No patients found. New patients can book this clinic's doctors in the CeenAiX app.")
-    ).toBeInTheDocument();
+    for (const value of ['Test Patient', '+971500000000', '784-1990-12']) {
+      lookUp(value);
+      expect(await screen.findByText('Enter the full 15-digit Emirates ID (784-XXXX-XXXXXXX-X).')).toBeInTheDocument();
+    }
+    expect(supabase.rpc).not.toHaveBeenCalledWith('clinic_lookup_patient_by_emirates_id', expect.anything());
+    expect(supabase.rpc).not.toHaveBeenCalledWith('clinic_search_patients', expect.anything());
   });
 
-  it('does not show the search note when booking from a patient card', () => {
+  it('shows only the birth year of the match and offers record access with a reception code', async () => {
+    const calls = setupSupabase();
+    rpcPatients = [{ ...rpcPatients[0], date_of_birth: '1990-04-12' }];
+    render(<ClinicBookAppointmentModal doctors={DOCTORS} onClose={vi.fn()} onBooked={vi.fn()} />);
+
+    lookUp('784199012345671');
+    const match = await screen.findByTestId('walk-in-match');
+    expect(match).toHaveTextContent('••/••/1990');
+    expect(match).not.toHaveTextContent('04');
+    expect(match).not.toHaveTextContent('+971500000000');
+    expect(supabase.rpc).toHaveBeenCalledWith('clinic_lookup_patient_by_emirates_id', { p_emirates_id: '784199012345671' });
+    expect(calls.user_profiles).toBeUndefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ask for record access' }));
+    expect(await screen.findByTestId('reception-code')).toHaveTextContent(RECEPTION_CODE);
+    expect(supabase.rpc).toHaveBeenCalledWith('clinic_request_record_consent', { p_patient_id: 'patient-1' });
+  });
+
+  it('offers to register a provisional patient when nobody has the Emirates ID', async () => {
+    setupSupabase();
+    render(<ClinicBookAppointmentModal doctors={DOCTORS} onClose={vi.fn()} onBooked={vi.fn()} />);
+    lookUp('784-2000-7654321-9');
+    expect(await screen.findByTestId('walk-in-register')).toHaveTextContent(
+      'No patient has this Emirates ID. Register them as a provisional patient to book the visit.'
+    );
+  });
+
+  it('does not show the lookup when booking from a patient card', () => {
     setupSupabase();
     render(<ClinicBookAppointmentModal doctors={DOCTORS} fixedPatient={PATIENT} onClose={vi.fn()} onBooked={vi.fn()} />);
-    expect(screen.queryByText('Only patients who have visited this clinic before are shown.')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Patient's Emirates ID")).not.toBeInTheDocument();
   });
 });
 
@@ -175,14 +210,55 @@ describe('ClinicBookAppointmentModal with no bookable doctors (QA-194)', () => {
   });
 });
 
-describe('ClinicBookAppointmentModal patient search privacy (QA-208)', () => {
-  it('searches through clinic_search_patients, not user_profiles', async () => {
+describe('ClinicBookAppointmentModal price (CLN-05)', () => {
+  it('shows the price before booking and books the chosen service', async () => {
     const calls = setupSupabase();
-    render(<ClinicBookAppointmentModal doctors={DOCTORS} onClose={vi.fn()} onBooked={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText('Patient Name'), { target: { value: 'Test' } });
+    vi.mocked(supabase.from).mockImplementation(((table: string) => {
+      const data =
+        table === 'facility_services'
+          ? [{ id: 'service-1', name_en: 'ECG', name_ar: 'تخطيط القلب', default_price: 450 }]
+          : table === 'doctor_availability'
+            ? [{ start_time: '09:00:00', end_time: '10:00:00', slot_duration_minutes: 30 }]
+            : [];
+      const builder = createSupabaseQueryBuilder({ data, error: null });
+      (calls[table] ??= []).push(builder);
+      return builder;
+    }) as never);
+    setRpcResult({ data: 'appt-new', error: null } as never);
+    const onBooked = vi.fn();
+    render(<ClinicBookAppointmentModal doctors={DOCTORS} fixedPatient={PATIENT} onClose={vi.fn()} onBooked={onBooked} />);
 
-    expect(await screen.findByText('Test Patient', { selector: 'div' })).toBeInTheDocument();
-    expect(supabase.rpc).toHaveBeenCalledWith('clinic_search_patients', { p_query: 'Test' });
-    expect(calls.user_profiles).toBeUndefined();
+    await waitFor(() => expect(screen.getByTestId('clinic-book-price')).toHaveTextContent(/AED\s*300/));
+    fireEvent.change(await screen.findByLabelText('Service (optional)'), { target: { value: 'service-1' } });
+    await waitFor(() => expect(screen.getByTestId('clinic-book-price')).toHaveTextContent(/AED\s*450/));
+    expect(supabase.rpc).toHaveBeenLastCalledWith('get_appointment_price_quote', {
+      p_doctor_id: 'doctor-1',
+      p_type: 'in_person',
+      p_reason: 'Consultation',
+      p_service_id: 'service-1',
+    });
+
+    await pickSlot('09:00');
+    fireEvent.click(bookButton());
+    await waitFor(() => expect(onBooked).toHaveBeenCalled());
+    const booking = vi.mocked(supabase.rpc).mock.calls.find(([name]) => name === 'clinic_book_appointment')!;
+    expect(booking[1]).toMatchObject({ p_service_id: 'service-1' });
+    expect(onBooked.mock.calls[0][0]).toMatchObject({
+      serviceId: 'service-1',
+      price: { amount: 450, source: 'facility_service' },
+    });
+  });
+
+  it('says when no fee is set instead of showing AED 0', async () => {
+    setupSupabase();
+    vi.mocked(supabase.rpc).mockImplementation(((name: string) =>
+      Promise.resolve(
+        name === 'get_appointment_price_quote'
+          ? { data: [{ facility_id: 'facility-1', amount: null, currency: null, source: 'clinic_fee' }], error: null }
+          : { data: null, error: null }
+      )) as never);
+    render(<ClinicBookAppointmentModal doctors={DOCTORS} fixedPatient={PATIENT} onClose={vi.fn()} onBooked={vi.fn()} />);
+    await waitFor(() => expect(screen.getByTestId('clinic-book-price')).toHaveTextContent('No fee set for this doctor'));
+    expect(screen.getByTestId('clinic-book-price')).not.toHaveTextContent(/AED\s*0/);
   });
 });

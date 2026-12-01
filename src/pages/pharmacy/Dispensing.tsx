@@ -6,14 +6,19 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronDown, FileText, MessageSquare, Play, Search, X } from 'lucide-react';
 import { PharmacyLoadError } from './PharmacyLoadError';
 import { OpsShell } from '../../components/OpsShell';
+import { MedicationChangeStatusBadge } from '../../components/medication-change/MedicationChangeBadges';
 import {
+  latestMedicationChangeBy,
   PharmacyTaskChangeNotAllowedError,
   sendPharmacyHoldNotificationAndMessage,
+  submitMedicationChangeRequest,
   updatePharmacyDispensingTaskStatus,
+  usePharmacyMedicationChanges,
   usePharmacyPrescriptionQueue,
   usePharmacyUnreadMessages,
 } from '../../hooks';
 import type { PharmacyQueuePrescriptionItem } from '../../hooks';
+import type { MedicationChangeRequest } from '../../types';
 import { useAuth } from '../../lib/auth-context';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import { useIsPhone } from '../../hooks/use-is-phone';
@@ -259,6 +264,14 @@ const holdReasonLabel = (value: string, t: TFunction): string => {
   return reason ? t(`pharmacy.dispensing.holdReason.${value}`, { defaultValue: reason.label }) : value;
 };
 
+/** CLN-12: hold reasons where the prescriber must approve a change before dispensing. */
+const PRESCRIBER_CHANGE_REASONS = new Set(['substitution_required', 'doctor_clarification']);
+
+const linkedTasks = (row: PrescriptionListRow) =>
+  row.tasks.filter((task): task is PrescriptionListRow['tasks'][number] & { prescriptionItemId: string } =>
+    Boolean(task.prescriptionItemId)
+  );
+
 /**
  * The reason in English for the message to the patient, which is written in English like the
  * database notification (the patient's language is not known here).
@@ -306,6 +319,22 @@ export const PharmacyDispensing = () => {
   const [holdModalRow, setHoldModalRow] = useState<PrescriptionListRow | null>(null);
   const [holdReason, setHoldReason] = useState('');
   const [holdNote, setHoldNote] = useState('');
+  const [sendChangeRequest, setSendChangeRequest] = useState(true);
+  const { data: changeRequests, refetch: refetchChangeRequests } = usePharmacyMedicationChanges(
+    data?.organization?.id
+  );
+  const changeByItemId = useMemo(
+    () => latestMedicationChangeBy(changeRequests ?? [], 'prescription_item_id'),
+    [changeRequests]
+  );
+  const latestChangeForRow = (row: PrescriptionListRow): MedicationChangeRequest | null =>
+    linkedTasks(row)
+      .map((task) => changeByItemId.get(task.prescriptionItemId))
+      .filter((request): request is MedicationChangeRequest => Boolean(request))
+      .sort((left, right) => new Date(right.created_at).getTime() - new Date(left.created_at).getTime())[0] ?? null;
+  const holdNeedsPrescriber = PRESCRIBER_CHANGE_REASONS.has(holdReason);
+  const willSendChangeRequest =
+    holdNeedsPrescriber && sendChangeRequest && holdModalRow !== null && linkedTasks(holdModalRow).length > 0;
   const holdCloseRef = useRef<HTMLButtonElement>(null);
   const holdOpenId = holdModalRow?.id ?? null;
 
@@ -395,6 +424,27 @@ export const PharmacyDispensing = () => {
       );
 
       const patientUserId = row.patientUserId;
+
+      if (willSendChangeRequest) {
+        try {
+          for (const task of linkedTasks(row)) {
+            await submitMedicationChangeRequest({
+              source: 'pharmacy',
+              changeKind: 'modify',
+              prescriptionItemId: task.prescriptionItemId,
+              medicationName: task.medication,
+              reason: holdNote.trim(),
+            });
+          }
+        } catch (requestError) {
+          setActionError(
+            t('medicationChanges.pharmacy.errSend', {
+              message: requestError instanceof Error ? requestError.message : '',
+            })
+          );
+        }
+        refetchChangeRequests();
+      }
 
       // QA-254: say plainly what reached the patient; database errors are logged, not shown.
       if (patientUserId) {
@@ -609,6 +659,7 @@ export const PharmacyDispensing = () => {
             setHoldModalRow(row);
             setHoldReason('');
             setHoldNote('');
+            setSendChangeRequest(true);
           }}
           disabled={busyId === row.id}
           title={t('pharmacy.dispensing.holdTitle', { defaultValue: 'Put on hold' })}
@@ -862,6 +913,7 @@ export const PharmacyDispensing = () => {
               {sorted.map((row, index) => {
                 const cfg = statusConfig[row.status];
                 const received = receivedLabel(row);
+                const prescriberChange = latestChangeForRow(row);
                 return (
                   <div
                     key={row.id}
@@ -908,6 +960,16 @@ export const PharmacyDispensing = () => {
                       <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold ${cfg.bg} ${cfg.text}`}>
                         {statusLabel(row.status, t)}
                       </span>
+                      {prescriberChange ? (
+                        <div className="mt-1" data-testid="prescriber-change-status">
+                          <MedicationChangeStatusBadge
+                            status={prescriberChange.status}
+                            label={t('medicationChanges.pharmacy.prescriberStatus', {
+                              status: t(`medicationChanges.status.${prescriberChange.status}`),
+                            })}
+                          />
+                        </div>
+                      ) : null}
                     </div>
 
                     <div className="flex items-center gap-1.5">{renderRowActions(row)}</div>
@@ -1088,6 +1150,30 @@ export const PharmacyDispensing = () => {
                   })}
                 </p>
               </div>
+              {holdNeedsPrescriber ? (
+                linkedTasks(holdModalRow).length > 0 ? (
+                  <div className="rounded-lg border border-blue-100 bg-blue-50 px-4 py-3">
+                    <label className="flex items-start gap-2 text-sm font-semibold text-blue-900">
+                      <input
+                        type="checkbox"
+                        checked={sendChangeRequest}
+                        onChange={(event) => setSendChangeRequest(event.target.checked)}
+                        className="mt-0.5 h-4 w-4 rounded border-blue-300"
+                      />
+                      {t('medicationChanges.pharmacy.sendToPrescriber')}
+                    </label>
+                    <p className="ms-6 mt-1 text-xs text-blue-800">
+                      {willSendChangeRequest && !holdNote.trim()
+                        ? t('medicationChanges.pharmacy.noteRequired')
+                        : t('medicationChanges.pharmacy.sendHint')}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
+                    {t('medicationChanges.pharmacy.noLinkedItem')}
+                  </p>
+                )
+              ) : null}
             </div>
             <div className="flex gap-3 border-t border-slate-100 px-6 py-4">
               <button
@@ -1099,7 +1185,7 @@ export const PharmacyDispensing = () => {
               </button>
               <button
                 type="button"
-                disabled={!holdReason || busyId === holdModalRow.id}
+                disabled={!holdReason || busyId === holdModalRow.id || (willSendChangeRequest && !holdNote.trim())}
                 onClick={() => void handleOnHold(holdModalRow)}
                 className="flex-1 rounded-xl bg-amber-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-60"
               >

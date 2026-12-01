@@ -103,10 +103,10 @@ describe('ClinicPortal unread notification badge (QA-224)', () => {
 });
 
 describe('ClinicPortal clinic name, subtitles and DHA badge (QA-238)', () => {
-  const withClinic = (dha_status: string | null) =>
+  const withClinic = (dha_status: string | null, license_expiry: string | null = null) =>
     vi.mocked(supabase.from).mockImplementation(((table: string) => {
       if (table === 'clinic_portal_members') return createSupabaseQueryBuilder({ data: { facility_id: 'f1', portal_role: 'clinic_admin' }, error: null });
-      if (table === 'facilities') return createSupabaseQueryBuilder({ data: { name: 'QA Test Clinic', address: 'Dubai', dha_status }, error: null });
+      if (table === 'facilities') return createSupabaseQueryBuilder({ data: { name: 'QA Test Clinic', address: 'Dubai', dha_status, license_expiry }, error: null });
       return createSupabaseQueryBuilder({ data: null, error: null });
     }) as never);
 
@@ -125,10 +125,23 @@ describe('ClinicPortal clinic name, subtitles and DHA badge (QA-238)', () => {
     expect(screen.queryByText(/DHA Licensed/i)).not.toBeInTheDocument();
   });
 
-  it('shows the badge when the clinic is recorded as licensed', async () => {
-    withClinic('licensed');
+  it('shows the badge when the licence is active and not expired', async () => {
+    withClinic('active', '2999-12-31');
     renderAt('/clinic/dashboard');
     expect(await screen.findByTestId('clinic-dha-badge')).toHaveTextContent('DHA licensed ✓');
+  });
+
+  it.each([
+    ['active', '2000-01-01'],
+    ['active', null],
+    ['expired', '2999-12-31'],
+    ['suspended', '2999-12-31'],
+    ['licensed', '2999-12-31'],
+  ])('hides the badge for status %s with expiry %s', async (status, expiry) => {
+    withClinic(status, expiry);
+    renderAt('/clinic/dashboard');
+    expect((await screen.findAllByText('QA Test Clinic')).length).toBeGreaterThan(0);
+    expect(screen.queryByTestId('clinic-dha-badge')).not.toBeInTheDocument();
   });
 
   it('uses the clinic\'s own name on the Dashboard, not "Al Noor Medical Center"', async () => {

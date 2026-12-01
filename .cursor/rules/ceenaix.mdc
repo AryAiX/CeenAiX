@@ -61,5 +61,6 @@ This is CeenAiX — an AI-native healthcare platform for the UAE. Read `AGENTS.m
 
 ## Phase Awareness
 - Current phase: MVP (Phase 1)
-- DO NOT implement: video consultation, live transcription, family accounts, payments, Arabic/RTL, FCM push, nurse/pharmacy/lab/facility roles, DHA integration, UAE Pass, insurance claims, emergency access, analytics
+- Scope decisions of 2026-11-30 (see `docs/agent/mvp-scope.md`): UAE Pass Emirates ID identity, walk-in EID lookup, clinic service prices in booking, shared clinic inbox, per-clinic NABIDH submission, DHA licence badge, and doctor medication-change approval ARE in scope
+- DO NOT implement: video consultation, live transcription, family accounts, payments, Arabic/RTL, FCM push, nurse/pharmacy/lab/facility roles, DHA Salama/registry APIs, insurance claims, emergency access, analytics
 - If asked about Phase 2+ features, confirm scope before implementing

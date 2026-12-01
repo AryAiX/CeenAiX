@@ -649,6 +649,9 @@ const asSupabaseUser = (user: E2EUser): JsonRecord => ({
     first_name: user.firstName,
     last_name: user.lastName,
     terms_accepted: true,
+    // Must match AI_DATA_CONSENT_VERSION in src/lib/ai-consent.ts.
+    ai_data_consent_version: '2026-11-30',
+    ai_data_consent_at: yesterday,
   },
   created_at: yesterday,
   updated_at: yesterday,
@@ -2859,6 +2862,29 @@ const handleRestRoute = async (
       )
     );
     await json(route, labOrder.id);
+    return;
+  }
+
+  if (state && url.pathname.includes('/rest/v1/rpc/') && table === 'notify_patient_lab_order_created') {
+    const input = (parsePostData(route) ?? {}) as JsonRecord;
+    const labOrder = state.labOrders.find(
+      (order) => order.id === input.p_lab_order_id && order.doctor_id === currentUser.id
+    );
+    if (!labOrder) {
+      await json(route, { message: 'Lab order not found.', code: '42501' }, 403);
+      return;
+    }
+    state.notifications.push({
+      id: `notification-lab-order-${String(labOrder.id)}`,
+      user_id: labOrder.patient_id,
+      type: 'system',
+      title: 'New lab order created',
+      body: 'Your doctor added a new lab order to your care plan.',
+      action_url: '/patient/lab-results',
+      is_read: false,
+      created_at: now.toISOString(),
+    });
+    await json(route, null);
     return;
   }
 

@@ -115,7 +115,7 @@ export default function ClinicDashboard() {
       // Today's appointments filtered by facility
       const { data: appts, error: apptsError } = await supabase
         .from('appointments')
-        .select('id, status, scheduled_at, chief_complaint, patient_id, doctor_id, type')
+        .select('id, status, scheduled_at, chief_complaint, patient_id, doctor_id, type, price_source, price_amount')
         .eq('facility_id', facilityId)
         .gte('scheduled_at', todayStart)
         .lte('scheduled_at', todayEnd)
@@ -231,17 +231,35 @@ export default function ClinicDashboard() {
         .select('doctor_user_id, consultation_fee, telemedicine_fee, follow_up_fee')
         .eq('facility_id', facilityId);
       const feeLinks = new Map(((feeRows ?? []) as ClinicFeeLink[]).map(link => [link.doctor_user_id, link]));
-      const feeFor = (visit: { doctor_id: string; type?: string | null; chief_complaint?: string | null }) =>
-        estimatedVisitFee(feeLinks.get(visit.doctor_id), { visitType: visit.type ?? 'in_person', reason: visit.chief_complaint ?? '' });
+      const feeFor = (visit: {
+        doctor_id: string;
+        type?: string | null;
+        chief_complaint?: string | null;
+        price_source?: string | null;
+        price_amount?: number | string | null;
+      }) =>
+        estimatedVisitFee(feeLinks.get(visit.doctor_id), {
+          visitType: visit.type ?? 'in_person',
+          reason: visit.chief_complaint ?? '',
+          priceSource: visit.price_source,
+          priceAmount: visit.price_amount,
+        });
 
       const todayFees = sumEstimatedFees((appts ?? []).filter(a => a.status === 'completed').map(feeFor));
 
       const monthStart = clinicDayRangeUtc(`${clinicTodayKey(now).slice(0, 7)}-01`).startIso;
       // every completed visit this month, in pages (one request stops at 1,000 rows)
-      const { rows: monthAppts } = await fetchAllPages<{ id: string; doctor_id: string; type: string | null; chief_complaint: string | null }>((from, to) =>
+      const { rows: monthAppts } = await fetchAllPages<{
+        id: string;
+        doctor_id: string;
+        type: string | null;
+        chief_complaint: string | null;
+        price_source: string | null;
+        price_amount: number | string | null;
+      }>((from, to) =>
         supabase
           .from('appointments')
-          .select('id, doctor_id, type, chief_complaint')
+          .select('id, doctor_id, type, chief_complaint, price_source, price_amount')
           .eq('facility_id', facilityId)
           .eq('is_deleted', false)
           .eq('status', 'completed')

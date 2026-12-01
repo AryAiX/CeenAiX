@@ -370,7 +370,6 @@ export default function ClinicPatients() {
   const filtered = patients.filter(p =>
     (!query ||
       p.name.toLowerCase().includes(query) ||
-      (p.phone ?? '').toLowerCase().includes(query) ||
       (p.doctor ?? '').toLowerCase().includes(query)) &&
     (filterDoctor === 'all' || p.doctorId === filterDoctor)
   );

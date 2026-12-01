@@ -39,6 +39,9 @@ interface Appointment {
   notes: string;
   /** Stored start time (UTC ISO); used for the QA-190 status rules and for display. */
   scheduledAt: string;
+  /** CLN-05: price saved at booking (older visits have none and are estimated). */
+  priceSource?: string | null;
+  priceAmount?: number | string | null;
 }
 
 /** QA-190 / QA-198: message key for a refused status change (never the raw database text). */
@@ -200,7 +203,7 @@ export default function ClinicAppointments() {
       const { rows: apptData, truncated } = await fetchAllPages((from, to) =>
         supabase
           .from('appointments')
-          .select('id, patient_id, doctor_id, scheduled_at, status, type, chief_complaint, notes, duration_minutes, created_at, updated_at')
+          .select('id, patient_id, doctor_id, scheduled_at, status, type, chief_complaint, notes, duration_minutes, created_at, updated_at, price_source, price_amount')
           .eq('facility_id', fId)
           .eq('is_deleted', false)
           .order('scheduled_at', { ascending: false })
@@ -252,6 +255,8 @@ export default function ClinicAppointments() {
           visitType: a.type ?? 'in_person',
           notes: a.notes ?? '',
           scheduledAt: a.scheduled_at,
+          priceSource: a.price_source ?? null,
+          priceAmount: a.price_amount ?? null,
         };
       });
 
@@ -304,8 +309,14 @@ export default function ClinicAppointments() {
     return matchSearch && matchStatus && matchDoctor && matchDate;
   });
 
-  /** QA-195: estimate only (current fee list; nothing is billed from this page). */
-  const feeFor = (a: Appointment) => estimatedVisitFee(feeLinks.get(a.doctorId), { visitType: a.visitType, reason: a.type });
+  /** QA-195 / CLN-05: price saved at booking, else an estimate from the current fee list (nothing is billed here). */
+  const feeFor = (a: Appointment) =>
+    estimatedVisitFee(feeLinks.get(a.doctorId), {
+      visitType: a.visitType,
+      reason: a.type,
+      priceSource: a.priceSource,
+      priceAmount: a.priceAmount,
+    });
   const money = (value: number | null) => (value === null ? '—' : formatLocaleCurrency(value, lang));
   const todayRevenue = sumEstimatedFees(appts.filter(a => a.date === today && a.status === 'completed').map(feeFor));
 
@@ -324,6 +335,8 @@ export default function ClinicAppointments() {
       visitType: appointmentTypeForReason(booked.reason),
       notes: booked.notes,
       scheduledAt: booked.scheduledAt || clinicWallTimeToUtcIso(booked.date, booked.time),
+      priceSource: booked.price?.source ?? null,
+      priceAmount: booked.price?.amount ?? null,
     };
     setAppts(prev => [newAppt, ...prev]);
     setShowBook(false);

@@ -6,7 +6,6 @@ import {
   ChevronLeft,
   ClipboardList,
   HeartPulse,
-  Loader2,
   MessageSquare,
   Pill,
   ShieldAlert,
@@ -15,9 +14,10 @@ import {
 import { Skeleton } from '../../components/Skeleton';
 import { LabTestNameDisplay } from '../../components/LabTestNameDisplay';
 import { MedicationNameDisplay } from '../../components/MedicationNameDisplay';
+import { ErrorBoundary } from '../../components/ErrorBoundary';
+import { MedicationChangeQueue } from '../../components/medication-change/MedicationChangeQueue';
 import { useDoctorPatientDetail } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
-import { supabase } from '../../lib/supabase';
 import {
   appointmentStatusLabel,
   dateTimeFormatWithNumerals,
@@ -47,7 +47,6 @@ export const DoctorPatientDetail: React.FC = () => {
   const locale = resolveLocale(i18n.language);
   const uiLang = i18n.language ?? 'en';
   const dtOpts = (options: Intl.DateTimeFormatOptions) => dateTimeFormatWithNumerals(uiLang, options);
-  const [reviewingMedicationId, setReviewingMedicationId] = useState<string | null>(null);
   const [showAllAppointments, setShowAllAppointments] = useState<boolean>(false);
   const [showAllPrescriptions, setShowAllPrescriptions] = useState<boolean>(false);
   const [showAllLabOrders, setShowAllLabOrders] = useState<boolean>(false);
@@ -137,15 +136,6 @@ export const DoctorPatientDetail: React.FC = () => {
   const patientCity = data.patientProfile?.city ?? t('doctor.patients.notProvided');
   const totalAppointments = appointments.length;
   const activeMedicationCount = data.reportedMedications.filter((item) => item.is_current).length;
-
-  const markMedicationReviewed = async (medicationId: string) => {
-    setReviewingMedicationId(medicationId);
-    await supabase.rpc('mark_doctor_reported_medications_reviewed', {
-      p_medication_ids: [medicationId],
-    });
-    setReviewingMedicationId(null);
-    refetch();
-  };
 
   const getUpdateStatusBadge = (status: string) => {
     switch (status.toLowerCase()) {
@@ -572,6 +562,12 @@ export const DoctorPatientDetail: React.FC = () => {
           </section>
 
           <section className="space-y-6">
+            {patientId ? (
+              <ErrorBoundary>
+                <MedicationChangeQueue patientId={patientId} currentDoctorId={user?.id} onDecided={refetch} />
+              </ErrorBoundary>
+            ) : null}
+
             <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
               <div className="mb-4 flex items-center gap-2">
                 <HeartPulse className="h-5 w-5 text-rose-600" />
@@ -605,19 +601,6 @@ export const DoctorPatientDetail: React.FC = () => {
                           {medication.review_status === 'reviewed' ? '✅ Reviewed' : '⏳ Pending Review'}
                         </span>
                       </div>
-                      {medication.review_status !== 'reviewed' ? (
-                        <button
-                          type="button"
-                          onClick={() => markMedicationReviewed(medication.id)}
-                          disabled={reviewingMedicationId === medication.id}
-                          className="mt-3 inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-60"
-                        >
-                          {reviewingMedicationId === medication.id ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : null}
-                          <span>{t('doctor.patientDetail.markMedicationReviewed')}</span>
-                        </button>
-                      ) : null}
                     </div>
                   ))
                 ) : (

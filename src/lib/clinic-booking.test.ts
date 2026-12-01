@@ -29,6 +29,7 @@ describe('clinic booking helper (QA-191)', () => {
       p_type: 'in_person',
       p_chief_complaint: 'Follow-up Visit',
       p_notes: null,
+      p_service_id: null,
     });
     expect(result).toEqual({ id: 'appt-1', scheduledAt: '2026-11-24T05:00:00.000Z' });
   });

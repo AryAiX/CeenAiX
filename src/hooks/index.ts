@@ -71,6 +71,8 @@ export { useDoctorSchedule } from './use-doctor-schedule';
 export { useBookableDoctors } from './use-bookable-doctors';
 export { useClinicPortal, useClinicPortalActions, useDoctorClinicMembership } from './use-clinic-portal';
 export type { DoctorClinicMembership } from './use-clinic-portal';
+export { decideRecordConsent, usePatientRecordConsents } from './use-patient-record-consents';
+export type { ClinicRecordConsentStatus, PatientRecordConsent, RecordConsentDecision } from './use-patient-record-consents';
 export { usePublicFacilities } from './use-public-facilities';
 export { useFacilityDoctors } from './use-facility-doctors';
 export { usePublicLaboratories } from './use-public-laboratories';
@@ -95,6 +97,19 @@ export type {
   LabPriority,
   NabidhStatus,
 } from './use-lab-ops-portal';
+export {
+  decideMedicationChangeRequest,
+  latestMedicationChangeBy,
+  loadMedicationChangeRequests,
+  submitMedicationChangeRequest,
+  useAiNoteMedicationChanges,
+  useDoctorPatientMedicationChanges,
+  useDoctorPendingMedicationChanges,
+  useMedicationChangeRequests,
+  usePatientMedicationChanges,
+  usePharmacyMedicationChanges,
+} from './use-medication-change-requests';
+export type { MedicationChangeRequestFilter } from './use-medication-change-requests';
 export {
   fetchPharmacyPrescriptionDetails,
   PharmacyTaskChangeNotAllowedError,

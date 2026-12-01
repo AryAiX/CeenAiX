@@ -37,14 +37,22 @@ vi.mock('../../components/OpsShell', () => ({
   ),
 }));
 vi.mock('../../lib/auth-context', () => ({ useAuth: () => ({ user: { id: 'pharmacist-1' } }) }));
-vi.mock('../../hooks', () => ({
-  PharmacyTaskChangeNotAllowedError: class PharmacyTaskChangeNotAllowedError extends Error {},
-  fetchPharmacyPrescriptionDetails: vi.fn(),
-  usePharmacyPrescriptionQueue: vi.fn(),
-  usePharmacyUnreadMessages: vi.fn(),
-  updatePharmacyDispensingTaskStatus: vi.fn(),
-  sendPharmacyHoldNotificationAndMessage: vi.fn(),
-}));
+vi.mock('../../hooks', async () => {
+  const changes = await vi.importActual<typeof import('../../hooks/use-medication-change-requests')>(
+    '../../hooks/use-medication-change-requests'
+  );
+  return {
+    PharmacyTaskChangeNotAllowedError: class PharmacyTaskChangeNotAllowedError extends Error {},
+    fetchPharmacyPrescriptionDetails: vi.fn(),
+    latestMedicationChangeBy: changes.latestMedicationChangeBy,
+    submitMedicationChangeRequest: vi.fn(),
+    usePharmacyMedicationChanges: vi.fn(() => ({ data: [], loading: false, error: null, refetch: vi.fn() })),
+    usePharmacyPrescriptionQueue: vi.fn(),
+    usePharmacyUnreadMessages: vi.fn(),
+    updatePharmacyDispensingTaskStatus: vi.fn(),
+    sendPharmacyHoldNotificationAndMessage: vi.fn(),
+  };
+});
 
 import {
   fetchPharmacyPrescriptionDetails,

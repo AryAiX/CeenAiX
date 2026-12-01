@@ -64,6 +64,10 @@ export interface UserProfile extends BaseRecord {
   date_of_birth: string | null;
   gender: string | null;
   emirates_id: string | null;
+  /** Set only by trusted paths (UAE Pass, CLN-02); patients cannot set it themselves. */
+  emirates_id_verified_at?: string | null;
+  /** Walk-in patient registered by a clinic, not yet claimed (CLN-04). */
+  is_provisional?: boolean;
   phone: string | null;
   email: string | null;
   address: string | null;
@@ -91,9 +95,16 @@ export interface DoctorProfile extends BaseRecord {
   consultation_fee: number | null;
   bio: string | null;
   languages_spoken: string[];
+  /** Badge flag kept by the database: dha_status is 'active' and license_expiry has not passed. */
   dha_license_verified: boolean;
   dha_verified_at: string | null;
+  dha_status: DhaLicenceStatus;
+  license_expiry: string | null;
+  dha_verification_evidence: string | null;
+  dha_verified_by: string | null;
 }
+
+export type DhaLicenceStatus = 'pending' | 'active' | 'expired' | 'suspended' | 'rejected';
 
 export interface Specialization extends BaseRecord {
   slug: string;
@@ -370,6 +381,12 @@ export interface Conversation extends BaseRecord {
   participant_ids: string[];
   subject: string | null;
   last_message_at: string | null;
+  /** CLN-06: set when the thread belongs to a clinic's shared inbox. */
+  facility_id?: string | null;
+  /** CLN-06: the person outside the clinic in a clinic thread. */
+  counterparty_user_id?: string | null;
+  assigned_staff_id?: string | null;
+  assigned_at?: string | null;
 }
 
 export interface Message {

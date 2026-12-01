@@ -13,13 +13,32 @@ auth.users (Supabase-managed)
 user_profiles
   - id (PK), user_id (FK → auth.users, unique), role (enum: patient/doctor/nurse/pharmacy/lab/facility_admin/super_admin)
   - full_name, first_name, last_name, date_of_birth, gender, emirates_id (encrypted)
+  - emirates_id_verified_at (timestamptz, set only by server-side code / super admin; cleared when emirates_id changes)
+  - is_provisional (bool, default false; provisional walk-in patient, never set by the patient)
   - phone, email, address, city, avatar_url
   - notification_preferences (JSONB), profile_completed (bool), terms_accepted (bool)
+  - emirates_id_verified_at (set only by trusted paths, e.g. UAE Pass), is_provisional (bool),
+    provisional_facility_id (FK → facilities), merged_into_user_id (FK → auth.users)
+  - Clinic walk-in lookup: `clinic_lookup_patient_by_emirates_id(p_emirates_id)` exact match on
+    `normalize_emirates_id(emirates_id)`, returns name + birth year only; logged and rate-limited
   - RLS: users read their own row; role-specific counterparty policies are relationship/tenant scoped
   - Pharmacy contact display uses `get_patient_prescription_pharmacy_contact(p_prescription_id)`
     and returns only `(user_id, full_name)` when the caller owns the linked prescription
   - Messaging display uses `get_conversation_counterparty_profiles(user_ids)` and returns only
     `(user_id, full_name)` for requested users sharing a conversation with the caller
+
+clinic_patient_lookups
+  - id (PK), facility_id (FK → facilities), staff_user_id, looked_up_at
+  - outcome (matched/no_match/ambiguous/invalid/rate_limited/provisional_created), matched_patient_id
+  - RLS: clinic admins of the facility and super admins read; written only by SECURITY DEFINER functions
+
+clinic_record_consents
+  - id (PK), facility_id (FK → facilities), patient_id (FK → auth.users), requested_by
+  - status (enum: pending/approved/declined/revoked), approval_method (in_app/reception_code)
+  - reception_code_hash, reception_code_expires_at, decided_at, expires_at, revoked_at
+  - One open (pending/approved) row per clinic + patient; RLS: the patient, the clinic, super admins read
+  - Changed only through `clinic_request_record_consent`, `patient_decide_record_consent`;
+    `clinic_has_record_consent(facility, patient)` gates clinic record views
 
 patient_profiles
   - id (PK), user_id (FK → auth.users, unique)
@@ -50,6 +69,9 @@ appointments
   - id (PK), patient_id (FK → auth.users), doctor_id (FK → auth.users), facility_id (FK → facilities, nullable)
   - type (enum: in_person/virtual), status (enum: scheduled/confirmed/in_progress/completed/cancelled/no_show)
   - scheduled_at (timestamptz), duration_minutes, chief_complaint, notes
+  - service_id (FK → facility_services, nullable), price_amount, price_currency, price_source
+    (`facility_service` | `clinic_fee` | `doctor_fee`) — price at booking, set by trigger
+    `set_appointment_price_snapshot` (CLN-05); clients cannot set or change it
 
 consultation_notes
   - id (PK), appointment_id (FK), doctor_id (FK → auth.users)
@@ -88,6 +110,33 @@ patient_vitals
   - source (text: manual/device/imported), notes
 ```
 
+### NABIDH (clinic submissions, QA-231)
+
+```
+facility_nabidh_settings
+  - facility_id (PK, FK → facilities), enabled (bool), nabidh_facility_code (required when enabled)
+  - credentials_secret_id (Supabase Vault id — never granted to clients), credentials_expiry (date)
+  - alert_failed, alert_blocked, alert_unsent, alert_expiry (bool, default true)
+  - unsent_after_hours (int 1–720, default 48), updated_by (FK → auth.users)
+  - RLS: active clinic members of the facility + super admin read (column grants hide the Vault id);
+    clinic admins insert/update their own non-credential columns. Credentials only via
+    set_facility_nabidh_credentials (service role, nabidh-credentials edge function)
+
+nabidh_submissions
+  - id (PK), facility_id (FK), appointment_id (FK → appointments, unique), patient_id, doctor_id (FK → auth.users)
+  - status (enum nabidh_submission_status: queued/blocked/sent/accepted/failed)
+  - blocked_reason ('unverified_emirates_id'), attempts, max_attempts (8), next_attempt_at
+  - last_outcome (sent/accepted/failed/rejected/not_configured), last_error, nabidh_message_id
+  - payload (FHIR bundle as sent; not granted to clients), encounter_closed_at, queued_at, sent_at, accepted_at, failed_at
+  - Written only by the appointment-completed trigger, the worker RPCs and clinic RPCs (SECURITY DEFINER)
+  - RLS: active clinic members of the facility + super admin read; no client writes
+  - Clinic RPCs: clinic_nabidh_overview(), clinic_update_nabidh_settings(...), clinic_retry_nabidh_submission(id)
+  - Worker RPCs (service role): nabidh_claim_due_submissions(limit), nabidh_record_submission_result(...),
+    get_facility_nabidh_credentials(facility_id); alerts: nabidh_raise_clinic_alerts() (hourly pg_cron)
+```
+
+See `docs/runbooks/nabidh-clinic-submissions.md`.
+
 ### Medical Records
 
 ```
@@ -109,6 +158,11 @@ vaccinations
 ```
 conversations
   - id (PK), created_by (FK → auth.users), participant_ids (JSONB), subject, last_message_at
+  - facility_id (FK → facilities), counterparty_user_id (FK → auth.users): set for clinic-owned threads
+  - assigned_staff_id (FK → auth.users), assigned_at: changed only via `clinic_assign_conversation`
+  - Access: `can_access_conversation_row` (direct: creator or participant; clinic thread: the
+    counterparty or any active clinic portal member). Clients read and update only; inserts go through
+    `get_or_create_direct_conversation`
 
 messages
   - id (PK), conversation_id (FK), sender_id (FK → auth.users)
@@ -155,6 +209,14 @@ patient_reported_medications
   - id (PK), patient_id (FK → auth.users), source_update_request_id (FK → patient_canonical_update_requests, nullable)
   - medication_name, dosage, frequency, duration, instructions
   - review_status (enum: pending_review/reviewed), is_current, is_deleted, deleted_at
+
+medication_change_requests  (CLN-12: doctor approval queue; clients read only, writes via submit_/decide_medication_change_request)
+  - id (PK), patient_id (FK → auth.users), doctor_id (FK → auth.users, nullable = any treating doctor), appointment_id (FK, nullable)
+  - source (enum: patient/pharmacy/ai_scribe), change_kind (enum: add/stop/modify)
+  - medication_name, dosage, frequency, duration, instructions, reason
+  - prescription_item_id / patient_reported_medication_id / ai_clinical_note_id / pharmacy_organization_id (FKs, nullable)
+  - status (enum: pending/approved/rejected), decided_by (FK → auth.users), decided_at, decision_note (required to reject)
+  - created_by, is_deleted, deleted_at
 ```
 
 ### Pre-Visit Intake

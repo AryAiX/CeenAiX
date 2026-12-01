@@ -1,8 +1,9 @@
 /**
- * QA-195: estimated price of a clinic visit.
+ * QA-195: price of a clinic visit.
  *
- * No price is stored on an appointment and nothing is billed yet, so the clinic portal can only
- * estimate it from the clinic's CURRENT fee list for that doctor (facility_staff):
+ * CLN-05: appointments booked since 20261201000002 keep the price they were booked at
+ * (price_source set; price_amount NULL when no fee was set). Older appointments have no price, so
+ * it is estimated from the clinic's CURRENT fee list for that doctor (facility_staff):
  *   * telemedicine (virtual) visit -> telemedicine_fee, else consultation_fee;
  *   * "Follow-up Visit"            -> follow_up_fee, else consultation_fee;
  *   * anything else                -> consultation_fee.
@@ -22,10 +23,15 @@ const toFee = (value: number | string | null | undefined): number | null => {
   return Number.isFinite(fee) && fee >= 0 ? fee : null;
 };
 
-export const estimatedVisitFee = (
-  link: ClinicFeeLink | undefined,
-  visit: { visitType: string; reason: string }
-): number | null => {
+export interface ClinicVisitPrice {
+  visitType: string;
+  reason: string;
+  priceSource?: string | null;
+  priceAmount?: number | string | null;
+}
+
+export const estimatedVisitFee = (link: ClinicFeeLink | undefined, visit: ClinicVisitPrice): number | null => {
+  if (visit.priceSource) return toFee(visit.priceAmount);
   if (!link) return null;
   const consultation = toFee(link.consultation_fee);
   if (visit.visitType === 'virtual') return toFee(link.telemedicine_fee) ?? consultation;

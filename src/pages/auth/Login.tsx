@@ -23,6 +23,7 @@ import { getOtpRequestErrorMessage, getSignInErrorMessage } from '../../lib/auth
 import { AuthLoadingScreen, getDefaultRouteForRole, getRoleDisplayName, useAuth } from '../../lib/auth-context';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import { withTimeout } from '../../lib/with-timeout';
+import { UaePassButton } from '../../components/auth/UaePassButton';
 
 type LoginMode = 'password' | 'otp';
 type LoginRole = 'patient' | 'doctor' | 'pharmacy' | 'lab' | 'insurance' | 'clinic' | 'admin';
@@ -655,6 +656,8 @@ export const Login = () => {
                     </button>
                   </form>
                 )}
+
+                <UaePassButton mode="login" returnTo={redirectTarget ?? ''} className="mt-4" />
 
                 <div className="mt-5 border-t border-slate-100 pt-5 text-center text-sm text-slate-500">
                   {selectedRole === 'admin' ? (

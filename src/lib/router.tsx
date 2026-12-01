@@ -18,6 +18,7 @@ import { Register } from '../pages/auth/Register';
 import { ForgotPassword } from '../pages/auth/ForgotPassword';
 import { VerifyOTP } from '../pages/auth/VerifyOTP';
 import { Onboarding } from '../pages/auth/Onboarding';
+import { UaePassCallback } from '../pages/auth/UaePassCallback';
 import { PatientDashboard } from '../pages/patient/Dashboard';
 import { PatientAppointments } from '../pages/patient/Appointments';
 import { PatientAppointmentDetail } from '../pages/patient/AppointmentDetail';
@@ -30,6 +31,7 @@ import { PatientMessages } from '../pages/patient/Messages';
 import { Profile as PatientProfile } from '../pages/patient/Profile';
 import { PatientLabResults } from '../pages/patient/LabResults';
 import { PatientNotifications } from '../pages/patient/Notifications';
+import { PatientClinicAccess } from '../pages/patient/ClinicAccess';
 import { PatientTelemedicineConsultation } from '../pages/patient/TelemedicineConsultation';
 import { PatientSettings } from '../pages/patient/Settings';
 import { PatientImaging } from '../pages/patient/Imaging';
@@ -170,6 +172,10 @@ export const router = createBrowserRouter([
     element: <VerifyOTP />,
   },
   {
+    path: '/auth/uae-pass/callback',
+    element: <UaePassCallback />,
+  },
+  {
     path: '/auth/onboarding',
     element: (
       <ProtectedRoute>
@@ -270,6 +276,10 @@ export const router = createBrowserRouter([
   {
     path: '/patient/settings',
     element: withPortalProtection(<PatientSettings />, 'patient'),
+  },
+  {
+    path: '/patient/clinic-access',
+    element: withPortalProtection(<PatientClinicAccess />, 'patient'),
   },
   {
     path: '/patient/imaging',

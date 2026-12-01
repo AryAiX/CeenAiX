@@ -168,6 +168,9 @@ export const useDoctorClinicMembership = (userId: string | null | undefined) => 
         'clinic_managed_pricing, consultation_fee, telemedicine_fee, follow_up_fee, invitation_status, facilities(id, name, name_en, name_ar, city, phone, email)',
       )
       .eq('doctor_user_id', userId)
+      // CLN-13: only a current clinic link makes the clinic own the fee (pending / removed links do not)
+      .eq('is_active', true)
+      .in('invitation_status', ['accepted', 'active'])
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle();

@@ -311,7 +311,10 @@
       "keepEditing": "Keep Editing",
       "discard": "Discard",
       "goBack": "Go Back",
-      "confirmBooking": "Confirm Booking"
+      "confirmBooking": "Confirm Booking",
+      "price": "Price",
+      "priceNotSet": "Fee not set — ask the clinic",
+      "priceUnavailable": "Price could not be loaded"
     },
     "messages": {
       "title": "Messages",
@@ -1623,6 +1626,40 @@
       "labOrders": "Lab orders",
       "labOrder": "Lab order",
       "noLabOrders": "No lab orders are linked to this appointment yet."
+    },
+    "clinicAccess": {
+      "title": "Clinic access to your records",
+      "subtitle": "A clinic can book you with your Emirates ID, but it can only open your health records after you approve. You can withdraw access at any time.",
+      "codeTitle": "Code from the reception",
+      "codeHint": "Scan the QR code at the reception desk, or type the code the staff show you.",
+      "codeLabel": "Reception code",
+      "approveCode": "Approve access",
+      "codeInvalid": "This code is not valid or has expired. Ask the reception for a new one.",
+      "failed": "Could not save your answer. Please try again.",
+      "loadFailed": "Could not load the clinic requests. Please try again.",
+      "pending": "Waiting for your answer",
+      "nonePending": "No clinic is waiting for your answer.",
+      "approved": "Clinics that can open your records",
+      "noneApproved": "No clinic can open your records.",
+      "past": "Earlier requests",
+      "unknownClinic": "Clinic",
+      "approve": "Approve",
+      "decline": "Decline",
+      "revoke": "Withdraw access",
+      "requestedOn": "Asked on {{date}}",
+      "validUntil": "Allowed until {{date}}",
+      "status": {
+        "approved": "Access ended on {{date}}",
+        "declined": "Declined on {{date}}",
+        "revoked": "Withdrawn on {{date}}",
+        "pending": "Asked on {{date}}"
+      },
+      "done": {
+        "approved": "Access approved.",
+        "declined": "Request declined.",
+        "revoked": "Access withdrawn.",
+        "pending": "Saved."
+      }
     }
   },
   "ai": {
@@ -1631,6 +1668,31 @@
       "invalidDocResponse": "AI document analysis returned an invalid response.",
       "invalidMedEnrichment": "Medication enrichment returned an invalid response.",
       "attachmentTooLarge": "Attachments must be 10 MB or smaller."
+    },
+    "consent": {
+      "title": "Allow CeenAiX AI to use your health information?",
+      "intro": "The AI assistant answers your questions using an AI service from another company. Before anything is sent, here is exactly what is shared and with whom.",
+      "whatTitle": "What is sent",
+      "dataItems": [
+        "The messages you type to the assistant, and any files you attach.",
+        "Relevant parts of your CeenAiX health record: conditions, allergies, medications, appointments, lab results and consultation notes.",
+        "Health details you told the assistant in earlier chats."
+      ],
+      "whoTitle": "Who it is sent to",
+      "who": "OpenAI, L.L.C. (United States), our AI provider. It receives this information through CeenAiX servers only to write the answer. OpenAI does not use it to train its models, may keep it for up to 30 days to detect abuse, and then deletes it. We do not sell your information or use it for advertising.",
+      "choiceTitle": "Your choice",
+      "choice": "Nothing is sent until you agree. You can withdraw at any time from the AI assistant screen. If you do not agree, the AI assistant stays off and the rest of CeenAiX works as usual.",
+      "privacyLink": "Read how we handle AI data in our Privacy Policy",
+      "accept": "I agree, turn on the AI assistant",
+      "decline": "Not now",
+      "saving": "Saving…",
+      "saveError": "We could not save your choice. Check your connection and try again.",
+      "sharedWithOpenAi": "You allowed your messages and health information to be shared with OpenAI to answer you.",
+      "withdraw": "Withdraw permission"
+    },
+    "sources": {
+      "title": "Sources",
+      "note": "General health information from these sources. It does not replace advice from your doctor."
     }
   },
   "records": {
@@ -2339,8 +2401,8 @@
       "consent": {
         "title": "Patient Consent Required",
         "subtitle": "Confirm consent before microphone setup and recording for the consultation with {{name}}.",
-        "informed": "I have informed the patient that this consultation will be recorded for clinical documentation.",
-        "verbal": "The patient has given verbal consent to record.",
+        "informed": "I have informed the patient that this consultation will be recorded for clinical documentation, and that the audio and transcript are sent to our AI provider, OpenAI, L.L.C. (USA), to draft the note.",
+        "verbal": "The patient has given verbal consent to record and to have the recording processed by OpenAI.",
         "signatureTitle": "Optional: patient signature",
         "signatureHint": "Ask the patient to sign on the tablet.",
         "clearSignature": "Clear signature",

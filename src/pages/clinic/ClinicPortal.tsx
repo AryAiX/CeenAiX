@@ -11,6 +11,7 @@ import ClinicTopBar from './ClinicTopBar';
 import { LanguageSwitcher } from '../../components/LanguageSwitcher';
 import { BarChart2, Bell, CalendarDays, DollarSign, LayoutDashboard, LogOut, MessageSquare, Settings, Stethoscope, Users, type LucideIcon } from 'lucide-react';
 import { formatLocaleDigits } from '../../lib/i18n-ui';
+import { isDhaLicenceBadgeVisible } from '../../lib/dha-licence';
 import ClinicSignOutDialog from './ClinicSignOutDialog';
 import ClinicDashboard from './ClinicDashboard';
 import ClinicDoctors from './ClinicDoctors';
@@ -27,7 +28,7 @@ type ClinicPage = 'dashboard' | 'doctors' | 'appointments' | 'patients' | 'prici
 export interface ClinicPortalMeta {
   facilityName: string;
   facilityAddress: string;
-  /** QA-238: CeenAiX has recorded the clinic as DHA licensed (facilities.dha_status = 'licensed') */
+  /** QA-238: CeenAiX recorded the clinic licence as active and it has not expired */
   dhaLicensed: boolean;
   userName: string;
   /** QA-240: the stored portal role (clinic_admin, …); the top bar shows it translated */
@@ -117,7 +118,7 @@ export default function ClinicPortal() {
 
         const { data: facilityData } = await supabase
           .from('facilities')
-          .select('name, address, dha_status')
+          .select('name, address, dha_status, license_expiry')
           .eq('id', facilityId)
           .maybeSingle();
 
@@ -131,8 +132,8 @@ export default function ClinicPortal() {
           ...previous,
           facilityName: facilityData?.name ?? '',
           facilityAddress: facilityData?.address ?? '',
-          // only CeenAiX can set dha_status (QA-230); nothing else means "licensed"
-          dhaLicensed: (facilityData?.dha_status ?? '').trim().toLowerCase() === 'licensed',
+          // only CeenAiX can set dha_status (QA-230)
+          dhaLicensed: isDhaLicenceBadgeVisible(facilityData?.dha_status, facilityData?.license_expiry),
           userName: profileData?.full_name ?? '',
           userRole: memberData.portal_role ?? null,
           // QA-220 / QA-224 / QA-239: counts are kept up to date by the effect below
