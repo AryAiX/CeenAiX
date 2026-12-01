@@ -600,7 +600,9 @@ export const PatientDashboard: React.FC = () => {
                   {appointmentStatusLabel(t, nextAppointment.status)}
                 </StatusPill>
               </div>
-              <div className="flex items-center gap-3.5">
+              {/* Phone: stacked. Desktop: date, doctor and visit facts on one row, compact buttons below. */}
+              <div className="lg:flex lg:items-center lg:gap-6">
+              <div className="flex items-center gap-3.5 lg:min-w-0 lg:flex-1">
                 <DateTile date={new Date(nextAppointment.scheduledAt)} language={i18n.language} size="lg" />
                 <div className="min-w-0">
                   <div className="text-[22px] font-bold leading-tight tracking-[-0.01em] text-slate-900">
@@ -613,7 +615,7 @@ export const PatientDashboard: React.FC = () => {
                   <div className="truncate text-sm text-slate-600">{nextAppointment.specialty ?? t('shared.careVisit')}</div>
                 </div>
               </div>
-              <div className="mt-3 space-y-1 border-t border-slate-100 pt-3 text-sm text-slate-600">
+              <div className="mt-3 space-y-1 border-t border-slate-100 pt-3 text-sm text-slate-600 lg:mt-0 lg:w-[42%] lg:shrink-0 lg:border-s lg:border-t-0 lg:ps-6 lg:pt-0">
                 <div className="flex min-w-0 items-center gap-1.5">
                   {nextAppointment.type === 'virtual' ? (
                     <Video className="h-3.5 w-3.5 shrink-0" />
@@ -641,28 +643,29 @@ export const PatientDashboard: React.FC = () => {
                   </span>
                 </div>
               </div>
-              <div className="mt-3.5 grid grid-cols-2 gap-2.5">
+              </div>
+              <div className="mt-3.5 grid grid-cols-2 gap-2.5 lg:mt-3 lg:flex lg:items-center lg:justify-end lg:border-t lg:border-slate-100 lg:pt-3">
                 <button
                   type="button"
                   onClick={() => navigate(`/patient/appointments/${nextAppointment.id}`)}
-                  className={`${appointmentUi.btnPrimary} min-h-[48px] px-3`}
+                  className={`${appointmentUi.btnPrimary} min-h-[48px] px-3 lg:order-3 lg:min-h-[40px] lg:px-5 lg:text-sm`}
                 >
                   {t('patient.appointments.viewDetails', { defaultValue: 'View details' })}
                 </button>
                 <button
                   type="button"
                   onClick={() => navigate(`/patient/appointments/book?reschedule=${nextAppointment.id}`)}
-                  className={ui.btnSecondary}
+                  className={`${ui.btnSecondary} lg:order-2 lg:min-h-[40px] lg:px-5 lg:text-sm`}
                 >
                   {t('patient.appointments.reschedule')}
                 </button>
+                {nextAppointment.type !== 'virtual' ? (
+                  <button type="button" onClick={() => setDirectionsOpen(true)} className={`${appointmentUi.btnGhost} col-span-2 -mb-1 w-full lg:order-1 lg:mb-0 lg:me-auto lg:min-h-[40px] lg:w-auto lg:px-2 lg:text-sm`}>
+                    <MapPin className="h-4 w-4" />
+                    {localCopy.directions}
+                  </button>
+                ) : null}
               </div>
-              {nextAppointment.type !== 'virtual' ? (
-                <button type="button" onClick={() => setDirectionsOpen(true)} className={`${appointmentUi.btnGhost} mt-1 w-full`}>
-                  <MapPin className="h-4 w-4" />
-                  {localCopy.directions}
-                </button>
-              ) : null}
             </div>
           ) : (
             <div className={`${ui.cardDashed} flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center`}>
