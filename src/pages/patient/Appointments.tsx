@@ -921,7 +921,6 @@ export const PatientAppointments: React.FC = () => {
         <button
           type="button"
           onClick={() => setShowFilterSheet(true)}
-          disabled={!hasAnyAppointments}
           className={`${ui.btnSecondary} relative shrink-0 px-3.5 lg:hidden`}
           aria-label={t('patientUi.appointments.filters', { defaultValue: 'Filters' })}
         >
@@ -989,37 +988,55 @@ export const PatientAppointments: React.FC = () => {
         </div>
       </section>
 
-      {(
-        <section>
-          <p className="mb-2 text-sm font-semibold text-slate-900">{t('patient.appointments.filterSpecialty')}</p>
-          <div className="flex flex-wrap gap-2">
-            {specialtyChoices.length === 0 ? (
-              <p className="text-[13px] text-slate-500">{t('patientUi.appointments.noSpecialtiesYet', { defaultValue: 'Specialties from your visits will show here.' })}</p>
-            ) : null}
+      <section>
+        <label className="mb-2 block text-sm font-semibold text-slate-900" htmlFor="appt-filter-specialtyChoices">{t('patient.appointments.filterSpecialty')}</label>
+        <div className="relative">
+          <Search className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            id="appt-filter-specialtyChoices"
+            type="search"
+            value={specialtyQuery}
+            onChange={(event) => setSpecialtyQuery(event.target.value)}
+            placeholder={t('patient.appointments.searchSpecialtyPh')}
+            maxLength={FORM_FIELD_LIMITS.searchQuery}
+            className={`${ui.input} ps-10 text-sm`}
+          />
+        </div>
+        {specialtyChoices.length > 0 ? (
+          <div className="mt-2 flex flex-wrap gap-2">
             {specialtyChoices.map((choice) =>
               optionChip(choice, specialtyQuery.trim().toLowerCase() === choice.toLowerCase(), () =>
                 setSpecialtyQuery(specialtyQuery.trim().toLowerCase() === choice.toLowerCase() ? '' : choice)
               )
             )}
           </div>
-        </section>
-      )}
+        ) : null}
+      </section>
 
-      {(
-        <section>
-          <p className="mb-2 text-sm font-semibold text-slate-900">{t('patient.appointments.filterProvider')}</p>
-          <div className="flex flex-wrap gap-2">
-            {providerChoices.length === 0 ? (
-              <p className="text-[13px] text-slate-500">{t('patientUi.appointments.noDoctorsYet', { defaultValue: 'Doctors you have visited will show here.' })}</p>
-            ) : null}
+      <section>
+        <label className="mb-2 block text-sm font-semibold text-slate-900" htmlFor="appt-filter-providerChoices">{t('patient.appointments.filterProvider')}</label>
+        <div className="relative">
+          <Search className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            id="appt-filter-providerChoices"
+            type="search"
+            value={providerQuery}
+            onChange={(event) => setProviderQuery(event.target.value)}
+            placeholder={t('patient.appointments.searchProviderPh')}
+            maxLength={FORM_FIELD_LIMITS.searchQuery}
+            className={`${ui.input} ps-10 text-sm`}
+          />
+        </div>
+        {providerChoices.length > 0 ? (
+          <div className="mt-2 flex flex-wrap gap-2">
             {providerChoices.map((choice) =>
               optionChip(choice, providerQuery.trim().toLowerCase() === choice.toLowerCase(), () =>
                 setProviderQuery(providerQuery.trim().toLowerCase() === choice.toLowerCase() ? '' : choice)
               )
             )}
           </div>
-        </section>
-      )}
+        ) : null}
+      </section>
 
       <section>
         <p className="mb-2 text-sm font-semibold text-slate-900">{t('patient.appointments.filterDateRange')}</p>
@@ -1106,11 +1123,9 @@ export const PatientAppointments: React.FC = () => {
         ) : null}
       </div>
       <p className="mb-4 text-[13px] text-slate-500">
-        {hasAnyAppointments
-          ? t('patientUi.appointments.filterMineHint', { defaultValue: 'Narrow down your own visits. To find a new doctor, use Book appointment.' })
-          : t('patientUi.appointments.filterEmptyHint', { defaultValue: 'These filters sort your own visits. They will be useful once you have booked one.' })}
+        {t('patientUi.appointments.filterMineHint', { defaultValue: 'Narrow down your own visits. To find a new doctor, use Book appointment.' })}
       </p>
-      <div className={hasAnyAppointments ? '' : 'pointer-events-none select-none opacity-50'} aria-hidden={!hasAnyAppointments}>
+      <div>
       {renderFilterBody()}
       </div>
     </aside>
@@ -1630,6 +1645,26 @@ export const PatientAppointments: React.FC = () => {
                 <Plus className="h-5 w-5" />
                 {t('patient.appointments.book')}
               </button>
+            </div>
+            <div className="grid gap-3 border-t border-slate-100 px-5 py-5 sm:grid-cols-3">
+              {[
+                { icon: 'stethoscope' as const, text: t('patientUi.appointments.howStep1', { defaultValue: 'Choose the kind of doctor you need' }) },
+                { icon: 'calendar' as const, text: t('patientUi.appointments.howStep2', { defaultValue: 'Pick a day and time that suits you' }) },
+                { icon: 'note' as const, text: t('patientUi.appointments.howStep3', { defaultValue: 'Your visit shows here with reminders and directions' }) },
+              ].map((item, index) => (
+                <div key={item.icon} className="flex items-start gap-3">
+                  <ToneIcon name={item.icon} hue="teal" size={40} />
+                  <p className="text-sm text-slate-600">
+                    <b className="block text-[13px] font-semibold text-teal-700">
+                      {t('patientUi.appointments.stepLabel', {
+                        value: formatLocaleDigits(index + 1, i18n.language),
+                        defaultValue: 'Step {{value}}',
+                      })}
+                    </b>
+                    {item.text}
+                  </p>
+                </div>
+              ))}
             </div>
           </div>
         ) : totalFilteredEmpty ? (
