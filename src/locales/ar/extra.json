@@ -4572,7 +4572,26 @@
       "tabUnderReview": "قيد المراجعة",
       "tabApproved": "المعتمدة",
       "tabDenied": "المرفوضة",
-      "tabAppealed": "المُستأنفة"
+      "tabAppealed": "المُستأنفة",
+      "status": {
+        "submitted": "مقدّمة",
+        "under_review": "قيد المراجعة",
+        "approved": "معتمدة",
+        "denied": "مرفوضة",
+        "appealed": "مُستأنفة"
+      },
+      "type": {
+        "consultation": "استشارة",
+        "specialist": "أخصائي",
+        "lab": "مختبر",
+        "imaging": "أشعة",
+        "procedure": "إجراء",
+        "outpatient": "عيادات خارجية",
+        "inpatient": "تنويم",
+        "pharmacy": "صيدلية",
+        "dental": "أسنان",
+        "emergency": "طوارئ"
+      }
     }
   }
 }

@@ -4302,7 +4302,26 @@
       "tabUnderReview": "Under review",
       "tabApproved": "Approved",
       "tabDenied": "Denied",
-      "tabAppealed": "Appealed"
+      "tabAppealed": "Appealed",
+      "status": {
+        "submitted": "Submitted",
+        "under_review": "Under review",
+        "approved": "Approved",
+        "denied": "Denied",
+        "appealed": "Appealed"
+      },
+      "type": {
+        "consultation": "Consultation",
+        "specialist": "Specialist",
+        "lab": "Lab",
+        "imaging": "Imaging",
+        "procedure": "Procedure",
+        "outpatient": "Outpatient",
+        "inpatient": "Inpatient",
+        "pharmacy": "Pharmacy",
+        "dental": "Dental",
+        "emergency": "Emergency"
+      }
     }
   }
 }

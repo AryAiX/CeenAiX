@@ -10,6 +10,7 @@ vi.mock('../../hooks', async (importOriginal) => {
 });
 
 import { useInsurancePortal, type InsurancePortalData, type InsurancePreAuthorization } from '../../hooks';
+import i18n from '../../i18n';
 import { supabase } from '../../lib/supabase';
 import { InsuranceClaims, InsurancePortal, InsurancePreAuthorizations } from './Portal';
 
@@ -1614,5 +1615,66 @@ describe('Claims: "To decide" by default, decided claims show the decision (QA-3
     fireEvent.click(tab(/^Approved \d/));
     expect(refsShown()).toEqual(['CLM-OK-NEW', 'CLM-OK-OLD']);
     expect(within(screen.getByText('CLM-OK-NEW').closest('tr') as HTMLElement).getByTestId('claim-decision')).toHaveTextContent('Note: Invoice checked');
+  });
+});
+
+describe('Claims: Dubai dates, translated status and type (QA-345)', () => {
+  const claim = (id: string, submittedAt: string, claimType: string | null, status: 'submitted' | 'under_review' | 'appealed') => ({
+    id,
+    externalRef: `CLM-${id}`,
+    patientName: 'Demo',
+    planName: 'Plan',
+    planTier: null,
+    claimType,
+    providerName: 'Clinic',
+    amountAed: 100,
+    status,
+    submittedAt,
+  });
+
+  beforeEach(() => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: {
+        ...data([]),
+        claims: [
+          // 21:30 UTC on 30 Nov is already 1 Dec in Dubai.
+          claim('LATE', '2026-11-30T21:30:00.000Z', 'consultation', 'under_review'),
+          claim('ODD', '2026-11-30T08:00:00.000Z', 'Home visit', 'submitted'),
+        ],
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+  });
+
+  afterEach(async () => {
+    await i18n.changeLanguage('en');
+  });
+
+  const rowOf = (ref: string) => within(screen.getByText(ref).closest('tr') as HTMLElement);
+
+  it('shows the Dubai date, a readable status and a readable type', () => {
+    render(
+      <MemoryRouter>
+        <InsuranceClaims />
+      </MemoryRouter>
+    );
+    expect(rowOf('CLM-LATE').getByText('Dec 1, 2026')).toBeInTheDocument();
+    expect(rowOf('CLM-LATE').getByText('Under review')).toBeInTheDocument();
+    expect(rowOf('CLM-LATE').getByText('Consultation')).toBeInTheDocument();
+    expect(rowOf('CLM-ODD').getByText('Home visit')).toBeInTheDocument(); // unknown type shown as stored
+  });
+
+  it('shows status, type and date in Arabic', async () => {
+    await i18n.changeLanguage('ar');
+    render(
+      <MemoryRouter>
+        <InsuranceClaims />
+      </MemoryRouter>
+    );
+    expect(rowOf('CLM-LATE').getByText('قيد المراجعة')).toBeInTheDocument();
+    expect(rowOf('CLM-LATE').getByText('استشارة')).toBeInTheDocument();
+    expect(rowOf('CLM-LATE').getByText(/ديسمبر/)).toBeInTheDocument();
   });
 });

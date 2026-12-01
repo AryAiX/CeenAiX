@@ -89,15 +89,6 @@ const formatNumber = (value: number | null | undefined) =>
 const formatCurrency = (value: number | null | undefined) =>
   typeof value === 'number' ? formatLocaleCurrency(value, i18n.language) : '—';
 
-const formatDate = (value: string | null | undefined) =>
-  value
-    ? new Date(value).toLocaleDateString(undefined, {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-      })
-    : '—';
-
 const titleCase = (value: string) =>
   value
     .split(/[_\s-]+/)
@@ -1627,6 +1618,15 @@ export const InsurancePreAuthorizations = () => {
  * QA-344: a decided claim showed three greyed-out buttons and hid the decision (date, reason).
  * Same look as the pre-auth decision (QA-334).
  */
+const CLAIM_TYPE_KEYS = new Set(['consultation', 'specialist', 'lab', 'imaging', 'procedure', 'outpatient', 'inpatient', 'pharmacy', 'dental', 'emergency']);
+
+/** QA-345: claim type is free text; known types are translated, anything else shows as stored. */
+const claimTypeLabel = (value: string | null, t: TFunction) => {
+  if (!value) return '—';
+  const key = value.trim().toLowerCase();
+  return CLAIM_TYPE_KEYS.has(key) ? t(`insurance.claimsPage.type.${key}`) : value;
+};
+
 const ClaimDecisionSummary = ({ claim }: { claim: InsuranceClaim }) => {
   const { t, i18n: i18nInstance } = useTranslation();
   const language = i18nInstance.language;
@@ -1658,7 +1658,7 @@ const ClaimDecisionSummary = ({ claim }: { claim: InsuranceClaim }) => {
 };
 
 export const InsuranceClaims = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { data, loading, error, claimTotal, refetch } = useInsurancePageData();
   const claims = useMemo(() => data?.claims ?? [], [data?.claims]);
   const sumOf = (status: InsuranceClaim['status']) =>
@@ -1801,12 +1801,15 @@ export const InsuranceClaims = () => {
                         </div>
                       </td>
                       <td className="px-3 py-3 text-sm text-slate-700">{claim.providerName}</td>
-                      <td className="px-3 py-3 text-xs text-slate-500">{claim.claimType ?? '—'}</td>
+                      <td className="px-3 py-3 text-xs text-slate-500">{claimTypeLabel(claim.claimType, t)}</td>
                       <td className="px-3 py-3 text-right font-mono text-sm font-bold text-slate-800">{formatCurrency(claim.amountAed)}</td>
                       <td className="px-3 py-3">
-                        <StatusPill tone={statusTone(claim.status)}>{titleCase(claim.status.replace('_', ' '))}</StatusPill>
+                        <StatusPill tone={statusTone(claim.status)}>{t(`insurance.claimsPage.status.${claim.status}`)}</StatusPill>
                       </td>
-                      <td className="px-3 py-3 text-xs text-slate-500">{formatDate(claim.submittedAt)}</td>
+                      {/* QA-345: Dubai date in the UI language (was the browser's time zone). */}
+                      <td className="px-3 py-3 text-xs text-slate-500">
+                        {Number.isFinite(Date.parse(claim.submittedAt)) ? formatClinicDate(claim.submittedAt, i18n.language) : '—'}
+                      </td>
                       <td className="px-3 py-3">
                         <div className="flex flex-wrap justify-end gap-1.5">
                           {isClaimDecided(claim.status) ? (
