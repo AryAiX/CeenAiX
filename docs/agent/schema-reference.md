@@ -15,11 +15,28 @@ user_profiles
   - full_name, first_name, last_name, date_of_birth, gender, emirates_id (encrypted)
   - phone, email, address, city, avatar_url
   - notification_preferences (JSONB), profile_completed (bool), terms_accepted (bool)
+  - emirates_id_verified_at (set only by trusted paths, e.g. UAE Pass), is_provisional (bool),
+    provisional_facility_id (FK → facilities), merged_into_user_id (FK → auth.users)
+  - Clinic walk-in lookup: `clinic_lookup_patient_by_emirates_id(p_emirates_id)` exact match on
+    `normalize_emirates_id(emirates_id)`, returns name + birth year only; logged and rate-limited
   - RLS: users read their own row; role-specific counterparty policies are relationship/tenant scoped
   - Pharmacy contact display uses `get_patient_prescription_pharmacy_contact(p_prescription_id)`
     and returns only `(user_id, full_name)` when the caller owns the linked prescription
   - Messaging display uses `get_conversation_counterparty_profiles(user_ids)` and returns only
     `(user_id, full_name)` for requested users sharing a conversation with the caller
+
+clinic_patient_lookups
+  - id (PK), facility_id (FK → facilities), staff_user_id, looked_up_at
+  - outcome (matched/no_match/ambiguous/invalid/rate_limited/provisional_created), matched_patient_id
+  - RLS: clinic admins of the facility and super admins read; written only by SECURITY DEFINER functions
+
+clinic_record_consents
+  - id (PK), facility_id (FK → facilities), patient_id (FK → auth.users), requested_by
+  - status (enum: pending/approved/declined/revoked), approval_method (in_app/reception_code)
+  - reception_code_hash, reception_code_expires_at, decided_at, expires_at, revoked_at
+  - One open (pending/approved) row per clinic + patient; RLS: the patient, the clinic, super admins read
+  - Changed only through `clinic_request_record_consent`, `patient_decide_record_consent`;
+    `clinic_has_record_consent(facility, patient)` gates clinic record views
 
 patient_profiles
   - id (PK), user_id (FK → auth.users, unique)

@@ -16,6 +16,21 @@
       "notes": "Sends Supabase Auth invite emails for pending clinic_doctor_invitations rows."
     },
     {
+      "id": "supabase-edge-function-clinic-walk-in-patient",
+      "type": "supabase-edge-function",
+      "name": "clinic-walk-in-patient",
+      "path": "supabase/functions/clinic-walk-in-patient",
+      "deployCommand": [
+        "supabase",
+        "functions",
+        "deploy",
+        "clinic-walk-in-patient",
+        "--no-verify-jwt"
+      ],
+      "requiredSecrets": [],
+      "notes": "QA-192 / CLN-04: registers a provisional walk-in patient (no sign-in) when an exact Emirates ID lookup finds nobody."
+    },
+    {
       "id": "supabase-edge-function-leads",
       "type": "supabase-edge-function",
       "name": "leads",

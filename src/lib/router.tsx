@@ -30,6 +30,7 @@ import { PatientMessages } from '../pages/patient/Messages';
 import { Profile as PatientProfile } from '../pages/patient/Profile';
 import { PatientLabResults } from '../pages/patient/LabResults';
 import { PatientNotifications } from '../pages/patient/Notifications';
+import { PatientClinicAccess } from '../pages/patient/ClinicAccess';
 import { PatientTelemedicineConsultation } from '../pages/patient/TelemedicineConsultation';
 import { PatientSettings } from '../pages/patient/Settings';
 import { PatientImaging } from '../pages/patient/Imaging';
@@ -269,6 +270,10 @@ export const router = createBrowserRouter([
   {
     path: '/patient/settings',
     element: withPortalProtection(<PatientSettings />, 'patient'),
+  },
+  {
+    path: '/patient/clinic-access',
+    element: withPortalProtection(<PatientClinicAccess />, 'patient'),
   },
   {
     path: '/patient/imaging',

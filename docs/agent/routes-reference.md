@@ -52,6 +52,7 @@
 | `/patient/messages` | PatientMessages | live | Secure inbox backed by canonical `conversations` + `messages`; supports patient compose entry from appointments and prescriptions |
 | `/patient/messages/:id` | ConversationDetail | live | Route-driven conversation detail inside the same live messaging workspace |
 | `/patient/notifications` | NotificationCenter | not-started | notifications (user_id = me) |
+| `/patient/clinic-access` | PatientClinicAccess | live | `patient_record_consents()` + `patient_decide_record_consent`; approve/decline/withdraw clinic record access, or approve with a reception code (`?code=` from the QR) |
 | `/patient/emergency-profile` | EmergencyProfile | not-started | patient_profiles emergency fields |
 | `/patient/profile` | PatientProfile | ui-only | Local state only; needs wiring to user_profiles, patient_profiles, patient_insurance |
 

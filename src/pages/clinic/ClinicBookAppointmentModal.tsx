@@ -21,7 +21,8 @@ import {
   isClinicSlotUnavailable,
   visitReasonLabel,
 } from '../../lib/clinic-booking';
-import { searchClinicPatients } from '../../lib/clinic-patients';
+import { WalkInPatientLookup } from '../../components/clinic/WalkInPatientLookup';
+import type { WalkInMatch } from '../../lib/clinic-walk-in';
 
 export interface ClinicBookingDoctor {
   userId: string;
@@ -88,10 +89,9 @@ export default function ClinicBookAppointmentModal({
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  const [patientSearch, setPatientSearch] = useState('');
-  const [patientResults, setPatientResults] = useState<ClinicBookingPatient[]>([]);
-  const [selectedPatient, setSelectedPatient] = useState<ClinicBookingPatient | null>(fixedPatient ?? null);
-  const [showDropdown, setShowDropdown] = useState(false);
+  const [walkInMatch, setWalkInMatch] = useState<WalkInMatch | null>(null);
+  const selectedPatient: ClinicBookingPatient | null =
+    fixedPatient ?? (walkInMatch ? { userId: walkInMatch.patientId, fullName: walkInMatch.fullName, phone: '' } : null);
 
   const [availableSlots, setAvailableSlots] = useState<string[]>([]);
   const [slotsLoading, setSlotsLoading] = useState(false);
@@ -212,26 +212,6 @@ export default function ClinicBookAppointmentModal({
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [saving, onClose]);
 
-  const searchPatients = async (query: string) => {
-    setPatientSearch(query);
-    setSelectedPatient(null);
-    setFormError(null);
-    if (query.length < 2) {
-      setPatientResults([]);
-      setShowDropdown(false);
-      return;
-    }
-    // QA-208: name and phone of this clinic's patients only
-    let data: Awaited<ReturnType<typeof searchClinicPatients>> = [];
-    try {
-      data = await searchClinicPatients(supabase, query);
-    } catch {
-      data = [];
-    }
-    setPatientResults(data.map((p) => ({ userId: p.user_id, fullName: p.full_name ?? t('clinic.appointments.unknownPatient'), phone: p.phone ?? '—' })));
-    setShowDropdown(true);
-  };
-
   const submit = async () => {
     const doctor = doctors.find((d) => d.userId === form.doctor);
     if (!selectedPatient) {
@@ -305,49 +285,19 @@ export default function ClinicBookAppointmentModal({
               <Check size={15} className="text-teal-600" />
               <div>
                 <div className="text-sm font-semibold text-slate-800">{fixedPatient.fullName}</div>
-                <div className="text-xs text-slate-400" dir="ltr">{fixedPatient.phone}</div>
+                {fixedPatient.phone ? <div className="text-xs text-slate-400" dir="ltr">{fixedPatient.phone}</div> : null}
               </div>
             </div>
           ) : (
-            <div className="col-span-2 relative">
-              <label htmlFor="clinic-book-patient" className="block text-xs font-semibold text-slate-600 mb-1">{t('clinic.booking.patientName')}</label>
-              <div className="relative">
-                <input
-                  id="clinic-book-patient"
-                  type="text"
-                  value={patientSearch}
-                  onChange={(e) => void searchPatients(e.target.value)}
-                  placeholder={t('clinic.booking.patientSearchPlaceholder')}
-                  aria-describedby="clinic-book-patient-hint"
-                  className="w-full h-10 px-3 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
-                />
-                {selectedPatient && <Check size={16} aria-hidden="true" className="absolute end-3 top-1/2 -translate-y-1/2 text-teal-500" />}
-              </div>
-              {showDropdown && patientResults.length > 0 && (
-                <div className="absolute z-50 mt-1 w-full bg-white border border-slate-200 rounded-xl shadow-lg max-h-48 overflow-y-auto">
-                  {patientResults.map((p) => (
-                    <button
-                      type="button"
-                      key={p.userId}
-                      onClick={() => {
-                        setSelectedPatient(p);
-                        setPatientSearch(p.fullName);
-                        setShowDropdown(false);
-                      }}
-                      className="block w-full text-start px-3 py-2 hover:bg-teal-50 focus:bg-teal-50 focus:outline-none cursor-pointer text-sm"
-                    >
-                      <div className="font-medium text-slate-800">{p.fullName}</div>
-                      <div className="text-xs text-slate-400" dir="ltr">{p.phone}</div>
-                    </button>
-                  ))}
-                </div>
-              )}
-              {patientSearch.length >= 2 && showDropdown && patientResults.length === 0 && !selectedPatient && (
-                <p className="text-xs text-amber-600 mt-1">{t('clinic.booking.noPatients')}</p>
-              )}
-              {selectedPatient && <p className="text-xs text-slate-400 mt-1" dir="ltr">{selectedPatient.phone}</p>}
-              {/* QA-192: clinics only see patients who already have a visit here (database rule). */}
-              <p id="clinic-book-patient-hint" className="text-xs text-slate-400 mt-1">{t('clinic.booking.patientHint')}</p>
+            <div className="col-span-2">
+              {/* QA-192: exact full Emirates ID only; no name, mobile or partial search */}
+              <WalkInPatientLookup
+                selected={walkInMatch}
+                onSelect={(patient) => {
+                  setWalkInMatch(patient);
+                  setFormError(null);
+                }}
+              />
             </div>
           )}
           {doctors.length === 0 && (

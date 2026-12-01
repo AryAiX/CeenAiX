@@ -1338,10 +1338,6 @@
     "booking": {
       "title": "Book Appointment",
       "close": "Close",
-      "patientName": "Patient Name",
-      "patientSearchPlaceholder": "Search patient by name…",
-      "noPatients": "No patients found. New patients can book this clinic's doctors in the CeenAiX app.",
-      "patientHint": "Only patients who have visited this clinic before are shown.",
       "noDoctors": "No doctors can be booked yet. Doctors appear here once they have joined the clinic.",
       "doctor": "Doctor",
       "type": "Appointment Type",
@@ -1353,7 +1349,7 @@
       "slotsFailed": "Could not load the free slots. Please try again.",
       "notes": "Notes",
       "notesPlaceholder": "Optional notes…",
-      "errorSelectPatient": "Please search and select a patient from the list.",
+      "errorSelectPatient": "Look up the patient by their Emirates ID first.",
       "errorSelectDoctor": "Please select a doctor.",
       "errorSelectSlot": "Please select a date and an available time slot.",
       "cancel": "Cancel",
@@ -1930,6 +1926,47 @@
       "email": "Email",
       "website": "Website",
       "trn": "Tax registration number (TRN)"
+    },
+    "walkIn": {
+      "emiratesId": "Patient's Emirates ID",
+      "hint": "Type the full Emirates ID from the card. Names, mobile numbers and partial IDs are not searched.",
+      "lookUp": "Look up",
+      "searching": "Looking up…",
+      "lookupFailed": "Could not look up the patient. Please try again.",
+      "outcome": {
+        "invalid": "Enter the full 15-digit Emirates ID (784-XXXX-XXXXXXX-X).",
+        "ambiguous": "More than one account uses this Emirates ID. Ask the patient to sign in with UAE Pass, or contact support.",
+        "rate_limited": "Too many lookups. Please wait a few minutes and try again."
+      },
+      "dob": "Date of birth:",
+      "maskedDob": "••/••/{{year}}",
+      "dobUnknown": "not recorded",
+      "provisional": "Provisional",
+      "unverified": "ID not verified",
+      "provisionalHint": "Registered by a clinic. Their record joins their own account when they sign in with UAE Pass.",
+      "noMatch": "No patient has this Emirates ID. Register them as a provisional patient to book the visit.",
+      "fullName": "Full name (as on the Emirates ID)",
+      "dateOfBirth": "Date of birth (optional)",
+      "phone": "Mobile (contact only, optional)",
+      "register": "Register provisional patient",
+      "registering": "Registering…",
+      "errors": {
+        "nameRequired": "Enter the patient's full name.",
+        "exists": "A patient with this Emirates ID already exists. Look them up again.",
+        "invalid": "Check the Emirates ID, name and date of birth.",
+        "notAllowed": "Only clinic admins and managers can register patients.",
+        "rateLimited": "Too many lookups. Please wait a few minutes and try again.",
+        "generic": "Could not register the patient. Please try again."
+      },
+      "consentNeeded": "You can book now. Opening this patient's records needs their consent.",
+      "consentRequest": "Ask for record access",
+      "consentNewCode": "Show a new code",
+      "consentSent": "The patient was notified in CeenAiX. They can also scan this code or type it in the app.",
+      "consentCode": "Code:",
+      "consentCodeExpiry": "The code works for 15 minutes.",
+      "consentApproved": "The patient has allowed this clinic to open their records.",
+      "consentFailed": "Could not send the request. Please try again.",
+      "qrAlt": "QR code for the patient to approve record access"
     }
   },
   "previewPinGate": {
@@ -1939,12 +1976,5 @@
     "continue": "Continue",
     "invalidPin": "That code is not valid. Try again.",
     "footerNote": "You will stay signed in to this preview until you log out of your account or close this browser tab."
-  },
-  "patient": {
-    "book": {
-      "price": "Price",
-      "priceNotSet": "Fee not set — ask the clinic",
-      "priceUnavailable": "Price could not be loaded"
-    }
   }
 }
