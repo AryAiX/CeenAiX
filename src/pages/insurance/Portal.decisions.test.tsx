@@ -862,3 +862,99 @@ describe('Resolve on a fraud alert asks for a note (QA-328)', () => {
     expect(rpc()).not.toHaveBeenCalled();
   });
 });
+
+describe('Plain error messages, raw error to the console only (QA-330)', () => {
+  const rpc = () => vi.mocked(supabase.rpc);
+  let consoleError: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    rpc().mockReset();
+  });
+
+  afterEach(() => {
+    consoleError.mockRestore();
+  });
+
+  const showLoadError = (error: string) =>
+    vi.mocked(useInsurancePortal).mockReturnValue({ data: null, loading: false, error, refetch: vi.fn() });
+
+  it('a failed load shows a plain message with "Try again", not the raw error', () => {
+    showLoadError('permission denied for table insurance_claims');
+    render(
+      <MemoryRouter>
+        <InsurancePortal />
+      </MemoryRouter>
+    );
+    expect(screen.getByText('Could not load the insurance portal. Try again.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.queryByText(/permission denied/)).not.toBeInTheDocument();
+    expect(consoleError).toHaveBeenCalledWith('[insurance] load failed:', 'permission denied for table insurance_claims');
+  });
+
+  it('no insurance membership says so in plain words', () => {
+    showLoadError('No active insurance organization membership found.');
+    render(
+      <MemoryRouter>
+        <InsurancePortal />
+      </MemoryRouter>
+    );
+    expect(screen.getByText(/isn't linked to an active insurance organisation/)).toBeInTheDocument();
+  });
+
+  it('a failed decision shows a plain message and keeps the raw error out of the page', async () => {
+    rpc().mockResolvedValueOnce({
+      data: null,
+      error: { message: 'duplicate key value violates unique constraint "insurance_pre_authorizations_pkey"' },
+    } as never);
+    vi.mocked(useInsurancePortal).mockReturnValue({ data: data([preAuth('OPEN', 'review')]), loading: false, error: null, refetch: vi.fn() });
+    render(
+      <MemoryRouter>
+        <InsurancePortal />
+      </MemoryRouter>
+    );
+    fireEvent.click(within(rowFor('PA-OPEN')).getByRole('button', { name: 'Approve' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approve' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not save the change. Try again.');
+    expect(screen.queryByText(/duplicate key|_pkey/)).not.toBeInTheDocument();
+    expect(consoleError).toHaveBeenCalled();
+  });
+
+  it('a known database refusal is explained in plain words', async () => {
+    rpc().mockResolvedValueOnce({ data: null, error: { message: 'This pre-authorization has already been decided.' } } as never);
+    vi.mocked(useInsurancePortal).mockReturnValue({ data: data([preAuth('OPEN', 'review')]), loading: false, error: null, refetch: vi.fn() });
+    render(
+      <MemoryRouter>
+        <InsurancePortal />
+      </MemoryRouter>
+    );
+    fireEvent.click(within(rowFor('PA-OPEN')).getByRole('button', { name: 'Deny' }));
+    const dialog = within(screen.getByRole('dialog'));
+    fireEvent.change(dialog.getByLabelText('Reason for denial'), { target: { value: 'Not covered' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Deny' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('already been decided. Refresh the page to see the latest.');
+  });
+
+  it('a failed "Investigate" on a fraud alert shows a plain message', async () => {
+    rpc().mockResolvedValueOnce({ data: null, error: { message: 'JWT expired' } } as never);
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: {
+        ...data([]),
+        fraudAlerts: [
+          { id: 'F1', externalRef: 'FRD-1', subjectName: 'Demo', subjectType: 'provider', reason: 'r', score: 70, exposureAmountAed: 1, severity: 'high', status: 'open' },
+        ],
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    render(
+      <MemoryRouter>
+        <InsurancePortal />
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Investigate/ }));
+    expect(await screen.findByText('Could not save the change. Try again.')).toBeInTheDocument();
+    expect(screen.queryByText(/JWT/)).not.toBeInTheDocument();
+  });
+});

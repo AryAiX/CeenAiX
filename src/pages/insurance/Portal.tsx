@@ -36,6 +36,7 @@ import {
 import { useAuth } from '../../lib/auth-context';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import { FraudResolveDialog } from './FraudResolveDialog';
+import { insuranceActionErrorMessage, insuranceLoadErrorMessage } from './insurance-errors';
 import { PreAuthDecisionDialog, type PreAuthDecisionKind } from './PreAuthDecisionDialog';
 import { formatSlaRemaining, isPreAuthOpen, isPreAuthOverdue, openPreAuthsByUrgency } from './pre-auth-status';
 import {
@@ -203,6 +204,8 @@ const InsuranceShell = ({
           ? '/insurance/analytics'
           : location.pathname;
   const title = routeTitles[location.pathname] ?? 'Insurance Dashboard';
+  // QA-330: plain message on screen; the raw error is logged once per change.
+  const plainLoadError = useMemo(() => (loadError ? insuranceLoadErrorMessage(loadError) : null), [loadError]);
   const navItems = navItemsForData(data);
   const navSections = [
     { id: 'main', title: 'MAIN', items: navItems.filter((item) => item.section === 'main') },
@@ -488,12 +491,12 @@ const InsuranceShell = ({
 
         <main className="min-w-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
           <div className="space-y-5">
-            {loadError ? (
+            {plainLoadError ? (
               <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
-                <p>{loadError}</p>
+                <p>{plainLoadError}</p>
                 {onRetry ? (
                   <button type="button" onClick={onRetry} className="mt-2 font-semibold underline">
-                    Retry
+                    Try again
                   </button>
                 ) : null}
               </div>
@@ -868,7 +871,7 @@ const FraudAlertCard = ({
       await updateInsuranceFraudAlertStatus(alert.id, 'investigating');
       onChanged?.();
     } catch (updateError) {
-      setError(updateError instanceof Error ? updateError.message : 'Could not update fraud alert.');
+      setError(insuranceActionErrorMessage(updateError));
     } finally {
       setBusyStatus(null);
     }

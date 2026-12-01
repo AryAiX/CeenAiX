@@ -7,6 +7,7 @@ import {
   markPreAuthorizationForReview,
   type InsurancePreAuthorization,
 } from '../../hooks';
+import { insuranceActionErrorMessage } from './insurance-errors';
 
 export type PreAuthDecisionKind = 'approve' | 'review' | 'deny';
 
@@ -97,7 +98,7 @@ export const PreAuthDecisionDialog = ({
       }
       onDone();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Pre-authorization update failed.');
+      setError(insuranceActionErrorMessage(caught));
       setBusy(false);
     }
   };

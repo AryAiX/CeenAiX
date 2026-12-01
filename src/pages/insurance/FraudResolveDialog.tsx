@@ -5,6 +5,7 @@ import {
   updateInsuranceFraudAlertStatus,
   type InsuranceFraudAlert,
 } from '../../hooks';
+import { insuranceActionErrorMessage } from './insurance-errors';
 
 /**
  * QA-328: "Resolve" closed a fraud alert on one click with a fixed English note
@@ -50,7 +51,7 @@ export const FraudResolveDialog = ({
       await updateInsuranceFraudAlertStatus(alert.id, 'resolved', note);
       onDone();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not update fraud alert.');
+      setError(insuranceActionErrorMessage(caught));
       setBusy(false);
     }
   };
