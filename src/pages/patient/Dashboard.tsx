@@ -480,10 +480,10 @@ export const PatientDashboard: React.FC = () => {
           preserveAspectRatio="xMaxYMin slice"
           className="pointer-events-none absolute inset-0 h-full w-full [mask-image:linear-gradient(to_bottom,#000_86%,transparent_100%),linear-gradient(to_left,#000_50%,transparent_92%)] [mask-composite:intersect] [-webkit-mask-composite:source-in] rtl:scale-x-[-1]"
         >
-          <circle cx="394" cy="-40" r="200" fill="none" stroke="#CFFAFE" strokeWidth="22" opacity=".8" />
-          <circle cx="394" cy="-40" r="142" fill="none" stroke="#BAE6FD" strokeWidth="10" opacity=".5" />
-          <circle cx="394" cy="-40" r="172" fill="none" stroke="#0891B2" strokeWidth="1.5" opacity=".16" />
-          <circle cx="394" cy="-40" r="98" fill="none" stroke="#0891B2" strokeWidth="1.5" opacity=".16" />
+          <circle cx="372" cy="-30" r="150" fill="none" stroke="#CFFAFE" strokeWidth="22" opacity=".8" />
+          <circle cx="372" cy="-30" r="105" fill="none" stroke="#BAE6FD" strokeWidth="10" opacity=".5" />
+          <circle cx="372" cy="-30" r="128" fill="none" stroke="#0891B2" strokeWidth="1.5" opacity=".16" />
+          <circle cx="372" cy="-30" r="72" fill="none" stroke="#0891B2" strokeWidth="1.5" opacity=".16" />
           <path d="M318 36h12M324 30v12M362 58h7M365.5 54.5v7M352 128h8M356 124v8" stroke="#0078A8" strokeWidth="1.6" strokeLinecap="round" opacity=".38" />
           <circle cx="276" cy="30" r="2" fill="#0891B2" opacity=".4" />
           <circle cx="322" cy="112" r="2" fill="#0891B2" opacity=".4" />
