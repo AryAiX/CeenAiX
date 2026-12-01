@@ -58,6 +58,7 @@ import {
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import { ProfileCompliance } from './ProfileCompliance';
 import { ProfilePublicPreview } from './ProfilePublicPreview';
+import { UaePassLinkCard } from '../../components/auth/UaePassLinkCard';
 
 // QA-173: the Profile tabs (QA-169 removed the placeholders; these are the real ones).
 const PROFILE_TABS = ['profile', 'preview', 'compliance'] as const;
@@ -927,6 +928,8 @@ export const DoctorProfile: React.FC = () => {
                   onSaved={refreshProfile}
                 />
               ) : null}
+
+              <UaePassLinkCard className="mb-6" />
 
               <div className="mb-4 flex items-center justify-between gap-3">
                 <h3 className="text-lg font-semibold text-gray-900">{t('doctor.profile.professionalInfo')}</h3>

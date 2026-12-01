@@ -64,6 +64,10 @@ export interface UserProfile extends BaseRecord {
   date_of_birth: string | null;
   gender: string | null;
   emirates_id: string | null;
+  /** Set only by trusted paths (UAE Pass, CLN-02); patients cannot set it themselves. */
+  emirates_id_verified_at?: string | null;
+  /** Walk-in patient registered by a clinic, not yet claimed (CLN-04). */
+  is_provisional?: boolean;
   phone: string | null;
   email: string | null;
   address: string | null;

@@ -15,6 +15,7 @@ import {
   type ClinicInfoErrors,
   type SettingsFieldError,
 } from '../../lib/clinic-settings';
+import { UaePassLinkCard } from '../../components/auth/UaePassLinkCard';
 
 type Feedback = { type: 'success' | 'error'; message: string } | null;
 
@@ -325,6 +326,8 @@ export default function ClinicSettings() {
 
       {/* QA-231: real NABIDH status only; it never claims records were sent unless the queue shows it. */}
       {!error ? <ClinicNabidhSettings /> : null}
+
+      <UaePassLinkCard />
     </div>
   );
 }

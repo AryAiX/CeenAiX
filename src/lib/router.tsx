@@ -18,6 +18,7 @@ import { Register } from '../pages/auth/Register';
 import { ForgotPassword } from '../pages/auth/ForgotPassword';
 import { VerifyOTP } from '../pages/auth/VerifyOTP';
 import { Onboarding } from '../pages/auth/Onboarding';
+import { UaePassCallback } from '../pages/auth/UaePassCallback';
 import { PatientDashboard } from '../pages/patient/Dashboard';
 import { PatientAppointments } from '../pages/patient/Appointments';
 import { PatientAppointmentDetail } from '../pages/patient/AppointmentDetail';
@@ -168,6 +169,10 @@ export const router = createBrowserRouter([
   {
     path: '/auth/verify-otp',
     element: <VerifyOTP />,
+  },
+  {
+    path: '/auth/uae-pass/callback',
+    element: <UaePassCallback />,
   },
   {
     path: '/auth/onboarding',

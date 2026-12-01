@@ -33,6 +33,7 @@
 | `/auth/register` | Register | not-started | Multi-step wizard |
 | `/auth/forgot-password` | ForgotPassword | not-started | Email reset link |
 | `/auth/verify-otp` | VerifyOTP | not-started | Shared OTP screen |
+| `/auth/uae-pass/callback` | UaePassCallback | live (flagged) | CLN-02: finishes UAE Pass sign-in or linking through Edge Function `uae-pass-auth`; shown only with `VITE_UAE_PASS_ENABLED=true` |
 | `/auth/onboarding` | Onboarding | not-started | Role-adaptive; skippable |
 
 ## Patient (auth required, role=patient)

@@ -1168,6 +1168,27 @@
       },
       "successSaved": "Onboarding saved. Redirecting to your dashboard...",
       "clinicInviteClaimed": "Your clinic invitation was applied. Clinic-managed pricing and services are now active."
+    },
+    "uaePass": {
+      "signIn": "Sign in with UAE Pass",
+      "link": "Link UAE Pass",
+      "redirecting": "Opening UAE Pass…",
+      "completing": "Finishing UAE Pass sign-in…",
+      "failedTitle": "UAE Pass sign-in did not finish",
+      "backToLogin": "Back to sign in",
+      "cardTitle": "UAE Pass",
+      "cardBody": "Link UAE Pass to verify your Emirates ID. You can then sign in with UAE Pass, and clinics can send your visits to NABIDH.",
+      "verified": "Your Emirates ID is verified with UAE Pass.",
+      "errors": {
+        "cancelled": "UAE Pass sign-in was cancelled.",
+        "invalid_state": "This sign-in link expired or was opened in another tab. Please start again.",
+        "not_configured": "UAE Pass is not available yet.",
+        "unverified_account": "Your UAE Pass account is not verified. Upgrade it in the UAE Pass app, then try again.",
+        "no_emirates_id": "UAE Pass did not share an Emirates ID for this account.",
+        "already_linked": "This Emirates ID is already linked to another CeenAiX account. Contact support.",
+        "link_required": "An account with your email already exists. Sign in with your password, then link UAE Pass in Settings.",
+        "generic": "UAE Pass sign-in failed. Please try again."
+      }
     }
   },
   "doctorProfile": {

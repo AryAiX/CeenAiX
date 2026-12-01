@@ -745,3 +745,26 @@ REVOKE ALL ON FUNCTION public.apply_verified_emirates_id(uuid, text) FROM PUBLIC
 REVOKE ALL ON FUNCTION public.apply_verified_emirates_id(uuid, text) FROM anon;
 REVOKE ALL ON FUNCTION public.apply_verified_emirates_id(uuid, text) FROM authenticated;
 GRANT EXECUTE ON FUNCTION public.apply_verified_emirates_id(uuid, text) TO service_role;
+
+-- UAE Pass sign-in (CLN-02): the account that verified this Emirates ID, if any.
+CREATE OR REPLACE FUNCTION public.find_user_by_verified_emirates_id(p_emirates_id text)
+RETURNS uuid
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+  SELECT up.user_id
+  FROM public.user_profiles up
+  WHERE public.normalize_emirates_id(up.emirates_id) = public.normalize_emirates_id(p_emirates_id)
+    AND up.emirates_id_verified_at IS NOT NULL
+    AND up.merged_into_user_id IS NULL
+    AND NOT up.is_provisional
+  ORDER BY up.emirates_id_verified_at
+  LIMIT 1;
+$$;
+
+REVOKE ALL ON FUNCTION public.find_user_by_verified_emirates_id(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.find_user_by_verified_emirates_id(text) FROM anon;
+REVOKE ALL ON FUNCTION public.find_user_by_verified_emirates_id(text) FROM authenticated;
+GRANT EXECUTE ON FUNCTION public.find_user_by_verified_emirates_id(text) TO service_role;

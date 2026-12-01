@@ -31,6 +31,21 @@
       "notes": "QA-192 / CLN-04: registers a provisional walk-in patient (no sign-in) when an exact Emirates ID lookup finds nobody."
     },
     {
+      "id": "supabase-edge-function-uae-pass-auth",
+      "type": "supabase-edge-function",
+      "name": "uae-pass-auth",
+      "path": "supabase/functions/uae-pass-auth",
+      "deployCommand": [
+        "supabase",
+        "functions",
+        "deploy",
+        "uae-pass-auth",
+        "--no-verify-jwt"
+      ],
+      "requiredSecrets": [],
+      "notes": "CLN-02: UAE Pass sign-in and account linking. Answers not_configured until UAE_PASS_BASE_URL, UAE_PASS_CLIENT_ID, UAE_PASS_CLIENT_SECRET and UAE_PASS_REDIRECT_URI are set; the app shows the buttons only with VITE_UAE_PASS_ENABLED=true."
+    },
+    {
       "id": "supabase-edge-function-leads",
       "type": "supabase-edge-function",
       "name": "leads",
