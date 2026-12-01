@@ -4250,6 +4250,14 @@
       "resolveNoteRequired": "A note is required to resolve a fraud alert.",
       "noPermission": "You don't have permission to make this change.",
       "notFound": "This item no longer exists. Refresh the page."
+    },
+    "preAuthPage": {
+      "tabOpen": "Open",
+      "tabUrgent": "Urgent",
+      "tabOverdue": "Overdue",
+      "tabApproved": "Approved",
+      "tabDenied": "Denied",
+      "tabAll": "All"
     }
   }
 }

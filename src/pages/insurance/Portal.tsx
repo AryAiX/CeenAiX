@@ -43,7 +43,13 @@ import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import { FraudResolveDialog } from './FraudResolveDialog';
 import { insuranceActionErrorMessage, insuranceLoadErrorMessage } from './insurance-errors';
 import { PreAuthDecisionDialog, type PreAuthDecisionKind } from './PreAuthDecisionDialog';
-import { isPreAuthOpen, isPreAuthOverdue, openPreAuthsByUrgency, slaTimeParts } from './pre-auth-status';
+import {
+  decidedPreAuthsNewestFirst,
+  isPreAuthOpen,
+  isPreAuthOverdue,
+  openPreAuthsByUrgency,
+  slaTimeParts,
+} from './pre-auth-status';
 import {
   AVG_DECISION_WINDOW_DAYS,
   CLAIMS_CHART_MONTHS,
@@ -1476,33 +1482,45 @@ export const InsurancePortal = () => {
 };
 
 export const InsurancePreAuthorizations = () => {
+  const { t } = useTranslation();
   const { data, error, overduePreAuth, refetch } = useInsurancePageData();
   const preAuths = useMemo(() => data?.preAuthorizations ?? [], [data?.preAuthorizations]);
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<'all' | 'urgent' | 'overdue' | 'approved'>('all');
+  // QA-336: "All" mixed open and decided rows by SLA time, there was no Open or Denied tab, and
+  // "Urgent" counted decided ones. Open (overdue first) is the default; decided rows are newest first.
+  const [filter, setFilter] = useState<'open' | 'urgent' | 'overdue' | 'approved' | 'denied' | 'all'>('open');
+  const lists = useMemo(() => {
+    const open = openPreAuthsByUrgency(preAuths);
+    const decided = decidedPreAuthsNewestFirst(preAuths);
+    return {
+      open,
+      urgent: open.filter((p) => p.priority === 'urgent'),
+      overdue: open.filter((p) => isPreAuthOverdue(p)),
+      approved: decided.filter((p) => p.status === 'approved'),
+      denied: decided.filter((p) => p.status === 'denied'),
+      all: [...open, ...decided],
+    };
+  }, [preAuths]);
   const filtered = useMemo(() => {
-    let rows = preAuths;
-    if (filter === 'urgent') rows = rows.filter((p) => p.priority === 'urgent');
-    else if (filter === 'overdue') rows = rows.filter((p) => isPreAuthOverdue(p));
-    else if (filter === 'approved') rows = rows.filter((p) => p.status === 'approved');
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      rows = rows.filter(
-        (p) =>
-          p.externalRef.toLowerCase().includes(q) ||
-          p.patientName.toLowerCase().includes(q) ||
-          p.providerName.toLowerCase().includes(q) ||
-          p.procedureName.toLowerCase().includes(q),
-      );
-    }
-    return rows;
-  }, [preAuths, filter, search]);
+    const rows = lists[filter];
+    if (!search.trim()) return rows;
+    const q = search.toLowerCase();
+    return rows.filter(
+      (p) =>
+        p.externalRef.toLowerCase().includes(q) ||
+        p.patientName.toLowerCase().includes(q) ||
+        p.providerName.toLowerCase().includes(q) ||
+        p.procedureName.toLowerCase().includes(q),
+    );
+  }, [lists, filter, search]);
 
   const filterTabs: Array<{ id: typeof filter; label: string; count: number }> = [
-    { id: 'all', label: 'All', count: preAuths.length },
-    { id: 'urgent', label: 'Urgent', count: preAuths.filter((p) => p.priority === 'urgent').length },
-    { id: 'overdue', label: 'Overdue', count: preAuths.filter((p) => isPreAuthOverdue(p)).length },
-    { id: 'approved', label: 'Approved', count: preAuths.filter((p) => p.status === 'approved').length },
+    { id: 'open', label: t('insurance.preAuthPage.tabOpen'), count: lists.open.length },
+    { id: 'urgent', label: t('insurance.preAuthPage.tabUrgent'), count: lists.urgent.length },
+    { id: 'overdue', label: t('insurance.preAuthPage.tabOverdue'), count: lists.overdue.length },
+    { id: 'approved', label: t('insurance.preAuthPage.tabApproved'), count: lists.approved.length },
+    { id: 'denied', label: t('insurance.preAuthPage.tabDenied'), count: lists.denied.length },
+    { id: 'all', label: t('insurance.preAuthPage.tabAll'), count: lists.all.length },
   ];
 
   return (
@@ -1531,10 +1549,12 @@ export const InsurancePreAuthorizations = () => {
               {filterTabs.map((tab) => (
                 <button
                   key={tab.id}
+                  type="button"
+                  aria-pressed={filter === tab.id}
                   onClick={() => setFilter(tab.id)}
                   className={`rounded-full px-3 py-1 text-[11px] font-bold ${filter === tab.id ? 'bg-[#1E3A5F] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
                 >
-                  {tab.label} <span className="opacity-70">{tab.count}</span>
+                  {tab.label} <span className="opacity-70">{formatNumber(tab.count)}</span>
                 </button>
               ))}
             </div>

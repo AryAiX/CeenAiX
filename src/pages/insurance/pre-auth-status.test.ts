@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isPreAuthOpen, isPreAuthOverdue, openPreAuthsByUrgency, slaTimeParts } from './pre-auth-status';
+import { decidedPreAuthsNewestFirst, isPreAuthOpen, isPreAuthOverdue, openPreAuthsByUrgency, slaTimeParts } from './pre-auth-status';
 
 const NOW = Date.parse('2026-11-30T10:00:00.000Z');
 
@@ -36,5 +36,17 @@ describe('pre-auth status rules (QA-325)', () => {
     expect(slaTimeParts('2026-11-30T12:15:00.000Z', NOW)).toEqual({ hours: 2, minutes: 15, overdue: false });
     expect(slaTimeParts('2026-11-30T09:15:00.000Z', NOW)).toEqual({ hours: 0, minutes: 45, overdue: true });
     expect(slaTimeParts('bad', NOW)).toBeNull();
+  });
+});
+
+describe('decidedPreAuthsNewestFirst (QA-336)', () => {
+  it('keeps approved / denied only, newest decision first, unreadable dates last', () => {
+    const rows = [
+      { id: 'old', status: 'approved' as const, decisionAt: '2026-11-01T08:00:00.000Z' },
+      { id: 'open', status: 'review' as const, decisionAt: null },
+      { id: 'bad', status: 'denied' as const, decisionAt: 'not a date' },
+      { id: 'new', status: 'denied' as const, decisionAt: '2026-11-30T08:00:00.000Z' },
+    ];
+    expect(decidedPreAuthsNewestFirst(rows).map((row) => row.id)).toEqual(['new', 'old', 'bad']);
   });
 });

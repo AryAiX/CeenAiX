@@ -134,6 +134,7 @@ describe('Insurance dashboard in Arabic (QA-331)', () => {
         <InsurancePreAuthorizations />
       </MemoryRouter>
     );
+    fireEvent.click(screen.getByRole('button', { name: /^المعتمدة/ }));
     const text = screen.getByTestId('preauth-decision').textContent ?? '';
     expect(text).toContain('تمت الموافقة');
     expect(text).toContain('من أصل');

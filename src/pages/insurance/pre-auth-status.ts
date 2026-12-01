@@ -43,3 +43,12 @@ export const slaTimeParts = (
   const absolute = Math.abs(deltaMinutes);
   return { hours: Math.floor(absolute / 60), minutes: absolute % 60, overdue: deltaMinutes < 0 };
 };
+
+/** Approved / denied pre-auths, newest decision first (QA-336). Unreadable dates go last. */
+export const decidedPreAuthsNewestFirst = <T extends Pick<InsurancePreAuthorization, 'status' | 'decisionAt'>>(
+  items: ReadonlyArray<T>
+): T[] =>
+  items
+    .filter((item) => !isPreAuthOpen(item))
+    .slice()
+    .sort((a, b) => (Date.parse(b.decisionAt ?? '') || 0) - (Date.parse(a.decisionAt ?? '') || 0));

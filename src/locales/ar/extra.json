@@ -4516,6 +4516,14 @@
       "resolveNoteRequired": "يجب إضافة ملاحظة لإغلاق تنبيه الاحتيال.",
       "noPermission": "ليست لديك صلاحية لإجراء هذا التغيير.",
       "notFound": "لم يعد هذا العنصر موجودًا. حدّث الصفحة."
+    },
+    "preAuthPage": {
+      "tabOpen": "المفتوحة",
+      "tabUrgent": "العاجلة",
+      "tabOverdue": "المتأخرة",
+      "tabApproved": "المعتمدة",
+      "tabDenied": "المرفوضة",
+      "tabAll": "الكل"
     }
   }
 }

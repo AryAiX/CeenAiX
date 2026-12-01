@@ -57,6 +57,8 @@ const aiApproved = (id: string, status: InsurancePreAuthorization['status']): In
   ({ ...preAuth(id, status), aiRecommendation: 'approve', aiConfidencePercent: 98 }) as InsurancePreAuthorization;
 
 const rowFor = (ref: string) => screen.getByText(ref).closest('tr') as HTMLElement;
+/** The Pre-Authorizations page opens on "Open" (QA-336); decided rows are under "All" / "Approved" / "Denied". */
+const showAllTab = () => fireEvent.click(screen.getByRole('button', { name: /^All\b/ }));
 
 beforeEach(() => {
   vi.mocked(useInsurancePortal).mockReturnValue({
@@ -76,6 +78,7 @@ describe('Insurance dashboard pre-auth decisions (QA-318)', () => {
         <InsurancePreAuthorizations />
       </MemoryRouter>
     );
+    showAllTab();
 
     for (const ref of ['PA-A1', 'PA-D1']) {
       const row = within(rowFor(ref));
@@ -617,6 +620,7 @@ describe('Pre-auth queue: open rows only, overdue from the SLA time (QA-325)', (
         <InsurancePreAuthorizations />
       </MemoryRouter>
     );
+    showAllTab();
     expect(within(rowFor('PA-DONE-A')).getByText('Decided')).toBeInTheDocument();
     expect(within(rowFor('PA-DONE-A')).queryByText(/overdue/i)).not.toBeInTheDocument();
   });
@@ -1059,12 +1063,14 @@ describe('Decided pre-auths show the decision (QA-334)', () => {
     restoreMatchMedia = null;
   });
 
-  const renderPage = () =>
+  const renderPage = () => {
     render(
       <MemoryRouter>
         <InsurancePreAuthorizations />
       </MemoryRouter>
     );
+    showAllTab();
+  };
   const decisionIn = (ref: string) => within(rowFor(ref)).getByTestId('preauth-decision').textContent?.replace(/\s/g, ' ') ?? '';
 
   it('a partial approval shows the approved amount against the request, the Dubai date and the note', () => {
@@ -1154,5 +1160,72 @@ describe('Pre-auth references are shown in full (QA-335)', () => {
     );
     expect(screen.getByText('PA-20260407-00912')).toHaveAttribute('dir', 'ltr');
     expect(screen.queryByText('PA-00912')).not.toBeInTheDocument();
+  });
+});
+
+describe('Pre-Authorizations tabs (QA-336)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-30T10:00:00.000Z'));
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: data([
+        // Saved order is by SLA time, like the loader returns it.
+        { ...preAuth('APP-OLD', 'approved'), priority: 'urgent', slaDueAt: '2026-11-20T08:00:00.000Z', decisionAt: '2026-11-21T08:00:00.000Z' },
+        { ...preAuth('DEN', 'denied'), slaDueAt: '2026-11-25T08:00:00.000Z', decisionAt: '2026-11-29T08:00:00.000Z' },
+        { ...preAuth('LATE', 'review'), slaDueAt: '2026-11-30T09:00:00.000Z' },
+        { ...preAuth('SOON', 'review'), priority: 'urgent', slaDueAt: '2026-11-30T11:00:00.000Z' },
+        { ...preAuth('LATER', 'review'), slaDueAt: '2026-11-30T15:00:00.000Z' },
+        { ...preAuth('APP-NEW', 'approved'), slaDueAt: '2026-11-30T16:00:00.000Z', decisionAt: '2026-11-30T09:30:00.000Z' },
+      ]),
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const renderPage = () =>
+    render(
+      <MemoryRouter>
+        <InsurancePreAuthorizations />
+      </MemoryRouter>
+    );
+  const refsShown = () =>
+    [...document.querySelectorAll('tbody tr')]
+      .map((row) => row.querySelector('[dir="ltr"]')?.textContent ?? '')
+      .filter(Boolean);
+  const tab = (name: RegExp) => screen.getByRole('button', { name });
+
+  it('opens on "Open": waiting pre-auths only, overdue first, then by SLA time', () => {
+    renderPage();
+    expect(tab(/^Open \d/)).toHaveAttribute('aria-pressed', 'true');
+    expect(refsShown()).toEqual(['PA-LATE', 'PA-SOON', 'PA-LATER']);
+  });
+
+  it('counts each tab correctly ("Urgent" counts open ones only)', () => {
+    renderPage();
+    expect(tab(/^Open \d/)).toHaveTextContent('Open 3');
+    expect(tab(/^Urgent \d/)).toHaveTextContent('Urgent 1');
+    expect(tab(/^Overdue \d/)).toHaveTextContent('Overdue 1');
+    expect(tab(/^Approved \d/)).toHaveTextContent('Approved 2');
+    expect(tab(/^Denied \d/)).toHaveTextContent('Denied 1');
+    expect(tab(/^All \d/)).toHaveTextContent('All 6');
+  });
+
+  it('has a Denied tab, and decided tabs list the newest decision first', () => {
+    renderPage();
+    fireEvent.click(tab(/^Denied \d/));
+    expect(refsShown()).toEqual(['PA-DEN']);
+    fireEvent.click(tab(/^Approved \d/));
+    expect(refsShown()).toEqual(['PA-APP-NEW', 'PA-APP-OLD']);
+  });
+
+  it('"All" lists open pre-auths first, then decided ones newest first', () => {
+    renderPage();
+    fireEvent.click(tab(/^All \d/));
+    expect(refsShown()).toEqual(['PA-LATE', 'PA-SOON', 'PA-LATER', 'PA-APP-NEW', 'PA-DEN', 'PA-APP-OLD']);
   });
 });
