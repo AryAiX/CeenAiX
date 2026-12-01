@@ -1496,7 +1496,7 @@ export const InsurancePortal = () => {
   );
 };
 
-/** QA-338: pre-auths drawn at a time on the Pre-Authorizations page. */
+/** QA-338 / QA-346: rows drawn at a time on the Pre-Authorizations and Claims pages. */
 const PRE_AUTH_PAGE_SIZE = 50;
 
 export const InsurancePreAuthorizations = () => {
@@ -1670,6 +1670,8 @@ export const InsuranceClaims = () => {
   const appealed = claims.filter((claim) => claim.status === 'appealed').length;
 
   const [search, setSearch] = useState('');
+  // QA-346: every claim was drawn at once (thousands since QA-329 loads all rows).
+  const [limit, setLimit] = useState(PRE_AUTH_PAGE_SIZE);
   // QA-344: opens on the claims still to decide (submitted, under review, appealed).
   const [statusFilter, setStatusFilter] = useState<'open' | 'all' | InsuranceClaim['status']>('open');
   // QA-341: each decision opens a confirmation (with the reason for a denial) instead of acting on one click.
@@ -1753,7 +1755,10 @@ export const InsuranceClaims = () => {
               <input
                 value={search}
                 maxLength={FORM_FIELD_LIMITS.searchQuery}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setLimit(PRE_AUTH_PAGE_SIZE);
+                }}
                 className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-blue-400"
                 placeholder="Search claim ref, member, or provider..."
               />
@@ -1764,7 +1769,10 @@ export const InsuranceClaims = () => {
                   key={tab.id}
                   type="button"
                   aria-pressed={statusFilter === tab.id}
-                  onClick={() => setStatusFilter(tab.id)}
+                  onClick={() => {
+                    setStatusFilter(tab.id);
+                    setLimit(PRE_AUTH_PAGE_SIZE);
+                  }}
                   className={`rounded-full px-3 py-1 text-[11px] font-bold ${statusFilter === tab.id ? 'bg-[#1E3A5F] text-white' : `${tab.tone} hover:opacity-80`}`}
                 >
                   {tab.label} <span className="opacity-70">{formatNumber(tab.count)}</span>
@@ -1790,7 +1798,7 @@ export const InsuranceClaims = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 bg-white">
-                  {filtered.map((claim) => (
+                  {filtered.slice(0, limit).map((claim) => (
                     <tr key={claim.id}>
                       <td className="px-3 py-3 font-mono text-xs font-bold text-slate-700">{claim.externalRef}</td>
                       <td className="px-3 py-3">
@@ -1853,6 +1861,25 @@ export const InsuranceClaims = () => {
               </table>
             </div>
           </div>
+          {filtered.length > 0 ? (
+            <div className="mt-3 flex flex-col items-center gap-2 text-xs text-slate-500">
+              <span>
+                {t('insurance.preAuthPage.showing', {
+                  shown: formatNumber(Math.min(limit, filtered.length)),
+                  total: formatNumber(filtered.length),
+                })}
+              </span>
+              {filtered.length > limit ? (
+                <button
+                  type="button"
+                  onClick={() => setLimit((current) => current + PRE_AUTH_PAGE_SIZE)}
+                  className="rounded-lg bg-slate-50 px-4 py-2 font-bold text-[#1E3A5F] ring-1 ring-slate-200 hover:bg-slate-100"
+                >
+                  {t('insurance.preAuthPage.showMore', { remaining: formatNumber(filtered.length - limit) })}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       </article>
       {pendingClaim ? (

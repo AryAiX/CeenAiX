@@ -1678,3 +1678,49 @@ describe('Claims: Dubai dates, translated status and type (QA-345)', () => {
     expect(rowOf('CLM-LATE').getByText(/ديسمبر/)).toBeInTheDocument();
   });
 });
+
+describe('Claims page shows 50 at a time (QA-346)', () => {
+  const many = Array.from({ length: 120 }, (_, i) => ({
+    id: `K${i}`,
+    externalRef: `CLM-K${String(i).padStart(3, '0')}`,
+    patientName: `Member ${i}`,
+    planName: 'Plan',
+    planTier: null,
+    claimType: null,
+    providerName: i < 100 ? 'Clinic North' : 'Clinic South',
+    amountAed: 100,
+    status: 'submitted' as const,
+    submittedAt: '2026-11-30T07:00:00.000Z',
+  }));
+
+  beforeEach(() => {
+    vi.mocked(useInsurancePortal).mockReturnValue({ data: { ...data([]), claims: many }, loading: false, error: null, refetch: vi.fn() });
+  });
+
+  const renderClaims = () =>
+    render(
+      <MemoryRouter>
+        <InsuranceClaims />
+      </MemoryRouter>
+    );
+  const rowCount = () => document.querySelectorAll('tbody tr').length;
+
+  it('draws the first 50 only, and "Show more" adds 50 at a time', () => {
+    renderClaims();
+    expect(rowCount()).toBe(50);
+    expect(screen.getByText('Showing 50 of 120')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show more (70 left)' }));
+    expect(rowCount()).toBe(100);
+    fireEvent.click(screen.getByRole('button', { name: 'Show more (20 left)' }));
+    expect(rowCount()).toBe(120);
+    expect(screen.queryByRole('button', { name: /Show more/ })).not.toBeInTheDocument();
+  });
+
+  it('a new search starts again from the first 50', () => {
+    renderClaims();
+    fireEvent.click(screen.getByRole('button', { name: 'Show more (70 left)' }));
+    fireEvent.change(screen.getByPlaceholderText(/Search claim/), { target: { value: 'north' } });
+    expect(rowCount()).toBe(50);
+    expect(screen.getByText('Showing 50 of 100')).toBeInTheDocument();
+  });
+});
