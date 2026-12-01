@@ -4342,7 +4342,12 @@
       "kpiTotal": "All members",
       "activeCaption": "Members who can use the plan",
       "inactiveCaption": "Membership ended or paused",
-      "totalCaption": "In your member list"
+      "totalCaption": "In your member list",
+      "tabActive": "Active",
+      "tabInactive": "Inactive",
+      "tabAll": "All",
+      "badgeActive": "Active",
+      "badgeInactive": "Inactive"
     }
   }
 }

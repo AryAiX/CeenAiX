@@ -1947,8 +1947,12 @@ export const InsuranceMembers = () => {
   const activeCount = members.filter((member) => member.isActive).length;
   const [search, setSearch] = useState('');
   const [riskFilter, setRiskFilter] = useState<'all' | 'low' | 'medium' | 'high'>('all');
+  // QA-350: inactive members were listed with no sign of it; the list opens on active members.
+  const [activeFilter, setActiveFilter] = useState<'active' | 'inactive' | 'all'>('active');
   const filtered = useMemo(() => {
     let rows = members;
+    if (activeFilter === 'active') rows = rows.filter((m) => m.isActive);
+    else if (activeFilter === 'inactive') rows = rows.filter((m) => !m.isActive);
     if (riskFilter !== 'all') rows = rows.filter((m) => m.riskLevel === riskFilter);
     if (search.trim()) {
       const q = search.toLowerCase();
@@ -1957,7 +1961,12 @@ export const InsuranceMembers = () => {
       );
     }
     return rows;
-  }, [members, riskFilter, search]);
+  }, [members, riskFilter, activeFilter, search]);
+  const activeTabs: Array<{ id: typeof activeFilter; label: string; count: number }> = [
+    { id: 'active', label: t('insurance.membersPage.tabActive'), count: activeCount },
+    { id: 'inactive', label: t('insurance.membersPage.tabInactive'), count: members.length - activeCount },
+    { id: 'all', label: t('insurance.membersPage.tabAll'), count: members.length },
+  ];
 
   return (
     <InsuranceShell data={data} loadError={error ?? null} onRetry={() => void refetch()}>
@@ -2002,6 +2011,19 @@ export const InsuranceMembers = () => {
                 placeholder="Search by name, member ID, or plan..."
               />
             </div>
+            <div className="flex flex-wrap gap-1.5" role="group">
+              {activeTabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  aria-pressed={activeFilter === tab.id}
+                  onClick={() => setActiveFilter(tab.id)}
+                  className={`rounded-full px-3 py-1 text-[11px] font-bold ${activeFilter === tab.id ? 'bg-[#1E3A5F] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                >
+                  {tab.label} <span className="opacity-70">{formatNumber(tab.count)}</span>
+                </button>
+              ))}
+            </div>
             <div className="flex flex-wrap gap-1.5">
               {(['all', 'high', 'medium', 'low'] as const).map((tone) => (
                 <button
@@ -2017,7 +2039,7 @@ export const InsuranceMembers = () => {
         </div>
         <div className="grid grid-cols-1 gap-3 p-5 xl:grid-cols-2">
           {filtered.map((member) => (
-            <div key={member.id} className="rounded-xl border border-slate-100 bg-slate-50 p-4">
+            <div key={member.id} className={`rounded-xl border border-slate-100 p-4 ${member.isActive ? 'bg-slate-50' : 'bg-white opacity-75'}`}>
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <div className="text-sm font-bold text-slate-900">{member.patientName}</div>
@@ -2025,7 +2047,17 @@ export const InsuranceMembers = () => {
                     <span className="font-mono">{member.externalMemberId}</span> · {member.planName}
                   </div>
                 </div>
-                <StatusPill tone={statusTone(member.riskLevel)}>{member.riskLevel} risk</StatusPill>
+                <div className="flex shrink-0 flex-wrap justify-end gap-1">
+                  <span
+                    data-testid="member-active"
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ring-1 ${
+                      member.isActive ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : 'bg-slate-100 text-slate-600 ring-slate-200'
+                    }`}
+                  >
+                    {member.isActive ? t('insurance.membersPage.badgeActive') : t('insurance.membersPage.badgeInactive')}
+                  </span>
+                  <StatusPill tone={statusTone(member.riskLevel)}>{member.riskLevel} risk</StatusPill>
+                </div>
               </div>
               <div className="mt-3 h-2 rounded-full bg-white">
                 <div className={`h-2 rounded-full ${member.utilizationPercent >= 75 ? 'bg-red-500' : member.utilizationPercent >= 50 ? 'bg-amber-500' : 'bg-emerald-500'}`} style={{ width: `${Math.min(100, member.utilizationPercent)}%` }} />

@@ -1872,3 +1872,53 @@ describe('Members KPI cards are counted from the member list (QA-349)', () => {
     expect(within(screen.getByRole('main')).queryByText(/7,843|7843|2,847|Gold Tier|Silver Tier|Basic Tier|On CeenAiX platform/)).not.toBeInTheDocument();
   });
 });
+
+describe('Members: active / inactive shown (QA-350)', () => {
+  const member = (id: string, isActive: boolean) => ({
+    id,
+    externalMemberId: `M-${id}`,
+    patientName: `Member ${id}`,
+    planName: 'Plan',
+    utilizationPercent: 10,
+    claimCount: 1,
+    riskLevel: 'low' as const,
+    isActive,
+  });
+
+  beforeEach(() => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: { ...data([]), members: [member('ON', true), member('OFF', false)] },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+  });
+
+  const renderMembers = () =>
+    render(
+      <MemoryRouter>
+        <InsuranceMembers />
+      </MemoryRouter>
+    );
+
+  it('opens on active members only', () => {
+    renderMembers();
+    expect(screen.getByRole('button', { name: /^Active \d/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Member ON')).toBeInTheDocument();
+    expect(screen.queryByText('Member OFF')).not.toBeInTheDocument();
+  });
+
+  it('the Inactive tab lists inactive members, marked as inactive', () => {
+    renderMembers();
+    fireEvent.click(screen.getByRole('button', { name: /^Inactive \d/ }));
+    expect(screen.queryByText('Member ON')).not.toBeInTheDocument();
+    const card = screen.getByText('Member OFF').closest('div.rounded-xl') as HTMLElement;
+    expect(within(card).getByTestId('member-active')).toHaveTextContent('Inactive');
+  });
+
+  it('"All" shows both, each with its badge', () => {
+    renderMembers();
+    fireEvent.click(screen.getByRole('button', { name: /^All \d/ }));
+    expect(screen.getAllByTestId('member-active').map((badge) => badge.textContent)).toEqual(['Active', 'Inactive']);
+  });
+});

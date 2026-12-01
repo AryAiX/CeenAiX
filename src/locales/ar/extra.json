@@ -4612,7 +4612,12 @@
       "kpiTotal": "كل الأعضاء",
       "activeCaption": "أعضاء يمكنهم استخدام الخطة",
       "inactiveCaption": "عضوية منتهية أو موقوفة",
-      "totalCaption": "في قائمة أعضائكم"
+      "totalCaption": "في قائمة أعضائكم",
+      "tabActive": "النشطون",
+      "tabInactive": "غير النشطين",
+      "tabAll": "الكل",
+      "badgeActive": "نشط",
+      "badgeInactive": "غير نشط"
     }
   }
 }
