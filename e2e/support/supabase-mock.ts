@@ -2865,6 +2865,29 @@ const handleRestRoute = async (
     return;
   }
 
+  if (state && url.pathname.includes('/rest/v1/rpc/') && table === 'notify_patient_lab_order_created') {
+    const input = (parsePostData(route) ?? {}) as JsonRecord;
+    const labOrder = state.labOrders.find(
+      (order) => order.id === input.p_lab_order_id && order.doctor_id === currentUser.id
+    );
+    if (!labOrder) {
+      await json(route, { message: 'Lab order not found.', code: '42501' }, 403);
+      return;
+    }
+    state.notifications.push({
+      id: `notification-lab-order-${String(labOrder.id)}`,
+      user_id: labOrder.patient_id,
+      type: 'system',
+      title: 'New lab order created',
+      body: 'Your doctor added a new lab order to your care plan.',
+      action_url: '/patient/lab-results',
+      is_read: false,
+      created_at: now.toISOString(),
+    });
+    await json(route, null);
+    return;
+  }
+
   if (url.pathname.includes('/rest/v1/rpc/')) {
     await json(route, rpcPayload(table, state, parsePostData(route), currentUser));
     return;

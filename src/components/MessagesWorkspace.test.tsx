@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -340,5 +340,63 @@ describe('MessagesWorkspace new conversation for clinics (QA-218)', () => {
     const dialog = screen.getByRole('dialog', { name: 'بدء محادثة' });
     expect(dialog).toHaveAttribute('dir', 'rtl');
     expect(within(dialog).getByRole('button', { name: /د\. Sara Ali/ })).toBeInTheDocument();
+  });
+});
+
+describe('MessagesWorkspace draft from a link (QA-274)', () => {
+  const draftText = 'Regarding Hydrocortisone 1% cream & Zinc #2 + B: ';
+
+  const renderFromLink = (role: 'pharmacy' | 'patient', path: string) =>
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path={`/${role}/messages`} element={<MessagesWorkspace role={role} />} />
+          <Route path={`/${role}/messages/:conversationId`} element={<MessagesWorkspace role={role} />} />
+          <Route path="*" element={<Probe />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+  it.each([
+    ['pharmacy', `/pharmacy/messages?patient=patient-1&draft=${encodeURIComponent(draftText)}`],
+    ['patient', `/patient/messages?doctor=doctor-1&draft=${encodeURIComponent(draftText)}`],
+  ] as const)('keeps the whole %s draft, with %%, & , # and +, and does not crash', async (role, path) => {
+    vi.mocked(useAuth).mockReturnValue({ user: { id: `${role}-user` } } as never);
+    const state = hub([]);
+    state.ensureDirectConversation.mockResolvedValue({ conversationId: 'conv-1' });
+    vi.mocked(useMessagingHub).mockReturnValue(state as never);
+
+    renderFromLink(role, path);
+
+    await waitFor(() => expect(document.getElementById(`${role}-message-draft`)).toHaveValue(draftText));
+    expect(landedAt).toBe('');
+    expect(state.ensureDirectConversation).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('MessagesWorkspace contact label for pharmacies (QA-278)', () => {
+  it('calls the other person a contact, not always a patient, since pharmacies also talk to staff', async () => {
+    vi.mocked(useAuth).mockReturnValue({ user: { id: 'pharmacy-1' } } as never);
+    vi.mocked(useMessagingHub).mockReturnValue(hub([{ id: 'm1', sender_id: 'other-1', body: 'Hello' }]) as never);
+
+    renderAs('pharmacy', '/pharmacy/messages/conv-1');
+    // The conversation list does not assume a patient either.
+    expect(screen.queryByText(/No patient email/)).not.toBeInTheDocument();
+    expect(screen.getAllByText('No email on file').length).toBeGreaterThan(0);
+
+    await userEvent.click(screen.getByRole('button', { name: i18n.t('messaging.viewProfile') }));
+
+    expect(screen.getAllByText('Contact')).toHaveLength(2);
+    expect(screen.queryByText('Patient')).not.toBeInTheDocument();
+  });
+
+  it('still shows "Patient" for a doctor', async () => {
+    vi.mocked(useAuth).mockReturnValue({ user: { id: 'doctor-1' } } as never);
+    vi.mocked(useMessagingHub).mockReturnValue(hub([{ id: 'm1', sender_id: 'other-1', body: 'Hello' }]) as never);
+
+    renderAs('doctor', '/doctor/messages/conv-1');
+    await userEvent.click(screen.getByRole('button', { name: i18n.t('messaging.viewProfile') }));
+
+    expect(screen.getAllByText('Patient').length).toBeGreaterThan(0);
   });
 });

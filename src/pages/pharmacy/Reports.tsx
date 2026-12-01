@@ -1,354 +1,444 @@
-import { useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Download, FileText, ShieldCheck, Target, TrendingUp } from 'lucide-react';
-import { PortalQueryBanner } from '../../components/PortalQueryBanner';
+import { Download, FileText, PackageCheck, PauseCircle, ShieldCheck, TrendingUp } from 'lucide-react';
+import { PharmacyLoadError } from './PharmacyLoadError';
 import { OpsShell } from '../../components/OpsShell';
-import { usePharmacyPrescriptionQueue } from '../../hooks';
-import { formatLocaleDigits, dateTimeFormatWithNumerals } from '../../lib/i18n-ui';
-import { PHARMACY_NAV_ITEMS } from './navItems';
+import { usePharmacyPrescriptionQueue, usePharmacyUnreadMessages } from '../../hooks';
+import { formatLocaleDigits } from '../../lib/i18n-ui';
+import { PHARMACY_NAV_ITEMS, pharmacyNavCounts } from './navItems';
+import { summarizeInventoryRisk } from './inventory-status';
+import { clinicDateKey, clinicTodayKey, formatClinicTime } from '../../lib/clinic-booking-time';
+import { downloadCsv } from '../../lib/csv-export';
+import { useIsPhone } from '../../hooks/use-is-phone';
+import { prescriptionReference } from './prescription-status';
+import {
+  formatReportMonth,
+  groupReportPrescriptions,
+  isDispensedStatus,
+  summarizeApproval,
+  summarizeMonth,
+  topDispensedMedicines,
+} from './report-figures';
 
 const formatNumber = (value: number, language: string) => formatLocaleDigits(value, language);
 
-const cleanMedication = (name: string) => name.replace(/\s+\d+\s?(?:mg|iu|mcg|g)\b/i, '').trim();
 
 export const PharmacyReports = () => {
   const { t, i18n } = useTranslation('common');
   const uiLang = i18n.language ?? 'en';
   const { data, loading, error, refetch } = usePharmacyPrescriptionQueue();
+  const unreadMessages = usePharmacyUnreadMessages();
+  const isPhone = useIsPhone();
   const queue = useMemo(() => data?.queue ?? [], [data?.queue]);
 
-  const prescriptionIds = useMemo(() => Array.from(new Set(queue.map((item) => item.prescriptionId))), [queue]);
-  const dispensedIds = useMemo(() => {
-    const byRx = new Map<string, boolean[]>();
-    for (const item of queue) {
-      byRx.set(item.prescriptionId, [...(byRx.get(item.prescriptionId) ?? []), item.isDispensed]);
-    }
-    return Array.from(byRx.values()).filter((statuses) => statuses.every(Boolean)).length;
-  }, [queue]);
+  // QA-286: prescriptions with the same status as on Dispensing; "this month" is the Dubai month received.
+  const prescriptions = useMemo(() => groupReportPrescriptions(queue), [queue]);
+  const dispensedIds = prescriptions.filter((prescription) => isDispensedStatus(prescription.status)).length;
+  const monthKey = clinicTodayKey().slice(0, 7);
+  const month = useMemo(() => summarizeMonth(prescriptions, monthKey), [prescriptions, monthKey]);
+  const approval = useMemo(() => summarizeApproval(data?.claims ?? []), [data?.claims]);
+  const monthLabel = formatReportMonth(monthKey, uiLang);
 
-  const topDrugs = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const item of queue) {
-      const key = cleanMedication(item.medication || 'Medication');
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-    }
-    return Array.from(counts.entries())
-      .map(([drug, count]) => ({ drug, count }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 7);
-  }, [queue]);
+  // QA-287: dispensed medicines of this month's prescriptions only.
+  const topDrugs = useMemo(() => topDispensedMedicines(prescriptions, monthKey), [prescriptions, monthKey]);
 
-  const totalPrescriptions = prescriptionIds.length;
-  const approvalRate = totalPrescriptions ? Math.round((dispensedIds / totalPrescriptions) * 1000) / 10 : 100;
   const maxDrugCount = Math.max(...topDrugs.map((item) => item.count), 1);
+  const risk = useMemo(() => summarizeInventoryRisk(data?.inventory ?? []), [data?.inventory]);
+  // QA-285: the real "controlled" flag (the old card counted items named warfarin).
+  const controlledInStock = (data?.inventory ?? []).filter((item) => item.isControlled && item.stock > 0).length;
+  // QA-285: only a real licence number (it used to fall back to the organization's free-text notes).
+  const licenseNumber = data?.profile?.licenseNumber?.trim() || null;
   const pharmacyFallback = t('pharmacy.reports.fallbackName', { defaultValue: 'Pharmacy' });
   const pharmacyName = data?.profile?.displayName ?? data?.organization?.name ?? pharmacyFallback;
-  const monthYear = new Date().toLocaleDateString(uiLang, dateTimeFormatWithNumerals(uiLang, { month: 'long', year: 'numeric' }));
 
+  const waiting = loading && !data;
+  // QA-289: the medicine lines of this month's prescriptions, for the dispensing file.
+  const monthLines = useMemo(
+    () => prescriptions.filter((prescription) => prescription.monthKey === monthKey).flatMap((prescription) => prescription.items),
+    [prescriptions, monthKey]
+  );
+  const [exportError, setExportError] = useState<string | null>(null);
+  const runExport = (build: () => void) => {
+    setExportError(null);
+    try {
+      build();
+    } catch (err) {
+      console.warn(`[pharmacy] reports export failed: ${err instanceof Error ? err.message : String(err)}`);
+      setExportError(t('pharmacy.reports.exportFailed', { defaultValue: 'Could not create the export. Please try again.' }));
+    }
+  };
   const kpis = [
     {
-      label: t('pharmacy.reports.kpiPrescriptions', { defaultValue: 'Prescriptions this month' }),
-      value: loading ? '...' : formatNumber(totalPrescriptions, uiLang),
+      key: 'received',
+      label: t('pharmacy.reports.kpiReceived', { defaultValue: 'Prescriptions this month' }),
+      value: waiting ? '…' : formatNumber(month.received, uiLang),
+      helper: t('pharmacy.reports.kpiReceivedHelper', { month: monthLabel, defaultValue: 'Received in {{month}}' }),
       icon: FileText,
       color: 'text-teal-600',
       bg: 'bg-teal-50',
-      route: '/pharmacy/dispensing',
     },
     {
-      label: t('pharmacy.reports.kpiAccuracy', { defaultValue: 'Dispensing accuracy' }),
-      value: loading
-        ? '...'
-        : `${formatLocaleDigits(data?.reportMetrics.dispensingAccuracyPercent ?? 0, uiLang)}%`,
-      sub: t('pharmacy.reports.kpiAccuracySub', { defaultValue: 'Computed from pharmacy_dispensing_tasks' }),
-      icon: Target,
+      key: 'dispensed',
+      label: t('pharmacy.reports.kpiDispensed', { defaultValue: 'Dispensed' }),
+      value: waiting ? '…' : formatNumber(month.dispensed, uiLang),
+      helper: t('pharmacy.reports.kpiOfThisMonth', { defaultValue: 'Of the prescriptions received this month' }),
+      icon: PackageCheck,
       color: 'text-emerald-600',
       bg: 'bg-emerald-50',
-      route: '/pharmacy/dispensing',
     },
     {
+      key: 'on-hold',
+      label: t('pharmacy.reports.kpiOnHold', { defaultValue: 'On hold' }),
+      value: waiting ? '…' : formatNumber(month.onHold, uiLang),
+      helper: t('pharmacy.reports.kpiOfThisMonth', { defaultValue: 'Of the prescriptions received this month' }),
+      icon: PauseCircle,
+      color: 'text-amber-600',
+      bg: 'bg-amber-50',
+    },
+    {
+      key: 'approval',
       label: t('pharmacy.reports.kpiApproval', { defaultValue: 'Insurance approval rate' }),
-      value: loading ? '...' : `${formatLocaleDigits(approvalRate, uiLang)}%`,
+      value: waiting
+        ? '…'
+        : approval.percent === null
+          ? '—'
+          : t('pharmacy.reports.percent', { value: formatLocaleDigits(approval.percent, uiLang), defaultValue: '{{value}}%' }),
+      helper:
+        approval.percent === null
+          ? t('pharmacy.reports.kpiApprovalNone', { defaultValue: 'No decided claims yet' })
+          : t('pharmacy.reports.kpiApprovalHelper', {
+              paid: formatNumber(approval.paid, uiLang),
+              denied: formatNumber(approval.denied, uiLang),
+              defaultValue: 'All claims: {{paid}} paid · {{denied}} denied',
+            }),
       icon: TrendingUp,
       color: 'text-blue-600',
       bg: 'bg-blue-50',
-      route: '/pharmacy/revenue',
-    },
-    {
-      label: t('pharmacy.reports.kpiCompliance', { defaultValue: 'Controlled substance compliance' }),
-      value: loading
-        ? '...'
-        : `${formatLocaleDigits(data?.reportMetrics.controlledCompliancePercent ?? 0, uiLang)}% ✅`,
-      icon: ShieldCheck,
-      color: 'text-emerald-600',
-      bg: 'bg-emerald-50',
-      route: '/pharmacy/inventory',
     },
   ];
 
   return (
     <OpsShell
       title={t('pharmacy.reports.title', { defaultValue: 'Reports' })}
-      subtitle={`${pharmacyName} · ${t('pharmacy.reports.liveAnalytics', { defaultValue: 'Live analytics' })}`}
-      eyebrow={t('pharmacy.dashboard.eyebrow')}
-      navItems={PHARMACY_NAV_ITEMS(t, {
-        prescriptions: data?.pendingPrescriptions || undefined,
-        inventory: data?.lowStockAlerts || undefined,
-        messages: data?.messages.reduce((sum, item) => sum + item.unreadCount, 0) || undefined,
+      subtitle={t('pharmacy.reports.pageCaption', {
+        // QA-290: the Dubai month (it was the browser's month), once, in the top bar.
+        month: monthLabel,
+        pharmacy: pharmacyName,
+        defaultValue: '{{month}} · {{pharmacy}}',
       })}
+      eyebrow={t('pharmacy.dashboard.eyebrow')}
+      navItems={PHARMACY_NAV_ITEMS(t, pharmacyNavCounts(data, unreadMessages))}
       accent="emerald"
       variant="pharmacy"
     >
-      <PortalQueryBanner error={error} onRetry={() => void refetch()} />
-      <div className="min-h-full bg-slate-50 p-6">
-        <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h2 className="text-[20px] font-bold text-slate-900">
-              {t('pharmacy.reports.heading', { defaultValue: 'Reports & Analytics' })}
-            </h2>
-            <div className="text-[13px] text-slate-400">
-              {monthYear} · {pharmacyName}
-            </div>
-          </div>
+      <PharmacyLoadError error={error} onRetry={() => void refetch()} />
+      <div className="min-h-full bg-slate-50 p-4 sm:p-6">
+        {/* QA-290: the title and caption are in the top bar only (they were shown twice). */}
+        <div className="mb-6 flex flex-wrap items-center justify-end gap-2">
           <div className="flex flex-wrap gap-2">
+            {/* QA-289: both files through the shared CSV helper (Arabic opens correctly in Excel, no
+                formulas can run), for this Dubai month, with Dubai dates. The second one used to be an
+                English .txt called "DHA Monthly Report" although nothing is sent to DHA. */}
             <button
               type="button"
-              onClick={() => {
-                const queue = data?.queue ?? [];
-                const header = ['rx_id', 'patient_name', 'prescriber', 'medication', 'workflow_status', 'received_at', 'priority'];
-                const escape = (v: string | number | null | undefined) => {
-                  if (v === null || v === undefined) return '';
-                  const s = String(v);
-                  return s.includes(',') || s.includes('"') || s.includes('\n')
-                    ? `"${s.replace(/"/g, '""')}"`
-                    : s;
-                };
-                const body = [
-                  header,
-                  ...queue.map((item) => [
-                    item.id,
-                    item.patientName,
-                    item.prescriber,
-                    item.medication,
-                    item.workflowStatus,
-                    item.receivedAt,
-                    item.priority,
-                  ]),
-                ]
-                  .map((line) => line.map(escape).join(','))
-                  .join('\n');
-                const blob = new Blob([body], { type: 'text/csv;charset=utf-8;' });
-                const url = URL.createObjectURL(blob);
-                const link = document.createElement('a');
-                link.href = url;
-                link.download = `pharmacy-dispensing-${new Date().toISOString().slice(0, 10)}.csv`;
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
-                URL.revokeObjectURL(url);
-              }}
-              className="flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-200"
+              disabled={monthLines.length === 0}
+              onClick={() =>
+                runExport(() =>
+                  downloadCsv(`pharmacy-dispensing-${monthKey}.csv`, [
+                    ['prescription', 'medicine', 'patient_name', 'prescriber', 'status', 'received_at_dubai', 'priority'],
+                    ...monthLines.map((item) => [
+                      prescriptionReference(item.prescriptionId),
+                      item.medication,
+                      item.patientName,
+                      item.prescriber,
+                      item.workflowStatus,
+                      `${clinicDateKey(item.receivedAt)} ${formatClinicTime(item.receivedAt, 'en')}`,
+                      item.priority,
+                    ]),
+                  ])
+                )
+              }
+              className="flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <Download className="h-4 w-4" /> {t('pharmacy.reports.exportLedger', { defaultValue: 'Export Dispensing Ledger' })}
+              <Download className="h-4 w-4" aria-hidden="true" />{' '}
+              {t('pharmacy.reports.exportMonthLedger', { defaultValue: 'Export This Month’s Dispensing' })}
             </button>
             <button
               type="button"
-              onClick={() => {
-                const queue = data?.queue ?? [];
-                const summary = [
-                  `DHA Monthly Pharmacy Report — ${monthYear}`,
-                  `Pharmacy: ${pharmacyName}`,
-                  '',
-                  `Total prescriptions handled: ${queue.length}`,
-                  `Dispensed: ${queue.filter((item) => item.workflowStatus === 'dispensed').length}`,
-                  `On hold: ${queue.filter((item) => item.workflowStatus === 'on_hold').length}`,
-                  `Cancelled: ${queue.filter((item) => item.workflowStatus === 'cancelled').length}`,
-                  '',
-                  'Source: live pharmacy_dispensing_tasks (canonical CeenAiX schema).',
-                ];
-                const blob = new Blob([summary.join('\n')], {
-                  type: 'text/plain;charset=utf-8',
-                });
-                const url = URL.createObjectURL(blob);
-                const link = document.createElement('a');
-                link.href = url;
-                link.download = `dha-monthly-${new Date().toISOString().slice(0, 7)}.txt`;
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
-                URL.revokeObjectURL(url);
-              }}
+              onClick={() =>
+                runExport(() =>
+                  downloadCsv(`pharmacy-monthly-summary-${monthKey}.csv`, [
+                    ['item', 'value'],
+                    ['month', monthKey],
+                    ['pharmacy', pharmacyName],
+                    ['licence_number', licenseNumber ?? ''],
+                    ['prescriptions_received', month.received],
+                    ['dispensed_or_picked_up', month.dispensed],
+                    ['new_or_in_progress', month.open],
+                    ['on_hold', month.onHold],
+                    ['cancelled', month.cancelled],
+                    ['controlled_items_in_stock', controlledInStock],
+                    ['claims_paid_all_time', approval.paid],
+                    ['claims_denied_all_time', approval.denied],
+                    ['insurance_approval_rate_percent', approval.percent ?? ''],
+                    ['note', 'Summary from the CeenAiX portal. Not a DHA submission.'],
+                  ])
+                )
+              }
               className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
             >
-              <Download className="h-4 w-4" /> {t('pharmacy.reports.dhaMonthly', { defaultValue: 'DHA Monthly Report' })}
+              <Download className="h-4 w-4" aria-hidden="true" />{' '}
+              {t('pharmacy.reports.monthlySummary', { defaultValue: 'Monthly Summary (CSV)' })}
             </button>
           </div>
         </div>
 
+        {exportError ? (
+          <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
+            {exportError}
+          </div>
+        ) : null}
+
         <section className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {kpis.map((kpi) => {
             const Icon = kpi.icon;
+            // QA-286: plain cards (they were links to other pages).
             return (
-              <Link key={kpi.label} to={kpi.route} className="block rounded-xl border border-slate-100 bg-white p-5 shadow-sm transition hover:ring-2 hover:ring-emerald-300 cursor-pointer">
+              <article
+                key={kpi.key}
+                aria-label={kpi.label}
+                className="rounded-xl border border-slate-100 bg-white p-5 shadow-sm"
+              >
                 <div className={`mb-3 flex h-10 w-10 items-center justify-center rounded-full ${kpi.bg}`}>
-                  <Icon className={`h-5 w-5 ${kpi.color}`} />
+                  <Icon className={`h-5 w-5 ${kpi.color}`} aria-hidden="true" />
                 </div>
                 <div className={`mb-1 font-mono text-[22px] font-bold ${kpi.color}`}>{kpi.value}</div>
                 <div className="text-[12px] text-slate-500">{kpi.label}</div>
-                {kpi.sub ? <div className="mt-0.5 text-xs text-emerald-600">{kpi.sub} ✅</div> : null}
-              </Link>
+                <div className="mt-0.5 text-xs text-slate-400">{kpi.helper}</div>
+              </article>
             );
           })}
         </section>
 
         <section className="mb-5 grid grid-cols-1 gap-5 xl:grid-cols-2">
           <article className="rounded-xl border border-slate-100 bg-white p-5 shadow-sm">
-            <h3 className="mb-4 text-[15px] font-bold text-slate-800">
-              {t('pharmacy.reports.volumeHeading', { defaultValue: 'Dispensing Volume — Current Queue' })}
+            <h3 className="mb-1 text-[15px] font-bold text-slate-800">
+              {t('pharmacy.reports.statusHeading', { defaultValue: 'Prescriptions This Month by Status' })}
             </h3>
-            <div className="space-y-3">
+            <p className="mb-4 text-xs text-slate-400">
+              {t('pharmacy.reports.kpiReceivedHelper', { month: monthLabel, defaultValue: 'Received in {{month}}' })}
+            </p>
+            {/* QA-287: only this month's prescriptions, on one scale (claims were mixed in before, and
+                "In queue" included cancelled prescriptions). */}
+            <ul className="space-y-3">
               {[
                 {
-                  label: t('pharmacy.reports.volumeDispensed', { defaultValue: 'Dispensed' }),
-                  value: dispensedIds,
+                  key: 'dispensed',
+                  label: t('pharmacy.reports.statusDispensed', { defaultValue: 'Dispensed or picked up' }),
+                  value: month.dispensed,
                   color: 'bg-emerald-500',
                 },
                 {
-                  label: t('pharmacy.reports.volumeQueue', { defaultValue: 'In queue' }),
-                  value: Math.max(totalPrescriptions - dispensedIds, 0),
+                  key: 'open',
+                  label: t('pharmacy.reports.statusOpen', { defaultValue: 'New or in progress' }),
+                  value: month.open,
                   color: 'bg-blue-500',
                 },
                 {
-                  label: t('pharmacy.reports.volumeClaims', { defaultValue: 'Claims in review' }),
-                  value: data?.claimsInReview ?? 0,
+                  key: 'on-hold',
+                  label: t('pharmacy.reports.kpiOnHold', { defaultValue: 'On hold' }),
+                  value: month.onHold,
                   color: 'bg-amber-500',
                 },
+                {
+                  key: 'cancelled',
+                  label: t('pharmacy.reports.statusCancelled', { defaultValue: 'Cancelled' }),
+                  value: month.cancelled,
+                  color: 'bg-slate-400',
+                },
               ].map((item) => (
-                <div key={item.label}>
+                <li key={item.key} data-testid={`status-${item.key}`}>
                   <div className="mb-1 flex items-center justify-between text-xs">
                     <span className="font-medium text-slate-600">{item.label}</span>
-                    <span className="font-mono text-slate-500">
-                      {loading ? '...' : formatNumber(item.value, uiLang)}
-                    </span>
+                    <span className="font-mono text-slate-500">{loading && !data ? '…' : formatNumber(item.value, uiLang)}</span>
                   </div>
-                  <div className="h-3 rounded-full bg-slate-100">
+                  <div className="flex h-3 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
                     <div
+                      data-testid={`status-bar-${item.key}`}
                       className={`h-3 rounded-full ${item.color}`}
-                      style={{ width: `${Math.min(100, (item.value / Math.max(totalPrescriptions, 1)) * 100)}%` }}
+                      style={{ width: `${(item.value / Math.max(month.received, 1)) * 100}%` }}
                     />
                   </div>
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
           </article>
 
           <article className="rounded-xl border border-slate-100 bg-white p-5 shadow-sm">
             <h3 className="mb-4 text-[15px] font-bold text-slate-800">
               {t('pharmacy.reports.riskHeading', { defaultValue: 'Inventory Risk Breakdown' })}
             </h3>
-            <div className="grid grid-cols-2 gap-3">
+            {/* QA-288: the same counts and names as the Inventory figures. */}
+            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {[
-                [
-                  t('pharmacy.reports.riskHealthy', { defaultValue: 'Healthy SKUs' }),
-                  data?.inventory.filter((item) => item.status === 'healthy').length ?? 0,
-                  'text-emerald-600',
-                  'bg-emerald-50',
-                ],
-                [
-                  t('pharmacy.reports.riskLow', { defaultValue: 'Low stock' }),
-                  data?.inventory.filter((item) => item.status === 'low').length ?? 0,
-                  'text-amber-600',
-                  'bg-amber-50',
-                ],
-                [
-                  t('pharmacy.reports.riskOut', { defaultValue: 'Out of stock' }),
-                  data?.inventory.filter((item) => item.status === 'out').length ?? 0,
-                  'text-red-700',
-                  'bg-red-50',
-                ],
-                [
-                  t('pharmacy.reports.riskExpiring', { defaultValue: 'Expiring soon' }),
-                  data?.inventory.filter((item) => item.status === 'near_expiry').length ?? 0,
-                  'text-yellow-800',
-                  'bg-yellow-50',
-                ],
-              ].map(([label, value, color, bg]) => (
-                <div key={label as string} className={`rounded-xl p-4 ${bg}`}>
-                  <div className={`font-mono text-2xl font-bold ${color}`}>
-                    {loading ? '...' : formatNumber(Number(value) || 0, uiLang)}
-                  </div>
-                  <div className="text-xs text-slate-500">{label}</div>
+                {
+                  key: 'in-stock',
+                  label: t('pharmacy.inventory.kpi.inStock', { defaultValue: 'In Stock' }),
+                  value: risk.inStock,
+                  color: 'text-emerald-600',
+                  bg: 'bg-emerald-50',
+                },
+                {
+                  key: 'low',
+                  label: t('pharmacy.inventory.kpi.lowCritical', { defaultValue: 'Low / Critical' }),
+                  value: risk.lowOrCritical,
+                  color: 'text-amber-600',
+                  bg: 'bg-amber-50',
+                },
+                {
+                  key: 'out',
+                  label: t('pharmacy.inventory.kpi.out', { defaultValue: 'Out of Stock' }),
+                  value: risk.outOfStock,
+                  color: 'text-red-700',
+                  bg: 'bg-red-50',
+                },
+                {
+                  key: 'expiring',
+                  label: t('pharmacy.inventory.kpi.expiring', { defaultValue: 'Expiring Soon' }),
+                  value: risk.expiringSoon,
+                  color: 'text-yellow-800',
+                  bg: 'bg-yellow-50',
+                },
+                {
+                  key: 'expired',
+                  label: t('pharmacy.inventory.kpi.expired', { defaultValue: 'Expired Stock' }),
+                  value: risk.expired,
+                  color: 'text-red-800',
+                  bg: 'bg-red-50',
+                },
+              ].map((tile) => (
+                // Label first for screen readers; the number is shown on top.
+                <div
+                  key={tile.key}
+                  className={`flex flex-col-reverse rounded-xl p-4 ${tile.bg}`}
+                  data-testid={`risk-${tile.key}`}
+                >
+                  <dt className="text-xs text-slate-500">{tile.label}</dt>
+                  <dd className={`font-mono text-2xl font-bold ${tile.color}`}>
+                    {loading && !data ? '…' : formatNumber(tile.value, uiLang)}
+                  </dd>
                 </div>
               ))}
-            </div>
+            </dl>
           </article>
         </section>
 
         <section className="mb-5 rounded-xl border border-slate-100 bg-white p-5 shadow-sm">
-          <h3 className="mb-4 text-[15px] font-bold text-slate-800">
-            {t('pharmacy.reports.topDrugsHeading', { defaultValue: 'Top Dispensed Drugs — Live Prescription Data' })}
+          <h3 className="mb-1 text-[15px] font-bold text-slate-800">
+            {t('pharmacy.reports.topMedicinesHeading', { defaultValue: 'Top Dispensed Medicines This Month' })}
           </h3>
-          <div className="space-y-3">
-            {topDrugs.map((item) => (
-              <div key={item.drug} className="grid grid-cols-[140px_minmax(0,1fr)_48px] items-center gap-3">
-                <div className="truncate text-xs font-medium text-slate-600">{item.drug}</div>
-                <div className="h-3 overflow-hidden rounded-full bg-slate-100">
-                  <div className="h-full rounded-full bg-emerald-600" style={{ width: `${(item.count / maxDrugCount) * 100}%` }} />
-                </div>
-                <div className="text-right font-mono text-xs font-bold text-slate-600">
-                  {formatNumber(item.count, uiLang)}
-                </div>
-              </div>
-            ))}
-          </div>
+          <p className="mb-4 text-xs text-slate-400">
+            {t('pharmacy.reports.topMedicinesCaption', {
+              defaultValue: 'Times dispensed, from the prescriptions received this month',
+            })}
+          </p>
+          {topDrugs.length === 0 && !(loading && !data) ? (
+            <p className="text-sm text-slate-400">
+              {t('pharmacy.reports.topMedicinesEmpty', { defaultValue: 'No medicines dispensed this month yet.' })}
+            </p>
+          ) : (
+            <ul className="space-y-3">
+              {topDrugs.map((item) => {
+                const bar = (
+                  <div className="h-3 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+                    <div className="h-full rounded-full bg-emerald-600" style={{ width: `${(item.count / maxDrugCount) * 100}%` }} />
+                  </div>
+                );
+                const count = (
+                  <div className="shrink-0 text-end font-mono text-xs font-bold text-slate-600">{formatNumber(item.count, uiLang)}</div>
+                );
+                // QA-290: on a phone, the name and count on one line and the bar under them (the
+                // 140 px name column cut most names off).
+                return isPhone ? (
+                  <li key={item.medicine} data-testid="top-medicine" className="space-y-1">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0 break-words text-xs font-medium text-slate-600">{item.medicine}</div>
+                      {count}
+                    </div>
+                    {bar}
+                  </li>
+                ) : (
+                  <li
+                    key={item.medicine}
+                    data-testid="top-medicine"
+                    className="grid grid-cols-[180px_minmax(0,1fr)_48px] items-center gap-3"
+                  >
+                    <div className="truncate text-xs font-medium text-slate-600" title={item.medicine}>
+                      {item.medicine}
+                    </div>
+                    {bar}
+                    {count}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </section>
 
-        <section className="rounded-xl border border-slate-100 bg-white p-5 shadow-sm">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100">
-                <ShieldCheck className="h-5 w-5 text-emerald-600" />
-              </div>
-              <div>
-                <h3 className="text-[15px] font-bold text-slate-800">
-                  {t('pharmacy.reports.dhaHeading', { defaultValue: 'DHA Monthly Dispensing Report' })}
-                </h3>
-                <div className="text-xs text-slate-400">
-                  {pharmacyName} ·{' '}
-                  {data?.profile?.licenseNumber ??
-                    data?.organization?.notes ??
-                    t('pharmacy.reports.licensePending', { defaultValue: 'License pending' })}
-                </div>
+        {/* QA-285: no made-up compliance or DHA figures. The portal does not send anything to DHA and
+            keeps no controlled-drugs register; the old card showed "100% Compliant", "Submitted to DHA"
+            (= number of tasks), "Last submitted: Today" and counted items named warfarin. */}
+        <section className="rounded-xl border border-slate-100 bg-white p-5 shadow-sm" aria-labelledby="pharmacy-dha-heading">
+          <div className="mb-4 flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100">
+              <ShieldCheck className="h-5 w-5 text-slate-500" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <h3 id="pharmacy-dha-heading" className="text-[15px] font-bold text-slate-800">
+                {t('pharmacy.reports.dhaReportingHeading', { defaultValue: 'DHA Reporting' })}
+              </h3>
+              <div className="text-xs text-slate-400">
+                {pharmacyName} ·{' '}
+                {licenseNumber ? (
+                  <bdi>{licenseNumber}</bdi>
+                ) : (
+                  t('pharmacy.reports.licenseNotOnFile', { defaultValue: 'Licence number not on file' })
+                )}
               </div>
             </div>
-            <span className="rounded-full bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-700">
-              {formatLocaleDigits(data?.reportMetrics.controlledCompliancePercent ?? 0, uiLang)}%{' '}
-              {t('pharmacy.reports.compliant', { defaultValue: 'Compliant' })} ✅
-            </span>
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <p role="note" className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            {t('pharmacy.reports.dhaNotRecorded', {
+              defaultValue:
+                'Submissions to DHA are not recorded in the portal, so this page cannot show what was sent or when.',
+            })}
+          </p>
+          <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             {[
-              [t('pharmacy.reports.totalRecords', { defaultValue: 'Total dispensing records' }), formatNumber(totalPrescriptions, uiLang)],
-              [
-                t('pharmacy.reports.submittedDha', { defaultValue: 'Submitted to DHA' }),
-                `${formatLocaleDigits(data?.reportMetrics.dhaSubmittedCount ?? 0, uiLang)} ✅`,
-              ],
-              [
-                t('pharmacy.reports.controlledRecords', { defaultValue: 'Controlled substance records' }),
-                formatNumber(data?.inventory.filter((item) => /warfarin/i.test(item.name)).length ?? 0, uiLang),
-              ],
-              [
-                t('pharmacy.reports.lastSubmitted', { defaultValue: 'Last submitted' }),
-                data?.reportMetrics.lastSubmittedLabel ??
-                  t('pharmacy.reports.noSubmissions', { defaultValue: 'No submissions' }),
-              ],
-            ].map(([label, value]) => (
-              <div key={label as string} className="rounded-xl bg-slate-50 p-3">
-                <div className="mb-1 text-xs text-slate-400">{label}</div>
-                <div className="font-mono text-sm font-bold text-slate-800">{loading ? '...' : value}</div>
+              {
+                key: 'dispensed',
+                label: t('pharmacy.reports.dispensedPrescriptions', { defaultValue: 'Dispensed prescriptions' }),
+                value: formatNumber(dispensedIds, uiLang),
+              },
+              {
+                key: 'controlled',
+                label: t('pharmacy.reports.controlledInStock', { defaultValue: 'Controlled items in stock' }),
+                value: formatNumber(controlledInStock, uiLang),
+              },
+              {
+                key: 'dha',
+                label: t('pharmacy.reports.dhaConnection', { defaultValue: 'DHA connection (from profile)' }),
+                value: data?.profile?.dhaConnected
+                  ? t('pharmacy.reports.dhaConnected', { defaultValue: 'Connected' })
+                  : t('pharmacy.reports.dhaNotConnected', { defaultValue: 'Not connected' }),
+              },
+            ].map((tile) => (
+              <div key={tile.key} className="rounded-xl bg-slate-50 p-3" data-testid={`dha-${tile.key}`}>
+                <dt className="mb-1 text-xs text-slate-400">{tile.label}</dt>
+                <dd className="font-mono text-sm font-bold text-slate-800">{loading && !data ? '…' : tile.value}</dd>
               </div>
             ))}
-          </div>
+          </dl>
         </section>
       </div>
     </OpsShell>
