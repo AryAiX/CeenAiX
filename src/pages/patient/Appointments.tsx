@@ -6,7 +6,6 @@ import {
   AlertCircle,
   Calendar,
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
   ChevronUp,
   ClipboardList,
@@ -16,27 +15,36 @@ import {
   MessageSquare,
   Plus,
   Search,
-  Sparkles,
   User,
   Video,
   X,
-  Copy,
   CheckCircle,
+  MoreHorizontal,
+  SlidersHorizontal,
 } from 'lucide-react';
+import { AddToCalendarSheet, DirectionsSheet } from '../../components/patient-ui/AppointmentSheets';
+import { BottomSheet } from '../../components/patient-ui/BottomSheet';
+import { DateTile } from '../../components/patient-ui/DateTile';
+import {
+  CalendarLegendDot,
+  CalendarLegendToday,
+  MonthCalendar,
+  sameDay,
+} from '../../components/patient-ui/MonthCalendar';
+import { ToneIcon, type ToneHue, type ToneIconName } from '../../components/patient-ui/ToneIcon';
+import { InitialsAvatar, StatusPill, ui, type StatusTone } from '../../components/patient-ui/ui';
 import { Skeleton } from '../../components/Skeleton';
 import { useAppointments, usePatientPreVisitAssessments, useQuery } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import {
   appointmentStatusLabel,
-  calendarWeekdayShort,
   dateTimeFormatWithNumerals,
   formatLocaleDigits,
   preVisitStatusLabel,
   resolveLocale,
 } from '../../lib/i18n-ui';
 import { supabase } from '../../lib/supabase';
-import { saveTextFile } from '../../lib/save-file';
 import type { Appointment, AppointmentStatus } from '../../types';
 
 interface DoctorAppointmentProfile {
@@ -53,48 +61,6 @@ type TypeFilter = 'all' | 'in_person' | 'virtual';
 const UPCOMING_STATUSES = new Set<AppointmentStatus>(['scheduled', 'confirmed', 'in_progress']);
 const COMPLETED_STATUSES = new Set<AppointmentStatus>(['completed']);
 const CANCELLED_STATUSES = new Set<AppointmentStatus>(['cancelled', 'no_show']);
-
-function buildIcsFile(
-  appointment: Appointment,
-  doctorName: string,
-  location: string,
-  labels: { summary: string; description: string }
-): string {
-  const start = new Date(appointment.scheduled_at);
-  const end = new Date(start.getTime() + appointment.duration_minutes * 60_000);
-  const toIcs = (d: Date) =>
-    d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const escape = (s: string) => s.replace(/[,;\\]/g, '\\$&').replace(/\n/g, '\\n');
-  return [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//CeenAiX//Appointments//EN',
-    'BEGIN:VEVENT',
-    `UID:${appointment.id}@ceenaix`,
-    `DTSTAMP:${toIcs(new Date())}`,
-    `DTSTART:${toIcs(start)}`,
-    `DTEND:${toIcs(end)}`,
-    `SUMMARY:${escape(labels.summary.replace('{doctor}', doctorName))}`,
-    `LOCATION:${escape(location)}`,
-    `DESCRIPTION:${escape(appointment.chief_complaint ?? labels.description)}`,
-    'END:VEVENT',
-    'END:VCALENDAR',
-  ].join('\r\n');
-}
-
-function downloadIcs(
-  appointment: Appointment,
-  doctorName: string,
-  location: string,
-  labels: { summary: string; description: string }
-) {
-  // saveTextFile also works inside the phone app, where a blob: download does nothing (QA-096).
-  void saveTextFile(
-    buildIcsFile(appointment, doctorName, location, labels),
-    `appointment-${appointment.id}.ics`,
-    'text/calendar'
-  ).catch(() => undefined);
-}
 
 async function notifyClinicStaff(facilityId: string, title: string, body: string, actionUrl = '/clinic/appointments') {
   const { data: members } = await supabase
@@ -138,7 +104,6 @@ export const PatientAppointments: React.FC = () => {
   const [cancelCustomReason, setCancelCustomReason] = useState('');
   const [showDirectionsModal, setShowDirectionsModal] = useState(false);
   const [directionsAppointmentId, setDirectionsAppointmentId] = useState<string | null>(null);
-  const [addressCopied, setAddressCopied] = useState(false);
   const [showIntakeModal, setShowIntakeModal] = useState(false);
   const [intakeAppointmentId, setIntakeAppointmentId] = useState<string | null>(null);
   const [showCalendarModal, setShowCalendarModal] = useState(false);
@@ -162,6 +127,8 @@ export const PatientAppointments: React.FC = () => {
     return new Date(now.getFullYear(), now.getMonth(), 1);
   });
   const [isPastExpanded, setIsPastExpanded] = useState(false);
+  const [showFilterSheet, setShowFilterSheet] = useState(false);
+  const [moreOptionsId, setMoreOptionsId] = useState<string | null>(null);
   const [selectedPastId, setSelectedPastId] = useState<string | null>(null);
 
   const doctorIds = useMemo(
@@ -296,13 +263,6 @@ export const PatientAppointments: React.FC = () => {
     () => filteredAppointments.filter((appointment) => CANCELLED_STATUSES.has(appointment.status)),
     [filteredAppointments]
   );
-
-  // Past rows all carried the same amber badge, so completed and no-show looked identical.
-  const pastStatusBadgeClass = (status: Appointment['status']) => {
-    if (status === 'completed') return 'bg-emerald-100 text-emerald-700';
-    if (status === 'no_show') return 'bg-rose-100 text-rose-700';
-    return 'bg-amber-100 text-amber-700';
-  };
 
   const pastAppointments = useMemo(
     () =>
@@ -464,7 +424,6 @@ export const PatientAppointments: React.FC = () => {
   const resetDirectionsModal = () => {
     setShowDirectionsModal(false);
     setDirectionsAppointmentId(null);
-    setAddressCopied(false);
   };
 
   const resetCalendarModal = () => {
@@ -485,271 +444,368 @@ export const PatientAppointments: React.FC = () => {
       .map((part) => part[0]?.toUpperCase() ?? '')
       .join('') || '?';
 
+  const relativeDayLabel = (iso: string) => {
+    const gap = Math.round(
+      (new Date(new Date(iso).toDateString()).getTime() - new Date(new Date().toDateString()).getTime()) / 86_400_000
+    );
+    if (gap === 0) return t('patientUi.when.today', { defaultValue: 'Today' });
+    if (gap === 1) return t('patientUi.when.tomorrow', { defaultValue: 'Tomorrow' });
+    if (gap > 1) {
+      return t('patientUi.when.inDays', { value: formatLocaleDigits(gap, i18n.language), defaultValue: 'In {{value}} days' });
+    }
+    return null;
+  };
+
+  const messageDoctorAbout = (appointment: Appointment) => {
+    const appointmentDate = new Date(appointment.scheduled_at);
+    const dateStr = appointmentDate.toLocaleDateString(
+      locale,
+      dtOpts({ weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
+    );
+    const timeStr = appointmentDate.toLocaleTimeString(locale, dtOpts({ hour: 'numeric', minute: '2-digit' }));
+    const draft = isUpcoming(appointment)
+      ? `Regarding my appointment on ${dateStr} at ${timeStr}: `
+      : `Following up on my appointment on ${dateStr} at ${timeStr}: `;
+    navigate(`/patient/messages?doctor=${appointment.doctor_id}&draft=${encodeURIComponent(draft)}`);
+  };
+
+  const statusToneFor = (appointment: Appointment): StatusTone => {
+    if (CANCELLED_STATUSES.has(appointment.status)) return 'red';
+    if (appointment.status === 'completed') return 'green';
+    if (appointment.status === 'confirmed') return 'green';
+    if (appointment.status === 'in_progress') return 'teal';
+    return isUpcoming(appointment) ? 'teal' : 'amber';
+  };
+
+  const renderNotes = (appointment: Appointment) =>
+    appointment.notes ? (
+      <div className="flex items-start gap-2.5 rounded-2xl bg-slate-50 p-3">
+        <ToneIcon name="note" hue="slate" size={36} />
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-slate-900">{t('patient.appointments.preparationNotes')}</p>
+          <p className="mt-0.5 whitespace-pre-wrap text-sm text-slate-600">{appointment.notes}</p>
+        </div>
+      </div>
+    ) : null;
+
   const renderAppointmentCard = (appointment: Appointment) => {
     const doctorProfile = doctorProfileById.get(appointment.doctor_id);
+    const doctorName = doctorProfile?.fullName ?? t('shared.doctor');
+    const specialty = doctorProfile?.specialty ?? t('shared.careVisit');
     const clinicName = doctorProfile?.city ?? t('shared.clinicPending');
     const clinicAddress = doctorProfile?.address ?? '';
     const upcoming = isUpcoming(appointment);
+    const cancelled = CANCELLED_STATUSES.has(appointment.status);
     const preVisitAssessment = preVisitAssessmentByAppointmentId.get(appointment.id);
     const isTeleconsult = appointment.type === 'virtual';
     const canJoin = isTeleconsult && isWithin10Min(appointment);
-    const typeBadge = isTeleconsult
-      ? 'bg-violet-100 text-violet-700 border-violet-300'
-      : 'bg-teal-100 text-teal-700 border-teal-300';
-    const statusBadge = upcoming
-      ? 'bg-green-100 text-green-700 border-green-300'
-      : 'bg-amber-100 text-amber-700 border-amber-300';
-    const borderAccent = upcoming ? 'border-teal-600' : 'border-slate-300';
+    const when = new Date(appointment.scheduled_at);
+    const timeLabel = when.toLocaleTimeString(locale, dtOpts({ hour: 'numeric', minute: '2-digit' }));
+    const typeLabel = isTeleconsult
+      ? t('patient.appointments.filterTeleconsult')
+      : t('patient.appointments.filterInPerson');
+    const status = (
+      <StatusPill tone={statusToneFor(appointment)}>{appointmentStatusLabel(t, appointment.status)}</StatusPill>
+    );
 
-    return (
-      <div
-        key={appointment.id}
-        className={`bg-white rounded-lg border-l-4 ${borderAccent} p-4 sm:p-6 shadow-sm hover:shadow-md transition-all`}
-      >
-        <div className="flex gap-3 sm:gap-4">
-          <div
-            className={`flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full text-lg font-semibold sm:h-16 sm:w-16 ${
-              upcoming
-                ? 'bg-gradient-to-br from-teal-500 to-teal-600 text-white'
-                : 'bg-slate-200 text-slate-700'
-            }`}
-            aria-hidden
-          >
-            {doctorProfile ? getDoctorInitials(doctorProfile.fullName) : <User className="h-6 w-6" />}
-          </div>
-
-          {/* Without min-w-0 a long name or address forces the card wider than the screen instead of wrapping. */}
-          <div className="min-w-0 flex-1">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h3 className="text-xl font-bold text-gray-900">
-                  {doctorProfile?.fullName ?? t('shared.doctor')}
-                </h3>
-                <p className="text-sm text-gray-600 mt-1">
-                  {doctorProfile?.specialty ?? t('shared.careVisit')}
-                </p>
+    if (!upcoming) {
+      // Past and cancelled visits: a quieter, compact card.
+      return (
+        <article key={appointment.id} className={`${ui.card} space-y-3`}>
+          <div className="flex items-start gap-3">
+            <DateTile date={when} language={i18n.language} muted />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-start justify-between gap-2">
+                <p className="truncate text-base font-semibold text-slate-900">{doctorName}</p>
+                {status}
               </div>
-              {/* Side by side the badges would take about 160px and squeeze the doctor name onto two lines, so they stack on a narrow screen. */}
-              <div className="flex flex-shrink-0 flex-col items-end gap-2 sm:flex-row sm:justify-end">
-                <span className={`px-3 py-1 rounded-full text-xs font-semibold border ${typeBadge}`}>
-                  {isTeleconsult && <Video className="w-3 h-3 inline mr-1" />}
-                  {isTeleconsult
-                    ? t('patient.appointments.filterTeleconsult')
-                    : t('patient.appointments.filterInPerson')}
-                </span>
-                <span className={`px-3 py-1 rounded-full text-xs font-semibold border ${statusBadge}`}>
-                  {appointmentStatusLabel(t, appointment.status)}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* The rest of the card is a sibling of the avatar row rather than a column beside it, so a phone uses the full width instead of leaving the space under the avatar empty. The sm left padding restores the original indent of the 64px avatar plus the 16px gap. */}
-        <div className="mt-3 sm:pl-20">
-            {clinicName ? (
-              <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-700">
-                {/* Without a city the name is only a placeholder, so the address must not sit beside it. flex-wrap lets a real address drop onto its own line on a phone. */}
-                <MapPin className="w-4 h-4 flex-shrink-0 text-gray-400" />
-                <span className="font-medium">{clinicName}</span>
-                {clinicAddress && doctorProfile?.city ? (
+              <p className="truncate text-sm text-slate-600">{specialty}</p>
+              <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[13px] text-slate-500">
+                <span>{timeLabel}</span>
+                <span aria-hidden="true">·</span>
+                <span>{typeLabel}</span>
+                {!isTeleconsult ? (
                   <>
-                    <span className="hidden text-gray-400 sm:inline">•</span>
-                    <span className="w-full text-gray-600 sm:w-auto">{clinicAddress}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{clinicName}</span>
                   </>
                 ) : null}
-              </div>
-            ) : null}
-
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 mb-4">
-              <div className="flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-teal-600" />
-                <span className="text-lg font-serif font-semibold text-gray-900">
-                  {new Date(appointment.scheduled_at).toLocaleDateString(
-                    locale,
-                    dtOpts({ month: 'long', day: '2-digit', year: 'numeric' })
-                  )}
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Clock className="w-4 h-4 text-teal-600" />
-                <span className="text-lg font-serif font-semibold text-gray-900">
-                  {new Date(appointment.scheduled_at).toLocaleTimeString(
-                    locale,
-                    dtOpts({ hour: 'numeric', minute: '2-digit' })
-                  )}
-                </span>
-                <span className="text-xs text-gray-500">
-                  {t('shared.minutesUnit', { count: appointment.duration_minutes })}
-                </span>
-              </div>
+              </p>
             </div>
+          </div>
 
-            {appointment.chief_complaint ? (
-              <div className="mb-4">
-                <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
-                  {t('patient.appointments.reason')}
-                </p>
-                <p className="mt-1 text-sm text-slate-700">{appointment.chief_complaint}</p>
-              </div>
-            ) : null}
-
-            {appointment.notes ? (
-              <div className="mb-4 p-4 bg-violet-50 border border-violet-200 rounded-lg">
-                <div className="flex items-start gap-2">
-                  <Sparkles className="w-4 h-4 text-violet-600 flex-shrink-0 mt-0.5" />
-                  <div>
-                    <h4 className="font-semibold text-violet-900 text-sm mb-1">
-                      {t('patient.appointments.preparationNotes')}
-                    </h4>
-                    <p className="text-sm text-violet-800 whitespace-pre-wrap">{appointment.notes}</p>
-                  </div>
-                </div>
-              </div>
-            ) : null}
-
-            {preVisitAssessment ? (
-              <div className="mb-4 rounded-lg border border-teal-100 bg-teal-50/70 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <ClipboardList className="h-4 w-4 text-teal-700" />
-                    <p className="text-sm font-semibold text-teal-900">
-                      {t('patient.appointments.preVisitPrefix')}{' '}
-                      {preVisitStatusLabel(t, preVisitAssessment.status)}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIntakeAppointmentId(appointment.id);
-                      setShowIntakeModal(true);
-                    }}
-                    className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-teal-700 shadow-sm transition hover:shadow"
-                  >
-                    {preVisitAssessment.status === 'completed' || preVisitAssessment.status === 'reviewed'
-                      ? t('patient.appointments.reviewIntake')
-                      : t('patient.appointments.continueIntake')}
-                  </button>
-                </div>
-              </div>
-            ) : null}
-
-            {/* Content-width buttons stack into a ragged column on a phone. */}
-            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-              {isTeleconsult && upcoming ? (
-                <button
-                  type="button"
-                  disabled={!canJoin}
-                  onClick={() =>
-                    canJoin ? navigate(`/patient/telemedicine/${appointment.id}`) : undefined
-                  }
-                  className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-                    canJoin
-                      ? 'bg-green-600 hover:bg-green-700 text-white'
-                      : 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                  }`}
-                >
-                  <Video className="w-4 h-4 inline mr-2" />
-                  {canJoin
-                    ? t('patient.appointments.joinCall')
-                    : t('patient.appointments.joinCallDisabled')}
-                </button>
+          {appointment.chief_complaint || appointment.notes ? (
+            <button
+              type="button"
+              onClick={() => setSelectedPastId(selectedPastId === appointment.id ? null : appointment.id)}
+              aria-expanded={selectedPastId === appointment.id}
+              disabled={!appointment.notes}
+              className="flex w-full min-w-0 items-center gap-1.5 text-start text-sm font-medium text-slate-700 disabled:cursor-default"
+            >
+              <FileText className="h-4 w-4 shrink-0 text-slate-400" />
+              <span className="truncate">{appointment.chief_complaint ?? t('shared.scheduledConsultation')}</span>
+              {appointment.notes ? (
+                selectedPastId === appointment.id ? (
+                  <ChevronUp className="ms-auto h-4 w-4 shrink-0 text-slate-400" />
+                ) : (
+                  <ChevronDown className="ms-auto h-4 w-4 shrink-0 text-slate-400" />
+                )
               ) : null}
+            </button>
+          ) : null}
+          {selectedPastId === appointment.id ? renderNotes(appointment) : null}
 
-              {upcoming ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/patient/appointments/book?reschedule=${appointment.id}`)}
-                    disabled={busyAppointmentId === appointment.id}
-                    className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg font-medium transition-colors disabled:opacity-60"
-                  >
-                    {t('patient.appointments.reschedule')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCancellingAppointmentId(appointment.id);
-                      setShowCancelModal(true);
-                    }}
-                    disabled={busyAppointmentId === appointment.id}
-                    className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg font-medium transition-colors disabled:opacity-60"
-                  >
-                    {t('patient.appointments.cancel')}
-                  </button>
-                </>
-              ) : null}
-
-              {upcoming ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCalendarAppointmentId(appointment.id);
-                    setShowCalendarModal(true);
-                  }}
-                  className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg font-medium transition-colors"
-                >
-                  {t('patient.appointments.addToCalendar')}
-                </button>
-              ) : null}
-
-              {upcoming && !isTeleconsult && (clinicAddress || clinicName) ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDirectionsAppointmentId(appointment.id);
-                    setShowDirectionsModal(true);
-                  }}
-                  className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg font-medium transition-colors"
-                >
-                  <MapPin className="w-4 h-4 inline mr-2" />
-                  {t('patient.appointments.getDirections')}
-                </button>
-              ) : null}
-
-              {!CANCELLED_STATUSES.has(appointment.status) ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const appointmentDate = new Date(appointment.scheduled_at);
-                    const dateStr = appointmentDate.toLocaleDateString(
-                      locale,
-                      dtOpts({ weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
-                    );
-                    const timeStr = appointmentDate.toLocaleTimeString(
-                      locale,
-                      dtOpts({ hour: 'numeric', minute: '2-digit' })
-                    );
-                    const draft = upcoming
-                      ? `Regarding my appointment on ${dateStr} at ${timeStr}: `
-                      : `Following up on my appointment on ${dateStr} at ${timeStr}: `;
-                    navigate(`/patient/messages?doctor=${appointment.doctor_id}&draft=${encodeURIComponent(draft)}`);
-                  }}
-                  className="col-span-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg font-medium transition-colors sm:col-span-1"
-                >
-                  <MessageSquare className="w-4 h-4 inline mr-2" />
-                  {upcoming ? t('patient.messages.messageDoctor') : t('patient.messages.followUpDoctor')}
-                </button>
-              ) : null}
-              {/* This is the main action on a card, so it gets its own row and the primary colour rather than sitting among the utilities. */}
+          <div className="grid grid-cols-2 gap-2.5">
+            {cancelled ? (
               <button
                 type="button"
-                onClick={() => navigate(`/patient/appointments/${appointment.id}`)}
-                className="col-span-2 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-lg font-medium transition-colors sm:col-span-1"
+                onClick={() => navigate(`/patient/appointments/book?doctor=${appointment.doctor_id}`)}
+                className={ui.btnSecondary}
               >
-                {t('patient.appointments.viewDetails', { defaultValue: 'View details' })}
+                {t('patientUi.appointments.bookAgain', { defaultValue: 'Book again' })}
+              </button>
+            ) : (
+              <button type="button" onClick={() => messageDoctorAbout(appointment)} className={ui.btnSecondary}>
+                <MessageSquare className="h-4 w-4 shrink-0" />
+                <span className="truncate">{t('patient.messages.followUpDoctor')}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => navigate(`/patient/appointments/${appointment.id}`)}
+              className={ui.btnSecondary}
+            >
+              {t('patient.appointments.viewDetails', { defaultValue: 'View details' })}
+            </button>
+          </div>
+        </article>
+      );
+    }
+
+    const relative = relativeDayLabel(appointment.scheduled_at);
+
+    return (
+      <article key={appointment.id} className={`${ui.card} overflow-hidden p-0`}>
+        <div className="flex items-center gap-3 bg-gradient-to-b from-[#ECFDF9] to-white px-4 pb-3 pt-4">
+          <DateTile date={when} language={i18n.language} size="lg" />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[20px] font-bold leading-tight text-slate-900">{timeLabel}</p>
+              {status}
+            </div>
+            <p className="mt-0.5 text-sm text-slate-600">
+              {when.toLocaleDateString(locale, dtOpts({ weekday: 'long', month: 'long', day: 'numeric' }))}
+            </p>
+            <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[13px] text-slate-500">
+              {isTeleconsult ? <Video className="h-3.5 w-3.5 shrink-0" /> : <MapPin className="h-3.5 w-3.5 shrink-0" />}
+              <span>{typeLabel}</span>
+              <span aria-hidden="true">·</span>
+              <span>{t('shared.minutesUnit', { count: appointment.duration_minutes })}</span>
+              {relative ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-semibold text-teal-700">{relative}</span>
+                </>
+              ) : null}
+            </p>
+          </div>
+        </div>
+
+        <div className="space-y-3 px-4 pb-4 pt-1">
+          <div className="flex items-center gap-3">
+            <InitialsAvatar name={doctorName} seed={appointment.doctor_id} size={44} />
+            <div className="min-w-0">
+              <p className="truncate text-base font-semibold text-slate-900">{doctorName}</p>
+              <p className="truncate text-sm text-slate-600">{specialty}</p>
+            </div>
+          </div>
+
+          {!isTeleconsult ? (
+            <p className="flex items-start gap-2 text-sm text-slate-600">
+              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+              <span>
+                <span className="font-medium text-slate-800">{clinicName}</span>
+                {clinicAddress && doctorProfile?.city ? <span>{`, ${clinicAddress}`}</span> : null}
+              </span>
+            </p>
+          ) : null}
+
+          {appointment.chief_complaint ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[13px] text-slate-500">{t('patient.appointments.reason')}:</span>
+              <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[13px] font-medium text-slate-700">
+                {appointment.chief_complaint}
+              </span>
+            </div>
+          ) : null}
+
+          {renderNotes(appointment)}
+
+          {preVisitAssessment ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-teal-100 bg-[#F0FDFA] p-3">
+              <p className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                <ClipboardList className="h-4 w-4 text-teal-700" />
+                {t('patient.appointments.preVisitPrefix')} {preVisitStatusLabel(t, preVisitAssessment.status)}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setIntakeAppointmentId(appointment.id);
+                  setShowIntakeModal(true);
+                }}
+                className={ui.link}
+              >
+                {preVisitAssessment.status === 'completed' || preVisitAssessment.status === 'reviewed'
+                  ? t('patient.appointments.reviewIntake')
+                  : t('patient.appointments.continueIntake')}
               </button>
             </div>
+          ) : null}
+
+          {isTeleconsult ? (
+            <button
+              type="button"
+              disabled={!canJoin}
+              onClick={() => (canJoin ? navigate(`/patient/telemedicine/${appointment.id}`) : undefined)}
+              className={`${ui.btnPrimary} w-full`}
+            >
+              <Video className="h-5 w-5" />
+              {canJoin ? t('patient.appointments.joinCall') : t('patient.appointments.joinCallDisabled')}
+            </button>
+          ) : null}
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => navigate(`/patient/appointments/${appointment.id}`)}
+              className={`${ui.btnPrimary} min-h-[48px] px-3`}
+            >
+              {t('patient.appointments.viewDetails', { defaultValue: 'View details' })}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate(`/patient/appointments/book?reschedule=${appointment.id}`)}
+              disabled={busyAppointmentId === appointment.id}
+              className={ui.btnSecondary}
+            >
+              {t('patient.appointments.reschedule')}
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => setMoreOptionsId(appointment.id)}
+            className={`${ui.btnGhost} w-full text-slate-700 hover:bg-slate-50`}
+          >
+            <MoreHorizontal className="h-5 w-5" />
+            {t('patientUi.appointments.moreOptions', { defaultValue: 'More options' })}
+          </button>
         </div>
-      </div>
+      </article>
     );
   };
 
-  const statusOptions: Array<{ value: StatusFilter; labelKey: string }> = [
-    { value: 'all', labelKey: 'patient.appointments.filterAll' },
-    { value: 'upcoming', labelKey: 'patient.appointments.filterUpcoming' },
-    { value: 'completed', labelKey: 'patient.appointments.filterCompleted' },
-    { value: 'cancelled', labelKey: 'patient.appointments.filterCancelled' },
+  const renderMoreOptionsSheet = () => {
+    if (!moreOptionsId) return null;
+    const appointment = appointments.find((item) => item.id === moreOptionsId);
+    if (!appointment) return null;
+    const doctorProfile = doctorProfileById.get(appointment.doctor_id);
+    const isTeleconsult = appointment.type === 'virtual';
+    const close = () => setMoreOptionsId(null);
+    const Row = ({
+      icon,
+      hue,
+      label,
+      onClick,
+      danger = false,
+    }: {
+      icon: ToneIconName;
+      hue: ToneHue;
+      label: string;
+      onClick: () => void;
+      danger?: boolean;
+    }) => (
+      <button
+        type="button"
+        onClick={() => {
+          close();
+          onClick();
+        }}
+        className={`flex min-h-[56px] w-full items-center gap-3 rounded-2xl px-2 text-start text-base font-semibold transition hover:bg-slate-50 ${
+          danger ? 'text-[#B42318]' : 'text-slate-900'
+        }`}
+      >
+        <ToneIcon name={icon} hue={hue} size={40} />
+        <span className="flex-1">{label}</span>
+        <ChevronRight className="h-4 w-4 text-slate-400 rtl:rotate-180" />
+      </button>
+    );
+    return (
+      <BottomSheet
+        title={t('patientUi.appointments.moreOptions', { defaultValue: 'More options' })}
+        onClose={close}
+      >
+        <div className="space-y-1 pb-4">
+          <p className="mb-2 text-sm text-slate-600">
+            {doctorProfile?.fullName ?? t('shared.doctor')} ·{' '}
+            {new Date(appointment.scheduled_at).toLocaleDateString(
+              locale,
+              dtOpts({ weekday: 'short', month: 'short', day: 'numeric' })
+            )}
+          </p>
+          <Row
+            icon="calendar"
+            hue="teal"
+            label={t('patient.appointments.addToCalendar')}
+            onClick={() => {
+              setCalendarAppointmentId(appointment.id);
+              setShowCalendarModal(true);
+            }}
+          />
+          {!isTeleconsult && doctorProfile && (doctorProfile.address || doctorProfile.city) ? (
+            <Row
+              icon="pin"
+              hue="teal"
+              label={t('patient.appointments.getDirections')}
+              onClick={() => {
+                setDirectionsAppointmentId(appointment.id);
+                setShowDirectionsModal(true);
+              }}
+            />
+          ) : null}
+          <Row
+            icon="chat"
+            hue="sky"
+            label={t('patient.messages.messageDoctor')}
+            onClick={() => messageDoctorAbout(appointment)}
+          />
+          <Row
+            icon="clipboard"
+            hue="rose"
+            danger
+            label={t('patientUi.appointments.cancelAppointment', { defaultValue: 'Cancel appointment' })}
+            onClick={() => {
+              setCancellingAppointmentId(appointment.id);
+              setShowCancelModal(true);
+            }}
+          />
+        </div>
+      </BottomSheet>
+    );
+  };
+
+  const statusOptions: Array<{ value: StatusFilter; labelKey: string; count: number }> = [
+    { value: 'all', labelKey: 'patient.appointments.filterAll', count: appointments.length },
+    { value: 'upcoming', labelKey: 'patient.appointments.filterUpcoming', count: appointments.filter(isUpcoming).length },
+    {
+      value: 'completed',
+      labelKey: 'patient.appointments.filterCompleted',
+      count: appointments.filter((appointment) => COMPLETED_STATUSES.has(appointment.status)).length,
+    },
+    {
+      value: 'cancelled',
+      labelKey: 'patient.appointments.filterCancelled',
+      count: appointments.filter((appointment) => CANCELLED_STATUSES.has(appointment.status)).length,
+    },
   ];
 
   const typeOptions: Array<{ value: TypeFilter; labelKey: string }> = [
@@ -758,478 +814,296 @@ export const PatientAppointments: React.FC = () => {
     { value: 'virtual', labelKey: 'patient.appointments.filterTeleconsult' },
   ];
 
-  const daysInMonth = new Date(
-    calendarMonth.getFullYear(),
-    calendarMonth.getMonth() + 1,
-    0
-  ).getDate();
-  const firstDayOfMonth = new Date(
-    calendarMonth.getFullYear(),
-    calendarMonth.getMonth(),
-    1
-  ).getDay();
+  // Chips come from the doctors the patient actually has visits with.
+  const specialtyChoices = Array.from(
+    new Set(doctorProfiles.map((doctor) => doctor.specialty?.trim()).filter((value): value is string => Boolean(value)))
+  ).sort((a, b) => a.localeCompare(b));
+  const providerChoices = Array.from(
+    new Set(doctorProfiles.map((doctor) => doctor.fullName.trim()).filter(Boolean))
+  ).sort((a, b) => a.localeCompare(b));
 
-  const weekdays = calendarWeekdayShort(t).map((label) => label.charAt(0));
-  const today = new Date();
-  const isTodayVisible =
-    today.getFullYear() === calendarMonth.getFullYear() &&
-    today.getMonth() === calendarMonth.getMonth();
+  const toIsoDay = (date: Date) =>
+    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  const fromIsoDay = (value: string) => {
+    const [y, m, d] = value.split('-').map(Number);
+    return y && m && d ? new Date(y, m - 1, d) : null;
+  };
+  const rangeStartDate = dateFrom ? fromIsoDay(dateFrom) : null;
+  const rangeEndDate = dateTo ? fromIsoDay(dateTo) : null;
+  const pickCalendarDay = (picked: Date) => {
+    const iso = toIsoDay(picked);
+    // First tap picks one day; a later second tap stretches it into a range.
+    if (rangeStartDate && rangeEndDate && sameDay(rangeStartDate, rangeEndDate) && picked > rangeStartDate) {
+      setDateTo(iso);
+      return;
+    }
+    setDateFrom(iso);
+    setDateTo(iso);
+  };
+  const shortDate = (value: string) =>
+    fromIsoDay(value)?.toLocaleDateString(locale, dtOpts({ month: 'short', day: 'numeric' })) ?? value;
 
-  const renderPhoneFilters = () => (
+  const activeFilterChips: Array<{ key: string; label: string; clear: () => void }> = [
+    ...(typeFilter !== 'all'
+      ? [{ key: 'type', label: t(typeOptions.find((opt) => opt.value === typeFilter)?.labelKey ?? ''), clear: () => setTypeFilter('all') }]
+      : []),
+    ...(specialtyQuery.trim() ? [{ key: 'specialty', label: specialtyQuery.trim(), clear: () => setSpecialtyQuery('') }] : []),
+    ...(providerQuery.trim() ? [{ key: 'provider', label: providerQuery.trim(), clear: () => setProviderQuery('') }] : []),
+    ...(dateFrom || dateTo
+      ? [
+          {
+            key: 'dates',
+            label: dateFrom && dateTo && dateFrom !== dateTo ? `${shortDate(dateFrom)} – ${shortDate(dateTo)}` : shortDate(dateFrom || dateTo),
+            clear: () => {
+              setDateFrom('');
+              setDateTo('');
+            },
+          },
+        ]
+      : []),
+  ];
+  const clearAllFilters = () => {
+    setTypeFilter('all');
+    setSpecialtyQuery('');
+    setProviderQuery('');
+    setDateFrom('');
+    setDateTo('');
+    setQuickSearch('');
+  };
+
+  const renderTabs = () => (
     <div
-      className="mb-6 space-y-3 rounded-xl border border-slate-200 bg-white p-3 lg:hidden"
-      data-testid="appointments-phone-filters"
+      role="tablist"
+      aria-label={t('patient.appointments.filterStatus')}
+      className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0"
     >
-      <div className="relative">
-        <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-        <input
-          type="search"
-          value={quickSearch}
-          onChange={(event) => setQuickSearch(event.target.value)}
-          placeholder={t('patient.appointments.searchDoctorOrSpecialtyPh')}
-          aria-label={t('patient.appointments.searchDoctorOrSpecialtyPh')}
-          maxLength={FORM_FIELD_LIMITS.searchQuery}
-          className="w-full rounded-lg border border-slate-300 bg-white py-2 pe-3 ps-9 text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
-        />
-      </div>
-      <div className="grid grid-cols-2 gap-3">
-        <label className="block text-sm font-medium text-slate-700">
-          {t('patient.appointments.filterStatus')}
-          <select
-            value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
+      {statusOptions.map((opt) => {
+        const active = statusFilter === opt.value;
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => setStatusFilter(opt.value)}
+            className={`${ui.chip} shrink-0 ${active ? ui.chipOn : ui.chipOff}`}
           >
-            {statusOptions.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {t(opt.labelKey)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block text-sm font-medium text-slate-700">
-          {t('patient.appointments.filterType')}
-          <select
-            value={typeFilter}
-            onChange={(event) => setTypeFilter(event.target.value as TypeFilter)}
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
-          >
-            {typeOptions.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {t(opt.labelKey)}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      {quickSearch !== '' || statusFilter !== 'all' || typeFilter !== 'all' ? (
+            {t(opt.labelKey)}
+            <span
+              className={`rounded-full px-1.5 text-xs font-bold ${active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'}`}
+            >
+              {formatLocaleDigits(opt.count, i18n.language)}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const renderSearchRow = () => (
+    <div className="mt-3 space-y-2.5" data-testid="appointments-phone-filters">
+      <div className="flex gap-2">
+        <div className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            type="search"
+            value={quickSearch}
+            onChange={(event) => setQuickSearch(event.target.value)}
+            placeholder={t('patient.appointments.searchDoctorOrSpecialtyPh')}
+            aria-label={t('patient.appointments.searchDoctorOrSpecialtyPh')}
+            maxLength={FORM_FIELD_LIMITS.searchQuery}
+            className={`${ui.input} ps-10`}
+          />
+        </div>
         <button
           type="button"
-          onClick={() => {
-            setQuickSearch('');
-            setStatusFilter('all');
-            setTypeFilter('all');
-          }}
-          className="text-sm font-semibold text-teal-700 hover:text-teal-800"
+          onClick={() => setShowFilterSheet(true)}
+          className={`${ui.btnSecondary} relative shrink-0 px-3.5`}
+          aria-label={t('patientUi.appointments.filters', { defaultValue: 'Filters' })}
         >
-          {t('patient.appointments.clearFilters')}
+          <SlidersHorizontal className="h-5 w-5" />
+          <span className="hidden sm:inline">{t('patientUi.appointments.filters', { defaultValue: 'Filters' })}</span>
+          {activeFilterChips.length > 0 ? (
+            <span className="absolute -end-1.5 -top-1.5 grid h-5 min-w-[20px] place-items-center rounded-full bg-teal-600 px-1 text-xs font-bold text-white">
+              {formatLocaleDigits(activeFilterChips.length, i18n.language)}
+            </span>
+          ) : null}
         </button>
+      </div>
+      {activeFilterChips.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {activeFilterChips.map((chip) => (
+            <button
+              key={chip.key}
+              type="button"
+              onClick={chip.clear}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-slate-800 px-3 text-sm font-semibold text-white"
+            >
+              {chip.label}
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          ))}
+          <button type="button" onClick={clearAllFilters} className={`${ui.link} px-1`}>
+            {t('patient.appointments.clearFilters')}
+          </button>
+        </div>
       ) : null}
     </div>
   );
 
-  const renderFilterPanel = () => (
-    <aside className="hidden lg:block w-[280px] flex-shrink-0 bg-white border border-slate-200 rounded-xl p-6 space-y-6 h-fit sticky top-4">
-      <div>
-        <h3 className="font-semibold text-gray-900 mb-3">{t('patient.appointments.filterStatus')}</h3>
-        <div className="space-y-2">
-          {statusOptions.map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              onClick={() => setStatusFilter(opt.value)}
-              className={`w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                statusFilter === opt.value
-                  ? 'bg-teal-100 text-teal-700'
-                  : 'text-gray-700 hover:bg-gray-100'
-              }`}
-            >
-              {t(opt.labelKey)}
+  const renderFilterSheet = () => {
+    if (!showFilterSheet) return null;
+    const close = () => setShowFilterSheet(false);
+    const optionChip = (label: string, active: boolean, onClick: () => void, key?: string) => (
+      <button
+        key={key ?? label}
+        type="button"
+        aria-pressed={active}
+        onClick={onClick}
+        className={`${ui.chip} ${active ? ui.chipOn : ui.chipOff}`}
+      >
+        {label}
+      </button>
+    );
+    return (
+      <BottomSheet
+        title={t('patientUi.appointments.filters', { defaultValue: 'Filters' })}
+        onClose={close}
+        footer={
+          <div className="grid grid-cols-2 gap-2.5">
+            <button type="button" onClick={clearAllFilters} className={ui.btnSecondary}>
+              {t('patient.appointments.clearFilters')}
             </button>
-          ))}
-        </div>
-      </div>
-
-      <div>
-        <h3 className="font-semibold text-gray-900 mb-3">{t('patient.appointments.filterType')}</h3>
-        <div className="space-y-2">
-          {typeOptions.map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              onClick={() => setTypeFilter(opt.value)}
-              className={`w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                typeFilter === opt.value
-                  ? 'bg-teal-100 text-teal-700'
-                  : 'text-gray-700 hover:bg-gray-100'
-              }`}
-            >
-              {t(opt.labelKey)}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div>
-        <label className="font-semibold text-gray-900 mb-3 block">
-          {t('patient.appointments.filterSpecialty')}
-        </label>
-        <input
-          type="text"
-          value={specialtyQuery}
-          onChange={(event) => setSpecialtyQuery(event.target.value)}
-          placeholder={t('patient.appointments.searchSpecialtyPh')}
-          maxLength={FORM_FIELD_LIMITS.searchQuery}
-          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
-        />
-      </div>
-
-      <div>
-        <label className="font-semibold text-gray-900 mb-3 block">
-          {t('patient.appointments.filterProvider')}
-        </label>
-        <input
-          type="text"
-          value={providerQuery}
-          onChange={(event) => setProviderQuery(event.target.value)}
-          placeholder={t('patient.appointments.searchProviderPh')}
-          maxLength={FORM_FIELD_LIMITS.searchQuery}
-          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
-        />
-      </div>
-
-      <div>
-        <h3 className="font-semibold text-gray-900 mb-3 flex items-center gap-2">
-          <Calendar className="w-4 h-4" />
-          {t('patient.appointments.filterCalendar')}
-        </h3>
-        <div className="bg-gray-50 rounded-lg p-3">
-          <div className="flex items-center justify-between mb-3">
-            <button
-              type="button"
-              onClick={() =>
-                setCalendarMonth(
-                  new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1)
-                )
-              }
-              className="p-1 hover:bg-gray-200 rounded"
-              aria-label={t('shared.previousMonth', { defaultValue: 'Previous month' })}
-            >
-              <ChevronLeft className="w-4 h-4 text-gray-600" />
-            </button>
-            <span className="text-sm font-semibold text-gray-900">
-              {calendarMonth.toLocaleDateString(locale, dtOpts({ month: 'long', year: 'numeric' }))}
-            </span>
-            <button
-              type="button"
-              onClick={() =>
-                setCalendarMonth(
-                  new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1)
-                )
-              }
-              className="p-1 hover:bg-gray-200 rounded"
-              aria-label={t('shared.nextMonth', { defaultValue: 'Next month' })}
-            >
-              <ChevronRight className="w-4 h-4 text-gray-600" />
+            <button type="button" onClick={close} className={`${ui.btnPrimary} min-h-[48px] px-3`}>
+              {t('patientUi.appointments.showResults', {
+                value: formatLocaleDigits(filteredAppointments.length, i18n.language),
+                defaultValue: 'Show {{value}}',
+              })}
             </button>
           </div>
-
-          <div className="grid grid-cols-7 gap-1 text-center">
-            {weekdays.map((day, i) => (
-              <div key={i} className="text-xs font-medium text-gray-500 mb-1">
-                {day}
-              </div>
-            ))}
-            {Array.from({ length: firstDayOfMonth }).map((_, i) => (
-              <div key={`empty-${i}`} />
-            ))}
-            {Array.from({ length: daysInMonth }).map((_, i) => {
-              const day = i + 1;
-              const hasAppointment = appointmentDaysInMonth.has(day);
-              const isToday = isTodayVisible && today.getDate() === day;
-              return (
+        }
+      >
+        <div className="space-y-5 pb-4">
+          <section>
+            <p className="mb-2 text-sm font-semibold text-slate-900">{t('patient.appointments.filterType')}</p>
+            <div className="grid grid-cols-3 gap-1 rounded-[14px] bg-slate-100 p-1">
+              {typeOptions.map((opt) => (
                 <button
+                  key={opt.value}
                   type="button"
-                  key={day}
-                  onClick={() => {
-                    // Build a local-date "YYYY-MM-DD" string to avoid the UTC
-                    // shift that `Date#toISOString` introduces for users east
-                    // of UTC (e.g. UAE +04:00 would otherwise pick the prior
-                    // calendar day).
-                    const year = calendarMonth.getFullYear();
-                    const month = String(calendarMonth.getMonth() + 1).padStart(2, '0');
-                    const dayStr = String(day).padStart(2, '0');
-                    const iso = `${year}-${month}-${dayStr}`;
-                    setDateFrom(iso);
-                    setDateTo(iso);
-                  }}
-                  className={`relative w-8 h-8 rounded-full text-xs font-medium transition-colors ${
-                    isToday ? 'bg-teal-600 text-white' : 'text-gray-700 hover:bg-gray-200'
+                  aria-pressed={typeFilter === opt.value}
+                  onClick={() => setTypeFilter(opt.value)}
+                  className={`min-h-[40px] rounded-[11px] px-2 text-sm font-semibold transition ${
+                    typeFilter === opt.value ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
                   }`}
                 >
-                  {day}
-                  {hasAppointment ? (
-                    <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1 h-1 bg-teal-600 rounded-full" />
-                  ) : null}
+                  {t(opt.labelKey)}
                 </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
+              ))}
+            </div>
+          </section>
 
-      <div>
-        <h3 className="font-semibold text-gray-900 mb-3">
-          {t('patient.appointments.filterDateRange')}
-        </h3>
-        <div className="space-y-2">
-          <input
-            type="date"
-            value={dateFrom}
-            onChange={(event) => setDateFrom(event.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
-          />
-          <input
-            type="date"
-            value={dateTo}
-            onChange={(event) => setDateTo(event.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
-          />
+          {specialtyChoices.length > 0 ? (
+            <section>
+              <p className="mb-2 text-sm font-semibold text-slate-900">{t('patient.appointments.filterSpecialty')}</p>
+              <div className="flex flex-wrap gap-2">
+                {specialtyChoices.map((choice) =>
+                  optionChip(choice, specialtyQuery.trim().toLowerCase() === choice.toLowerCase(), () =>
+                    setSpecialtyQuery(specialtyQuery.trim().toLowerCase() === choice.toLowerCase() ? '' : choice)
+                  )
+                )}
+              </div>
+            </section>
+          ) : null}
+
+          {providerChoices.length > 0 ? (
+            <section>
+              <p className="mb-2 text-sm font-semibold text-slate-900">{t('patient.appointments.filterProvider')}</p>
+              <div className="flex flex-wrap gap-2">
+                {providerChoices.map((choice) =>
+                  optionChip(choice, providerQuery.trim().toLowerCase() === choice.toLowerCase(), () =>
+                    setProviderQuery(providerQuery.trim().toLowerCase() === choice.toLowerCase() ? '' : choice)
+                  )
+                )}
+              </div>
+            </section>
+          ) : null}
+
+          <section>
+            <p className="mb-2 text-sm font-semibold text-slate-900">{t('patient.appointments.filterDateRange')}</p>
+            <MonthCalendar
+              month={calendarMonth}
+              onMonthChange={setCalendarMonth}
+              rangeStart={rangeStartDate}
+              rangeEnd={rangeEndDate}
+              onSelect={pickCalendarDay}
+              hasDot={(date) =>
+                date.getFullYear() === calendarMonth.getFullYear() &&
+                date.getMonth() === calendarMonth.getMonth() &&
+                appointmentDaysInMonth.has(date.getDate())
+              }
+              legend={
+                <>
+                  <CalendarLegendDot label={t('patientUi.appointments.hasVisit', { defaultValue: 'Has a visit' })} />
+                  <CalendarLegendToday label={t('patientUi.when.today', { defaultValue: 'Today' })} />
+                </>
+              }
+              hint={t('patientUi.appointments.rangeHint', { defaultValue: 'Tap a day, then a later day to pick a range.' })}
+            />
+            <div className="mt-3 grid grid-cols-2 gap-2.5">
+              <label className="block text-[13px] font-semibold text-slate-600">
+                {t('patientUi.appointments.from', { defaultValue: 'From' })}
+                <input
+                  type="date"
+                  value={dateFrom}
+                  onChange={(event) => setDateFrom(event.target.value)}
+                  className={`${ui.input} mt-1 text-sm`}
+                />
+              </label>
+              <label className="block text-[13px] font-semibold text-slate-600">
+                {t('patientUi.appointments.to', { defaultValue: 'To' })}
+                <input
+                  type="date"
+                  value={dateTo}
+                  onChange={(event) => setDateTo(event.target.value)}
+                  className={`${ui.input} mt-1 text-sm`}
+                />
+              </label>
+            </div>
+          </section>
         </div>
-      </div>
-    </aside>
-  );
+      </BottomSheet>
+    );
+  };
 
   const renderPastTable = () => (
-    <div className="bg-white rounded-lg border border-gray-200">
+    <section>
       <button
         type="button"
         onClick={() => setIsPastExpanded((prev) => !prev)}
-        className="w-full flex items-center justify-between p-6 hover:bg-gray-50 transition-colors"
+        aria-expanded={isPastExpanded}
+        className="mb-3 mt-2 flex w-full items-center justify-between gap-3 rounded-2xl py-1 text-start"
       >
-        <div className="flex items-center gap-3">
-          <h3 className="text-xl font-bold text-gray-900">
-            {t('patient.appointments.pastTitle')}
-          </h3>
-          <span className="rounded-full bg-slate-200 px-3 py-1 text-sm font-semibold text-slate-600">
-            {pastAppointments.length}
+        <span className="flex items-center gap-2">
+          <span className={ui.sectionTitle}>{t('patient.appointments.pastTitle')}</span>
+          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-sm font-semibold text-slate-600">
+            {formatLocaleDigits(pastAppointments.length, i18n.language)}
           </span>
-        </div>
+        </span>
         {isPastExpanded ? (
-          <ChevronUp className="w-6 h-6 text-gray-600" />
+          <ChevronUp className="h-5 w-5 text-slate-500" />
         ) : (
-          <ChevronDown className="w-6 h-6 text-gray-600" />
+          <ChevronDown className="h-5 w-5 text-slate-500" />
         )}
       </button>
-
       {isPastExpanded ? (
-        <div className="border-t border-gray-200">
-          {pastAppointments.length === 0 ? (
-            <div className="p-6 text-sm text-slate-500">
-              {t('patient.appointments.noPastBody')}
-            </div>
-          ) : (
-            <>
-              {/* The table needs about 640px, so it scrolled sideways on a phone. The table is unchanged from md up. */}
-              <div className="divide-y divide-gray-200 md:hidden">
-                {pastAppointments.map((appointment) => {
-                  const doctorProfile = doctorProfileById.get(appointment.doctor_id);
-                  const typeColor =
-                    appointment.type === 'virtual' ? 'text-violet-700' : 'text-teal-700';
-                  return (
-                    <div key={appointment.id} className="p-4">
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="text-sm font-semibold text-gray-900">
-                          {new Date(appointment.scheduled_at).toLocaleDateString(
-                            locale,
-                            dtOpts({ month: 'short', day: '2-digit', year: 'numeric' })
-                          )}
-                        </span>
-                        <span
-                          className={`shrink-0 rounded px-2 py-1 text-xs font-semibold ${pastStatusBadgeClass(appointment.status)}`}
-                        >
-                          {appointmentStatusLabel(t, appointment.status)}
-                        </span>
-                      </div>
-                      <div className="mt-2.5 flex items-center gap-2">
-                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-700">
-                          {doctorProfile ? getDoctorInitials(doctorProfile.fullName) : '?'}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="truncate text-sm font-semibold text-gray-900">
-                            {doctorProfile?.fullName ?? t('shared.doctor')}
-                          </div>
-                          <div className="truncate text-xs text-gray-600">
-                            {doctorProfile?.specialty ?? t('shared.careVisit')}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-gray-600">
-                        <MapPin className="h-3.5 w-3.5 shrink-0" />
-                        <span>{doctorProfile?.city ?? t('shared.clinicPending')}</span>
-                        <span className="text-gray-300">·</span>
-                        <span className={`font-medium ${typeColor}`}>
-                          {appointment.type === 'virtual'
-                            ? t('patient.appointments.filterTeleconsult')
-                            : t('patient.appointments.filterInPerson')}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setSelectedPastId(
-                            selectedPastId === appointment.id ? null : appointment.id
-                          )
-                        }
-                        className="mt-2.5 flex w-full min-w-0 items-center gap-1 text-left text-sm font-medium text-teal-600 hover:text-teal-700"
-                      >
-                        <FileText className="h-4 w-4 shrink-0" />
-                        <span className="truncate">
-                          {appointment.chief_complaint ?? t('shared.scheduledConsultation')}
-                        </span>
-                      </button>
-                      {selectedPastId === appointment.id && appointment.notes ? (
-                        <div className="mt-2.5 rounded-lg border border-gray-200 bg-white p-4">
-                          <div className="flex items-start gap-2">
-                            <Sparkles className="mt-0.5 h-4 w-4 flex-shrink-0 text-violet-600" />
-                            <div>
-                              <h5 className="mb-1 font-semibold text-violet-900">
-                                {t('patient.appointments.preparationNotes')}
-                              </h5>
-                              <p className="whitespace-pre-wrap text-sm text-violet-800">
-                                {appointment.notes}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-                      ) : null}
-                    </div>
-                  );
-                })}
-              </div>
-              <div className="hidden overflow-x-auto md:block">
-              <table className="w-full">
-                <thead className="bg-gray-50 border-b border-gray-200">
-                  <tr>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase">
-                      {t('patient.appointments.date')}
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase">
-                      {t('shared.doctor')}
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase">
-                      {t('patient.appointments.location')}
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase">
-                      {t('patient.appointments.filterType')}
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase">
-                      {t('patient.appointments.reason')}
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-700 uppercase">
-                      {t('patient.appointments.filterStatus')}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-200">
-                  {pastAppointments.map((appointment) => {
-                    const doctorProfile = doctorProfileById.get(appointment.doctor_id);
-                    const typeColor =
-                      appointment.type === 'virtual' ? 'text-violet-700' : 'text-teal-700';
-                    return (
-                      <React.Fragment key={appointment.id}>
-                        <tr className="hover:bg-gray-50">
-                          <td className="px-6 py-4 text-sm text-gray-900">
-                            {new Date(appointment.scheduled_at).toLocaleDateString(
-                              locale,
-                              dtOpts({ month: 'short', day: '2-digit', year: 'numeric' })
-                            )}
-                          </td>
-                          <td className="px-6 py-4">
-                            <div className="flex items-center gap-2">
-                              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-700">
-                                {doctorProfile ? getDoctorInitials(doctorProfile.fullName) : '?'}
-                              </div>
-                              <div>
-                                <div className="text-sm font-semibold text-gray-900">
-                                  {doctorProfile?.fullName ?? t('shared.doctor')}
-                                </div>
-                                <div className="text-xs text-gray-600">
-                                  {doctorProfile?.specialty ?? t('shared.careVisit')}
-                                </div>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="px-6 py-4 text-sm text-gray-700">
-                            {doctorProfile?.city ?? t('shared.clinicPending')}
-                          </td>
-                          <td className="px-6 py-4">
-                            <span className={`text-sm font-medium ${typeColor}`}>
-                              {appointment.type === 'virtual'
-                                ? t('patient.appointments.filterTeleconsult')
-                                : t('patient.appointments.filterInPerson')}
-                            </span>
-                          </td>
-                          <td className="px-6 py-4">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setSelectedPastId(
-                                  selectedPastId === appointment.id ? null : appointment.id
-                                )
-                              }
-                              className="text-sm text-teal-600 hover:text-teal-700 font-medium flex items-center gap-1"
-                            >
-                              <FileText className="w-4 h-4" />
-                              {appointment.chief_complaint ?? t('shared.scheduledConsultation')}
-                            </button>
-                          </td>
-                          <td className="px-6 py-4">
-                            <span className={`px-2 py-1 ${pastStatusBadgeClass(appointment.status)} text-xs font-semibold rounded`}>
-                              {appointmentStatusLabel(t, appointment.status)}
-                            </span>
-                          </td>
-                        </tr>
-                        {selectedPastId === appointment.id && appointment.notes ? (
-                          <tr>
-                            <td colSpan={6} className="px-6 py-4 bg-gray-50">
-                              <div className="bg-white rounded-lg p-4 border border-gray-200">
-                                <div className="flex items-start gap-2">
-                                  <Sparkles className="w-4 h-4 text-violet-600 flex-shrink-0 mt-0.5" />
-                                  <div>
-                                    <h5 className="font-semibold text-violet-900 mb-1">
-                                      {t('patient.appointments.preparationNotes')}
-                                    </h5>
-                                    <p className="text-sm text-violet-800 whitespace-pre-wrap">
-                                      {appointment.notes}
-                                    </p>
-                                  </div>
-                                </div>
-                              </div>
-                            </td>
-                          </tr>
-                        ) : null}
-                      </React.Fragment>
-                    );
-                  })}
-                </tbody>
-              </table>
-              </div>
-            </>
-          )}
-        </div>
+        pastAppointments.length === 0 ? (
+          <div className={`${ui.cardDashed} text-center text-sm text-slate-500`}>{t('patient.appointments.noPastBody')}</div>
+        ) : (
+          <div className="space-y-3">{pastAppointments.map(renderAppointmentCard)}</div>
+        )
       ) : null}
-    </div>
+    </section>
   );
 
   // The value is what the component compares against, so it stays English. Only the label is translated.
@@ -1383,270 +1257,32 @@ export const PatientAppointments: React.FC = () => {
 
   const renderDirectionsModal = () => {
     if (!showDirectionsModal || !directionsAppointmentId) return null;
-
     const directionsAppointment = appointments.find((a) => a.id === directionsAppointmentId);
-    const directionsDoctor = directionsAppointment
-      ? doctorProfileById.get(directionsAppointment.doctor_id)
-      : undefined;
-    const address = [directionsDoctor?.address, directionsDoctor?.city].filter(Boolean).join(', ');
-    const clinicLabel = directionsDoctor?.city ?? t('shared.clinicPending');
-    const encodedAddress = encodeURIComponent(address);
-
-    const navApps = [
-      {
-        name: 'Google Maps',
-        icon: (
-          <svg viewBox="0 0 24 24" className="w-6 h-6">
-            <path fill="#4285F4" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" />
-          </svg>
-        ),
-        onClick: () => window.open(
-          `https://www.google.com/maps/dir/?api=1&destination=${encodedAddress}`,
-          '_blank',
-          'noopener,noreferrer'
-        ),
-      },
-      {
-        name: 'Waze',
-        icon: (
-          <svg viewBox="0 0 24 24" className="w-6 h-6">
-            <path fill="#33CCFF" d="M20.54 6.63C19.08 3.24 15.79 1 12.06 1 6.56 1 2.06 5.5 2.06 11c0 2.12.67 4.08 1.8 5.69L2 22l5.5-1.73A9.94 9.94 0 0 0 12.06 21c5.5 0 9.94-4.5 9.94-10 0-1.61-.39-3.13-1.46-4.37z" />
-          </svg>
-        ),
-        onClick: () => window.open(
-          `https://waze.com/ul?q=${encodedAddress}&navigate=yes`,
-          '_blank',
-          'noopener,noreferrer'
-        ),
-      },
-      {
-        name: 'Apple Maps',
-        icon: (
-          <svg viewBox="0 0 24 24" className="w-6 h-6">
-            <path fill="#000000" d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z" />
-          </svg>
-        ),
-        onClick: () => window.open(
-          `https://maps.apple.com/?daddr=${encodedAddress}&dirflg=d`,
-          '_blank',
-          'noopener,noreferrer'
-        ),
-      },
-      {
-        name: addressCopied ? '✓ Copied!' : 'Copy Address',
-        icon: <Copy className="w-6 h-6 text-slate-600" />,
-        onClick: () => {
-          navigator.clipboard.writeText(address).then(() => {
-            setAddressCopied(true);
-            window.setTimeout(() => setAddressCopied(false), 2000);
-          });
-        },
-      },
-    ];
-
-    return createPortal(
-      <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 sheet-backdrop"
-        onClick={resetDirectionsModal}
-      >
-        <div
-          className="bg-white rounded-xl shadow-xl w-full max-w-sm sheet-panel"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="flex items-center justify-between p-5 border-b border-gray-200">
-            <div className="flex items-center gap-3">
-              <MapPin className="h-5 w-5 text-teal-600" />
-              <h2 className="text-lg font-semibold text-gray-900">Get Directions</h2>
-            </div>
-            <button
-              type="button"
-              onClick={resetDirectionsModal}
-              aria-label="Close"
-              className="p-1 hover:bg-gray-100 rounded-lg transition-colors"
-            >
-              <X className="h-5 w-5 text-gray-500" />
-            </button>
-          </div>
-
-          <div className="p-5 space-y-5">
-            <div className="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
-              <MapPin className="h-5 w-5 text-teal-600 flex-shrink-0 mt-0.5" />
-              <div>
-                <p className="font-semibold text-slate-900 text-sm">{clinicLabel}</p>
-                {address ? (
-                  <p className="text-sm text-slate-600 mt-0.5">{address}</p>
-                ) : null}
-              </div>
-            </div>
-
-            <div>
-              <p className="text-sm font-semibold text-gray-900 mb-3">
-                Choose your navigation app
-              </p>
-              <div className="grid grid-cols-2 gap-3">
-                {navApps.map((app) => (
-                  <button
-                    key={app.name}
-                    type="button"
-                    onClick={app.onClick}
-                    className="flex flex-col items-center gap-2 rounded-xl border border-gray-200 bg-white p-4 text-center text-sm font-medium text-gray-700 transition-all hover:border-teal-400 hover:bg-teal-50/40 hover:shadow-sm"
-                  >
-                    {app.icon}
-                    <span className="text-xs leading-tight">{app.name}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="px-5 pb-5">
-            <button
-              type="button"
-              onClick={resetDirectionsModal}
-              className="w-full px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-medium transition-colors text-sm"
-            >
-              Close
-            </button>
-          </div>
-        </div>
-      </div>,
-      document.body
+    const directionsDoctor = directionsAppointment ? doctorProfileById.get(directionsAppointment.doctor_id) : undefined;
+    return (
+      <DirectionsSheet
+        placeName={directionsDoctor?.fullName ?? directionsDoctor?.city ?? t('shared.clinicPending')}
+        address={[directionsDoctor?.address, directionsDoctor?.city].filter(Boolean).join(', ')}
+        onClose={resetDirectionsModal}
+      />
     );
   };
 
   const renderCalendarModal = () => {
     if (!showCalendarModal || !calendarAppointmentId) return null;
-
     const appointment = appointments.find((a) => a.id === calendarAppointmentId);
     if (!appointment) return null;
-
     const doctorProfile = doctorProfileById.get(appointment.doctor_id);
-    const clinicName = doctorProfile?.city ?? t('shared.clinicPending');
-    const clinicAddress = doctorProfile?.address ?? '';
-    const location = [clinicName, clinicAddress].filter(Boolean).join(', ');
-    const doctorName = doctorProfile?.fullName ?? t('shared.doctor');
-
-    const icsLabels = {
-      summary: t('patient.appointments.icsSummary', { doctor: '{doctor}' }),
-      description: t('shared.scheduledConsultation'),
-    };
-
-    const startDate = new Date(appointment.scheduled_at);
-    const endDate = new Date(startDate.getTime() + appointment.duration_minutes * 60_000);
-    const formatGoogleDate = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-    const googleCalendarUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(`Appointment with ${doctorName}`)}&dates=${formatGoogleDate(startDate)}/${formatGoogleDate(endDate)}&details=${encodeURIComponent(appointment.chief_complaint ?? t('shared.scheduledConsultation'))}&location=${encodeURIComponent(location)}`;
-    const outlookUrl = `https://outlook.live.com/calendar/0/deeplink/compose?subject=${encodeURIComponent(`Appointment with ${doctorName}`)}&startdt=${startDate.toISOString()}&enddt=${endDate.toISOString()}&body=${encodeURIComponent(appointment.chief_complaint ?? t('shared.scheduledConsultation'))}&location=${encodeURIComponent(location)}`;
-
-    const calendarApps = [
-      {
-        name: 'Google Calendar',
-        icon: (
-          <svg viewBox="0 0 24 24" className="w-6 h-6">
-            <path fill="#4285F4" d="M19.5 3h-3V1.5h-1.5V3h-6V1.5H7.5V3h-3C3.675 3 3 3.675 3 4.5v15c0 .825.675 1.5 1.5 1.5h15c.825 0 1.5-.675 1.5-1.5v-15c0-.825-.675-1.5-1.5-1.5zm0 16.5h-15V9h15v10.5zM7.5 6H6V4.5h1.5V6zm9 0H15V4.5h1.5V6z"/>
-          </svg>
-        ),
-        onClick: () => window.open(googleCalendarUrl, '_blank', 'noopener,noreferrer'),
-      },
-      {
-        name: 'Apple Calendar',
-        icon: (
-          <svg viewBox="0 0 24 24" className="w-6 h-6">
-            <path fill="#000000" d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/>
-          </svg>
-        ),
-        onClick: () => downloadIcs(appointment, doctorName, location, icsLabels),
-      },
-      {
-        name: 'Outlook',
-        icon: (
-          <svg viewBox="0 0 24 24" className="w-6 h-6">
-            <path fill="#0078D4" d="M24 7.387v13.276A1.34 1.34 0 0 1 22.661 22H7.339A1.34 1.34 0 0 1 6 20.663V18h10.605a1.79 1.79 0 0 0 1.777-1.777V7.5l.72.55zm-7.612-.5H1.339A1.34 1.34 0 0 0 0 8.224v9.553A1.34 1.34 0 0 0 1.339 19.1h15.049A1.34 1.34 0 0 0 17.727 17.777V8.224A1.34 1.34 0 0 0 16.388 6.887z"/>
-          </svg>
-        ),
-        onClick: () => window.open(outlookUrl, '_blank', 'noopener,noreferrer'),
-      },
-      {
-        name: 'Download ICS',
-        icon: (
-          <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-            <polyline points="7 10 12 15 17 10"/>
-            <line x1="12" y1="15" x2="12" y2="3"/>
-          </svg>
-        ),
-        onClick: () => downloadIcs(appointment, doctorName, location, icsLabels),
-      },
-    ];
-
-    return createPortal(
-      <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 sheet-backdrop"
-        onClick={resetCalendarModal}
-      >
-        <div
-          className="bg-white rounded-xl shadow-xl w-full max-w-sm sheet-panel"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="flex items-center justify-between p-5 border-b border-gray-200">
-            <div className="flex items-center gap-3">
-              <Calendar className="h-5 w-5 text-teal-600" />
-              <h2 className="text-lg font-semibold text-gray-900">Add to Calendar</h2>
-            </div>
-            <button
-              type="button"
-              onClick={resetCalendarModal}
-              aria-label="Close"
-              className="p-1 hover:bg-gray-100 rounded-lg transition-colors"
-            >
-              <X className="h-5 w-5 text-gray-500" />
-            </button>
-          </div>
-
-          <div className="p-5 space-y-4">
-            <div className="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
-              <Calendar className="h-4 w-4 text-teal-600 flex-shrink-0 mt-0.5" />
-              <div>
-                <p className="font-semibold text-slate-900 text-sm">{doctorName}</p>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  {startDate.toLocaleDateString(locale, dtOpts({ weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }))}
-                  {' · '}
-                  {startDate.toLocaleTimeString(locale, dtOpts({ hour: 'numeric', minute: '2-digit' }))}
-                </p>
-              </div>
-            </div>
-
-            <div>
-              <p className="text-sm font-semibold text-gray-900 mb-3">
-                Choose your calendar app
-              </p>
-              <div className="grid grid-cols-2 gap-3">
-                {calendarApps.map((app) => (
-                  <button
-                    key={app.name}
-                    type="button"
-                    onClick={app.onClick}
-                    className="flex flex-col items-center gap-2 rounded-xl border border-gray-200 bg-white p-4 text-center text-sm font-medium text-gray-700 transition-all hover:border-teal-400 hover:bg-teal-50/40 hover:shadow-sm"
-                  >
-                    {app.icon}
-                    <span className="text-xs leading-tight">{app.name}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="px-5 pb-5">
-            <button
-              type="button"
-              onClick={resetCalendarModal}
-              className="w-full px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-medium transition-colors text-sm"
-            >
-              Close
-            </button>
-          </div>
-        </div>
-      </div>,
-      document.body
+    const location = [doctorProfile?.city ?? t('shared.clinicPending'), doctorProfile?.address ?? '']
+      .filter(Boolean)
+      .join(', ');
+    return (
+      <AddToCalendarSheet
+        appointment={appointment}
+        doctorName={doctorProfile?.fullName ?? t('shared.doctor')}
+        location={location}
+        onClose={resetCalendarModal}
+      />
     );
   };
 
@@ -1826,85 +1462,84 @@ export const PatientAppointments: React.FC = () => {
     pastAppointments.length === 0;
   const hasAnyAppointments = appointments.length > 0;
 
+  const sectionHeading = (title: string, count: number) => (
+    <div className="mb-3 mt-2 flex items-center gap-2">
+      <h2 className={ui.sectionTitle}>{title}</h2>
+      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-sm font-semibold text-slate-600">
+        {formatLocaleDigits(count, i18n.language)}
+      </span>
+    </div>
+  );
+
+  const banner = (text: string) => (
+    <div className="mb-3 flex items-center gap-2.5 rounded-2xl border border-emerald-100 bg-[#ECFDF5] px-4 py-3 text-sm font-medium text-[#047857]">
+      <CheckCircle className="h-5 w-5 shrink-0" />
+      {text}
+    </div>
+  );
+
   return (
-    <>
-      {/* The label was wrapping onto two lines and making a 56px-tall block beside the heading. A full-width row also matches the full-width primary action on the cards below. The sm layout is unchanged. */}
-      <div className="flex flex-col items-stretch gap-4 animate-fadeIn sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h1 className="font-playfair text-3xl md:text-4xl font-bold text-slate-900 tracking-tight">
-            {t('patient.appointments.title')}
-          </h1>
-          <p className="mt-2 text-[15px] text-slate-400">{t('patient.appointments.subtitle')}</p>
+    <div className="mx-auto w-full max-w-3xl pb-6">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className={ui.pageTitle}>{t('patient.appointments.title')}</h1>
+          <p className="mt-1 text-sm text-slate-500">{t('patient.appointments.subtitle')}</p>
         </div>
         <button
           type="button"
           onClick={() => navigate('/patient/appointments/book')}
-          className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-teal-500/30 transition-all duration-300 hover:bg-teal-700 hover:shadow-xl w-full flex-shrink-0 justify-center whitespace-nowrap sm:w-auto"
+          className={`${ui.btnPrimary} hidden shrink-0 sm:inline-flex`}
         >
           <Plus className="h-5 w-5" />
-          <span>{t('patient.appointments.book')}</span>
+          {t('patient.appointments.book')}
         </button>
       </div>
+      <button
+        type="button"
+        onClick={() => navigate('/patient/appointments/book')}
+        className={`${ui.btnPrimary} mt-4 w-full sm:hidden`}
+      >
+        <Plus className="h-5 w-5" />
+        {t('patient.appointments.book')}
+      </button>
 
       {nextTeleconsult ? (
-        <div className="mt-6 bg-teal-600 text-white p-4 rounded-lg border-4 border-teal-400 animate-pulse-border">
-          <div className="flex items-center justify-between gap-4 flex-wrap">
-            <div className="flex items-center gap-4">
-              <div className="p-3 bg-white/20 rounded-full">
-                <Video className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="font-bold text-lg">
-                  {t('patient.appointments.teleconsultBannerTitle', {
-                    doctor:
-                      doctorProfileById.get(nextTeleconsult.doctor_id)?.fullName ??
-                      t('shared.doctor'),
-                  })}
-                </h3>
-                <p className="text-teal-100">
-                  {t('patient.appointments.teleconsultBannerStartsIn', {
-                    time: teleconsultCountdown,
-                  })}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => navigate(`/patient/telemedicine/${nextTeleconsult.id}`)}
-              className="px-6 py-3 bg-white text-teal-600 rounded-lg font-semibold hover:bg-teal-50 transition-colors"
-            >
-              {t('patient.appointments.joinWaitingRoom')}
-            </button>
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-[20px] bg-gradient-to-br from-[#0F766E] to-[#134E4A] p-4 text-white shadow-[0_10px_24px_-12px_rgba(15,118,110,0.7)]">
+          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-white/15">
+            <Video className="h-5 w-5" />
           </div>
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold">
+              {t('patient.appointments.teleconsultBannerTitle', {
+                doctor: doctorProfileById.get(nextTeleconsult.doctor_id)?.fullName ?? t('shared.doctor'),
+              })}
+            </p>
+            <p className="text-sm text-teal-100">
+              {t('patient.appointments.teleconsultBannerStartsIn', { time: teleconsultCountdown })}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate(`/patient/telemedicine/${nextTeleconsult.id}`)}
+            className="min-h-[44px] w-full rounded-[14px] bg-white px-4 text-sm font-semibold text-teal-800 transition hover:bg-teal-50 sm:w-auto"
+          >
+            {t('patient.appointments.joinWaitingRoom')}
+          </button>
         </div>
       ) : null}
 
-      <div className="mt-6">
-        {showSuccessBanner ? (
-          <div className="mb-4 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-            {t('patient.appointments.bannerBooked')}
-          </div>
-        ) : null}
-
-        {showRescheduledBanner ? (
-          <div className="mb-4 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-            {t('patient.appointments.bannerRescheduled')}
-          </div>
-        ) : null}
-
-        {showPreVisitCompletedBanner ? (
-          <div className="mb-4 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-            {t('patient.appointments.bannerPreVisit')}
-          </div>
-        ) : null}
+      <div className="mt-5">
+        {showSuccessBanner ? banner(t('patient.appointments.bannerBooked')) : null}
+        {showRescheduledBanner ? banner(t('patient.appointments.bannerRescheduled')) : null}
+        {showPreVisitCompletedBanner ? banner(t('patient.appointments.bannerPreVisit')) : null}
 
         {feedback ? (
           <div
             role="alert"
-            className={`mb-4 rounded-xl border px-4 py-3 text-sm ${
+            className={`mb-3 rounded-2xl border px-4 py-3 text-sm ${
               feedback.type === 'success'
-                ? 'border-emerald-100 bg-emerald-50 text-emerald-700'
-                : 'border-red-100 bg-red-50 text-red-600'
+                ? 'border-emerald-100 bg-[#ECFDF5] text-[#047857]'
+                : 'border-red-100 bg-[#FEF3F2] text-[#B42318]'
             }`}
           >
             {feedback.message}
@@ -1912,162 +1547,101 @@ export const PatientAppointments: React.FC = () => {
         ) : null}
 
         {error || doctorProfilesError ? (
-          <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="alert">
+          <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="alert">
             <p>{t('patient.appointments.loadError')}</p>
             {error ? <p className="mt-1 text-xs text-amber-900/80">{error}</p> : null}
-            {doctorProfilesError ? (
-              <p className="mt-1 text-xs text-amber-900/80">{doctorProfilesError}</p>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => void refetch()}
-              className="mt-2 font-semibold text-amber-900 underline"
-            >
+            {doctorProfilesError ? <p className="mt-1 text-xs text-amber-900/80">{doctorProfilesError}</p> : null}
+            <button type="button" onClick={() => void refetch()} className="mt-2 font-semibold text-amber-900 underline">
               {t('shared.retry', { defaultValue: 'Retry' })}
             </button>
           </div>
         ) : null}
 
-        <div className="flex flex-col lg:flex-row gap-6">
-          {renderFilterPanel()}
-
-          <div className="flex-1 min-w-0">
-            {hasAnyAppointments ? renderPhoneFilters() : null}
-            {isLoadingPage ? (
-              <div className="min-h-[24rem] space-y-6">
-                <Skeleton className="h-48 w-full rounded-2xl" />
-                <Skeleton className="h-48 w-full rounded-2xl" />
-              </div>
-            ) : !hasAnyAppointments ? (
-              <div className="rounded-2xl border-2 border-dashed border-slate-200 bg-white p-12 text-center shadow-sm">
-                <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-teal-50">
-                  <Calendar className="h-8 w-8 text-teal-600" />
-                </div>
-                <h2 className="font-playfair text-xl font-bold text-slate-900">
-                  {t('patient.appointments.emptyTitle')}
-                </h2>
-                <p className="mt-2 text-sm text-slate-500">
-                  {t('patient.appointments.emptyBody')}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => navigate('/patient/appointments/book')}
-                  className="mt-6 inline-flex items-center gap-2 rounded-lg bg-teal-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-teal-500/30 transition-all duration-300 hover:bg-teal-700 hover:shadow-xl"
-                >
-                  <Plus className="h-5 w-5" />
-                  <span>{t('patient.appointments.book')}</span>
-                </button>
-              </div>
-            ) : totalFilteredEmpty ? (
-              <div className="rounded-2xl border-2 border-dashed border-slate-200 bg-white p-12 text-center shadow-sm">
-                <AlertCircle className="mx-auto mb-4 h-8 w-8 text-slate-300" />
-                <h2 className="font-playfair text-xl font-bold text-slate-900">
-                  {t('patient.appointments.noResultsFilters')}
-                </h2>
-                <p className="mt-2 text-sm text-slate-500">
-                  {t('patient.appointments.noResultsFiltersSub')}
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-8 animate-slideUp" style={{ animationDelay: '80ms' }}>
-                {statusFilter !== 'completed' && statusFilter !== 'cancelled' && !isDateRangeInPast ? (
-                  <section>
-                    <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
-                      <div className="flex items-center gap-3">
-                        <h2 className="font-playfair text-2xl md:text-3xl font-bold text-slate-900">
-                          {t('patient.appointments.upcomingTitle')}
-                        </h2>
-                        <span className="rounded-full bg-teal-600 px-3 py-1 text-sm font-semibold text-white shadow-sm">
-                          {upcomingAppointments.length}
-                        </span>
-                      </div>
-                      <p className="text-sm text-slate-500">
-                        {t('patient.appointments.upcomingSub')}
-                      </p>
-                    </div>
-
-                    {upcomingAppointments.length === 0 ? (
-                      <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center shadow-sm">
-                        <AlertCircle className="mx-auto mb-3 h-8 w-8 text-slate-300" />
-                        <p className="font-semibold text-slate-900">
-                          {t('patient.appointments.noUpcomingTitle')}
-                        </p>
-                        <p className="mt-1 text-sm text-slate-500">
-                          {t('patient.appointments.noUpcomingBody')}
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="space-y-4">
-                        {upcomingAppointments.map(renderAppointmentCard)}
-                      </div>
-                    )}
-                  </section>
-                ) : null}
-
-                {statusFilter !== 'upcoming' && statusFilter !== 'completed' && cancelledAppointments.length > 0 ? (
-                  <section>
-                    <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
-                      <div className="flex items-center gap-3">
-                        <h2 className="font-playfair text-2xl md:text-3xl font-bold text-slate-900">
-                          {t('patient.appointments.filterCancelled')}
-                        </h2>
-                        <span className="rounded-full bg-rose-100 px-3 py-1 text-sm font-semibold text-rose-700">
-                          {cancelledAppointments.length}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="space-y-4">
-                      {cancelledAppointments.map(renderAppointmentCard)}
-                    </div>
-                  </section>
-                ) : null}
-
-                {statusFilter !== 'upcoming' && statusFilter !== 'cancelled' && !isDateRangeInFuture ? (
-                  statusFilter === 'completed' || isDateRangeInPast ? (
-                    <section>
-                      <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
-                        <div className="flex items-center gap-3">
-                          <h2 className="font-playfair text-2xl md:text-3xl font-bold text-slate-900">
-                            {t('patient.appointments.filterCompleted')}
-                          </h2>
-                          <span className="rounded-full bg-emerald-100 px-3 py-1 text-sm font-semibold text-emerald-700">
-                            {pastAppointments.length}
-                          </span>
-                        </div>
-                      </div>
-                      {pastAppointments.length === 0 ? (
-                        <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center shadow-sm">
-                          <AlertCircle className="mx-auto mb-3 h-8 w-8 text-slate-300" />
-                          <p className="font-semibold text-slate-900">
-                            {t('patient.appointments.noPastBody')}
-                          </p>
-                        </div>
-                      ) : (
-                        <div className="space-y-4">
-                          {pastAppointments.map(renderAppointmentCard)}
-                        </div>
-                      )}
-                    </section>
-                  ) : renderPastTable()
-                ) : null}
-              </div>
-            )}
+        {hasAnyAppointments ? (
+          <div className="mb-4">
+            {renderTabs()}
+            {renderSearchRow()}
           </div>
-        </div>
+        ) : null}
+
+        {isLoadingPage ? (
+          <div className="min-h-[24rem] space-y-4">
+            <Skeleton className="h-56 w-full rounded-[20px]" />
+            <Skeleton className="h-56 w-full rounded-[20px]" />
+          </div>
+        ) : !hasAnyAppointments ? (
+          <div className={`${ui.cardDashed} grid justify-items-center gap-1.5 px-4 py-8 text-center`}>
+            <ToneIcon name="calendar" hue="teal" size={56} className="mb-1.5" />
+            <h2 className="text-[17px] font-bold text-slate-900">{t('patient.appointments.emptyTitle')}</h2>
+            <p className="max-w-sm text-sm text-slate-500">{t('patient.appointments.emptyBody')}</p>
+            <button
+              type="button"
+              onClick={() => navigate('/patient/appointments/book')}
+              className={`${ui.btnPrimary} mt-3 min-w-[220px]`}
+            >
+              <Plus className="h-5 w-5" />
+              {t('patient.appointments.book')}
+            </button>
+          </div>
+        ) : totalFilteredEmpty ? (
+          <div className={`${ui.cardDashed} grid justify-items-center gap-1.5 px-4 py-8 text-center`}>
+            <ToneIcon name="calendar" hue="slate" size={52} className="mb-1.5" />
+            <h2 className="text-[17px] font-bold text-slate-900">{t('patient.appointments.noResultsFilters')}</h2>
+            <p className="max-w-sm text-sm text-slate-500">{t('patient.appointments.noResultsFiltersSub')}</p>
+            <button type="button" onClick={clearAllFilters} className={`${ui.btnSecondary} mt-3`}>
+              {t('patient.appointments.clearFilters')}
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-6">
+            {statusFilter !== 'completed' && statusFilter !== 'cancelled' && !isDateRangeInPast ? (
+              <section>
+                {sectionHeading(t('patient.appointments.upcomingTitle'), upcomingAppointments.length)}
+                {upcomingAppointments.length === 0 ? (
+                  <div className={`${ui.cardDashed} grid justify-items-center gap-1 px-4 py-6 text-center`}>
+                    <ToneIcon name="calendar" hue="teal" size={48} className="mb-1" />
+                    <p className="font-semibold text-slate-900">{t('patient.appointments.noUpcomingTitle')}</p>
+                    <p className="text-sm text-slate-500">{t('patient.appointments.noUpcomingBody')}</p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">{upcomingAppointments.map(renderAppointmentCard)}</div>
+                )}
+              </section>
+            ) : null}
+
+            {statusFilter !== 'upcoming' && statusFilter !== 'completed' && cancelledAppointments.length > 0 ? (
+              <section>
+                {sectionHeading(t('patient.appointments.filterCancelled'), cancelledAppointments.length)}
+                <div className="space-y-3">{cancelledAppointments.map(renderAppointmentCard)}</div>
+              </section>
+            ) : null}
+
+            {statusFilter !== 'upcoming' && statusFilter !== 'cancelled' && !isDateRangeInFuture ? (
+              statusFilter === 'completed' || isDateRangeInPast ? (
+                <section>
+                  {sectionHeading(t('patient.appointments.filterCompleted'), pastAppointments.length)}
+                  {pastAppointments.length === 0 ? (
+                    <div className={`${ui.cardDashed} text-center text-sm text-slate-500`}>
+                      {t('patient.appointments.noPastBody')}
+                    </div>
+                  ) : (
+                    <div className="space-y-3">{pastAppointments.map(renderAppointmentCard)}</div>
+                  )}
+                </section>
+              ) : (
+                renderPastTable()
+              )
+            ) : null}
+          </div>
+        )}
       </div>
 
-      <style>{`
-        @keyframes pulse-border {
-          0%, 100% { border-color: rgb(45, 212, 191); }
-          50% { border-color: rgb(20, 184, 166); }
-        }
-        .animate-pulse-border { animation: pulse-border 2s ease-in-out infinite; }
-      `}</style>
-
+      {renderFilterSheet()}
+      {renderMoreOptionsSheet()}
       {renderCancelModal()}
       {renderDirectionsModal()}
       {renderIntakeModal()}
       {renderCalendarModal()}
-    </>
+    </div>
   );
 };
