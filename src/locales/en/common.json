@@ -2282,6 +2282,26 @@
       "inYourWords": "in your own words",
       "anythingElse": "Anything else?",
       "optionalWord": "optional"
+    },
+    "notifications": {
+      "unread": "unread",
+      "attentionHint": "Visits in the next 2 days, unread messages and new lab results.",
+      "logHint": "Every notification sent to you, newest first.",
+      "allCaughtUp": "You're all caught up",
+      "emptyTitle": "No notifications yet",
+      "noUnreadTitle": "No unread notifications",
+      "noUnreadBody": "You have read everything.",
+      "filterEmptyTitle": "Nothing here right now",
+      "filterEmptyBody": "Try another filter to see the rest of your log.",
+      "allTypes": "All types",
+      "typeLabel": "Type",
+      "filterLabel": "Filter notifications",
+      "earlier": "Earlier"
+    },
+    "profile": {
+      "onThisPage": "On this page",
+      "securityTitle": "Account security",
+      "insuranceSub": "Optional. Add your insurance details."
     }
   }
 }

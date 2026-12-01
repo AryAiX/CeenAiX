@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
  * Section hues: appointments teal, messages sky, lab results violet, medications amber,
  * blood pressure rose, insurance navy, AI and profile slate.
  */
-export type ToneHue = 'teal' | 'sky' | 'violet' | 'slate' | 'amber' | 'rose' | 'green' | 'navy';
+export type ToneHue = 'teal' | 'sky' | 'violet' | 'slate' | 'amber' | 'rose' | 'green' | 'navy' | 'red';
 
 export type ToneIconName =
   | 'calendar'
@@ -25,13 +25,45 @@ export type ToneIconName =
   | 'clipboard'
   | 'note'
   | 'pin'
-  | 'video';
+  | 'video'
+  | 'bell'
+  | 'key'
+  | 'trash'
+  | 'lock';
 
 const INK = '#334155';
 const ACCENT = '#0D9488';
 const TINT = '#CCFBF1';
 
 const PATHS: Record<ToneIconName, ReactNode> = {
+  bell: (
+    <>
+      <path d="M6 9.5a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15.5 6 9.5z" fill="#fff" stroke={INK} />
+      <path d="M10 20a2.2 2.2 0 0 0 4 0" fill="none" stroke={INK} />
+      <circle cx="17.6" cy="5.4" r="2.3" fill={ACCENT} />
+    </>
+  ),
+  key: (
+    <>
+      <circle cx="8" cy="15" r="4.5" fill="#fff" stroke={INK} />
+      <path d="M11.3 11.7 20 3M16.5 6.5l2.5 2.5" fill="none" stroke={INK} />
+      <circle cx="8" cy="15" r="1.5" fill={ACCENT} />
+    </>
+  ),
+  trash: (
+    <>
+      <path d="M5 7h14l-1.2 12.2A2 2 0 0 1 15.8 21H8.2a2 2 0 0 1-2-1.8z" fill="#fff" stroke="#B42318" />
+      <path d="M3.5 7h17M9.5 7V4.5h5V7" fill="none" stroke="#B42318" />
+      <path d="M10 11v6M14 11v6" stroke="#B42318" />
+    </>
+  ),
+  lock: (
+    <>
+      <rect x="4.5" y="10.5" width="15" height="10.5" rx="2.5" fill="#fff" stroke={INK} />
+      <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" fill="none" stroke={INK} />
+      <circle cx="12" cy="15.6" r="1.7" fill={ACCENT} />
+    </>
+  ),
   calendar: (
     <>
       <rect x="3" y="5" width="18" height="16" rx="3" fill="#fff" stroke={INK} />
@@ -184,6 +216,7 @@ const HUE_CLASS: Record<ToneHue, string> = {
   rose: 'bg-[linear-gradient(150deg,#FFF5F7_0%,#F8CED8_100%)] shadow-[inset_0_1.5px_0_rgba(255,255,255,.95),inset_0_0_0_1px_rgba(15,23,42,.04),0_8px_14px_-7px_rgba(217,45,81,.26)]',
   green: 'bg-[linear-gradient(150deg,#F0FDF7_0%,#A7F3D0_100%)] shadow-[inset_0_1.5px_0_rgba(255,255,255,.95),inset_0_0_0_1px_rgba(15,23,42,.04),0_8px_14px_-7px_rgba(5,150,105,.28)]',
   navy: 'bg-[linear-gradient(150deg,#F1F8FC_0%,#BCDDF0_100%)] shadow-[inset_0_1.5px_0_rgba(255,255,255,.95),inset_0_0_0_1px_rgba(15,23,42,.04),0_8px_14px_-7px_rgba(0,120,168,.34)]',
+  red: 'bg-[linear-gradient(150deg,#FFF5F4_0%,#FAD4CF_100%)] shadow-[inset_0_1.5px_0_rgba(255,255,255,.95),inset_0_0_0_1px_rgba(15,23,42,.04),0_8px_14px_-7px_rgba(180,35,24,.22)]',
 };
 
 export type ToneSize = 36 | 40 | 44 | 48 | 52 | 56;
@@ -201,18 +234,23 @@ export const ToneIcon = ({
   name,
   hue,
   size = 48,
+  flat = false,
   className = '',
 }: {
   name: ToneIconName;
   hue: ToneHue;
   size?: ToneSize;
+  /** Calm variant for list rows (Notifications, Profile): no drop shadow, hairline edge only, radius 12. */
+  flat?: boolean;
   className?: string;
 }) => {
   const { box, svg } = SIZE_CLASS[size];
   return (
     <span
       aria-hidden="true"
-      className={`grid shrink-0 place-items-center ${box} ${HUE_CLASS[hue]} ${className}`}
+      className={`grid shrink-0 place-items-center ${box} ${HUE_CLASS[hue]} ${
+        flat ? '!rounded-xl !shadow-[inset_0_0_0_1px_rgba(15,23,42,.05)]' : ''
+      } ${className}`}
     >
       <svg
         width={svg}
@@ -239,4 +277,5 @@ export const HUE_FLAT: Record<ToneHue, string> = {
   rose: 'bg-[#FDECEF] text-[#D92D51]',
   green: 'bg-[#ECFDF5] text-[#059669]',
   navy: 'bg-[#E8F4FA] text-[#0078A8]',
+  red: 'bg-[#FEF3F2] text-[#B42318]',
 };

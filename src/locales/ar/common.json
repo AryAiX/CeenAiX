@@ -2345,6 +2345,26 @@
       "inDays": "بعد {{value}} أيام",
       "today": "اليوم",
       "tomorrow": "غدًا"
+    },
+    "notifications": {
+      "unread": "غير مقروءة",
+      "attentionHint": "المواعيد خلال اليومين القادمين، والرسائل غير المقروءة، ونتائج التحاليل الجديدة.",
+      "logHint": "كل الإشعارات المرسلة إليك، الأحدث أولاً.",
+      "allCaughtUp": "لا جديد لديك",
+      "emptyTitle": "لا توجد إشعارات بعد",
+      "noUnreadTitle": "لا توجد إشعارات غير مقروءة",
+      "noUnreadBody": "لقد قرأت كل شيء.",
+      "filterEmptyTitle": "لا شيء هنا الآن",
+      "filterEmptyBody": "جرّب فلترًا آخر لرؤية باقي السجل.",
+      "allTypes": "كل الأنواع",
+      "typeLabel": "النوع",
+      "filterLabel": "تصفية الإشعارات",
+      "earlier": "سابقًا"
+    },
+    "profile": {
+      "onThisPage": "في هذه الصفحة",
+      "securityTitle": "أمان الحساب",
+      "insuranceSub": "اختياري. أضف تفاصيل تأمينك."
     }
   }
 }

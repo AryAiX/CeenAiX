@@ -546,12 +546,23 @@ export const PortalShell = ({
               <span className="absolute end-1.5 top-1.5 h-2 w-2 rounded-full bg-red-500" />
             ) : null}
           </button>
-          <p
-            data-testid="patient-page-title"
-            className="min-w-0 flex-1 truncate text-base font-semibold text-slate-900"
-          >
-            {patientPageTitle}
-          </p>
+          {/* Patient redesign (2026-12): phones show the CeenAiX logo here; each page keeps its own big title. */}
+          <div className="flex min-w-0 flex-1 items-center">
+            <button
+              type="button"
+              onClick={() => navigate('/patient/dashboard')}
+              aria-label={t('nav.dashboard', { defaultValue: 'Dashboard' })}
+              title={t('nav.dashboard', { defaultValue: 'Dashboard' })}
+              data-testid="patient-topbar-logo"
+              className="inline-flex shrink-0 items-center gap-[7px] rounded-lg py-1 outline-none focus-visible:ring-[3px] focus-visible:ring-teal-200"
+            >
+              <img src="/ceenaix-logo-mark.png" alt="" className="h-[30px] w-[30px] shrink-0" />
+              <img src="/ceenaix-logo-word.png" alt="CeenAiX" className="h-5 w-auto" />
+            </button>
+            <p data-testid="patient-page-title" className="sr-only">
+              {patientPageTitle}
+            </p>
+          </div>
           {/* On phones the AI Assistant lives here instead of a floating button, which covered buttons such as Mark Taken (QA-108). */}
           <button
             type="button"

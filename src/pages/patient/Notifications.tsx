@@ -1,12 +1,50 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { Bell, CheckCheck, Loader2, RefreshCcw, Sparkles, X } from 'lucide-react';
+import { Calendar, CheckCheck, ChevronDown, ChevronRight, Clock, Loader2, RefreshCcw, Sparkles, X } from 'lucide-react';
 import { Skeleton } from '../../components/Skeleton';
+import { ToneIcon, type ToneHue, type ToneIconName } from '../../components/patient-ui/ToneIcon';
+import { ui } from '../../components/patient-ui/ui';
 import { usePatientNotifications } from '../../hooks';
+import type { PatientDerivedNotification } from '../../hooks/use-patient-notifications';
 import { useAuth } from '../../lib/auth-context';
-import { appointmentPickerLabel, formatLocaleDigits, formatRelativeTime } from '../../lib/i18n-ui';
+import { formatLocaleDigits, formatRelativeTime, resolveLocale } from '../../lib/i18n-ui';
 import { supabase } from '../../lib/supabase';
+import type { Notification } from '../../types';
+
+type NotificationFilter = 'all' | 'unread' | 'appointment' | 'medication' | 'lab_result';
+
+/** Box around each part of the page (patient redesign 2026-12): white, radius 20, thin edge, light shadow. */
+const BOX =
+  'rounded-[20px] border border-[#E8EDF3] bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.06),0_2px_8px_-4px_rgba(15,23,42,0.08)] sm:p-3.5';
+
+const TYPE_STYLE: Record<Notification['type'], { icon: ToneIconName; hue: ToneHue }> = {
+  appointment: { icon: 'calendar', hue: 'teal' },
+  medication: { icon: 'pill', hue: 'amber' },
+  lab_result: { icon: 'lab', hue: 'violet' },
+  system: { icon: 'bell', hue: 'slate' },
+  alert: { icon: 'bell', hue: 'slate' },
+};
+
+const DERIVED_STYLE: Record<Exclude<PatientDerivedNotification['kind'], 'upcoming_appointment'>, { icon: ToneIconName; hue: ToneHue }> = {
+  message: { icon: 'chat', hue: 'sky' },
+  lab_result: { icon: 'lab', hue: 'violet' },
+};
+
+const isSameDay = (left: Date, right: Date) =>
+  left.getFullYear() === right.getFullYear() && left.getMonth() === right.getMonth() && left.getDate() === right.getDate();
+
+const BoxHeader = ({ icon, title, hint }: { icon: React.ReactNode; title: string; hint: string }) => (
+  <div className="mb-3">
+    <div className="flex items-center gap-2.5">
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-[linear-gradient(150deg,#F0FDFA,#CCFBF1)] text-teal-700">
+        {icon}
+      </span>
+      <h2 className={ui.sectionTitle}>{title}</h2>
+    </div>
+    <p className="mt-1 text-[13.5px] leading-[1.45] text-slate-500 lg:ps-[42px]">{hint}</p>
+  </div>
+);
 
 export const PatientNotifications: React.FC = () => {
   const { t, i18n } = useTranslation('common');
@@ -15,15 +53,16 @@ export const PatientNotifications: React.FC = () => {
   const { data, loading, error, refetch } = usePatientNotifications(user?.id);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [notificationFilter, setNotificationFilter] = useState<'all' | 'unread' | 'appointment' | 'medication' | 'lab_result'>('all');
+  const [notificationFilter, setNotificationFilter] = useState<NotificationFilter>('all');
   const [dismissingId, setDismissingId] = useState<string | null>(null);
 
+  const storedNotifications = useMemo(() => data?.notifications ?? [], [data?.notifications]);
+
   const filteredNotifications = useMemo(() => {
-    const notifications = data?.notifications ?? [];
-    if (notificationFilter === 'all') return notifications;
-    if (notificationFilter === 'unread') return notifications.filter((n) => !n.is_read);
-    return notifications.filter((n) => n.type === notificationFilter);
-  }, [data?.notifications, notificationFilter]);
+    if (notificationFilter === 'all') return storedNotifications;
+    if (notificationFilter === 'unread') return storedNotifications.filter((n) => !n.is_read);
+    return storedNotifications.filter((n) => n.type === notificationFilter);
+  }, [storedNotifications, notificationFilter]);
 
   const markRead = async (notificationId: string) => {
     if (!user?.id) return;
@@ -82,235 +121,425 @@ export const PatientNotifications: React.FC = () => {
     refetch();
   };
 
+  const titleBlock = (
+    <div className="min-w-0">
+      <h1 className={ui.pageTitle}>{t('patient.notifications.title')}</h1>
+      <p className="mt-1 text-[15px] leading-[1.45] text-slate-500">{t('patient.notifications.subtitle')}</p>
+    </div>
+  );
+
   if (loading) {
     return (
-      <>
-        <div>
-          <h1 className="font-playfair text-3xl md:text-4xl font-bold text-slate-900 tracking-tight">{t('patient.notifications.title')}</h1>
-          <p className="mt-1 text-sm text-slate-500">{t('patient.notifications.subtitle')}</p>
+      <div className="mx-auto w-full max-w-6xl pb-6 lg:pb-24">
+        {titleBlock}
+        <div className="mt-4 space-y-4">
+          <Skeleton className="h-16 w-full rounded-[20px]" />
+          <Skeleton className="h-56 w-full rounded-[20px]" />
+          <Skeleton className="h-72 w-full rounded-[20px]" />
         </div>
-        <div className="space-y-4">
-          <Skeleton className="h-28 w-full rounded-2xl" />
-          <Skeleton className="h-56 w-full rounded-2xl" />
-          <Skeleton className="h-56 w-full rounded-2xl" />
-        </div>
-      </>
+      </div>
     );
   }
 
-  const storedNotifications = data?.notifications ?? [];
   const unreadCount = storedNotifications.filter((notification) => !notification.is_read).length;
   const liveAttentionItems = data?.derivedNotifications ?? [];
+  const digits = (value: number) => formatLocaleDigits(value, i18n.language);
 
-  return (
+  const countFor = (value: NotificationFilter) =>
+    value === 'all'
+      ? storedNotifications.length
+      : value === 'unread'
+        ? unreadCount
+        : storedNotifications.filter((n) => n.type === value).length;
+
+  const typeLabel = (type: Notification['type']) =>
+    type === 'appointment'
+      ? t('patient.notifications.filterAppointment', { defaultValue: 'Appointments' })
+      : type === 'medication'
+        ? t('patient.notifications.filterMedication', { defaultValue: 'Medications' })
+        : type === 'lab_result'
+          ? t('patient.notifications.filterLabResult', { defaultValue: 'Lab results' })
+          : null;
+
+  const filterOptions: { value: NotificationFilter; label: string }[] = [
+    { value: 'all', label: t('patient.notifications.filterAll', { defaultValue: 'All' }) },
+    { value: 'unread', label: t('patient.notifications.filterUnread', { defaultValue: 'Unread' }) },
+    { value: 'appointment', label: t('patient.notifications.filterAppointment', { defaultValue: 'Appointments' }) },
+    { value: 'medication', label: t('patient.notifications.filterMedication', { defaultValue: 'Medications' }) },
+    { value: 'lab_result', label: t('patient.notifications.filterLabResult', { defaultValue: 'Lab results' }) },
+  ];
+
+  const visitWhen = (iso: string) => {
+    const date = new Date(iso);
+    const gap = Math.round(
+      (new Date(date.toDateString()).getTime() - new Date(new Date().toDateString()).getTime()) / 86_400_000
+    );
+    const day =
+      gap <= 0
+        ? t('patientUi.when.today', { defaultValue: 'Today' })
+        : gap === 1
+          ? t('patientUi.when.tomorrow', { defaultValue: 'Tomorrow' })
+          : date.toLocaleDateString(resolveLocale(i18n.language), { weekday: 'short', day: 'numeric', month: 'short' });
+    const time = date.toLocaleTimeString(resolveLocale(i18n.language), { hour: 'numeric', minute: '2-digit' });
+    return `${day} · ${time}`;
+  };
+
+  const summaryButtons = (
     <>
-      <div>
-        <h1 className="font-playfair text-3xl md:text-4xl font-bold text-slate-900 tracking-tight">{t('patient.notifications.title')}</h1>
-        <p className="mt-1 text-sm text-slate-500">{t('patient.notifications.subtitle')}</p>
+      <button type="button" onClick={() => void refetch()} className={`${ui.btnSmallSecondary} px-2.5`}>
+        <RefreshCcw className="h-4 w-4" />
+        <span>{t('patient.notifications.refresh')}</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => void markAllRead()}
+        disabled={busyId === 'all' || unreadCount === 0}
+        className={`${ui.btnSmallPrimary} px-2.5`}
+      >
+        {busyId === 'all' ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCheck className="h-4 w-4" />}
+        <span>
+          {busyId === 'all'
+            ? t('patient.notifications.markingAllRead', { defaultValue: 'Marking...' })
+            : t('patient.notifications.markAllRead')}
+        </span>
+      </button>
+    </>
+  );
+
+  const unreadLabel = (
+    <span className="me-1 whitespace-nowrap text-sm font-semibold text-slate-600">
+      <b className="me-[5px] text-[22px] font-extrabold text-slate-900">{digits(unreadCount)}</b>
+      {t('patientUi.notifications.unread', { defaultValue: 'unread' })}
+    </span>
+  );
+
+  // ---------- What needs your attention ----------
+  const attentionRows = liveAttentionItems.map((item, index) => {
+    const previous = liveAttentionItems[index - 1];
+    if (item.kind === 'upcoming_appointment') {
+      return (
+        <button
+          key={item.id}
+          type="button"
+          onClick={() => navigate(item.actionUrl)}
+          className="mb-1 flex w-full items-start gap-3 rounded-2xl bg-[linear-gradient(135deg,#0F766E,#0D9488_60%,#14B8A6)] p-3.5 text-start text-white shadow-[0_12px_24px_-14px_rgba(15,118,110,0.9)] outline-none transition hover:brightness-105 focus-visible:ring-[3px] focus-visible:ring-teal-200 lg:rounded-[14px] lg:py-3 lg:shadow-[0_6px_14px_-10px_rgba(15,118,110,0.7)]"
+        >
+          <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-teal-600">
+            <Calendar className="h-5 w-5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <b className="block text-[15px] font-bold leading-[1.3] [text-wrap:balance]">{item.title}</b>
+            <span className="block truncate text-sm text-teal-100">{item.body}</span>
+            <em className="mt-1.5 inline-flex items-center gap-[5px] rounded-lg bg-white px-2.5 py-0.5 text-[13px] font-bold not-italic text-slate-900">
+              <Clock className="h-[13px] w-[13px]" />
+              {visitWhen(item.createdAt)}
+            </em>
+          </span>
+          <ChevronRight className="h-[22px] w-[22px] shrink-0 self-center rtl:rotate-180 lg:h-5 lg:w-5" />
+        </button>
+      );
+    }
+    const style = DERIVED_STYLE[item.kind];
+    return (
+      <button
+        key={item.id}
+        type="button"
+        onClick={() => navigate(item.actionUrl)}
+        className={`flex w-full items-start gap-3 p-3.5 text-start outline-none transition hover:bg-slate-50 focus-visible:ring-[3px] focus-visible:ring-teal-200 ${
+          previous && previous.kind !== 'upcoming_appointment' ? 'border-t border-[#EEF2F6]' : ''
+        }`}
+      >
+        <ToneIcon name={style.icon} hue={style.hue} size={40} flat />
+        <span className="min-w-0 flex-1">
+          <b className="block text-[15px] font-bold leading-[1.3] text-slate-900">{item.title}</b>
+          <span className="mt-0.5 block text-sm leading-[1.45] text-slate-600">{item.body}</span>
+          <em className="mt-1.5 inline-flex items-center gap-[5px] text-[13px] font-semibold not-italic text-slate-500">
+            <Clock className="h-[13px] w-[13px]" />
+            {formatRelativeTime(t, item.createdAt)}
+          </em>
+        </span>
+        <ChevronRight className="h-5 w-5 shrink-0 self-center text-slate-400 rtl:rotate-180" />
+      </button>
+    );
+  });
+
+  const attentionBox = (
+    <section className={BOX}>
+      <BoxHeader
+        icon={<Sparkles className="h-[17px] w-[17px]" />}
+        title={t('patient.notifications.liveAttention')}
+        hint={t('patientUi.notifications.attentionHint', {
+          defaultValue: 'Visits in the next 2 days, unread messages and new lab results.',
+        })}
+      />
+      {liveAttentionItems.length === 0 ? (
+        <div className="flex items-start gap-3 rounded-2xl bg-slate-50 p-3.5 ring-1 ring-inset ring-[#E8EDF3]">
+          <ToneIcon name="bell" hue="teal" size={40} flat />
+          <div>
+            <b className="block text-base font-bold text-slate-900">
+              {t('patientUi.notifications.allCaughtUp', { defaultValue: "You're all caught up" })}
+            </b>
+            <p className="text-sm text-slate-500">{t('patient.notifications.noLiveAttention')}</p>
+          </div>
+        </div>
+      ) : (
+        <div>{attentionRows}</div>
+      )}
+    </section>
+  );
+
+  // ---------- Notification log ----------
+  const segButton = (option: { value: NotificationFilter; label: string }) => {
+    const active = notificationFilter === option.value;
+    return (
+      <button
+        key={option.value}
+        type="button"
+        role="tab"
+        aria-selected={active}
+        onClick={() => setNotificationFilter(option.value)}
+        className={`min-h-[48px] flex-auto whitespace-nowrap rounded-[11px] px-2.5 text-[13px] font-semibold transition ${
+          active ? 'bg-slate-800 text-white shadow-sm' : 'text-slate-600 hover:bg-white/70'
+        }`}
+      >
+        {option.label}{' '}
+        <span className={`ms-0.5 text-xs font-bold ${active ? 'text-white/75' : 'text-slate-500'}`}>
+          {digits(countFor(option.value))}
+        </span>
+      </button>
+    );
+  };
+
+  const typeFilterActive = !['all', 'unread'].includes(notificationFilter);
+  const filters = (
+    <>
+      <div
+        role="tablist"
+        aria-label={t('patientUi.notifications.filterLabel', { defaultValue: 'Filter notifications' })}
+        className="mb-2.5 hidden gap-1 rounded-[14px] bg-slate-100 p-1 sm:flex"
+      >
+        {filterOptions.map(segButton)}
       </div>
-
-      <div className="space-y-6">
-        {error ? (
-          <div
-            role="alert"
-            className="rounded-xl border border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-700"
+      <div className="mb-2.5 flex gap-2 sm:hidden">
+        <div role="tablist" className="flex shrink-0 gap-1 rounded-[14px] bg-slate-100 p-1">
+          {filterOptions.slice(0, 2).map(segButton)}
+        </div>
+        <div className="relative min-w-0 flex-1">
+          <select
+            aria-label={t('patientUi.notifications.typeLabel', { defaultValue: 'Type' })}
+            value={typeFilterActive ? notificationFilter : 'all'}
+            onChange={(event) => setNotificationFilter(event.target.value as NotificationFilter)}
+            className={`h-14 w-full appearance-none rounded-[14px] border bg-white pe-8 ps-3 text-sm font-semibold outline-none focus:ring-[3px] focus:ring-teal-100 ${
+              typeFilterActive ? 'border-slate-800 text-slate-900' : 'border-slate-300 text-slate-700'
+            }`}
           >
-            {error}
-            <button
-              type="button"
-              onClick={refetch}
-              className="ms-2 font-semibold underline"
-            >
-              {t('shared.retry')}
-            </button>
-          </div>
-        ) : null}
+            <option value="all">{t('patientUi.notifications.allTypes', { defaultValue: 'All types' })}</option>
+            {filterOptions.slice(2).map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label} ({digits(countFor(option.value))})
+              </option>
+            ))}
+          </select>
+          <ChevronDown className="pointer-events-none absolute end-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+        </div>
+      </div>
+    </>
+  );
 
-        {actionError ? (
-          <div
-            role="alert"
-            className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
-          >
-            {t('patient.notifications.actionError', {
-              defaultValue: 'Could not update notification: {{message}}',
-              message: actionError,
-            })}
-          </div>
-        ) : null}
+  const emptyState = (title: string, body: string) => (
+    <div className="flex flex-col items-center px-4 py-8 text-center">
+      <ToneIcon name="bell" hue="teal" size={48} flat />
+      <b className="mt-3 text-base font-bold text-slate-900">{title}</b>
+      <p className="mt-1 text-sm text-slate-500">{body}</p>
+    </div>
+  );
 
-        <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div>
-              <p className="text-sm font-medium text-slate-500">{t('patient.notifications.unreadCount')}</p>
-              <p className="mt-2 text-2xl font-bold text-slate-900">{formatLocaleDigits(unreadCount, i18n.language)}</p>
-            </div>
-            <div className="flex flex-wrap gap-2">
+  const renderNotification = (notification: Notification, withDivider: boolean) => {
+    const style = TYPE_STYLE[notification.type] ?? TYPE_STYLE.system;
+    const tag = typeLabel(notification.type);
+    const unread = !notification.is_read;
+    return (
+      <article
+        key={notification.id}
+        className={`relative grid grid-cols-[40px_minmax(0,1fr)] gap-x-3 py-3.5 pe-0.5 ps-3.5 ${
+          withDivider ? 'border-t border-[#EEF2F6]' : ''
+        }`}
+      >
+        {unread ? (
+          <span
+            aria-hidden="true"
+            className="absolute bottom-3.5 start-0 top-3.5 w-[3px] rounded-[3px] bg-gradient-to-b from-blue-600 to-cyan-500"
+          />
+        ) : null}
+        <ToneIcon name={style.icon} hue={style.hue} size={40} flat />
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <p className="text-base font-bold text-slate-900">{notification.title}</p>
+            {unread ? (
+              <span className="inline-flex items-center rounded-full bg-gradient-to-r from-blue-50 to-cyan-50 px-2.5 py-[3px] text-[13px] font-semibold text-cyan-700">
+                {t('patient.notifications.unreadBadge')}
+              </span>
+            ) : null}
+          </div>
+          {notification.body ? (
+            <p className="mt-[3px] text-[15px] leading-normal text-slate-700">{notification.body}</p>
+          ) : null}
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <span className="flex items-center gap-[5px] text-[13px] font-semibold text-slate-600">
+              <Clock className="h-3.5 w-3.5" />
+              {formatRelativeTime(t, notification.created_at)}
+              {tag ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700">{tag}</span>
+                </>
+              ) : null}
+            </span>
+            <div className="flex w-full items-center gap-1.5 pt-1 sm:ms-auto sm:w-auto sm:pt-0">
+              {notification.action_url ? (
+                <button
+                  type="button"
+                  onClick={() => navigate(notification.action_url ?? '/patient/dashboard')}
+                  className={ui.btnSmallSecondary}
+                >
+                  {t('patient.notifications.open')}
+                </button>
+              ) : null}
+              {unread ? (
+                <button
+                  type="button"
+                  onClick={() => void markRead(notification.id)}
+                  disabled={busyId === notification.id}
+                  className={ui.btnSmallPrimary}
+                >
+                  {busyId === notification.id ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <CheckCheck className="h-4 w-4" />
+                  )}
+                  <span>{t('patient.notifications.markRead')}</span>
+                </button>
+              ) : null}
               <button
                 type="button"
-                onClick={() => void refetch()}
-                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+                onClick={() => void handleDismiss(notification.id)}
+                disabled={dismissingId === notification.id}
+                className="ms-auto inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-[14px] px-2.5 text-sm font-semibold text-slate-500 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-60 sm:ms-0"
+                title={t('patient.notifications.dismiss', { defaultValue: 'Dismiss' })}
+                aria-label={t('patient.notifications.dismiss', { defaultValue: 'Dismiss' })}
               >
-                <RefreshCcw className="h-3.5 w-3.5" />
-                <span>{t('patient.notifications.refresh')}</span>
-              </button>
-              <button
-                type="button"
-                onClick={markAllRead}
-                disabled={busyId === 'all' || unreadCount === 0}
-                className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-teal-700 disabled:opacity-60"
-              >
-                {busyId === 'all' ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                {dismissingId === notification.id ? (
+                  <Loader2 className="h-[18px] w-[18px] animate-spin" />
                 ) : (
-                  <CheckCheck className="h-3.5 w-3.5" />
+                  <X className="h-[18px] w-[18px]" />
                 )}
-                <span>{busyId === 'all' ? t('patient.notifications.markingAllRead', { defaultValue: 'Marking...' }) : t('patient.notifications.markAllRead')}</span>
+                <span className="hidden sm:inline">{t('patient.notifications.dismiss', { defaultValue: 'Dismiss' })}</span>
               </button>
             </div>
           </div>
         </div>
+      </article>
+    );
+  };
 
-        <section className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
-          <div className="mb-4 flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-teal-600" />
-            <h2 className="text-base font-semibold text-slate-900">{t('patient.notifications.liveAttention')}</h2>
-          </div>
-
-          {liveAttentionItems.length === 0 ? (
-            <p className="text-sm text-slate-500">{t('patient.notifications.noLiveAttention')}</p>
-          ) : (
-            <div className="space-y-3">
-              {liveAttentionItems.map((notification) => (
-                <button
-                  key={notification.id}
-                  type="button"
-                  onClick={() => navigate(notification.actionUrl)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 p-4 text-start transition hover:border-teal-200 hover:bg-teal-50/40"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <p className="font-semibold text-slate-900">{notification.title}</p>
-                    <span className="text-xs font-semibold text-slate-500">
-                      {notification.kind === 'upcoming_appointment'
-                        ? appointmentPickerLabel(i18n.language, notification.createdAt)
-                        : formatRelativeTime(t, notification.createdAt)}
-                    </span>
-                  </div>
-                  <p className="mt-2 text-sm text-slate-600">{notification.body}</p>
-                </button>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <section className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
-          <div className="mb-4 flex items-center gap-2">
-            <Bell className="h-4 w-4 text-emerald-600" />
-            <h2 className="text-base font-semibold text-slate-900">{t('patient.notifications.logTitle')}</h2>
-          </div>
-
-          <div className="mb-4 flex flex-wrap gap-2">
-            {(
-              [
-                { value: 'all', label: t('patient.notifications.filterAll', { defaultValue: 'All' }) },
-                { value: 'unread', label: t('patient.notifications.filterUnread', { defaultValue: 'Unread' }) },
-                { value: 'appointment', label: t('patient.notifications.filterAppointment', { defaultValue: 'Appointments' }) },
-                { value: 'medication', label: t('patient.notifications.filterMedication', { defaultValue: 'Medications' }) },
-                { value: 'lab_result', label: t('patient.notifications.filterLabResult', { defaultValue: 'Lab results' }) },
-              ] as const
-            ).map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                onClick={() => setNotificationFilter(option.value)}
-                className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
-                  notificationFilter === option.value
-                    ? 'bg-teal-600 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-
-          {filteredNotifications.length === 0 ? (
-            <p className="text-sm text-slate-600">{t('patient.notifications.emptyLog')}</p>
-          ) : (
-            <div className="space-y-3">
-              {filteredNotifications.map((notification) => (
-                <div
-                  key={notification.id}
-                  className={`rounded-2xl border p-4 ${
-                    notification.is_read
-                      ? 'border-slate-200 bg-slate-50'
-                      : 'border-emerald-200 bg-emerald-50/50'
-                  }`}
-                >
-                  <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-semibold text-slate-900">{notification.title}</p>
-                        {!notification.is_read ? (
-                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
-                            {t('patient.notifications.unreadBadge')}
-                          </span>
-                        ) : null}
-                      </div>
-                      {notification.body ? (
-                        <p className="mt-2 text-sm text-slate-600">{notification.body}</p>
-                      ) : null}
-                      <p className="mt-2 text-xs font-semibold text-slate-500">
-                        {formatRelativeTime(t, notification.created_at)}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {notification.action_url ? (
-                        <button
-                          type="button"
-                          onClick={() => navigate(notification.action_url ?? '/patient/dashboard')}
-                          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
-                        >
-                          {t('patient.notifications.open')}
-                        </button>
-                      ) : null}
-                      {!notification.is_read ? (
-                        <button
-                          type="button"
-                          onClick={() => markRead(notification.id)}
-                          disabled={busyId === notification.id}
-                          className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
-                        >
-                          {busyId === notification.id ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <CheckCheck className="h-4 w-4" />
-                          )}
-                          <span>{t('patient.notifications.markRead')}</span>
-                        </button>
-                      ) : null}
-                      <button
-                        type="button"
-                        onClick={() => void handleDismiss(notification.id)}
-                        disabled={dismissingId === notification.id}
-                        className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-500 transition hover:bg-red-50 hover:border-red-200 hover:text-red-600 disabled:opacity-60"
-                        title={t('patient.notifications.dismiss', { defaultValue: 'Dismiss' })}
-                        aria-label={t('patient.notifications.dismiss', { defaultValue: 'Dismiss' })}
-                      >
-                        {dismissingId === notification.id ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <X className="h-4 w-4" />
-                        )}
-                        <span className="hidden sm:inline">{t('patient.notifications.dismiss', { defaultValue: 'Dismiss' })}</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
+  let logBody: React.ReactNode;
+  if (storedNotifications.length === 0) {
+    logBody = emptyState(
+      t('patientUi.notifications.emptyTitle', { defaultValue: 'No notifications yet' }),
+      t('patient.notifications.emptyLog')
+    );
+  } else if (filteredNotifications.length === 0) {
+    logBody =
+      notificationFilter === 'unread'
+        ? emptyState(
+            t('patientUi.notifications.noUnreadTitle', { defaultValue: 'No unread notifications' }),
+            t('patientUi.notifications.noUnreadBody', { defaultValue: 'You have read everything.' })
+          )
+        : emptyState(
+            t('patientUi.notifications.filterEmptyTitle', { defaultValue: 'Nothing here right now' }),
+            t('patientUi.notifications.filterEmptyBody', { defaultValue: 'Try another filter to see the rest of your log.' })
+          );
+  } else {
+    const now = new Date();
+    const groups = [
+      {
+        key: 'today',
+        label: t('patientUi.when.today', { defaultValue: 'Today' }),
+        items: filteredNotifications.filter((n) => isSameDay(new Date(n.created_at), now)),
+      },
+      {
+        key: 'earlier',
+        label: t('patientUi.notifications.earlier', { defaultValue: 'Earlier' }),
+        items: filteredNotifications.filter((n) => !isSameDay(new Date(n.created_at), now)),
+      },
+    ].filter((group) => group.items.length > 0);
+    logBody = groups.map((group) => (
+      <div key={group.key}>
+        <div className="mx-0.5 mb-1.5 mt-3 flex items-center gap-2.5 text-[13px] font-bold text-slate-500 after:h-px after:flex-1 after:bg-gradient-to-r after:from-slate-200 after:to-transparent rtl:after:bg-gradient-to-l">
+          {group.label}
+        </div>
+        {group.items.map((notification, index) => renderNotification(notification, index > 0))}
       </div>
-    </>
+    ));
+  }
+
+  const logBox = (
+    <section className={BOX}>
+      <BoxHeader
+        icon={
+          <svg viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+            <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+          </svg>
+        }
+        title={t('patient.notifications.logTitle')}
+        hint={t('patientUi.notifications.logHint', { defaultValue: 'Every notification sent to you, newest first.' })}
+      />
+      {filters}
+      {logBody}
+    </section>
+  );
+
+  return (
+    <div className="mx-auto w-full max-w-6xl pb-6 lg:pb-24">
+      {/* Phone: title, then a slim summary card. Desktop: summary sits beside the title. */}
+      <div className="lg:mb-[22px] lg:flex lg:items-end lg:justify-between lg:gap-4">
+        {titleBlock}
+        <div className="hidden shrink-0 items-center gap-2 lg:flex">
+          {unreadLabel}
+          {summaryButtons}
+        </div>
+      </div>
+      <div
+        className={`mb-3 mt-[18px] flex items-center gap-1.5 rounded-[20px] border border-[#E8EDF3] bg-white px-3 py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.06),0_2px_8px_-4px_rgba(15,23,42,0.08)] lg:hidden`}
+      >
+        {unreadLabel}
+        <span className="flex-1" />
+        {summaryButtons}
+      </div>
+
+      {error ? (
+        <div role="alert" className="mb-3 rounded-[14px] border border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-700">
+          {error}
+          <button type="button" onClick={refetch} className="ms-2 font-semibold underline">
+            {t('shared.retry')}
+          </button>
+        </div>
+      ) : null}
+
+      {actionError ? (
+        <div role="alert" className="mb-3 rounded-[14px] border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          {t('patient.notifications.actionError', {
+            defaultValue: 'Could not update notification: {{message}}',
+            message: actionError,
+          })}
+        </div>
+      ) : null}
+
+      <div className="space-y-3.5 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-7 lg:space-y-0">
+        <div className="lg:order-2">{attentionBox}</div>
+        <div className="lg:order-1">{logBox}</div>
+      </div>
+    </div>
   );
 };
