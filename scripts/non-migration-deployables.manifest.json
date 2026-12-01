@@ -113,6 +113,36 @@
         "LIVEKIT_API_SECRET"
       ],
       "notes": "Issues short-lived LiveKit room tokens after validating the authenticated doctor/patient appointment relationship."
+    },
+    {
+      "id": "supabase-edge-function-nabidh-submit",
+      "type": "supabase-edge-function",
+      "name": "nabidh-submit",
+      "path": "supabase/functions/nabidh-submit",
+      "deployCommand": [
+        "supabase",
+        "functions",
+        "deploy",
+        "nabidh-submit",
+        "--no-verify-jwt"
+      ],
+      "requiredSecrets": [],
+      "notes": "NABIDH worker (QA-231): sends queued clinic encounters to NABIDH. Only accepts the service role key or NABIDH_WORKER_SECRET. Optional secrets: NABIDH_BASE_URL, NABIDH_TOKEN_URL, NABIDH_WORKER_SECRET; without NABIDH_BASE_URL submissions stay queued as not configured. Scheduling: docs/runbooks/nabidh-clinic-submissions.md."
+    },
+    {
+      "id": "supabase-edge-function-nabidh-credentials",
+      "type": "supabase-edge-function",
+      "name": "nabidh-credentials",
+      "path": "supabase/functions/nabidh-credentials",
+      "deployCommand": [
+        "supabase",
+        "functions",
+        "deploy",
+        "nabidh-credentials",
+        "--no-verify-jwt"
+      ],
+      "requiredSecrets": [],
+      "notes": "Clinic admin (or super admin) stores a clinic's NABIDH client credentials in Supabase Vault (QA-231). Never returns secrets."
     }
   ]
 }
