@@ -702,7 +702,7 @@ export const PatientDashboard: React.FC = () => {
                 <div className="min-w-0 flex-1">
                   <h3 className="text-base font-semibold text-slate-900">{localCopy.hba1c}</h3>
                   <p className="text-sm text-slate-600">
-                    {isArabic ? 'أحدث النتائج · الهدف: أقل من 6.5%' : 'Recent results · Target: under 6.5%'}
+                    {isArabic ? 'الهدف: أقل من 6.5%' : 'Target: under 6.5%'}
                   </p>
                 </div>
                 {hba1cBadge ? (
@@ -727,7 +727,7 @@ export const PatientDashboard: React.FC = () => {
                   </span>
                 </div>
               ) : null}
-              <div className="my-2.5 h-36 rounded-[14px] bg-gradient-to-b from-[#E6FBF7] to-[#F0FDFA] p-2">
+              <div className="my-2.5 h-36 rounded-[14px] bg-gradient-to-b from-[#F3F0FF] to-[#FAF8FF] p-2">
                 {/* Time runs left to right in both languages, like the page's other charts. */}
                 <svg
                   viewBox={`0 0 ${HBA1C_CHART_BOX.width} ${HBA1C_CHART_BOX.height}`}
@@ -738,8 +738,8 @@ export const PatientDashboard: React.FC = () => {
                 >
                   <defs>
                     <linearGradient id="hba1c-fill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#0D9488" stopOpacity="0.18" />
-                      <stop offset="100%" stopColor="#0D9488" stopOpacity="0" />
+                      <stop offset="0%" stopColor="#7C5CDB" stopOpacity="0.18" />
+                      <stop offset="100%" stopColor="#7C5CDB" stopOpacity="0" />
                     </linearGradient>
                   </defs>
                   {hba1cAreaPath ? <path d={hba1cAreaPath} fill="url(#hba1c-fill)" /> : null}
@@ -761,10 +761,10 @@ export const PatientDashboard: React.FC = () => {
                   >
                     {`${chartNumber(HBA1C_TARGET)}%`}
                   </text>
-                  {hba1cLinePath ? <path d={hba1cLinePath} fill="none" stroke="#0D9488" strokeWidth="3" /> : null}
+                  {hba1cLinePath ? <path d={hba1cLinePath} fill="none" stroke="#7C5CDB" strokeWidth="3" /> : null}
                   {hba1cPoints.map((point, index) => (
                     <g key={index}>
-                      <circle cx={point.x} cy={point.y} r="6" fill="#ffffff" stroke="#0D9488" strokeWidth="3" />
+                      <circle cx={point.x} cy={point.y} r="6" fill="#ffffff" stroke="#7C5CDB" strokeWidth="3" />
                       <text x={point.x} y={point.y - 14} fontSize="20" fontWeight="600" fill="#0f766e" textAnchor="middle">
                         {chartNumber(point.value)}
                       </text>
@@ -1191,7 +1191,7 @@ export const PatientDashboard: React.FC = () => {
                       type="button"
                       onClick={() => navigate(`/patient/appointments/book?doctor=${member.doctorId}`)}
                       aria-label={`${localCopy.bookApptShort} ${member.doctorName}`}
-                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 border border-slate-300 bg-white text-[13px] font-semibold text-slate-800 transition hover:bg-slate-50"
+                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 border border-teal-200 bg-white text-[13px] font-semibold text-teal-700 transition hover:bg-teal-50"
                     >
                       <Calendar className="h-3.5 w-3.5" />
                       {localCopy.bookApptShort}
