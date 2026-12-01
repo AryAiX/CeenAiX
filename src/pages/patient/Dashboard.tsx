@@ -591,7 +591,9 @@ export const PatientDashboard: React.FC = () => {
           {dashboardLoading ? (
             <Skeleton className="h-52 w-full rounded-[20px]" />
           ) : nextAppointment ? (
-            <div className="rounded-[20px] border border-teal-100 bg-[linear-gradient(165deg,#E6FBF7_0%,#F0FDFA_65%)] p-4 shadow-[0_1px_2px_rgba(15,23,42,0.05),0_6px_16px_-6px_rgba(15,23,42,0.10)]">
+            <div className={`${ui.card} relative isolate overflow-hidden`}>
+              {/* Same soft Appointments tint as the Appointments list cards: edge to edge at the top, then white. */}
+              <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-36 bg-gradient-to-b from-[#E3FAF5] via-[#F1FDFA] to-transparent" />
               <div className="mb-2.5 flex items-center justify-between gap-2">
                 <span className="text-[13px] font-bold uppercase tracking-[0.03em] text-teal-600">{nextAppointmentWhen}</span>
                 <StatusPill tone={nextAppointment.status === 'confirmed' ? 'green' : 'teal'}>
@@ -611,7 +613,7 @@ export const PatientDashboard: React.FC = () => {
                   <div className="truncate text-sm text-slate-600">{nextAppointment.specialty ?? t('shared.careVisit')}</div>
                 </div>
               </div>
-              <div className="mt-3 space-y-1 border-t border-[#CCFBF1] pt-3 text-sm text-slate-600">
+              <div className="mt-3 space-y-1 border-t border-slate-100 pt-3 text-sm text-slate-600">
                 <div className="flex min-w-0 items-center gap-1.5">
                   {nextAppointment.type === 'virtual' ? (
                     <Video className="h-3.5 w-3.5 shrink-0" />
