@@ -310,8 +310,9 @@ export const PatientInsurance = () => {
           <div
             className="relative min-h-[200px] w-full max-w-lg overflow-hidden rounded-2xl p-6"
             style={{
-              background: 'linear-gradient(135deg, #1E3A5F 0%, #1D4ED8 100%)',
-              boxShadow: '0 20px 60px rgba(30,58,95,0.35)',
+              background:
+                'radial-gradient(45% 65% at 100% 100%, rgba(34,211,238,0.7) 0%, rgba(34,211,238,0) 100%), linear-gradient(135deg, #1E3A5F 0%, #1D4ED8 100%)',
+              boxShadow: '0 20px 40px -18px rgba(30,58,95,0.55)',
             }}
           >
             <div className="absolute -bottom-8 -right-8 h-40 w-40 rounded-full bg-white/10" />

@@ -1168,12 +1168,12 @@ export const PatientDashboard: React.FC = () => {
                       )}
                     </span>
                   ) : null}
-                  <div className="mt-2 grid w-full grid-cols-2 gap-1.5">
+                  <div className="mt-2 grid w-full gap-1.5">
                     <button
                       type="button"
                       onClick={() => navigate(`/patient/messages?doctor=${member.doctorId}`)}
                       aria-label={`${localCopy.messageShort} ${member.doctorName}`}
-                      className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl bg-teal-600 text-[13px] font-semibold text-white transition hover:bg-teal-700"
+                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 bg-teal-600 text-[13px] font-semibold text-white transition hover:bg-teal-700"
                     >
                       <MessageSquare className="h-3.5 w-3.5" />
                       {localCopy.messageShort}
@@ -1182,7 +1182,7 @@ export const PatientDashboard: React.FC = () => {
                       type="button"
                       onClick={() => navigate(`/patient/appointments/book?doctor=${member.doctorId}`)}
                       aria-label={`${localCopy.bookApptShort} ${member.doctorName}`}
-                      className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white text-[13px] font-semibold text-slate-800 transition hover:bg-slate-50"
+                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 border border-slate-300 bg-white text-[13px] font-semibold text-slate-800 transition hover:bg-slate-50"
                     >
                       <Calendar className="h-3.5 w-3.5" />
                       {localCopy.bookApptShort}

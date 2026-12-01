@@ -621,6 +621,10 @@ export const BookAppointment: React.FC = () => {
       everyday.toLowerCase().includes(normalizedSpecialtySearch)
     );
   });
+  const doctorCountLabel = (count: number) =>
+    count === 1
+      ? t('patientUi.book.doctorCountOne', { defaultValue: '1 doctor' })
+      : t('patientUi.book.doctorCount', { value: formatLocaleDigits(count, i18n.language), defaultValue: '{{value}} doctors' });
   const toggleSpecialization = (id: string) =>
     setSelectedSpecializationIds((current) =>
       current.includes(id) ? current.filter((value) => value !== id) : [...current, id]
@@ -645,6 +649,13 @@ export const BookAppointment: React.FC = () => {
       return { date, count };
     });
   }, [availabilityData, i18n.language]);
+
+  // Open step 3 on the first day that has free times, so the patient sees times straight away.
+  useEffect(() => {
+    if (step !== 3 || selectedDate || availabilityLoading || !availabilityData) return;
+    const firstOpen = dayStrip.find(({ count }) => count > 0);
+    if (firstOpen) setSelectedDate(firstOpen.date);
+  }, [availabilityData, availabilityLoading, dayStrip, selectedDate, step]);
 
   const slotGroups = useMemo(() => {
     const groups: Array<{ key: 'morning' | 'afternoon' | 'evening'; label: string; slots: AvailableTimeSlot[] }> = [
@@ -761,10 +772,7 @@ export const BookAppointment: React.FC = () => {
                       <span className="block truncate font-semibold text-slate-900">{everyday ?? item.option.name}</span>
                       <span className="block truncate text-[13px] text-slate-500">
                         {everyday ? `${item.option.name} · ` : ''}
-                        {t('patientUi.book.doctorCount', {
-                          value: formatLocaleDigits(count, i18n.language),
-                          defaultValue: '{{value}} doctors',
-                        })}
+                        {doctorCountLabel(count)}
                       </span>
                     </span>
                     <span
@@ -871,10 +879,7 @@ export const BookAppointment: React.FC = () => {
           ) : (
             <>
               <p className="text-sm font-semibold text-slate-600">
-                {t('patientUi.book.doctorCount', {
-                  value: formatLocaleDigits(filteredDoctors.length, i18n.language),
-                  defaultValue: '{{value}} doctors',
-                })}
+                {doctorCountLabel(filteredDoctors.length)}
               </p>
               <div className="space-y-2.5">
                 {filteredDoctors.map((doctor) => (
@@ -1147,7 +1152,6 @@ export const BookAppointment: React.FC = () => {
     // Step 5: review
     return (
       <div className="space-y-4">
-        {doctorSummaryRow(false)}
         <div className={`${ui.card} divide-y divide-slate-100 py-1`}>
           {reviewRow(
             t('patientUi.book.doctor', { defaultValue: 'Doctor' }),
