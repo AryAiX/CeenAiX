@@ -875,7 +875,9 @@ const PreAuthHostedTable = ({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="font-mono text-xs font-bold text-slate-700">{row.externalRef.replace(/^PA-\d+-/, 'PA-')}</div>
+                      <div className="break-all font-mono text-xs font-bold text-slate-700" dir="ltr">
+                        {row.externalRef}
+                      </div>
                       <div className="mt-0.5 text-sm font-semibold text-slate-900">
                         {row.patientName}
                         {ageGender ? <span className="ms-1.5 font-mono text-[10px] font-normal text-slate-500">{ageGender}</span> : null}
@@ -931,7 +933,11 @@ const PreAuthHostedTable = ({
               return (
                 <tr key={row.id} className={`align-top ${overdue ? 'bg-red-50/50' : ''}`}>
                   <td className="px-3 py-3">
-                    <div className="font-mono text-xs font-bold text-slate-700">{row.externalRef.replace(/^PA-\d+-/, 'PA-')}</div>
+                    {/* QA-335: the full reference (it was cut to "PA-00912", which repeats across days and
+                        doesn't match the clinic's reference); left-to-right also in Arabic. */}
+                    <div className="whitespace-nowrap font-mono text-xs font-bold text-slate-700" dir="ltr">
+                      {row.externalRef}
+                    </div>
                     {overdue ? (
                       <span className="mt-1 inline-flex rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700 ring-1 ring-red-200">
                         {t('insurance.preAuth.overdueBadge')}

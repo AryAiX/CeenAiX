@@ -1109,3 +1109,50 @@ describe('Decided pre-auths show the decision (QA-334)', () => {
     expect(within(card).queryByRole('button', { name: 'Deny' })).not.toBeInTheDocument();
   });
 });
+
+describe('Pre-auth references are shown in full (QA-335)', () => {
+  let restoreMatchMedia: (() => void) | null = null;
+
+  beforeEach(() => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: data([
+        { ...preAuth('A', 'review'), externalRef: 'PA-20260407-00912' },
+        { ...preAuth('B', 'review'), externalRef: 'PA-20260408-00912' },
+      ]),
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+  });
+
+  afterEach(() => {
+    restoreMatchMedia?.();
+    restoreMatchMedia = null;
+  });
+
+  it('shows the full reference in the table, so two days with the same number stay apart', () => {
+    render(
+      <MemoryRouter>
+        <InsurancePreAuthorizations />
+      </MemoryRouter>
+    );
+    expect(screen.getByText('PA-20260407-00912')).toHaveAttribute('dir', 'ltr');
+    expect(screen.getByText('PA-20260408-00912')).toBeInTheDocument();
+    expect(screen.queryByText('PA-00912')).not.toBeInTheDocument();
+  });
+
+  it('shows the full reference on phone cards', () => {
+    const previous = window.matchMedia;
+    window.matchMedia = vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })) as unknown as typeof window.matchMedia;
+    restoreMatchMedia = () => {
+      window.matchMedia = previous;
+    };
+    render(
+      <MemoryRouter>
+        <InsurancePreAuthorizations />
+      </MemoryRouter>
+    );
+    expect(screen.getByText('PA-20260407-00912')).toHaveAttribute('dir', 'ltr');
+    expect(screen.queryByText('PA-00912')).not.toBeInTheDocument();
+  });
+});
