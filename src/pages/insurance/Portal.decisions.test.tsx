@@ -1277,3 +1277,47 @@ describe('Priority shown on each pre-auth (QA-337)', () => {
     expect(within(card).getByTestId('preauth-priority')).toHaveTextContent('High');
   });
 });
+
+describe('Pre-Authorizations page shows 50 at a time (QA-338)', () => {
+  const many = Array.from({ length: 120 }, (_, i) => ({
+    ...preAuth(`N${String(i).padStart(3, '0')}`, 'review' as const),
+    slaDueAt: new Date(Date.UTC(2099, 0, 1, 0, i)).toISOString(),
+  }));
+
+  beforeEach(() => {
+    vi.mocked(useInsurancePortal).mockReturnValue({ data: data(many), loading: false, error: null, refetch: vi.fn() });
+  });
+
+  const renderPage = () =>
+    render(
+      <MemoryRouter>
+        <InsurancePreAuthorizations />
+      </MemoryRouter>
+    );
+  const rowCount = () => document.querySelectorAll('tbody tr').length;
+
+  it('draws the first 50 only, and says how many there are', () => {
+    renderPage();
+    expect(rowCount()).toBe(50);
+    expect(screen.getByText('Showing 50 of 120')).toBeInTheDocument();
+  });
+
+  it('"Show more" adds 50 at a time and disappears at the end', () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Show more (70 left)' }));
+    expect(rowCount()).toBe(100);
+    fireEvent.click(screen.getByRole('button', { name: 'Show more (20 left)' }));
+    expect(rowCount()).toBe(120);
+    expect(screen.getByText('Showing 120 of 120')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Show more/ })).not.toBeInTheDocument();
+  });
+
+  it('a new search starts again from the first 50', () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Show more (70 left)' }));
+    expect(rowCount()).toBe(100);
+    fireEvent.change(screen.getByPlaceholderText(/Search request/), { target: { value: 'Patient N0' } });
+    expect(rowCount()).toBe(50);
+    expect(screen.getByText('Showing 50 of 100')).toBeInTheDocument();
+  });
+});

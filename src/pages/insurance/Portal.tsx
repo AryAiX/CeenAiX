@@ -1504,11 +1504,16 @@ export const InsurancePortal = () => {
   );
 };
 
+/** QA-338: pre-auths drawn at a time on the Pre-Authorizations page. */
+const PRE_AUTH_PAGE_SIZE = 50;
+
 export const InsurancePreAuthorizations = () => {
   const { t } = useTranslation();
   const { data, error, overduePreAuth, refetch } = useInsurancePageData();
   const preAuths = useMemo(() => data?.preAuthorizations ?? [], [data?.preAuthorizations]);
   const [search, setSearch] = useState('');
+  // QA-338: every pre-auth was drawn at once (thousands since QA-329 loads all rows).
+  const [limit, setLimit] = useState(PRE_AUTH_PAGE_SIZE);
   // QA-336: "All" mixed open and decided rows by SLA time, there was no Open or Denied tab, and
   // "Urgent" counted decided ones. Open (overdue first) is the default; decided rows are newest first.
   const [filter, setFilter] = useState<'open' | 'urgent' | 'overdue' | 'approved' | 'denied' | 'all'>('open');
@@ -1563,7 +1568,10 @@ export const InsurancePreAuthorizations = () => {
               <input
                 value={search}
                 maxLength={FORM_FIELD_LIMITS.searchQuery}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setLimit(PRE_AUTH_PAGE_SIZE);
+                }}
                 className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-blue-400"
                 placeholder="Search request, member, provider, procedure..."
               />
@@ -1574,7 +1582,10 @@ export const InsurancePreAuthorizations = () => {
                   key={tab.id}
                   type="button"
                   aria-pressed={filter === tab.id}
-                  onClick={() => setFilter(tab.id)}
+                  onClick={() => {
+                    setFilter(tab.id);
+                    setLimit(PRE_AUTH_PAGE_SIZE);
+                  }}
                   className={`rounded-full px-3 py-1 text-[11px] font-bold ${filter === tab.id ? 'bg-[#1E3A5F] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
                 >
                   {tab.label} <span className="opacity-70">{formatNumber(tab.count)}</span>
@@ -1584,7 +1595,26 @@ export const InsurancePreAuthorizations = () => {
           </div>
         </div>
         <div className="p-5">
-          <PreAuthHostedTable rows={filtered} onApproved={refetch} />
+          <PreAuthHostedTable rows={filtered} max={limit} onApproved={refetch} />
+          {filtered.length > 0 ? (
+            <div className="mt-3 flex flex-col items-center gap-2 text-xs text-slate-500">
+              <span>
+                {t('insurance.preAuthPage.showing', {
+                  shown: formatNumber(Math.min(limit, filtered.length)),
+                  total: formatNumber(filtered.length),
+                })}
+              </span>
+              {filtered.length > limit ? (
+                <button
+                  type="button"
+                  onClick={() => setLimit((current) => current + PRE_AUTH_PAGE_SIZE)}
+                  className="rounded-lg bg-slate-50 px-4 py-2 font-bold text-[#1E3A5F] ring-1 ring-slate-200 hover:bg-slate-100"
+                >
+                  {t('insurance.preAuthPage.showMore', { remaining: formatNumber(filtered.length - limit) })}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       </article>
     </InsuranceShell>

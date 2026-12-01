@@ -4260,7 +4260,9 @@
       "tabOverdue": "Overdue",
       "tabApproved": "Approved",
       "tabDenied": "Denied",
-      "tabAll": "All"
+      "tabAll": "All",
+      "showing": "Showing {{shown}} of {{total}}",
+      "showMore": "Show more ({{remaining}} left)"
     }
   }
 }

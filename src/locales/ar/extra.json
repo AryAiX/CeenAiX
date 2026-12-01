@@ -4526,7 +4526,9 @@
       "tabOverdue": "المتأخرة",
       "tabApproved": "المعتمدة",
       "tabDenied": "المرفوضة",
-      "tabAll": "الكل"
+      "tabAll": "الكل",
+      "showing": "يُعرض {{shown}} من {{total}}",
+      "showMore": "عرض المزيد (متبقٍ {{remaining}})"
     }
   }
 }
