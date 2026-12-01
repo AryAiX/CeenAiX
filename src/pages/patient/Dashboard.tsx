@@ -478,16 +478,16 @@ export const PatientDashboard: React.FC = () => {
           aria-hidden="true"
           viewBox="0 0 400 200"
           preserveAspectRatio="xMaxYMin slice"
-          className="pointer-events-none absolute inset-0 h-full w-full [mask-image:radial-gradient(95%_130%_at_100%_0%,#000_30%,rgba(0,0,0,0.55)_58%,transparent_88%)] rtl:scale-x-[-1]"
+          className="pointer-events-none absolute inset-0 h-full w-full [mask-image:radial-gradient(72%_115%_at_100%_0%,#000_0%,rgba(0,0,0,0.75)_22%,rgba(0,0,0,0.45)_42%,rgba(0,0,0,0.2)_60%,rgba(0,0,0,0.07)_74%,transparent_88%)] rtl:scale-x-[-1]"
         >
-          <circle cx="372" cy="-30" r="150" fill="none" stroke="#CFFAFE" strokeWidth="22" opacity=".8" />
-          <circle cx="372" cy="-30" r="105" fill="none" stroke="#BAE6FD" strokeWidth="10" opacity=".5" />
-          <circle cx="372" cy="-30" r="128" fill="none" stroke="#0891B2" strokeWidth="1.5" opacity=".16" />
-          <circle cx="372" cy="-30" r="72" fill="none" stroke="#0891B2" strokeWidth="1.5" opacity=".16" />
-          <path d="M318 36h12M324 30v12M362 58h7M365.5 54.5v7M352 128h8M356 124v8" stroke="#0078A8" strokeWidth="1.6" strokeLinecap="round" opacity=".38" />
-          <circle cx="276" cy="30" r="2" fill="#0891B2" opacity=".4" />
-          <circle cx="322" cy="112" r="2" fill="#0891B2" opacity=".4" />
-          <circle cx="384" cy="96" r="2" fill="#0891B2" opacity=".4" />
+          <circle cx="412" cy="-46" r="150" fill="none" stroke="#CFFAFE" strokeWidth="22" opacity=".7" />
+          <circle cx="412" cy="-46" r="105" fill="none" stroke="#BAE6FD" strokeWidth="10" opacity=".45" />
+          <circle cx="412" cy="-46" r="128" fill="none" stroke="#0891B2" strokeWidth="1.5" opacity=".14" />
+          <circle cx="412" cy="-46" r="72" fill="none" stroke="#0891B2" strokeWidth="1.5" opacity=".14" />
+          <path d="M352 30h10M357 25v10M378 62h6M381 59v6M368 112h7M371.5 108.5v7" stroke="#0078A8" strokeWidth="1.5" strokeLinecap="round" opacity=".3" />
+          <circle cx="318" cy="22" r="1.8" fill="#0891B2" opacity=".32" />
+          <circle cx="346" cy="92" r="1.8" fill="#0891B2" opacity=".32" />
+          <circle cx="390" cy="86" r="1.8" fill="#0891B2" opacity=".32" />
         </svg>
 
         <div className="relative flex items-center gap-3.5">
