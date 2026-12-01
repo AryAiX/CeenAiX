@@ -91,9 +91,16 @@ export interface DoctorProfile extends BaseRecord {
   consultation_fee: number | null;
   bio: string | null;
   languages_spoken: string[];
+  /** Badge flag kept by the database: dha_status is 'active' and license_expiry has not passed. */
   dha_license_verified: boolean;
   dha_verified_at: string | null;
+  dha_status: DhaLicenceStatus;
+  license_expiry: string | null;
+  dha_verification_evidence: string | null;
+  dha_verified_by: string | null;
 }
+
+export type DhaLicenceStatus = 'pending' | 'active' | 'expired' | 'suspended' | 'rejected';
 
 export interface Specialization extends BaseRecord {
   slug: string;
