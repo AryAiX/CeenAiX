@@ -142,6 +142,14 @@ describe('Insurance dashboard in Arabic (QA-331)', () => {
     expect(text).toContain('ملاحظة: ست جلسات');
   });
 
+  it('shows the priority in Arabic (QA-337)', () => {
+    renderDashboard();
+    const lateRow = screen.getByText('PA-LATE').closest('tr') as HTMLElement;
+    expect(within(lateRow).getByTestId('preauth-priority')).toHaveTextContent('عاجلة');
+    const okRow = screen.getByText('PA-OK').closest('tr') as HTMLElement;
+    expect(within(okRow).getByTestId('preauth-priority')).toHaveTextContent('عادية');
+  });
+
   it('shows a failed load in Arabic', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     vi.mocked(useInsurancePortal).mockReturnValue({ data: null, loading: false, error: 'permission denied', refetch: vi.fn() });

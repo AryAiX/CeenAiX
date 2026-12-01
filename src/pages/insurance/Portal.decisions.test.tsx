@@ -1229,3 +1229,51 @@ describe('Pre-Authorizations tabs (QA-336)', () => {
     expect(refsShown()).toEqual(['PA-LATE', 'PA-SOON', 'PA-LATER', 'PA-APP-NEW', 'PA-DEN', 'PA-APP-OLD']);
   });
 });
+
+describe('Priority shown on each pre-auth (QA-337)', () => {
+  let restoreMatchMedia: (() => void) | null = null;
+
+  beforeEach(() => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: data([
+        { ...preAuth('U', 'review'), priority: 'urgent' },
+        { ...preAuth('H', 'review'), priority: 'high' },
+        { ...preAuth('R', 'review'), priority: 'routine' },
+      ]),
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+  });
+
+  afterEach(() => {
+    restoreMatchMedia?.();
+    restoreMatchMedia = null;
+  });
+
+  it('each table row shows urgent / high / routine', () => {
+    render(
+      <MemoryRouter>
+        <InsurancePreAuthorizations />
+      </MemoryRouter>
+    );
+    expect(within(rowFor('PA-U')).getByTestId('preauth-priority')).toHaveTextContent('Urgent');
+    expect(within(rowFor('PA-H')).getByTestId('preauth-priority')).toHaveTextContent('High');
+    expect(within(rowFor('PA-R')).getByTestId('preauth-priority')).toHaveTextContent('Routine');
+  });
+
+  it('phone cards show the priority too', () => {
+    const previous = window.matchMedia;
+    window.matchMedia = vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })) as unknown as typeof window.matchMedia;
+    restoreMatchMedia = () => {
+      window.matchMedia = previous;
+    };
+    render(
+      <MemoryRouter>
+        <InsurancePreAuthorizations />
+      </MemoryRouter>
+    );
+    const card = screen.getAllByTestId('preauth-card').find((item) => item.textContent?.includes('PA-H')) as HTMLElement;
+    expect(within(card).getByTestId('preauth-priority')).toHaveTextContent('High');
+  });
+});

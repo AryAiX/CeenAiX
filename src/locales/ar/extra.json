@@ -4437,7 +4437,10 @@
       "approvedOf": "{{approved}} من أصل {{requested}}",
       "decidedOn": "{{date}}، {{time}}",
       "reason": "السبب: {{reason}}",
-      "note": "ملاحظة: {{note}}"
+      "note": "ملاحظة: {{note}}",
+      "priorityUrgent": "عاجلة",
+      "priorityHigh": "عالية",
+      "priorityRoutine": "عادية"
     },
     "decision": {
       "titleApprove": "الموافقة على الطلب المسبق",

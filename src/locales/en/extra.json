@@ -4175,7 +4175,10 @@
       "approvedOf": "{{approved}} of {{requested}}",
       "decidedOn": "{{date}}, {{time}}",
       "reason": "Reason: {{reason}}",
-      "note": "Note: {{note}}"
+      "note": "Note: {{note}}",
+      "priorityUrgent": "Urgent",
+      "priorityHigh": "High",
+      "priorityRoutine": "Routine"
     },
     "decision": {
       "titleApprove": "Approve pre-authorization",

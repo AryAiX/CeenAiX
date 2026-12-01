@@ -754,6 +754,23 @@ const slaLabelFor = (slaDueAt: string, t: TFunction) => {
   return parts.overdue ? t('insurance.preAuth.slaOverdue', { time }) : t('insurance.preAuth.slaRemaining', { time });
 };
 
+const PRIORITY_BADGE: Record<InsurancePreAuthorization['priority'], { key: string; cls: string }> = {
+  urgent: { key: 'insurance.preAuth.priorityUrgent', cls: 'bg-red-50 text-red-700 ring-red-200' },
+  high: { key: 'insurance.preAuth.priorityHigh', cls: 'bg-amber-50 text-amber-700 ring-amber-200' },
+  routine: { key: 'insurance.preAuth.priorityRoutine', cls: 'bg-slate-50 text-slate-600 ring-slate-200' },
+};
+
+/** QA-337: the priority was not shown on rows (only through the Urgent tab; "high" not at all). */
+const PreAuthPriorityBadge = ({ priority }: { priority: InsurancePreAuthorization['priority'] }) => {
+  const { t } = useTranslation();
+  const badge = PRIORITY_BADGE[priority] ?? PRIORITY_BADGE.routine;
+  return (
+    <span data-testid="preauth-priority" className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ring-1 ${badge.cls}`}>
+      {t(badge.key)}
+    </span>
+  );
+};
+
 /**
  * QA-334: a decided pre-auth showed three greyed-out buttons and only the requested amount,
  * so a partial approval (QA-326) looked like the full amount and the reason and date were hidden.
@@ -889,11 +906,14 @@ const PreAuthHostedTable = ({
                         {ageGender ? <span className="ms-1.5 font-mono text-[10px] font-normal text-slate-500">{ageGender}</span> : null}
                       </div>
                     </div>
-                    {overdue ? (
-                      <span className="shrink-0 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700 ring-1 ring-red-200">
-                        {t('insurance.preAuth.overdueBadge')}
-                      </span>
-                    ) : null}
+                    <div className="flex shrink-0 flex-wrap justify-end gap-1">
+                      <PreAuthPriorityBadge priority={row.priority} />
+                      {overdue ? (
+                        <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700 ring-1 ring-red-200">
+                          {t('insurance.preAuth.overdueBadge')}
+                        </span>
+                      ) : null}
+                    </div>
                   </div>
                   <div className="mt-2 text-sm text-slate-800">{row.procedureName}</div>
                   <div className="text-xs text-slate-500">
@@ -944,11 +964,14 @@ const PreAuthHostedTable = ({
                     <div className="whitespace-nowrap font-mono text-xs font-bold text-slate-700" dir="ltr">
                       {row.externalRef}
                     </div>
-                    {overdue ? (
-                      <span className="mt-1 inline-flex rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700 ring-1 ring-red-200">
-                        {t('insurance.preAuth.overdueBadge')}
-                      </span>
-                    ) : null}
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      <PreAuthPriorityBadge priority={row.priority} />
+                      {overdue ? (
+                        <span className="inline-flex rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700 ring-1 ring-red-200">
+                          {t('insurance.preAuth.overdueBadge')}
+                        </span>
+                      ) : null}
+                    </div>
                   </td>
                   <td className="px-3 py-3">
                     <div className="text-sm font-semibold text-slate-900">{row.patientName}</div>
