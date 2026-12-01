@@ -1531,14 +1531,13 @@ export const InsurancePreAuthorizations = () => {
   }, [preAuths]);
   const filtered = useMemo(() => {
     const rows = lists[filter];
-    if (!search.trim()) return rows;
-    const q = search.toLowerCase();
-    return rows.filter(
-      (p) =>
-        p.externalRef.toLowerCase().includes(q) ||
-        p.patientName.toLowerCase().includes(q) ||
-        p.providerName.toLowerCase().includes(q) ||
-        p.procedureName.toLowerCase().includes(q),
+    // QA-339: also by doctor; leading / trailing spaces ignored.
+    const q = search.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter((p) =>
+      [p.externalRef, p.patientName, p.clinicianName, p.providerName, p.procedureName].some((value) =>
+        (value ?? '').toLowerCase().includes(q),
+      ),
     );
   }, [lists, filter, search]);
 
@@ -1557,23 +1556,25 @@ export const InsurancePreAuthorizations = () => {
       <article className="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
           <div>
-            <h2 className="text-[15px] font-bold text-slate-900">Pre-Authorizations</h2>
-            <p className="mt-0.5 text-xs text-slate-400">Review urgent, high, and routine authorization requests</p>
+            <h2 className="text-[15px] font-bold text-slate-900">{t('insurance.preAuthPage.title')}</h2>
+            <p className="mt-0.5 text-xs text-slate-400">{t('insurance.preAuthPage.subtitle')}</p>
           </div>
         </div>
         <div className="border-b border-slate-100 px-5 py-3">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
               <input
+                type="search"
+                aria-label={t('insurance.preAuthPage.searchLabel')}
                 value={search}
                 maxLength={FORM_FIELD_LIMITS.searchQuery}
                 onChange={(e) => {
                   setSearch(e.target.value);
                   setLimit(PRE_AUTH_PAGE_SIZE);
                 }}
-                className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-blue-400"
-                placeholder="Search request, member, provider, procedure..."
+                className="w-full rounded-lg border border-slate-200 py-2 pe-3 ps-9 text-sm outline-none focus:border-blue-400"
+                placeholder={t('insurance.preAuthPage.searchPlaceholder')}
               />
             </div>
             <div className="flex flex-wrap gap-1.5">

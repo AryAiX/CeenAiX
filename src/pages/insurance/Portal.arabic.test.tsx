@@ -159,6 +159,46 @@ describe('Insurance dashboard in Arabic (QA-331)', () => {
   });
 });
 
+describe('Pre-Authorizations page in Arabic (QA-339)', () => {
+  beforeEach(async () => {
+    vi.mocked(useInsurancePortal).mockReturnValue({ data, loading: false, error: null, refetch: vi.fn() });
+    await i18n.changeLanguage('ar');
+  });
+
+  afterEach(async () => {
+    await i18n.changeLanguage('en');
+  });
+
+  it('shows the title, subtitle, search box and tabs in Arabic', () => {
+    render(
+      <MemoryRouter>
+        <InsurancePreAuthorizations />
+      </MemoryRouter>
+    );
+    expect(screen.getByRole('heading', { name: 'الموافقات المسبقة' })).toBeInTheDocument();
+    expect(screen.getByText('راجع الطلبات العاجلة والعالية والعادية')).toBeInTheDocument();
+    const search = screen.getByRole('searchbox', { name: 'البحث في الموافقات المسبقة' });
+    expect(search).toHaveAttribute('placeholder', 'الرقم أو المريض أو الطبيب أو العيادة أو الإجراء…');
+    expect(screen.getByRole('button', { name: /^المفتوحة/ })).toBeInTheDocument();
+    // The sidebar / top bar are still English until the frame pass; the page content is not.
+    const page = within(screen.getByRole('heading', { name: 'الموافقات المسبقة' }).closest('article') as HTMLElement);
+    expect(page.queryByText(/Pre-Authorizations|Review urgent|Search request/)).not.toBeInTheDocument();
+  });
+
+  it('uses logical classes only (no left / right) in the page content', () => {
+    render(
+      <MemoryRouter>
+        <InsurancePreAuthorizations />
+      </MemoryRouter>
+    );
+    const physical = /(^|\s)(rtl:)?(text-left|text-right|[mp][lr]-\S+|left-\S+|right-\S+|border-[lr](-\S+)?|rounded-[lr](-\S+)?)(?=\s|$)/;
+    const offenders = [...screen.getByRole('main').querySelectorAll<HTMLElement>('[class]')]
+      .map((element) => element.getAttribute('class') ?? '')
+      .filter((cls) => physical.test(cls));
+    expect(offenders).toEqual([]);
+  });
+});
+
 describe('Insurance dashboard layout works right-to-left (QA-331)', () => {
   beforeEach(() => {
     vi.mocked(useInsurancePortal).mockReturnValue({ data, loading: false, error: null, refetch: vi.fn() });

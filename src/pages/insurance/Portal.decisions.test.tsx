@@ -1316,8 +1316,41 @@ describe('Pre-Authorizations page shows 50 at a time (QA-338)', () => {
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Show more (70 left)' }));
     expect(rowCount()).toBe(100);
-    fireEvent.change(screen.getByPlaceholderText(/Search request/), { target: { value: 'Patient N0' } });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search pre-authorizations' }), { target: { value: 'Patient N0' } });
     expect(rowCount()).toBe(50);
     expect(screen.getByText('Showing 50 of 100')).toBeInTheDocument();
+  });
+});
+
+describe('Pre-Authorizations search (QA-339)', () => {
+  beforeEach(() => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: data([
+        { ...preAuth('ONE', 'review'), clinicianName: 'Dr. Layla Haddad' },
+        { ...preAuth('TWO', 'review'), clinicianName: 'Dr. Omar Saleh' },
+      ]),
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+  });
+
+  const renderPage = () =>
+    render(
+      <MemoryRouter>
+        <InsurancePreAuthorizations />
+      </MemoryRouter>
+    );
+
+  it('has a labelled search box', () => {
+    renderPage();
+    expect(screen.getByRole('searchbox', { name: 'Search pre-authorizations' })).toBeInTheDocument();
+  });
+
+  it('finds a pre-auth by the doctor, ignoring extra spaces and case', () => {
+    renderPage();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search pre-authorizations' }), { target: { value: '  layla  ' } });
+    expect(screen.getByText('PA-ONE')).toBeInTheDocument();
+    expect(screen.queryByText('PA-TWO')).not.toBeInTheDocument();
   });
 });

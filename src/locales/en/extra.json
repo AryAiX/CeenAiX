@@ -4262,7 +4262,11 @@
       "tabDenied": "Denied",
       "tabAll": "All",
       "showing": "Showing {{shown}} of {{total}}",
-      "showMore": "Show more ({{remaining}} left)"
+      "showMore": "Show more ({{remaining}} left)",
+      "title": "Pre-Authorizations",
+      "subtitle": "Review urgent, high and routine requests",
+      "searchLabel": "Search pre-authorizations",
+      "searchPlaceholder": "Reference, patient, doctor, clinic or procedure…"
     }
   }
 }
