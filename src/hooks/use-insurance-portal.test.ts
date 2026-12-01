@@ -37,7 +37,9 @@ beforeEach(() => {
           ? { id: args.p_pre_authorization_id }
           : args?.p_alert_id
             ? { id: args.p_alert_id }
-            : null
+            : args?.p_claim_id
+              ? { id: args.p_claim_id }
+              : null
       )
     )) as never);
 });
@@ -338,5 +340,45 @@ describe('useInsurancePortal loader (QA-329)', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.data?.preAuthorizations).toHaveLength(1005);
     expect(tables.insurance_pre_authorizations.order).toHaveBeenCalledWith('id', { ascending: true });
+  });
+});
+
+describe('claim decisions are checked (QA-340)', () => {
+  const id = '00000000-0000-0000-0000-000000000340';
+
+  it('refuses a denial without a reason before calling the database', async () => {
+    await expect(adjudicateInsuranceClaim(id, 'deny', '  ')).rejects.toThrow('A reason is required to deny a claim.');
+    await expect(adjudicateInsuranceClaim(id, 'deny')).rejects.toThrow('A reason is required');
+    expect(rpcMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses a note longer than 1,000 characters', async () => {
+    await expect(adjudicateInsuranceClaim(id, 'approve', 'x'.repeat(1001))).rejects.toThrow('too long');
+    expect(rpcMock).not.toHaveBeenCalled();
+  });
+
+  it('reports "not saved" when the database returns no row', async () => {
+    rpcMock.mockResolvedValueOnce(rpcOk(null) as never);
+    await expect(adjudicateInsuranceClaim(id, 'approve')).rejects.toThrow('Insurance decision update failed');
+  });
+
+  it('reports the database refusal (for example an already decided claim)', async () => {
+    rpcMock.mockResolvedValueOnce({
+      data: null,
+      error: { message: 'This claim has already been decided.' },
+      count: null,
+      status: 400,
+      statusText: 'Bad Request',
+    } as never);
+    await expect(adjudicateInsuranceClaim(id, 'approve')).rejects.toThrow('already been decided');
+  });
+
+  it('sends a trimmed reason and resolves when the row comes back', async () => {
+    await expect(adjudicateInsuranceClaim(id, 'deny', '  Not covered  ')).resolves.toBeUndefined();
+    expect(rpcMock).toHaveBeenCalledWith('insurance_adjudicate_claim', {
+      p_claim_id: id,
+      p_decision: 'deny',
+      p_adjudication_note: 'Not covered',
+    });
   });
 });

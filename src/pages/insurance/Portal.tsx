@@ -24,6 +24,7 @@ import {
 import {
   INSURANCE_PORTAL_DECISION_ACTION_UNAVAILABLE_MESSAGE,
   adjudicateInsuranceClaim,
+  isClaimDecided,
   isPreAuthorizationDecided,
   setInsuranceSettingEnabled,
   updateInsuranceFraudAlertStatus,
@@ -1777,7 +1778,7 @@ export const InsuranceClaims = () => {
                           <button
                             type="button"
                             onClick={() => void handleClaimDecision(claim, 'review')}
-                            disabled={claimBusyId !== null || claim.status === 'under_review'}
+                            disabled={claimBusyId !== null || claim.status === 'under_review' || isClaimDecided(claim.status)}
                             className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
                           >
                             {claimBusyId === `${claim.id}:review` ? '…' : 'Review'}

@@ -11,7 +11,7 @@ vi.mock('../../hooks', async (importOriginal) => {
 
 import { useInsurancePortal, type InsurancePortalData, type InsurancePreAuthorization } from '../../hooks';
 import { supabase } from '../../lib/supabase';
-import { InsurancePortal, InsurancePreAuthorizations } from './Portal';
+import { InsuranceClaims, InsurancePortal, InsurancePreAuthorizations } from './Portal';
 
 const preAuth = (id: string, status: InsurancePreAuthorization['status']): InsurancePreAuthorization => ({
   id,
@@ -1352,5 +1352,57 @@ describe('Pre-Authorizations search (QA-339)', () => {
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search pre-authorizations' }), { target: { value: '  layla  ' } });
     expect(screen.getByText('PA-ONE')).toBeInTheDocument();
     expect(screen.queryByText('PA-TWO')).not.toBeInTheDocument();
+  });
+});
+
+describe('Claims page: decided claims cannot be reopened (QA-340)', () => {
+  const claimRow = (id: string, status: 'submitted' | 'under_review' | 'approved' | 'denied' | 'appealed') => ({
+    id,
+    externalRef: `CLM-${id}`,
+    patientName: `Patient ${id}`,
+    planName: 'Plan',
+    planTier: null,
+    claimType: null,
+    providerName: 'Clinic',
+    amountAed: 500,
+    status,
+    submittedAt: '2026-11-30T07:00:00.000Z',
+  });
+
+  beforeEach(() => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: { ...data([]), claims: [claimRow('A', 'approved'), claimRow('D', 'denied'), claimRow('S', 'submitted'), claimRow('P', 'appealed')] },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+  });
+
+  const claimRowEl = (ref: string) => within(screen.getByText(ref).closest('tr') as HTMLElement);
+
+  it('turns Review off on approved and denied claims', () => {
+    render(
+      <MemoryRouter>
+        <InsuranceClaims />
+      </MemoryRouter>
+    );
+    for (const ref of ['CLM-A', 'CLM-D']) {
+      expect(claimRowEl(ref).getByRole('button', { name: 'Review' })).toBeDisabled();
+      expect(claimRowEl(ref).getByRole('button', { name: 'Approve' })).toBeDisabled();
+      expect(claimRowEl(ref).getByRole('button', { name: 'Deny' })).toBeDisabled();
+    }
+  });
+
+  it('keeps the buttons on open claims, including an appealed one', () => {
+    render(
+      <MemoryRouter>
+        <InsuranceClaims />
+      </MemoryRouter>
+    );
+    for (const ref of ['CLM-S', 'CLM-P']) {
+      expect(claimRowEl(ref).getByRole('button', { name: 'Approve' })).toBeEnabled();
+      expect(claimRowEl(ref).getByRole('button', { name: 'Review' })).toBeEnabled();
+      expect(claimRowEl(ref).getByRole('button', { name: 'Deny' })).toBeEnabled();
+    }
   });
 });

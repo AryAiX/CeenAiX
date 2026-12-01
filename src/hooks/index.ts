@@ -139,6 +139,7 @@ export {
   adjudicateInsuranceClaim,
   approvePreAuthorization,
   denyPreAuthorization,
+  isClaimDecided,
   isPreAuthorizationDecided,
   markPreAuthorizationForReview,
   activeInsuranceMemberships,

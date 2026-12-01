@@ -155,7 +155,8 @@ export interface InsurancePortalData {
 }
 
 type PreAuthorizationDecision = 'approve' | 'review' | 'deny';
-type ClaimDecision = 'approve' | 'review' | 'deny' | 'appeal';
+/** QA-340: the insurer cannot appeal its own decision (an appeal comes from the patient or provider). */
+type ClaimDecision = 'approve' | 'review' | 'deny';
 type FraudAlertStatus = InsuranceFraudAlert['status'];
 
 interface OrganizationRow {
@@ -454,17 +455,35 @@ export async function markPreAuthorizationForReview(preAuthId: string, note: str
   await decidePreAuthorization(preAuthId, 'review', null, note);
 }
 
+/** Approved and denied claims are final (QA-340). */
+export const isClaimDecided = (status: InsuranceClaim['status']): boolean => status === 'approved' || status === 'denied';
+
+/**
+ * QA-340: same rules as the database — a denial needs a reason, notes are at most 1,000
+ * characters. The function returns the updated row; no row means nothing was saved.
+ */
 export async function adjudicateInsuranceClaim(
   claimId: string,
   decision: ClaimDecision,
   adjudicationNote: string | null = null
 ): Promise<void> {
-  const { error } = await supabase.rpc('insurance_adjudicate_claim', {
+  const note = adjudicationNote?.trim() ? adjudicationNote.trim() : null;
+  if (note && note.length > INSURANCE_DECISION_NOTE_MAX_LENGTH) {
+    throw new Error('The decision note is too long (1,000 characters at most).');
+  }
+  if (decision === 'deny' && !note) {
+    throw new Error('A reason is required to deny a claim.');
+  }
+  const { data, error } = await supabase.rpc('insurance_adjudicate_claim', {
     p_claim_id: claimId,
     p_decision: decision,
-    p_adjudication_note: adjudicationNote,
+    p_adjudication_note: note,
   });
   throwIfRpcError(error, INSURANCE_PORTAL_DECISION_ACTION_UNAVAILABLE_MESSAGE);
+  const saved = data as { id?: string } | null;
+  if (!saved || saved.id !== claimId) {
+    throw new Error(INSURANCE_PORTAL_DECISION_ACTION_UNAVAILABLE_MESSAGE);
+  }
 }
 
 /**
