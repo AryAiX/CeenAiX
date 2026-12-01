@@ -25,7 +25,7 @@ beforeEach(() => {
 });
 
 const DOCTOR = { user_id: 'doctor-1', full_name: 'Dr Test Doctor', phone: null };
-const PATIENT = { user_id: 'patient-1', full_name: 'Test Patient', phone: '+971500000000' };
+const PATIENT = { user_id: 'patient-1', full_name: 'Test Patient', phone: '+971500000000', emirates_id: '784199012345671' };
 
 type Builder = MockSupabaseQueryBuilder<unknown>;
 
@@ -69,8 +69,9 @@ const openBookingForDate = async (dateKey: string) => {
   render(<ClinicAppointments />);
   await screen.findByText('Appointments');
   fireEvent.click(screen.getByRole('button', { name: /Book Appointment/ }));
-  fireEvent.change(screen.getByPlaceholderText('Search patient by name…'), { target: { value: 'Test' } });
-  fireEvent.click(await screen.findByText('Test Patient', { selector: 'div' }));
+  fireEvent.change(screen.getByLabelText("Patient's Emirates ID"), { target: { value: '784199012345671' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Look up' }));
+  await screen.findByTestId('walk-in-match');
   const dateInput = document.body.querySelector('input[type="date"]') as HTMLInputElement;
   fireEvent.change(dateInput, { target: { value: dateKey } });
   return dateInput;
@@ -522,8 +523,9 @@ describe('ClinicAppointments in Arabic (QA-198)', () => {
 
     const dialog = screen.getByRole('dialog', { name: 'حجز موعد' });
     expect(dialog).toHaveAttribute('dir', 'rtl');
-    fireEvent.change(within(dialog).getByLabelText('اسم المريض'), { target: { value: 'Test' } });
-    fireEvent.click(await within(dialog).findByRole('button', { name: /Test Patient/ }));
+    fireEvent.change(within(dialog).getByLabelText('رقم الهوية الإماراتية للمريض'), { target: { value: '784199012345671' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'بحث' }));
+    await within(dialog).findByTestId('walk-in-match');
     fireEvent.change(within(dialog).getByLabelText('التاريخ'), { target: { value: '2026-11-24' } });
     fireEvent.click(await within(dialog).findByRole('button', { name: '٠٩:٠٠' }));
     const bookButtons = within(dialog).getAllByRole('button', { name: 'حجز موعد' });

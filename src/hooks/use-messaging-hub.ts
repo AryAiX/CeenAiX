@@ -7,7 +7,9 @@ import {
   getDefaultCareConversationSubject,
   getMessagePreviewText,
   getConversationCounterpartyId,
+  isClinicStaffView,
   isMissingMessagingRpcError,
+  isUnreadForViewer,
   trimMessageDraft,
 } from '../lib/messaging';
 import { supabase } from '../lib/supabase';
@@ -28,6 +30,8 @@ const errEditMessage = () =>
   i18n.t('messaging.errEditMessage', { defaultValue: 'Unable to edit message.' });
 const errRestoreMessage = () =>
   i18n.t('messaging.errRestoreMessage', { defaultValue: 'Unable to restore the message.' });
+const errAssign = () =>
+  i18n.t('messaging.errAssign', { defaultValue: 'Unable to assign this conversation.' });
 const errStartNotAllowed = () =>
   i18n.t('messaging.errStartNotAllowed', {
     defaultValue: 'You can only start a conversation with someone in your care team.',
@@ -46,6 +50,14 @@ const plainError = (error: unknown, fallback: () => string, context: string): st
 interface UserProfileRow {
   user_id: string;
   full_name: string | null;
+}
+
+interface ClinicDetailsRow {
+  conversation_id: string;
+  facility_id: string;
+  facility_name: string | null;
+  assigned_staff_id: string | null;
+  assigned_staff_name: string | null;
 }
 
 interface MessagePreviewRow {
@@ -125,7 +137,11 @@ export function useMessagingHub(userId: string | null | undefined, selectedConve
         )
       );
 
-      const [{ data: counterpartProfiles, error: counterpartProfilesError }, messagePreviewsResult] =
+      const clinicConversationIds = safeConversations
+        .filter((conversation) => conversation.facility_id)
+        .map((conversation) => conversation.id);
+
+      const [{ data: counterpartProfiles, error: counterpartProfilesError }, messagePreviewsResult, clinicDetailsResult] =
         await Promise.all([
           counterpartIds.length > 0
             ? supabase
@@ -140,6 +156,9 @@ export function useMessagingHub(userId: string | null | undefined, selectedConve
                 .in('conversation_id', conversationIds)
                 .order('sent_at', { ascending: false })
             : Promise.resolve({ data: [] as MessagePreviewRow[], error: null }),
+          clinicConversationIds.length > 0
+            ? supabase.rpc('get_conversation_clinic_details', { p_conversation_ids: clinicConversationIds })
+            : Promise.resolve({ data: [] as ClinicDetailsRow[], error: null }),
         ]);
 
       if (counterpartProfilesError) {
@@ -149,6 +168,15 @@ export function useMessagingHub(userId: string | null | undefined, selectedConve
       if (messagePreviewsResult.error) {
         throw messagePreviewsResult.error;
       }
+
+      if (clinicDetailsResult.error) {
+        throw clinicDetailsResult.error;
+      }
+
+      const clinicByConversationId = new Map<string, ClinicDetailsRow>(
+        ((clinicDetailsResult.data ?? []) as ClinicDetailsRow[]).map((row) => [row.conversation_id, row])
+      );
+      const conversationById = new Map(safeConversations.map((conversation) => [conversation.id, conversation]));
 
       const profileById = new Map<string, { name: string; email: string | null }>(
         ((counterpartProfiles ?? []) as UserProfileRow[]).map((profile) => [
@@ -168,7 +196,8 @@ export function useMessagingHub(userId: string | null | undefined, selectedConve
           lastMessageByConversationId.set(preview.conversation_id, preview);
         }
 
-        if (preview.sender_id !== userId && !preview.read_at) {
+        const previewConversation = conversationById.get(preview.conversation_id);
+        if (previewConversation && isUnreadForViewer(previewConversation, preview, userId)) {
           unreadCountByConversationId.set(
             preview.conversation_id,
             (unreadCountByConversationId.get(preview.conversation_id) ?? 0) + 1
@@ -183,6 +212,19 @@ export function useMessagingHub(userId: string | null | undefined, selectedConve
             ? profileById.get(counterpartId) ?? { name: careTeamFallback(), email: null }
             : { name: careTeamFallback(), email: null };
           const lastMessage = lastMessageByConversationId.get(conversation.id);
+          const clinicRow = clinicByConversationId.get(conversation.id);
+          const staffView = isClinicStaffView(conversation, userId);
+          const clinic = clinicRow
+            ? {
+                facilityId: clinicRow.facility_id,
+                facilityName: clinicRow.facility_name?.trim() || careTeamFallback(),
+                assignedStaffId: clinicRow.assigned_staff_id,
+                assignedStaffName: clinicRow.assigned_staff_name?.trim() || null,
+                staffView,
+              }
+            : null;
+          // The patient or doctor sees the clinic, not whichever staff member opened the thread.
+          const counterpartName = clinic && !staffView ? clinic.facilityName : counterpart.name;
 
           return {
             id: conversation.id,
@@ -193,9 +235,10 @@ export function useMessagingHub(userId: string | null | undefined, selectedConve
             unreadCount: unreadCountByConversationId.get(conversation.id) ?? 0,
             counterpart: {
               id: counterpartId ?? '',
-              name: counterpart.name,
+              name: counterpartName,
               email: counterpart.email,
             },
+            clinic,
           };
         })
         .sort((left, right) => {
@@ -515,6 +558,30 @@ export function useMessagingHub(userId: string | null | undefined, selectedConve
     [activeConversationId, loadMessages, userId]
   );
 
+  /** CLN-06: assign a clinic thread to a staff member (null = unassigned). */
+  const assignConversation = useCallback(
+    async (conversationId: string, staffUserId: string | null): Promise<boolean> => {
+      if (!userId) return false;
+      setWorking(true);
+      setActionError(null);
+      try {
+        const { error } = await supabase.rpc('clinic_assign_conversation', {
+          p_conversation_id: conversationId,
+          p_staff_user_id: staffUserId,
+        });
+        if (error) throw error;
+        await loadConversations();
+        return true;
+      } catch (error) {
+        setActionError(plainError(error, errAssign, 'assign failed'));
+        return false;
+      } finally {
+        setWorking(false);
+      }
+    },
+    [loadConversations, userId]
+  );
+
   return {
     conversations,
     activeConversationId,
@@ -531,6 +598,7 @@ export function useMessagingHub(userId: string | null | undefined, selectedConve
     deleteMessage,
     restoreMessage,
     updateMessage,
+    assignConversation,
     refresh: loadConversations,
   };
 }

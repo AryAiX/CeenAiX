@@ -16,6 +16,36 @@
       "notes": "Sends Supabase Auth invite emails for pending clinic_doctor_invitations rows."
     },
     {
+      "id": "supabase-edge-function-clinic-walk-in-patient",
+      "type": "supabase-edge-function",
+      "name": "clinic-walk-in-patient",
+      "path": "supabase/functions/clinic-walk-in-patient",
+      "deployCommand": [
+        "supabase",
+        "functions",
+        "deploy",
+        "clinic-walk-in-patient",
+        "--no-verify-jwt"
+      ],
+      "requiredSecrets": [],
+      "notes": "QA-192 / CLN-04: registers a provisional walk-in patient (no sign-in) when an exact Emirates ID lookup finds nobody."
+    },
+    {
+      "id": "supabase-edge-function-uae-pass-auth",
+      "type": "supabase-edge-function",
+      "name": "uae-pass-auth",
+      "path": "supabase/functions/uae-pass-auth",
+      "deployCommand": [
+        "supabase",
+        "functions",
+        "deploy",
+        "uae-pass-auth",
+        "--no-verify-jwt"
+      ],
+      "requiredSecrets": [],
+      "notes": "CLN-02: UAE Pass sign-in and account linking. Answers not_configured until UAE_PASS_BASE_URL, UAE_PASS_CLIENT_ID, UAE_PASS_CLIENT_SECRET and UAE_PASS_REDIRECT_URI are set; the app shows the buttons only with VITE_UAE_PASS_ENABLED=true."
+    },
+    {
       "id": "supabase-edge-function-leads",
       "type": "supabase-edge-function",
       "name": "leads",
@@ -113,6 +143,36 @@
         "LIVEKIT_API_SECRET"
       ],
       "notes": "Issues short-lived LiveKit room tokens after validating the authenticated doctor/patient appointment relationship."
+    },
+    {
+      "id": "supabase-edge-function-nabidh-submit",
+      "type": "supabase-edge-function",
+      "name": "nabidh-submit",
+      "path": "supabase/functions/nabidh-submit",
+      "deployCommand": [
+        "supabase",
+        "functions",
+        "deploy",
+        "nabidh-submit",
+        "--no-verify-jwt"
+      ],
+      "requiredSecrets": [],
+      "notes": "NABIDH worker (QA-231): sends queued clinic encounters to NABIDH. Only accepts the service role key or NABIDH_WORKER_SECRET. Optional secrets: NABIDH_BASE_URL, NABIDH_TOKEN_URL, NABIDH_WORKER_SECRET; without NABIDH_BASE_URL submissions stay queued as not configured. Scheduling: docs/runbooks/nabidh-clinic-submissions.md."
+    },
+    {
+      "id": "supabase-edge-function-nabidh-credentials",
+      "type": "supabase-edge-function",
+      "name": "nabidh-credentials",
+      "path": "supabase/functions/nabidh-credentials",
+      "deployCommand": [
+        "supabase",
+        "functions",
+        "deploy",
+        "nabidh-credentials",
+        "--no-verify-jwt"
+      ],
+      "requiredSecrets": [],
+      "notes": "Clinic admin (or super admin) stores a clinic's NABIDH client credentials in Supabase Vault (QA-231). Never returns secrets."
     }
   ]
 }

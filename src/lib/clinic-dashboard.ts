@@ -79,7 +79,7 @@ export const loadClinicTodayStats = async (client: SupabaseClient, facilityId: s
   const [visitsResult, linksResult, pendingResult] = await Promise.all([
     client
       .from('appointments')
-      .select('doctor_id, status, type, chief_complaint')
+      .select('doctor_id, status, type, chief_complaint, price_source, price_amount')
       .eq('facility_id', facilityId)
       .eq('is_deleted', false)
       .gte('scheduled_at', startIso)
@@ -98,7 +98,14 @@ export const loadClinicTodayStats = async (client: SupabaseClient, facilityId: s
   if (linksResult.error) throw linksResult.error;
   if (pendingResult.error) throw pendingResult.error;
 
-  const visits = (visitsResult.data ?? []) as { doctor_id: string; status: string; type: string | null; chief_complaint: string | null }[];
+  const visits = (visitsResult.data ?? []) as {
+    doctor_id: string;
+    status: string;
+    type: string | null;
+    chief_complaint: string | null;
+    price_source?: string | null;
+    price_amount?: number | string | null;
+  }[];
   const links = new Map(((linksResult.data ?? []) as ClinicFeeLink[]).map((link) => [link.doctor_user_id, link]));
   const today = summariseToday(visits);
   return {
@@ -108,7 +115,12 @@ export const loadClinicTodayStats = async (client: SupabaseClient, facilityId: s
       visits
         .filter((visit) => visit.status === 'completed')
         .map((visit) =>
-          estimatedVisitFee(links.get(visit.doctor_id), { visitType: visit.type ?? 'in_person', reason: visit.chief_complaint ?? '' })
+          estimatedVisitFee(links.get(visit.doctor_id), {
+            visitType: visit.type ?? 'in_person',
+            reason: visit.chief_complaint ?? '',
+            priceSource: visit.price_source,
+            priceAmount: visit.price_amount,
+          })
         )
     ),
     pendingDoctors: pendingResult.count ?? 0,

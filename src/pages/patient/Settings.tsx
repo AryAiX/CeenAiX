@@ -7,6 +7,7 @@ import { Skeleton } from '../../components/Skeleton';
 import { useUserProfile } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
 import { supabase } from '../../lib/supabase';
+import { UaePassLinkCard } from '../../components/auth/UaePassLinkCard';
 
 type SettingsSection = 'account' | 'privacy' | 'notifications' | 'language' | 'security' | 'support';
 
@@ -416,6 +417,7 @@ export const PatientSettings = () => {
   return (
     <>
     <div className="animate-fadeIn space-y-6">
+      <UaePassLinkCard />
       {error ? (
         <div
           role="alert"

@@ -2,11 +2,18 @@ import { describe, expect, it, vi } from 'vitest';
 import { createSupabaseQueryBuilder } from '../test/supabase-mock';
 import { countUnreadMessages, countUnreadNotifications } from './clinic-unread-messages';
 
-const client = (conversationIds: string[], countsPerQuery: number[]) => {
+type ConversationFixture = string | { id: string; facility_id: string; counterparty_user_id: string };
+
+const client = (conversations: ConversationFixture[], countsPerQuery: number[]) => {
   const messageQueries: ReturnType<typeof createSupabaseQueryBuilder>[] = [];
   const from = vi.fn((table: string) => {
     if (table === 'conversations') {
-      return createSupabaseQueryBuilder({ data: conversationIds.map(id => ({ id })), error: null });
+      return createSupabaseQueryBuilder({
+        data: conversations.map((row) =>
+          typeof row === 'string' ? { id: row, facility_id: null, counterparty_user_id: null } : row
+        ),
+        error: null,
+      });
     }
     const builder = createSupabaseQueryBuilder({ data: null, error: null, count: countsPerQuery[messageQueries.length] ?? 0 });
     messageQueries.push(builder);
@@ -40,6 +47,22 @@ describe('countUnreadMessages (QA-220)', () => {
     const { client: c, messageQueries } = client([], []);
     expect(await countUnreadMessages(c, 'me')).toBe(0);
     expect(messageQueries).toHaveLength(0);
+  });
+});
+
+describe('countUnreadMessages in the shared clinic inbox (CLN-06)', () => {
+  it("counts only the patient's messages in clinic threads, not a colleague's reply", async () => {
+    const { client: c, messageQueries } = client(
+      ['direct-1', { id: 'clinic-1', facility_id: 'f1', counterparty_user_id: 'patient-1' }],
+      [2, 3]
+    );
+    expect(await countUnreadMessages(c, 'me')).toBe(5);
+    expect(messageQueries).toHaveLength(2);
+    expect(messageQueries[0].in).toHaveBeenCalledWith('conversation_id', ['direct-1']);
+    expect(messageQueries[0].neq).toHaveBeenCalledWith('sender_id', 'me');
+    expect(messageQueries[1].in).toHaveBeenCalledWith('conversation_id', ['clinic-1']);
+    expect(messageQueries[1].in).toHaveBeenCalledWith('sender_id', ['patient-1']);
+    expect(messageQueries[1].neq).not.toHaveBeenCalled();
   });
 });
 

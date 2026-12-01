@@ -29,6 +29,11 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import {
+  DhaLicenceDecisionForm,
+  DhaLicenceReviewPanel,
+  type DhaLicenceTarget,
+} from '../../components/admin/DhaLicenceReview';
+import {
   createOrganization,
   setAdminInsurancePlanActive,
   updateAdminUserAccountStatus,
@@ -54,7 +59,6 @@ import type {
   CreateOrganizationInput,
 } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
-import { supabase } from '../../lib/supabase';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import type {
   AdminAiAnalyticsPayload,
@@ -1712,36 +1716,7 @@ const DoctorsView = ({ context }: { context: AdminContext }) => {
   const doctors = context.doctors;
   const [filter, setFilter] = useState<DoctorFilter>('all');
   const [search, setSearch] = useState('');
-  const [busyDoctorId, setBusyDoctorId] = useState<string | null>(null);
-  const [verifyError, setVerifyError] = useState<string | null>(null);
-
-  const setDoctorVerificationStatus = async (doctorId: string, verified: boolean) => {
-    setVerifyError(null);
-    setBusyDoctorId(doctorId);
-    const nowIso = new Date().toISOString();
-    const update = verified
-      ? { dha_license_verified: true, dha_verified_at: nowIso, updated_at: nowIso }
-      : { dha_license_verified: false, dha_verified_at: null, updated_at: nowIso };
-    const { data: updatedRows, error: updateError } = await supabase
-      .from('doctor_profiles')
-      .update(update)
-      .eq('user_id', doctorId)
-      .select('user_id');
-    setBusyDoctorId(null);
-    if (updateError) {
-      setVerifyError(updateError.message);
-      return;
-    }
-    if (!updatedRows || updatedRows.length === 0) {
-      setVerifyError('The doctor profile could not be updated.');
-      return;
-    }
-    // No central refresh on AdminContext; refresh the organizations slice as
-    // a side-effect — the doctors RPC has no per-call refetch surface here.
-    // The doctor's verification badge updates after the next admin route
-    // navigation in the meantime.
-    context.refreshOrganizations();
-  };
+  const [licenceTarget, setLicenceTarget] = useState<DhaLicenceTarget | null>(null);
 
   const filtered = useMemo(() => {
     let rows = doctors;
@@ -1779,14 +1754,6 @@ const DoctorsView = ({ context }: { context: AdminContext }) => {
 
   return (
     <div className="space-y-5">
-      {verifyError ? (
-        <div
-          role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
-        >
-          {verifyError}
-        </div>
-      ) : null}
       <PageHeader title="Doctors" subtitle="DHA license verification & platform-wide doctor management">
         <button
           type="button"
@@ -1826,6 +1793,8 @@ const DoctorsView = ({ context }: { context: AdminContext }) => {
           Add Doctor
         </button>
       </PageHeader>
+
+      <DhaLicenceReviewPanel />
 
       <Card className="!p-4">
         <div className="grid gap-2 md:grid-cols-3">
@@ -2027,24 +1996,15 @@ const DoctorsView = ({ context }: { context: AdminContext }) => {
                   </td>
                   <td className="px-3 py-3">
                     {row.status_label === 'pending' ? (
-                      <div className="flex gap-1">
-                        <button
-                          type="button"
-                          onClick={() => void setDoctorVerificationStatus(row.id, true)}
-                          disabled={busyDoctorId === row.id}
-                          className="rounded-lg bg-emerald-600 px-2 py-1 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
-                        >
-                          {busyDoctorId === row.id ? '…' : 'OK'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void setDoctorVerificationStatus(row.id, false)}
-                          disabled={busyDoctorId === row.id}
-                          className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-bold text-slate-700 disabled:cursor-not-allowed disabled:opacity-60"
-                        >
-                          Reject
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setLicenceTarget({ subjectType: 'doctor', subjectId: row.id, displayName: row.full_name })
+                        }
+                        className="rounded-lg bg-emerald-600 px-2 py-1 text-xs font-bold text-white"
+                      >
+                        Review
+                      </button>
                     ) : (
                       <span className="text-slate-400">⋯</span>
                     )}
@@ -2066,6 +2026,14 @@ const DoctorsView = ({ context }: { context: AdminContext }) => {
           Showing {filtered.length} of {doctors.length} doctors
         </div>
       </Card>
+
+      {licenceTarget ? (
+        <DhaLicenceDecisionForm
+          target={licenceTarget}
+          onClose={() => setLicenceTarget(null)}
+          onSaved={() => setLicenceTarget(null)}
+        />
+      ) : null}
     </div>
   );
 };

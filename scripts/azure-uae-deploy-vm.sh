@@ -68,8 +68,12 @@ function_file_list="${tmp_dir}/function-files.txt"
 COPYFILE_DISABLE=1 tar -C "${ROOT_DIR}/dist" -czf "${web_archive}" .
 
 node <<'NODE' > "${function_file_list}"
-const { readFileSync } = require('node:fs');
+const { existsSync, readFileSync } = require('node:fs');
 const manifest = JSON.parse(readFileSync('scripts/non-migration-deployables.manifest.json', 'utf8'));
+// Functions import ../_shared/*, which is not a deployable of its own.
+if (existsSync('supabase/functions/_shared')) {
+  console.log('supabase/functions/_shared');
+}
 for (const deployable of manifest.deployables ?? []) {
   if (deployable.type === 'supabase-edge-function') {
     console.log(deployable.path);

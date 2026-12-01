@@ -20,6 +20,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { AccountSecurityPanel } from '../../components/AccountSecurityPanel';
+import { IndependentDoctorFeeCard } from '../../components/doctor/IndependentDoctorFeeCard';
 import { SpecializationMultiSelect } from '../../components/SpecializationMultiSelect';
 import {
   useDoctorClinicMembership,
@@ -57,6 +58,7 @@ import {
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import { ProfileCompliance } from './ProfileCompliance';
 import { ProfilePublicPreview } from './ProfilePublicPreview';
+import { UaePassLinkCard } from '../../components/auth/UaePassLinkCard';
 
 // QA-173: the Profile tabs (QA-169 removed the placeholders; these are the real ones).
 const PROFILE_TABS = ['profile', 'preview', 'compliance'] as const;
@@ -144,7 +146,8 @@ export const DoctorProfile: React.FC = () => {
     t(`doctor.profile.template.autofill.${value.replace(/\./g, '_')}`, { defaultValue: fallback });
   const fee = (value: number | null | undefined) => (value != null ? formatLocaleCurrency(value, uiLang) : '—');
   const { doctorProfile, isLoading, profile, refreshProfile, user } = useAuth();
-  const { data: clinicMembership } = useDoctorClinicMembership(user?.id);
+  const { data: clinicMembership, loading: clinicMembershipLoading } = useDoctorClinicMembership(user?.id);
+  const clinicMembershipLoaded = !clinicMembershipLoading;
   const isPhoneManagedByOtp = Boolean(user?.phone && !user?.email);
   const templateFileInputRef = useRef<HTMLInputElement | null>(null);
   const avatarFileInputRef = useRef<HTMLInputElement | null>(null);
@@ -918,7 +921,15 @@ export const DoctorProfile: React.FC = () => {
                     </div>
                   </dl>
                 </div>
+              ) : user && clinicMembershipLoaded ? (
+                <IndependentDoctorFeeCard
+                  userId={user.id}
+                  fee={doctorProfile?.consultation_fee ?? null}
+                  onSaved={refreshProfile}
+                />
               ) : null}
+
+              <UaePassLinkCard className="mb-6" />
 
               <div className="mb-4 flex items-center justify-between gap-3">
                 <h3 className="text-lg font-semibold text-gray-900">{t('doctor.profile.professionalInfo')}</h3>

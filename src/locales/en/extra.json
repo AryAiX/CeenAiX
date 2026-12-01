@@ -311,7 +311,10 @@
       "keepEditing": "Keep Editing",
       "discard": "Discard",
       "goBack": "Go Back",
-      "confirmBooking": "Confirm Booking"
+      "confirmBooking": "Confirm Booking",
+      "price": "Price",
+      "priceNotSet": "Fee not set — ask the clinic",
+      "priceUnavailable": "Price could not be loaded"
     },
     "messages": {
       "title": "Messages",
@@ -1623,6 +1626,40 @@
       "labOrders": "Lab orders",
       "labOrder": "Lab order",
       "noLabOrders": "No lab orders are linked to this appointment yet."
+    },
+    "clinicAccess": {
+      "title": "Clinic access to your records",
+      "subtitle": "A clinic can book you with your Emirates ID, but it can only open your health records after you approve. You can withdraw access at any time.",
+      "codeTitle": "Code from the reception",
+      "codeHint": "Scan the QR code at the reception desk, or type the code the staff show you.",
+      "codeLabel": "Reception code",
+      "approveCode": "Approve access",
+      "codeInvalid": "This code is not valid or has expired. Ask the reception for a new one.",
+      "failed": "Could not save your answer. Please try again.",
+      "loadFailed": "Could not load the clinic requests. Please try again.",
+      "pending": "Waiting for your answer",
+      "nonePending": "No clinic is waiting for your answer.",
+      "approved": "Clinics that can open your records",
+      "noneApproved": "No clinic can open your records.",
+      "past": "Earlier requests",
+      "unknownClinic": "Clinic",
+      "approve": "Approve",
+      "decline": "Decline",
+      "revoke": "Withdraw access",
+      "requestedOn": "Asked on {{date}}",
+      "validUntil": "Allowed until {{date}}",
+      "status": {
+        "approved": "Access ended on {{date}}",
+        "declined": "Declined on {{date}}",
+        "revoked": "Withdrawn on {{date}}",
+        "pending": "Asked on {{date}}"
+      },
+      "done": {
+        "approved": "Access approved.",
+        "declined": "Request declined.",
+        "revoked": "Access withdrawn.",
+        "pending": "Saved."
+      }
     }
   },
   "ai": {

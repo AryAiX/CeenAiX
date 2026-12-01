@@ -18,6 +18,16 @@ export interface ConversationCounterparty {
   email: string | null;
 }
 
+/** CLN-06: a thread in a clinic's shared inbox. */
+export interface ConversationClinicThread {
+  facilityId: string;
+  facilityName: string;
+  assignedStaffId: string | null;
+  assignedStaffName: string | null;
+  /** The viewer is clinic staff (not the patient or doctor on the other side). */
+  staffView: boolean;
+}
+
 export interface ConversationListItem {
   id: string;
   subject: string | null;
@@ -26,6 +36,7 @@ export interface ConversationListItem {
   lastMessagePreview: string | null;
   unreadCount: number;
   counterpart: ConversationCounterparty;
+  clinic: ConversationClinicThread | null;
 }
 
 export type MessageActionKind = 'booking_link' | 'appointments_link' | 'records_link';
@@ -39,10 +50,32 @@ export type MessageBodyPart =
   | { type: 'text'; value: string }
   | { type: 'action'; action: MessageActionPayload };
 
+/** CLN-06: clinic staff viewing a thread owned by their clinic. */
+export const isClinicStaffView = (conversation: Conversation, currentUserId: string): boolean =>
+  Boolean(conversation.facility_id && conversation.counterparty_user_id && conversation.counterparty_user_id !== currentUserId);
+
 export const getConversationCounterpartyId = (
   conversation: Conversation,
   currentUserId: string
-): string | null => conversation.participant_ids.find((participantId) => participantId !== currentUserId) ?? null;
+): string | null =>
+  isClinicStaffView(conversation, currentUserId)
+    ? conversation.counterparty_user_id ?? null
+    : conversation.participant_ids.find((participantId) => participantId !== currentUserId) ?? null;
+
+/**
+ * Whether a message counts as unread for the viewer. In a clinic thread, staff only count messages
+ * from the other side: a colleague's reply to the patient is not unread for them.
+ */
+export const isUnreadForViewer = (
+  conversation: Conversation,
+  message: { sender_id: string; read_at: string | null },
+  currentUserId: string
+): boolean => {
+  if (message.read_at) return false;
+  return isClinicStaffView(conversation, currentUserId)
+    ? message.sender_id === conversation.counterparty_user_id
+    : message.sender_id !== currentUserId;
+};
 
 export const trimMessageDraft = (value: string) => value.replace(/\r\n/g, '\n').trim();
 

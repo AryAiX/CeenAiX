@@ -11,6 +11,11 @@ import { DoctorPatientDetail } from './PatientDetail';
 vi.mock('../../hooks', () => ({ useDoctorPatientDetail: vi.fn() }));
 vi.mock('../../lib/auth-context', () => ({ useAuth: vi.fn() }));
 vi.mock('../../lib/supabase', () => ({ supabase: { rpc: vi.fn() } }));
+vi.mock('../../components/medication-change/MedicationChangeQueue', () => ({
+  MedicationChangeQueue: ({ patientId }: { patientId: string }) => (
+    <div data-testid="medication-change-queue">{patientId}</div>
+  ),
+}));
 
 const emptyData = (patientProfile: UserProfile | null): DoctorPatientDetailData => ({
   patientProfile,
@@ -68,5 +73,31 @@ describe('DoctorPatientDetail access states (QA-132)', () => {
     expect(screen.getAllByText('Demo Patient').length).toBeGreaterThan(0);
     expect(screen.getByText(i18n.t('doctor.patientDetail.createPrescription'))).toBeInTheDocument();
     expect(screen.getByText(i18n.t('doctor.patientDetail.noAppointmentsTitle'))).toBeInTheDocument();
+  });
+
+  it('shows the medication change approval queue instead of the old "mark reviewed" button (CLN-12)', () => {
+    renderPage({
+      ...emptyData({ user_id: 'patient-1', full_name: 'Demo Patient' } as UserProfile),
+      reportedMedications: [
+        {
+          id: 'med-1',
+          patient_id: 'patient-1',
+          source_update_request_id: null,
+          medication_name: 'Metformin',
+          dosage: null,
+          frequency: null,
+          duration: null,
+          instructions: null,
+          review_status: 'pending_review',
+          is_current: true,
+          is_deleted: false,
+          deleted_at: null,
+          created_at: '2026-11-30T10:00:00Z',
+          updated_at: '2026-11-30T10:00:00Z',
+        },
+      ],
+    });
+    expect(screen.getByTestId('medication-change-queue')).toHaveTextContent('patient-1');
+    expect(screen.queryByText(i18n.t('doctor.patientDetail.markMedicationReviewed'))).not.toBeInTheDocument();
   });
 });
