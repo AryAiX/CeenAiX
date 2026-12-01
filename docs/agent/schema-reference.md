@@ -175,6 +175,14 @@ patient_reported_medications
   - id (PK), patient_id (FK → auth.users), source_update_request_id (FK → patient_canonical_update_requests, nullable)
   - medication_name, dosage, frequency, duration, instructions
   - review_status (enum: pending_review/reviewed), is_current, is_deleted, deleted_at
+
+medication_change_requests  (CLN-12: doctor approval queue; clients read only, writes via submit_/decide_medication_change_request)
+  - id (PK), patient_id (FK → auth.users), doctor_id (FK → auth.users, nullable = any treating doctor), appointment_id (FK, nullable)
+  - source (enum: patient/pharmacy/ai_scribe), change_kind (enum: add/stop/modify)
+  - medication_name, dosage, frequency, duration, instructions, reason
+  - prescription_item_id / patient_reported_medication_id / ai_clinical_note_id / pharmacy_organization_id (FKs, nullable)
+  - status (enum: pending/approved/rejected), decided_by (FK → auth.users), decided_at, decision_note (required to reject)
+  - created_by, is_deleted, deleted_at
 ```
 
 ### Pre-Visit Intake

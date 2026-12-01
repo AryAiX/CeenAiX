@@ -46,10 +46,17 @@ const chartUpdateBody = (label: string) =>
     label,
     defaultValue: 'Review {{label}} in the patient detail workspace.',
   });
+const medicationChangeTitle = (name: string) =>
+  i18n.t('medicationChanges.notifications.pendingTitle', { name });
+const medicationChangeBody = (count: number) =>
+  i18n.t('medicationChanges.notifications.pendingBody', {
+    count,
+    value: formatLocaleDigits(count, i18n.language ?? 'en'),
+  });
 
 export interface DoctorDerivedNotification {
   id: string;
-  kind: 'message' | 'pre_visit' | 'patient_update';
+  kind: 'message' | 'pre_visit' | 'patient_update' | 'medication_change';
   title: string;
   body: string;
   createdAt: string;
@@ -63,11 +70,13 @@ export interface DoctorNotificationsData {
   notifications: Notification[];
   totalCount: number;
   unreadCount: number;
+  pendingMedicationChangeCount: number;
   derivedNotifications: DoctorDerivedNotification[];
 }
 
 // QA-160: how many unread messages to scan before grouping them into one card per conversation.
 const UNREAD_MESSAGE_SCAN_LIMIT = 100;
+const MEDICATION_CHANGE_SCAN_LIMIT = 100;
 
 export function useDoctorNotifications(userId: string | null | undefined) {
   return useQuery<DoctorNotificationsData | null>(async () => {
@@ -92,6 +101,8 @@ export function useDoctorNotifications(userId: string | null | undefined) {
       { data: conversations, error: conversationsError },
       { data: completedAssessments, error: completedAssessmentsError },
       { data: doctorReviewUpdates, error: doctorReviewUpdatesError },
+      { data: pendingMedicationChanges, error: pendingMedicationChangesError },
+      { count: pendingMedicationChangeCount, error: pendingMedicationChangeCountError },
       { count: totalCount, error: totalCountError },
       { count: unreadCount, error: unreadCountError },
     ] = await Promise.all([
@@ -118,6 +129,19 @@ export function useDoctorNotifications(userId: string | null | undefined) {
         .eq('status', 'pending')
         .order('updated_at', { ascending: false })
         .limit(12),
+      // CLN-12: row-level security limits these to requests this doctor may decide.
+      supabase
+        .from('medication_change_requests')
+        .select('id, patient_id, created_at')
+        .eq('status', 'pending')
+        .eq('is_deleted', false)
+        .order('created_at', { ascending: false })
+        .limit(MEDICATION_CHANGE_SCAN_LIMIT),
+      supabase
+        .from('medication_change_requests')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'pending')
+        .eq('is_deleted', false),
       supabase
         .from('notifications')
         .select('id', { count: 'exact', head: true })
@@ -135,6 +159,8 @@ export function useDoctorNotifications(userId: string | null | undefined) {
     if (conversationsError) throw conversationsError;
     if (completedAssessmentsError) throw completedAssessmentsError;
     if (doctorReviewUpdatesError) throw doctorReviewUpdatesError;
+    if (pendingMedicationChangesError) throw pendingMedicationChangesError;
+    if (pendingMedicationChangeCountError) throw pendingMedicationChangeCountError;
     if (totalCountError) throw totalCountError;
     if (unreadCountError) throw unreadCountError;
 
@@ -249,12 +275,23 @@ export function useDoctorNotifications(userId: string | null | undefined) {
       });
     }
 
+    const medicationChangesByPatient = new Map<string, { latestAt: string; count: number }>();
+    for (const request of pendingMedicationChanges ?? []) {
+      const entry = medicationChangesByPatient.get(request.patient_id);
+      if (entry) {
+        entry.count += 1;
+      } else {
+        medicationChangesByPatient.set(request.patient_id, { latestAt: request.created_at, count: 1 });
+      }
+    }
+
     const reviewPatientIds = Array.from(
-      new Set(
-        (doctorReviewUpdates ?? [])
+      new Set([
+        ...(doctorReviewUpdates ?? [])
           .map((update) => update.patient_id)
-          .filter((patientId) => allowedPatientIds.has(patientId))
-      )
+          .filter((patientId) => allowedPatientIds.has(patientId)),
+        ...medicationChangesByPatient.keys(),
+      ])
     );
     const { data: reviewPatientProfiles, error: reviewPatientProfilesError } = reviewPatientIds.length
       ? await supabase.from('user_profiles').select('user_id, full_name').in('user_id', reviewPatientIds)
@@ -284,6 +321,17 @@ export function useDoctorNotifications(userId: string | null | undefined) {
       });
     }
 
+    for (const [patientId, { latestAt, count }] of medicationChangesByPatient) {
+      derivedNotifications.push({
+        id: `medication-change-${patientId}`,
+        kind: 'medication_change',
+        title: medicationChangeTitle(reviewPatientNameById.get(patientId) ?? patientFallback()),
+        body: medicationChangeBody(count),
+        createdAt: latestAt,
+        actionUrl: `/doctor/patients/${patientId}`,
+      });
+    }
+
     derivedNotifications.sort(
       (left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime()
     );
@@ -294,6 +342,7 @@ export function useDoctorNotifications(userId: string | null | undefined) {
       notifications: loadedNotifications,
       totalCount: totalCount ?? loadedNotifications.length,
       unreadCount: unreadCount ?? loadedNotifications.filter((notification) => !notification.is_read).length,
+      pendingMedicationChangeCount: pendingMedicationChangeCount ?? (pendingMedicationChanges ?? []).length,
       derivedNotifications: derivedNotifications.slice(0, 25),
     };
   }, [userId ?? '']);

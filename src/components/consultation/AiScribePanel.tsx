@@ -8,6 +8,7 @@ import type {
 import type { ConsultationScribeController } from '../../hooks/use-consultation-scribe-controller';
 import { TranscriptPanel } from './TranscriptPanel';
 import { SmartSuggestions } from './SmartSuggestions';
+import { ScribeMedicationApprovals } from '../medication-change/ScribeMedicationApprovals';
 
 export interface AppliedSoap {
   subjective: string;
@@ -245,25 +246,7 @@ export function AiScribePanel({
               )}
 
               {note.medications.length > 0 ? (
-                <div>
-                  <p className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-slate-900">
-                    {t('doctor.consultationScribe.scribe.medications')}
-                    <AiBadge label={t('doctor.consultationScribe.aiBadge')} />
-                  </p>
-                  <ul className="space-y-1.5 text-sm text-slate-700">
-                    {note.medications.map((medication, index) => (
-                      <li key={`${medication.name}-${index}`} className="rounded-xl bg-slate-50 px-3 py-2">
-                        <span className="font-semibold text-slate-900">{medication.name}</span>
-                        {[medication.dosage, medication.frequency].filter(Boolean).length > 0 ? (
-                          <span className="text-slate-500">
-                            {' · '}
-                            {[medication.dosage, medication.frequency].filter(Boolean).join(' · ')}
-                          </span>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+                <ScribeMedicationApprovals noteId={note.id} medications={note.medications} />
               ) : null}
 
               {note.diagnoses.length > 0 ? (

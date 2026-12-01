@@ -35,6 +35,10 @@ import {
 } from '../../hooks/use-patient-prescriptions';
 import { usePatientPrimaryInsurance } from '../../hooks/use-patient-primary-insurance';
 import { usePatientDashboardAlert } from '../../hooks/use-patient-dashboard-alert';
+import {
+  latestMedicationChangeBy,
+  usePatientMedicationChanges,
+} from '../../hooks/use-medication-change-requests';
 import { useAuth } from '../../lib/auth-context';
 import { supabase } from '../../lib/supabase';
 import {
@@ -216,6 +220,21 @@ export const PatientPrescriptions: React.FC = () => {
     instructions: '',
     is_current: true,
   });
+  const { data: medicationChanges, refetch: refetchMedicationChanges } = usePatientMedicationChanges(user?.id);
+  const medicationChangeByMedId = useMemo(
+    () => latestMedicationChangeBy(medicationChanges ?? [], 'patient_reported_medication_id'),
+    [medicationChanges]
+  );
+  const pendingStops = useMemo(
+    () =>
+      (medicationChanges ?? []).filter(
+        (change) =>
+          change.change_kind === 'stop' &&
+          change.status === 'pending' &&
+          !reportedMeds.some((med) => med.id === change.patient_reported_medication_id)
+      ),
+    [medicationChanges, reportedMeds]
+  );
   const {
     takenItemIds,
     takenByDate,
@@ -257,6 +276,7 @@ export const PatientPrescriptions: React.FC = () => {
       .single();
     setSavingMed(false);
     if (inserted) {
+      refetchMedicationChanges();
       setReportedMeds((prev) => [inserted, ...prev]);
       setShowAddModal(false);
       setNewMed({ medication_name: '', dosage: '', frequency: '', duration: '', instructions: '', is_current: true });
@@ -271,6 +291,7 @@ export const PatientPrescriptions: React.FC = () => {
       .eq('id', medicationId);
     setReportedMeds((prev) => prev.filter((med) => med.id !== medicationId));
     setDeletingMedId(null);
+    refetchMedicationChanges();
   };
 
   const prescriptions = useMemo(() => data ?? [], [data]);
@@ -2216,46 +2237,87 @@ export const PatientPrescriptions: React.FC = () => {
               <p className="mt-1 text-sm text-slate-500">{t('patient.prescriptions.reportedEmptyBody')}</p>
             </div>
           ) : (
-            reportedMeds.map((med) => (
-              <div key={med.id} className="flex items-start justify-between gap-3 px-4 py-4 sm:gap-4 sm:px-6">
-                <div className="min-w-0 flex-1">
-                  {/* The badges wrap under the name on a phone instead of squeezing it. */}
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <p dir="auto" className="break-words font-semibold text-slate-900">{med.medication_name}</p>
-                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                      med.review_status === 'reviewed'
-                        ? 'bg-emerald-100 text-emerald-700'
-                        : 'bg-amber-100 text-amber-700'
-                    }`}>
-                      {med.review_status === 'reviewed' ? <>✅ {t('patient.prescriptions.reportedReviewed')}</> : <>⏳ {t('patient.prescriptions.reportedPendingReview')}</>}
-                    </span>
-                    {med.is_current ? (
-                      <span className="rounded-full bg-cyan-100 px-2 py-0.5 text-[10px] font-semibold text-cyan-700">
-                        {t('patient.prescriptions.reportedCurrentlyTaking')}
-                      </span>
+            reportedMeds.map((med) => {
+              const change = medicationChangeByMedId.get(med.id);
+              return (
+                <div key={med.id} className="flex items-start justify-between gap-3 px-4 py-4 sm:gap-4 sm:px-6">
+                  <div className="min-w-0 flex-1">
+                    {/* The badges wrap under the name on a phone instead of squeezing it. */}
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <p dir="auto" className="break-words font-semibold text-slate-900">{med.medication_name}</p>
+                      {change ? (
+                        <span
+                          data-testid="medication-change-status"
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                            change.status === 'approved'
+                              ? 'bg-emerald-100 text-emerald-700'
+                              : change.status === 'rejected'
+                                ? 'bg-rose-100 text-rose-700'
+                                : 'bg-amber-100 text-amber-700'
+                          }`}
+                        >
+                          {change.status === 'approved'
+                            ? <>✅ {t('medicationChanges.patient.approved')}</>
+                            : change.status === 'rejected'
+                              ? <>❌ {t('medicationChanges.patient.rejected')}</>
+                              : <>⏳ {t('medicationChanges.patient.waiting')}</>}
+                        </span>
+                      ) : (
+                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                          med.review_status === 'reviewed'
+                            ? 'bg-emerald-100 text-emerald-700'
+                            : 'bg-amber-100 text-amber-700'
+                        }`}>
+                          {med.review_status === 'reviewed' ? <>✅ {t('patient.prescriptions.reportedReviewed')}</> : <>⏳ {t('patient.prescriptions.reportedPendingReview')}</>}
+                        </span>
+                      )}
+                      {med.is_current ? (
+                        <span className="rounded-full bg-cyan-100 px-2 py-0.5 text-[10px] font-semibold text-cyan-700">
+                          {t('patient.prescriptions.reportedCurrentlyTaking')}
+                        </span>
+                      ) : null}
+                    </div>
+                    {/* The patient types these in either language, and without dir="auto" an English dose like "1000 IU" is reordered to "IU 1000" in the Arabic layout. */}
+                    <p dir="auto" className="mt-1 text-sm text-slate-500">
+                      {[med.dosage, med.frequency, med.duration].filter(Boolean).join(' · ') || t('patient.prescriptions.reportedNoDetails')}
+                    </p>
+                    {med.instructions ? (
+                      <p dir="auto" className="mt-1 text-xs text-slate-400">{med.instructions}</p>
+                    ) : null}
+                    {change?.status === 'rejected' && change.decision_note ? (
+                      <p dir="auto" className="mt-1 text-xs text-rose-600">
+                        {t('medicationChanges.patient.doctorNote', { note: change.decision_note })}
+                      </p>
                     ) : null}
                   </div>
-                  {/* The patient types these in either language, and without dir="auto" an English dose like "1000 IU" is reordered to "IU 1000" in the Arabic layout. */}
-                  <p dir="auto" className="mt-1 text-sm text-slate-500">
-                    {[med.dosage, med.frequency, med.duration].filter(Boolean).join(' · ') || t('patient.prescriptions.reportedNoDetails')}
-                  </p>
-                  {med.instructions ? (
-                    <p dir="auto" className="mt-1 text-xs text-slate-400">{med.instructions}</p>
-                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => void handleDeleteMedication(med.id)}
+                    disabled={deletingMedId === med.id}
+                    aria-label={t('patient.prescriptions.reportedDelete')}
+                    className="flex-shrink-0 rounded-lg p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-500 disabled:opacity-50"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => void handleDeleteMedication(med.id)}
-                  disabled={deletingMedId === med.id}
-                  aria-label={t('patient.prescriptions.reportedDelete')}
-                  className="flex-shrink-0 rounded-lg p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-500 disabled:opacity-50"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
+        {pendingStops.length > 0 ? (
+          <div className="border-t border-slate-100 px-4 py-4 sm:px-6" data-testid="pending-medication-stops">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              {t('medicationChanges.patient.pendingStopsTitle')}
+            </p>
+            <ul className="mt-2 space-y-1">
+              {pendingStops.map((change) => (
+                <li key={change.id} dir="auto" className="text-sm text-amber-700">
+                  ⏳ {t('medicationChanges.patient.stopWaiting', { name: change.medication_name })}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
       </div>
 
       {/* QA-104: placed at the top level of the page, so an animated section can't trap the full-screen layer. */}
