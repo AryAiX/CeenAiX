@@ -585,8 +585,10 @@ export const PatientAppointments: React.FC = () => {
     const relative = relativeDayLabel(appointment.scheduled_at);
 
     return (
-      <article key={appointment.id} className={`${ui.card} overflow-hidden p-0`}>
-        <div className="flex items-center gap-3 bg-gradient-to-b from-[#ECFDF9] to-white px-4 pb-3 pt-4">
+      <article key={appointment.id} className={`${ui.card} relative isolate overflow-hidden`}>
+        {/* Soft Appointments tint that runs edge to edge under the card's own rounded corners, then fades out. */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-36 bg-gradient-to-b from-[#E3FAF5] via-[#F1FDFA] to-transparent" />
+        <div className="flex items-center gap-3 pb-3">
           <DateTile date={when} language={i18n.language} size="lg" />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -892,11 +894,10 @@ export const PatientAppointments: React.FC = () => {
             }`}
           >
             <span className="w-full truncate text-center text-[13px] font-semibold leading-tight">{t(opt.labelKey)}</span>
-            {opt.count > 0 ? (
-              <span className={`text-xs font-bold leading-tight ${active ? 'text-white/75' : 'text-slate-500'}`}>
-                {formatLocaleDigits(opt.count, i18n.language)}
-              </span>
-            ) : null}
+            {/* Every tab shows its count (0 included) so all four labels sit on the same line. */}
+            <span className={`text-xs font-bold leading-tight ${active ? 'text-white/75' : opt.count > 0 ? 'text-slate-500' : 'text-slate-400'}`}>
+              {formatLocaleDigits(opt.count, i18n.language)}
+            </span>
           </button>
         );
       })}
