@@ -4431,7 +4431,13 @@
       "review": "مراجعة",
       "deny": "رفض",
       "denied": "مرفوضة",
-      "empty": "لا توجد موافقات مسبقة تطابق هذا التصفية."
+      "empty": "لا توجد موافقات مسبقة تطابق هذا التصفية.",
+      "decisionApproved": "تمت الموافقة",
+      "decisionDenied": "مرفوضة",
+      "approvedOf": "{{approved}} من أصل {{requested}}",
+      "decidedOn": "{{date}}، {{time}}",
+      "reason": "السبب: {{reason}}",
+      "note": "ملاحظة: {{note}}"
     },
     "decision": {
       "titleApprove": "الموافقة على الطلب المسبق",

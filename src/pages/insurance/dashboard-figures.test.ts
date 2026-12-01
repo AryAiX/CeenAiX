@@ -48,6 +48,7 @@ const preAuth = (
   requestedAt,
   slaDueAt: requestedAt,
   decisionAt,
+  decisionNote: null,
 });
 
 const member = (id: string, isActive: boolean): InsuranceMember => ({

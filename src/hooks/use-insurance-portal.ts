@@ -64,6 +64,8 @@ export interface InsurancePreAuthorization {
   slaDueAt: string;
   /** When the pre-auth was approved or denied (null while open). */
   decisionAt: string | null;
+  /** The officer's approval note or denial reason (QA-334). */
+  decisionNote: string | null;
 }
 
 export interface InsuranceClaim {
@@ -224,6 +226,7 @@ interface PreAuthRow {
   requested_at: string;
   sla_due_at: string;
   decision_at: string | null;
+  decision_note: string | null;
 }
 
 interface ClaimRow {
@@ -553,7 +556,7 @@ export function useInsurancePortal() {
         supabase
           .from('insurance_pre_authorizations')
           .select(
-            'id, external_ref, patient_name, patient_age, patient_gender, plan_tier, plan_label, clinician_name, provider_name, procedure_name, procedure_icd_code, priority, status, requested_amount_aed, approved_amount_aed, coverage_label, coverage_percent, is_ceenaix_eprescribed, requested_at, sla_due_at, decision_at'
+            'id, external_ref, patient_name, patient_age, patient_gender, plan_tier, plan_label, clinician_name, provider_name, procedure_name, procedure_icd_code, priority, status, requested_amount_aed, approved_amount_aed, coverage_label, coverage_percent, is_ceenaix_eprescribed, requested_at, sla_due_at, decision_at, decision_note'
           )
           .eq('organization_id', org.id)
           .order('sla_due_at', { ascending: true })
@@ -682,6 +685,7 @@ export function useInsurancePortal() {
         requestedAt: row.requested_at,
         slaDueAt: row.sla_due_at,
         decisionAt: row.decision_at ?? null,
+        decisionNote: row.decision_note ?? null,
       })),
       claims: ((claimResult.rows) as ClaimRow[]).map((row) => ({
         id: row.id,

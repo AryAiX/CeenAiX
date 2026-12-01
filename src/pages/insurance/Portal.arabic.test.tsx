@@ -11,7 +11,7 @@ vi.mock('../../hooks', async (importOriginal) => {
 
 import i18n from '../../i18n';
 import { useInsurancePortal, type InsurancePortalData, type InsurancePreAuthorization } from '../../hooks';
-import { InsurancePortal } from './Portal';
+import { InsurancePortal, InsurancePreAuthorizations } from './Portal';
 
 const preAuth = (id: string, status: InsurancePreAuthorization['status'], extra: Partial<InsurancePreAuthorization> = {}): InsurancePreAuthorization => ({
   id,
@@ -35,6 +35,7 @@ const preAuth = (id: string, status: InsurancePreAuthorization['status'], extra:
   requestedAt: '2026-11-30T06:00:00.000Z',
   slaDueAt: '2026-11-30T09:00:00.000Z',
   decisionAt: null,
+  decisionNote: null,
   ...extra,
 });
 
@@ -114,6 +115,30 @@ describe('Insurance dashboard in Arabic (QA-331)', () => {
     const dialog = within(screen.getByRole('dialog', { name: 'رفض الطلب المسبق' }));
     expect(dialog.getByLabelText('سبب الرفض')).toBeInTheDocument();
     expect(dialog.getByRole('button', { name: 'إلغاء' })).toBeInTheDocument();
+  });
+
+  it('shows a decision in Arabic (QA-334)', () => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: {
+        ...data,
+        preAuthorizations: [
+          preAuth('PART', 'approved', { approvedAmountAed: 600, decisionAt: '2026-11-30T08:05:00.000Z', decisionNote: 'ست جلسات' }),
+        ],
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    render(
+      <MemoryRouter>
+        <InsurancePreAuthorizations />
+      </MemoryRouter>
+    );
+    const text = screen.getByTestId('preauth-decision').textContent ?? '';
+    expect(text).toContain('تمت الموافقة');
+    expect(text).toContain('من أصل');
+    expect(text).toContain('٦٠٠');
+    expect(text).toContain('ملاحظة: ست جلسات');
   });
 
   it('shows a failed load in Arabic', () => {

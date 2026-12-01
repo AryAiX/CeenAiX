@@ -37,6 +37,7 @@ import {
 import { useIsPhone } from '../../hooks/use-is-phone';
 import i18n from '../../i18n';
 import { useAuth } from '../../lib/auth-context';
+import { formatClinicDate, formatClinicTime } from '../../lib/clinic-booking-time';
 import { formatLocaleCurrency, resolveLocale, usesArabicEasternNumerals } from '../../lib/i18n-ui';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import { FraudResolveDialog } from './FraudResolveDialog';
@@ -747,6 +748,55 @@ const slaLabelFor = (slaDueAt: string, t: TFunction) => {
   return parts.overdue ? t('insurance.preAuth.slaOverdue', { time }) : t('insurance.preAuth.slaRemaining', { time });
 };
 
+/**
+ * QA-334: a decided pre-auth showed three greyed-out buttons and only the requested amount,
+ * so a partial approval (QA-326) looked like the full amount and the reason and date were hidden.
+ */
+const PreAuthDecisionSummary = ({ row }: { row: InsurancePreAuthorization }) => {
+  const { t, i18n: i18nInstance } = useTranslation();
+  const language = i18nInstance.language;
+  const approved = row.status === 'approved';
+  const approvedAmount = row.approvedAmountAed ?? row.requestedAmountAed;
+  const partial = approved && row.approvedAmountAed != null && row.approvedAmountAed < row.requestedAmountAed;
+  const decidedAt = row.decisionAt && Number.isFinite(Date.parse(row.decisionAt)) ? row.decisionAt : null;
+  return (
+    <div className="space-y-0.5 text-start" data-testid="preauth-decision">
+      <span
+        className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ring-1 ${
+          approved ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : 'bg-rose-50 text-rose-700 ring-rose-200'
+        }`}
+      >
+        {approved ? t('insurance.preAuth.decisionApproved') : t('insurance.preAuth.decisionDenied')}
+      </span>
+      {approved ? (
+        <div className="font-mono text-xs font-bold text-slate-800">
+          {partial
+            ? t('insurance.preAuth.approvedOf', {
+                approved: formatCurrency(approvedAmount),
+                requested: formatCurrency(row.requestedAmountAed),
+              })
+            : formatCurrency(approvedAmount)}
+        </div>
+      ) : null}
+      {decidedAt ? (
+        <div className="text-[11px] text-slate-500">
+          {t('insurance.preAuth.decidedOn', {
+            date: formatClinicDate(decidedAt, language),
+            time: formatClinicTime(decidedAt, language),
+          })}
+        </div>
+      ) : null}
+      {row.decisionNote ? (
+        <div className="max-w-[260px] break-words text-[11px] text-slate-600">
+          {approved
+            ? t('insurance.preAuth.note', { note: row.decisionNote })
+            : t('insurance.preAuth.reason', { reason: row.decisionNote })}
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
 const PreAuthHostedTable = ({
   rows,
   max,
@@ -845,7 +895,9 @@ const PreAuthHostedTable = ({
                     <span className="font-mono text-sm font-bold text-slate-800">{formatCurrency(row.requestedAmountAed)}</span>
                     <span className={`text-xs font-bold ${overdue ? 'text-red-700' : 'text-slate-600'}`}>{slaLabel}</span>
                   </div>
-                  <div className="mt-3 flex flex-wrap gap-1.5">{actionButtons(row)}</div>
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {isPreAuthorizationDecided(row.status) ? <PreAuthDecisionSummary row={row} /> : actionButtons(row)}
+                  </div>
                 </li>
               );
             })}
@@ -922,7 +974,9 @@ const PreAuthHostedTable = ({
                     <span className={`text-xs font-bold ${overdue ? 'text-red-700' : 'text-slate-600'}`}>{slaLabel}</span>
                   </td>
                   <td className="px-3 py-3 text-end">
-                    <div className="flex flex-wrap justify-end gap-1.5">{actionButtons(row)}                    </div>
+                    <div className="flex flex-wrap justify-end gap-1.5">
+                      {isPreAuthorizationDecided(row.status) ? <PreAuthDecisionSummary row={row} /> : actionButtons(row)}
+                    </div>
                   </td>
                 </tr>
               );

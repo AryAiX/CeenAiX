@@ -36,6 +36,7 @@ const preAuth = (id: string, status: InsurancePreAuthorization['status']): Insur
   // Open rows: due far in the future unless saved as overdue (then long past), so tests don't depend on the clock.
   slaDueAt: status === 'overdue' ? '2026-11-01T00:00:00.000Z' : '2099-01-01T00:00:00.000Z',
   decisionAt: status === 'approved' || status === 'denied' ? '2026-11-30T08:00:00.000Z' : null,
+  decisionNote: null,
 });
 
 const data = (preAuthorizations: InsurancePreAuthorization[]): InsurancePortalData => ({
@@ -67,8 +68,9 @@ beforeEach(() => {
 });
 
 describe('Insurance dashboard pre-auth decisions (QA-318)', () => {
-  it('does not offer Review on approved or denied pre-auths (decisions are final)', () => {
+  it('offers no Approve / Review / Deny on approved or denied pre-auths (decisions are final)', () => {
     // The dashboard queue lists open pre-auths only (QA-325); decided ones are on the Pre-Authorizations page.
+    // QA-334: decided rows show the decision instead of greyed-out buttons.
     render(
       <MemoryRouter>
         <InsurancePreAuthorizations />
@@ -77,7 +79,9 @@ describe('Insurance dashboard pre-auth decisions (QA-318)', () => {
 
     for (const ref of ['PA-A1', 'PA-D1']) {
       const row = within(rowFor(ref));
-      expect(row.getByRole('button', { name: 'Review' })).toBeDisabled();
+      for (const name of ['Approve', 'Review', 'Deny']) {
+        expect(row.queryByRole('button', { name })).not.toBeInTheDocument();
+      }
     }
   });
 
@@ -1030,5 +1034,78 @@ describe('Dashboard on a phone, no duplicate buttons (QA-332)', () => {
     for (const label of ['Review Pre-Auths', 'Review Fraud', 'Generate Report', 'Member Search', 'Provider Query']) {
       expect(screen.queryByRole('button', { name: label })).not.toBeInTheDocument();
     }
+  });
+});
+
+describe('Decided pre-auths show the decision (QA-334)', () => {
+  let restoreMatchMedia: (() => void) | null = null;
+
+  beforeEach(() => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: data([
+        { ...preAuth('PART', 'approved'), approvedAmountAed: 600, decisionAt: '2026-11-30T08:05:00.000Z', decisionNote: 'Six of ten sessions' },
+        { ...preAuth('FULL', 'approved'), approvedAmountAed: 1000, decisionAt: '2026-11-30T08:05:00.000Z' },
+        { ...preAuth('NO', 'denied'), decisionAt: '2026-11-30T08:05:00.000Z', decisionNote: 'Not covered by the plan' },
+        preAuth('OPEN', 'review'),
+      ]),
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+  });
+
+  afterEach(() => {
+    restoreMatchMedia?.();
+    restoreMatchMedia = null;
+  });
+
+  const renderPage = () =>
+    render(
+      <MemoryRouter>
+        <InsurancePreAuthorizations />
+      </MemoryRouter>
+    );
+  const decisionIn = (ref: string) => within(rowFor(ref)).getByTestId('preauth-decision').textContent?.replace(/\s/g, ' ') ?? '';
+
+  it('a partial approval shows the approved amount against the request, the Dubai date and the note', () => {
+    renderPage();
+    const text = decisionIn('PA-PART');
+    expect(text).toContain('Approved');
+    expect(text).toContain('AED 600 of AED 1,000');
+    expect(text).toContain('Nov 30, 2026, 12:05'); // 08:05 UTC is 12:05 in Dubai
+    expect(text).toContain('Note: Six of ten sessions');
+  });
+
+  it('a full approval shows the amount only', () => {
+    renderPage();
+    const text = decisionIn('PA-FULL');
+    expect(text).toContain('AED 1,000');
+    expect(text).not.toContain(' of ');
+  });
+
+  it('a denial shows the reason', () => {
+    renderPage();
+    const text = decisionIn('PA-NO');
+    expect(text).toContain('Denied');
+    expect(text).toContain('Reason: Not covered by the plan');
+  });
+
+  it('open pre-auths keep their buttons and show no decision', () => {
+    renderPage();
+    const row = within(rowFor('PA-OPEN'));
+    expect(row.getByRole('button', { name: 'Approve' })).toBeEnabled();
+    expect(row.queryByTestId('preauth-decision')).not.toBeInTheDocument();
+  });
+
+  it('phone cards show the decision too', () => {
+    const previous = window.matchMedia;
+    window.matchMedia = vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })) as unknown as typeof window.matchMedia;
+    restoreMatchMedia = () => {
+      window.matchMedia = previous;
+    };
+    renderPage();
+    const card = screen.getAllByTestId('preauth-card').find((item) => item.textContent?.includes('PA-NO')) as HTMLElement;
+    expect(within(card).getByText('Reason: Not covered by the plan')).toBeInTheDocument();
+    expect(within(card).queryByRole('button', { name: 'Deny' })).not.toBeInTheDocument();
   });
 });
