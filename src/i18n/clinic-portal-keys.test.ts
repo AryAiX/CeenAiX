@@ -46,6 +46,8 @@ const sources = import.meta.glob<string>(
     '../pages/clinic/ClinicAnalytics.tsx',
     '../pages/clinic/ClinicSettings.tsx',
     '../lib/clinic-settings.ts',
+    '../pages/clinic/ClinicNabidhSettings.tsx',
+    '../lib/clinic-nabidh.ts',
     '../pages/clinic/ClinicDashboard.tsx',
     '../pages/clinic/ClinicPortal.tsx',
     '../pages/clinic/ClinicSidebar.tsx',
@@ -71,6 +73,14 @@ const builtKeys = [
   ...['removeTitle', 'suspendTitle', 'removeText', 'suspendText', 'removeAndCancel', 'suspendAndCancel', 'removeAndKeep',
     'suspendAndKeep', 'yesRemove', 'yesSuspend', 'visitsLoadFailed', 'checkingVisits', 'noUpcomingVisits', 'andMore', 'back'].map(
     (k) => `clinic.doctorsPage.end.${k}`
+  ),
+  // QA-231 NABIDH section
+  ...['not_set_up', 'off', 'credentials_missing', 'enabled'].map((k) => `clinic.settingsPage.nabidh.state.${k}`),
+  ...['queued', 'blocked', 'notConfigured', 'retrying', 'sent', 'accepted', 'failed', 'rejected'].map(
+    (k) => `clinic.settingsPage.nabidh.row.${k}`
+  ),
+  ...['codeRequired', 'codeInvalid', 'hoursRange', 'clientIdRequired', 'clientSecretRequired', 'expiryRequired'].map(
+    (k) => `clinic.settingsPage.nabidh.errors.${k}`
   ),
 ];
 

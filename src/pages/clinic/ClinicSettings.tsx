@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../lib/auth-context';
 import { useTranslation } from 'react-i18next';
-import { Building2, Clock, Info, Save } from 'lucide-react';
+import { Building2, Clock, Save } from 'lucide-react';
+import { ClinicNabidhSettings } from './ClinicNabidhSettings';
 import {
   CLINIC_DAY_KEYS,
   buildOperatingHours,
@@ -322,16 +323,8 @@ export default function ClinicSettings() {
         ) : null}
       </div>
 
-      {/* QA-231: the notification switches and "NABIDH sync is active — records are being submitted
-          automatically" did nothing (nothing reads these settings, and the clinic portal sends nothing
-          to NABIDH). They are replaced by a plain note until the features exist. */}
-      <div data-testid="settings-not-available" className="xl:col-span-2 bg-white rounded-2xl border border-slate-100 shadow-sm p-6 space-y-3">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 bg-slate-50 rounded-xl flex items-center justify-center"><Info size={18} className="text-slate-500" aria-hidden="true" /></div>
-          <h3 className="font-bold text-slate-800">{t('clinic.settingsPage.notAvailableTitle')}</h3>
-        </div>
-        <p className="text-sm text-slate-500">{t('clinic.settingsPage.notAvailable')}</p>
-      </div>
+      {/* QA-231: real NABIDH status only; it never claims records were sent unless the queue shows it. */}
+      {!error ? <ClinicNabidhSettings /> : null}
     </div>
   );
 }
