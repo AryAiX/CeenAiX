@@ -1161,7 +1161,21 @@
   "doctorProfile": {
     "clinicManagedBadge": "Clinic managed",
     "clinicManagedTitle": "Pricing & services",
-    "clinicManagedHint": "Your consultation fees are managed by {{clinic}}. Contact them to request changes."
+    "clinicManagedHint": "Your consultation fees are managed by {{clinic}}. Contact them to request changes.",
+    "ownFee": {
+      "title": "Your consultation fee",
+      "hint": "You are not part of a clinic, so you set your own fee. Patients see it when they book you.",
+      "label": "Consultation fee (AED)",
+      "edit": "Change fee",
+      "save": "Save fee",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "notSet": "Not set",
+      "saved": "Fee saved.",
+      "invalid": "Enter an amount from 0 to {{max}} with at most 2 decimals, or leave it empty.",
+      "clinicOwned": "Your clinic sets your consultation fee.",
+      "saveFailed": "Could not save the fee. Please try again."
+    }
   },
   "accountSecurity": {
     "title": "Account Security",
@@ -1351,7 +1365,12 @@
         "notBookable": "This doctor or patient can no longer be booked at this clinic.",
         "notAllowed": "Only clinic admins and managers can book appointments.",
         "generic": "Could not book the appointment. Please try again."
-      }
+      },
+      "service": "Service (optional)",
+      "serviceNone": "No specific service — doctor's fee",
+      "price": "Price",
+      "priceNotSet": "No fee set for this doctor",
+      "priceFailed": "Could not load the price"
     },
     "doctorsPage": {
       "title": "Doctors",
@@ -1920,5 +1939,12 @@
     "continue": "Continue",
     "invalidPin": "That code is not valid. Try again.",
     "footerNote": "You will stay signed in to this preview until you log out of your account or close this browser tab."
+  },
+  "patient": {
+    "book": {
+      "price": "Price",
+      "priceNotSet": "Fee not set — ask the clinic",
+      "priceUnavailable": "Price could not be loaded"
+    }
   }
 }

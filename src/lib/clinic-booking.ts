@@ -72,6 +72,8 @@ export interface ClinicBookingInput {
   time: string;
   reason: string;
   notes: string;
+  /** CLN-05: optional clinic service; its price is copied onto the appointment */
+  serviceId?: string | null;
 }
 
 export const bookClinicAppointment = async (client: SupabaseClient, input: ClinicBookingInput) => {
@@ -83,6 +85,7 @@ export const bookClinicAppointment = async (client: SupabaseClient, input: Clini
     p_type: appointmentTypeForReason(input.reason),
     p_chief_complaint: input.reason,
     p_notes: input.notes.trim() ? input.notes.trim() : null,
+    p_service_id: input.serviceId ?? null,
   });
   if (error) throw error;
   return { id: data as string, scheduledAt };

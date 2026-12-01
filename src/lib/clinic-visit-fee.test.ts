@@ -47,3 +47,18 @@ describe('parseFeeInput (QA-205)', () => {
     }
   });
 });
+
+describe('saved booking price (CLN-05)', () => {
+  it('uses the price saved on the appointment, not the current fee list', () => {
+    expect(estimatedVisitFee(link, { visitType: 'in_person', reason: 'Consultation', priceSource: 'clinic_fee', priceAmount: '280.00' })).toBe(280);
+    expect(estimatedVisitFee(undefined, { visitType: 'in_person', reason: 'Consultation', priceSource: 'facility_service', priceAmount: 500 })).toBe(500);
+  });
+
+  it('keeps "no fee set" when the visit was booked without a fee', () => {
+    expect(estimatedVisitFee(link, { visitType: 'in_person', reason: 'Consultation', priceSource: 'clinic_fee', priceAmount: null })).toBeNull();
+  });
+
+  it('still estimates older visits that have no saved price', () => {
+    expect(estimatedVisitFee(link, { visitType: 'in_person', reason: 'Consultation', priceSource: null })).toBe(300);
+  });
+});

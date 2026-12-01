@@ -20,6 +20,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { AccountSecurityPanel } from '../../components/AccountSecurityPanel';
+import { IndependentDoctorFeeCard } from '../../components/doctor/IndependentDoctorFeeCard';
 import { SpecializationMultiSelect } from '../../components/SpecializationMultiSelect';
 import {
   useDoctorClinicMembership,
@@ -144,7 +145,8 @@ export const DoctorProfile: React.FC = () => {
     t(`doctor.profile.template.autofill.${value.replace(/\./g, '_')}`, { defaultValue: fallback });
   const fee = (value: number | null | undefined) => (value != null ? formatLocaleCurrency(value, uiLang) : '—');
   const { doctorProfile, isLoading, profile, refreshProfile, user } = useAuth();
-  const { data: clinicMembership } = useDoctorClinicMembership(user?.id);
+  const { data: clinicMembership, loading: clinicMembershipLoading } = useDoctorClinicMembership(user?.id);
+  const clinicMembershipLoaded = !clinicMembershipLoading;
   const isPhoneManagedByOtp = Boolean(user?.phone && !user?.email);
   const templateFileInputRef = useRef<HTMLInputElement | null>(null);
   const avatarFileInputRef = useRef<HTMLInputElement | null>(null);
@@ -918,6 +920,12 @@ export const DoctorProfile: React.FC = () => {
                     </div>
                   </dl>
                 </div>
+              ) : user && clinicMembershipLoaded ? (
+                <IndependentDoctorFeeCard
+                  userId={user.id}
+                  fee={doctorProfile?.consultation_fee ?? null}
+                  onSaved={refreshProfile}
+                />
               ) : null}
 
               <div className="mb-4 flex items-center justify-between gap-3">

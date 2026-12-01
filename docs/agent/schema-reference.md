@@ -50,6 +50,9 @@ appointments
   - id (PK), patient_id (FK → auth.users), doctor_id (FK → auth.users), facility_id (FK → facilities, nullable)
   - type (enum: in_person/virtual), status (enum: scheduled/confirmed/in_progress/completed/cancelled/no_show)
   - scheduled_at (timestamptz), duration_minutes, chief_complaint, notes
+  - service_id (FK → facility_services, nullable), price_amount, price_currency, price_source
+    (`facility_service` | `clinic_fee` | `doctor_fee`) — price at booking, set by trigger
+    `set_appointment_price_snapshot` (CLN-05); clients cannot set or change it
 
 consultation_notes
   - id (PK), appointment_id (FK), doctor_id (FK → auth.users)

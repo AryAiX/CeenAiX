@@ -79,6 +79,7 @@ describe('ClinicBookAppointmentModal (QA-191)', () => {
       p_type: 'virtual',
       p_chief_complaint: 'Telemedicine',
       p_notes: 'bring reports',
+      p_service_id: null,
     });
     // no direct writes: no appointment insert, no separate notification insert
     expect(calls.notifications).toBeUndefined();
@@ -184,5 +185,58 @@ describe('ClinicBookAppointmentModal patient search privacy (QA-208)', () => {
     expect(await screen.findByText('Test Patient', { selector: 'div' })).toBeInTheDocument();
     expect(supabase.rpc).toHaveBeenCalledWith('clinic_search_patients', { p_query: 'Test' });
     expect(calls.user_profiles).toBeUndefined();
+  });
+});
+
+describe('ClinicBookAppointmentModal price (CLN-05)', () => {
+  it('shows the price before booking and books the chosen service', async () => {
+    const calls = setupSupabase();
+    vi.mocked(supabase.from).mockImplementation(((table: string) => {
+      const data =
+        table === 'facility_services'
+          ? [{ id: 'service-1', name_en: 'ECG', name_ar: 'تخطيط القلب', default_price: 450 }]
+          : table === 'doctor_availability'
+            ? [{ start_time: '09:00:00', end_time: '10:00:00', slot_duration_minutes: 30 }]
+            : [];
+      const builder = createSupabaseQueryBuilder({ data, error: null });
+      (calls[table] ??= []).push(builder);
+      return builder;
+    }) as never);
+    setRpcResult({ data: 'appt-new', error: null } as never);
+    const onBooked = vi.fn();
+    render(<ClinicBookAppointmentModal doctors={DOCTORS} fixedPatient={PATIENT} onClose={vi.fn()} onBooked={onBooked} />);
+
+    await waitFor(() => expect(screen.getByTestId('clinic-book-price')).toHaveTextContent(/AED\s*300/));
+    fireEvent.change(await screen.findByLabelText('Service (optional)'), { target: { value: 'service-1' } });
+    await waitFor(() => expect(screen.getByTestId('clinic-book-price')).toHaveTextContent(/AED\s*450/));
+    expect(supabase.rpc).toHaveBeenLastCalledWith('get_appointment_price_quote', {
+      p_doctor_id: 'doctor-1',
+      p_type: 'in_person',
+      p_reason: 'Consultation',
+      p_service_id: 'service-1',
+    });
+
+    await pickSlot('09:00');
+    fireEvent.click(bookButton());
+    await waitFor(() => expect(onBooked).toHaveBeenCalled());
+    const booking = vi.mocked(supabase.rpc).mock.calls.find(([name]) => name === 'clinic_book_appointment')!;
+    expect(booking[1]).toMatchObject({ p_service_id: 'service-1' });
+    expect(onBooked.mock.calls[0][0]).toMatchObject({
+      serviceId: 'service-1',
+      price: { amount: 450, source: 'facility_service' },
+    });
+  });
+
+  it('says when no fee is set instead of showing AED 0', async () => {
+    setupSupabase();
+    vi.mocked(supabase.rpc).mockImplementation(((name: string) =>
+      Promise.resolve(
+        name === 'get_appointment_price_quote'
+          ? { data: [{ facility_id: 'facility-1', amount: null, currency: null, source: 'clinic_fee' }], error: null }
+          : { data: null, error: null }
+      )) as never);
+    render(<ClinicBookAppointmentModal doctors={DOCTORS} fixedPatient={PATIENT} onClose={vi.fn()} onBooked={vi.fn()} />);
+    await waitFor(() => expect(screen.getByTestId('clinic-book-price')).toHaveTextContent('No fee set for this doctor'));
+    expect(screen.getByTestId('clinic-book-price')).not.toHaveTextContent(/AED\s*0/);
   });
 });
