@@ -469,16 +469,16 @@ export const PatientDashboard: React.FC = () => {
       ) : null}
 
       {/* Greeting: a light band that fades into the page, fine logo-cyan arcs top-right, profile ring around the initial. */}
-      <section className="relative -mx-4 -mt-4 overflow-hidden px-4 pb-8 pt-6 sm:-mx-6 sm:-mt-6 sm:px-6">
+      <section className="relative isolate -mx-4 -mt-4 overflow-x-clip px-4 pb-8 pt-6 sm:-mx-6 sm:-mt-6 sm:px-6">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(90%_120%_at_100%_0%,rgba(165,235,247,0.45)_0%,rgba(207,250,254,0.22)_38%,rgba(255,255,255,0)_70%),linear-gradient(180deg,#fff_0%,rgba(255,255,255,0.6)_45%,rgba(255,255,255,0)_100%)] rtl:scale-x-[-1]"
+          className="pointer-events-none absolute inset-0 -z-20 bg-[radial-gradient(90%_120%_at_100%_0%,rgba(165,235,247,0.45)_0%,rgba(207,250,254,0.22)_38%,rgba(255,255,255,0)_70%),linear-gradient(180deg,#fff_0%,rgba(255,255,255,0.6)_45%,rgba(255,255,255,0)_100%)] rtl:scale-x-[-1]"
         />
         <svg
           aria-hidden="true"
           viewBox="0 0 400 200"
           preserveAspectRatio="xMaxYMin slice"
-          className="pointer-events-none absolute inset-0 h-full w-full [mask-image:linear-gradient(to_bottom,#000_86%,transparent_100%),linear-gradient(to_left,#000_50%,transparent_92%)] [mask-composite:intersect] [-webkit-mask-composite:source-in] rtl:scale-x-[-1]"
+          className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-full lg:h-[calc(100%+150px)] w-full [mask-image:linear-gradient(to_bottom,#000_calc(100%_-_80px),transparent_100%),linear-gradient(to_left,#000_50%,transparent_92%)] [mask-composite:intersect] [-webkit-mask-composite:source-in] rtl:scale-x-[-1]"
         >
           <circle cx="372" cy="-30" r="150" fill="none" stroke="#CFFAFE" strokeWidth="22" opacity=".8" />
           <circle cx="372" cy="-30" r="105" fill="none" stroke="#BAE6FD" strokeWidth="10" opacity=".5" />
