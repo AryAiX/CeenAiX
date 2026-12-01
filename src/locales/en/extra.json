@@ -4295,7 +4295,14 @@
       "totalCaption_other": "{{count}} claims (all time)",
       "pendingCaption": "{{review}} under review · {{submitted}} submitted",
       "valueCaption": "Total {{amount}}",
-      "appealedCaption": "Waiting for a new decision"
+      "appealedCaption": "Waiting for a new decision",
+      "tabToDecide": "To decide",
+      "tabAll": "All",
+      "tabSubmitted": "Submitted",
+      "tabUnderReview": "Under review",
+      "tabApproved": "Approved",
+      "tabDenied": "Denied",
+      "tabAppealed": "Appealed"
     }
   }
 }

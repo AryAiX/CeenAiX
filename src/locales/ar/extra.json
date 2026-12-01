@@ -4565,7 +4565,14 @@
       "totalCaption_other": "{{count}} مطالبة (منذ البداية)",
       "pendingCaption": "{{review}} قيد المراجعة · {{submitted}} مقدّمة",
       "valueCaption": "الإجمالي {{amount}}",
-      "appealedCaption": "بانتظار قرار جديد"
+      "appealedCaption": "بانتظار قرار جديد",
+      "tabToDecide": "بانتظار القرار",
+      "tabAll": "الكل",
+      "tabSubmitted": "المقدّمة",
+      "tabUnderReview": "قيد المراجعة",
+      "tabApproved": "المعتمدة",
+      "tabDenied": "المرفوضة",
+      "tabAppealed": "المُستأنفة"
     }
   }
 }

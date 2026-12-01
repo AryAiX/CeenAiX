@@ -1380,16 +1380,18 @@ describe('Claims page: decided claims cannot be reopened (QA-340)', () => {
 
   const claimRowEl = (ref: string) => within(screen.getByText(ref).closest('tr') as HTMLElement);
 
-  it('turns Review off on approved and denied claims', () => {
+  it('offers no Approve / Review / Deny on approved and denied claims', () => {
     render(
       <MemoryRouter>
         <InsuranceClaims />
       </MemoryRouter>
     );
+    // QA-344: decided claims are under "All" / "Approved" / "Denied" and show the decision instead of buttons.
+    fireEvent.click(screen.getByRole('button', { name: /^All \d/ }));
     for (const ref of ['CLM-A', 'CLM-D']) {
-      expect(claimRowEl(ref).getByRole('button', { name: 'Review' })).toBeDisabled();
-      expect(claimRowEl(ref).getByRole('button', { name: 'Approve' })).toBeDisabled();
-      expect(claimRowEl(ref).getByRole('button', { name: 'Deny' })).toBeDisabled();
+      for (const name of ['Approve', 'Review', 'Deny']) {
+        expect(claimRowEl(ref).queryByRole('button', { name })).not.toBeInTheDocument();
+      }
     }
   });
 
@@ -1543,5 +1545,74 @@ describe('Claims KPI cards use real figures (QA-343)', () => {
     expect(card('Pending')).toContain('1 under review · 1 submitted');
     expect(card('Appealed')).toContain('Waiting for a new decision');
     expect(screen.queryByText(/Auto-Approved|auto-rate|AI auto-approved|this period|Awaiting appeal window|Re-adjudication queue|78\.2/)).not.toBeInTheDocument();
+  });
+});
+
+describe('Claims: "To decide" by default, decided claims show the decision (QA-344)', () => {
+  const claim = (id: string, status: 'submitted' | 'under_review' | 'approved' | 'denied' | 'appealed', extra: Record<string, unknown> = {}) => ({
+    id,
+    externalRef: `CLM-${id}`,
+    patientName: `Patient ${id}`,
+    planName: 'Plan',
+    planTier: null,
+    claimType: null,
+    providerName: 'Clinic',
+    amountAed: 500,
+    status,
+    submittedAt: '2026-11-30T07:00:00.000Z',
+    ...extra,
+  });
+
+  beforeEach(() => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: {
+        ...data([]),
+        claims: [
+          claim('SUB', 'submitted'),
+          claim('REV', 'under_review'),
+          claim('APL', 'appealed'),
+          claim('OK-OLD', 'approved', { adjudicatedAt: '2026-11-20T08:00:00.000Z' }),
+          claim('OK-NEW', 'approved', { adjudicatedAt: '2026-11-30T08:05:00.000Z', adjudicationNote: 'Invoice checked' }),
+          claim('NO', 'denied', { adjudicatedAt: '2026-11-29T10:00:00.000Z', adjudicationNote: 'Service not covered' }),
+        ],
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+  });
+
+  const renderClaims = () =>
+    render(
+      <MemoryRouter>
+        <InsuranceClaims />
+      </MemoryRouter>
+    );
+  const refsShown = () => [...document.querySelectorAll('tbody tr td:first-child')].map((cell) => cell.textContent ?? '');
+  const tab = (name: RegExp) => screen.getByRole('button', { name });
+
+  it('opens on "To decide": submitted, under review and appealed claims only', () => {
+    renderClaims();
+    expect(tab(/^To decide \d/)).toHaveAttribute('aria-pressed', 'true');
+    expect(tab(/^To decide \d/)).toHaveTextContent('To decide 3');
+    expect(refsShown().sort()).toEqual(['CLM-APL', 'CLM-REV', 'CLM-SUB']);
+  });
+
+  it('a denied claim shows the reason and the Dubai date instead of buttons', () => {
+    renderClaims();
+    fireEvent.click(tab(/^Denied \d/));
+    const row = within(screen.getByText('CLM-NO').closest('tr') as HTMLElement);
+    const text = row.getByTestId('claim-decision').textContent ?? '';
+    expect(text).toContain('Denied');
+    expect(text).toContain('Reason: Service not covered');
+    expect(text).toContain('Nov 29, 2026, 14:00');
+    expect(row.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
+  });
+
+  it('the Approved tab lists the newest decision first, with the note', () => {
+    renderClaims();
+    fireEvent.click(tab(/^Approved \d/));
+    expect(refsShown()).toEqual(['CLM-OK-NEW', 'CLM-OK-OLD']);
+    expect(within(screen.getByText('CLM-OK-NEW').closest('tr') as HTMLElement).getByTestId('claim-decision')).toHaveTextContent('Note: Invoice checked');
   });
 });

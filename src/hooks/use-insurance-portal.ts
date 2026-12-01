@@ -79,6 +79,9 @@ export interface InsuranceClaim {
   amountAed: number;
   status: 'submitted' | 'under_review' | 'approved' | 'denied' | 'appealed';
   submittedAt: string;
+  /** When the claim was approved or denied, and the officer's note or denial reason (QA-344). */
+  adjudicatedAt?: string | null;
+  adjudicationNote?: string | null;
 }
 
 export interface InsuranceMember {
@@ -241,6 +244,8 @@ interface ClaimRow {
   amount_aed: number | string | null;
   status: InsuranceClaim['status'];
   submitted_at: string;
+  adjudicated_at: string | null;
+  adjudication_note: string | null;
 }
 
 interface MemberRow {
@@ -585,7 +590,7 @@ export function useInsurancePortal() {
       fetchAllPages((from, to) =>
         supabase
           .from('insurance_claims')
-          .select('id, external_ref, patient_name, plan_name, plan_tier, claim_type, provider_name, amount_aed, status, submitted_at')
+          .select('id, external_ref, patient_name, plan_name, plan_tier, claim_type, provider_name, amount_aed, status, submitted_at, adjudicated_at, adjudication_note')
           .eq('organization_id', org.id)
           .order('submitted_at', { ascending: false })
           .order('id', { ascending: true })
@@ -717,6 +722,8 @@ export function useInsurancePortal() {
         amountAed: toNumber(row.amount_aed),
         status: row.status,
         submittedAt: row.submitted_at,
+        adjudicatedAt: row.adjudicated_at ?? null,
+        adjudicationNote: row.adjudication_note ?? null,
       })),
       members: ((memberResult.rows) as MemberRow[]).map((row) => ({
         id: row.id,

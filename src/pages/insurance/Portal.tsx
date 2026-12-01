@@ -1623,6 +1623,40 @@ export const InsurancePreAuthorizations = () => {
   );
 };
 
+/**
+ * QA-344: a decided claim showed three greyed-out buttons and hid the decision (date, reason).
+ * Same look as the pre-auth decision (QA-334).
+ */
+const ClaimDecisionSummary = ({ claim }: { claim: InsuranceClaim }) => {
+  const { t, i18n: i18nInstance } = useTranslation();
+  const language = i18nInstance.language;
+  const approved = claim.status === 'approved';
+  const decidedAt = claim.adjudicatedAt && Number.isFinite(Date.parse(claim.adjudicatedAt)) ? claim.adjudicatedAt : null;
+  return (
+    <div className="space-y-0.5 text-start" data-testid="claim-decision">
+      <span
+        className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ring-1 ${
+          approved ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : 'bg-rose-50 text-rose-700 ring-rose-200'
+        }`}
+      >
+        {approved ? t('insurance.preAuth.decisionApproved') : t('insurance.preAuth.decisionDenied')}
+      </span>
+      {decidedAt ? (
+        <div className="text-[11px] text-slate-500">
+          {t('insurance.preAuth.decidedOn', { date: formatClinicDate(decidedAt, language), time: formatClinicTime(decidedAt, language) })}
+        </div>
+      ) : null}
+      {claim.adjudicationNote ? (
+        <div className="max-w-[260px] break-words text-[11px] text-slate-600">
+          {approved
+            ? t('insurance.preAuth.note', { note: claim.adjudicationNote })
+            : t('insurance.preAuth.reason', { reason: claim.adjudicationNote })}
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
 export const InsuranceClaims = () => {
   const { t } = useTranslation();
   const { data, loading, error, claimTotal, refetch } = useInsurancePageData();
@@ -1636,12 +1670,17 @@ export const InsuranceClaims = () => {
   const appealed = claims.filter((claim) => claim.status === 'appealed').length;
 
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | InsuranceClaim['status']>('all');
+  // QA-344: opens on the claims still to decide (submitted, under review, appealed).
+  const [statusFilter, setStatusFilter] = useState<'open' | 'all' | InsuranceClaim['status']>('open');
   // QA-341: each decision opens a confirmation (with the reason for a denial) instead of acting on one click.
   const [pendingClaim, setPendingClaim] = useState<{ claim: InsuranceClaim; decision: ClaimDecisionKind } | null>(null);
   const filtered = useMemo(() => {
     let rows = claims;
-    if (statusFilter !== 'all') rows = rows.filter((c) => c.status === statusFilter);
+    if (statusFilter === 'open') rows = rows.filter((c) => !isClaimDecided(c.status));
+    else if (statusFilter !== 'all') rows = rows.filter((c) => c.status === statusFilter);
+    if (statusFilter === 'approved' || statusFilter === 'denied') {
+      rows = rows.slice().sort((x, y) => (Date.parse(y.adjudicatedAt ?? '') || 0) - (Date.parse(x.adjudicatedAt ?? '') || 0));
+    }
     if (search.trim()) {
       const q = search.toLowerCase();
       rows = rows.filter(
@@ -1655,12 +1694,13 @@ export const InsuranceClaims = () => {
   }, [claims, statusFilter, search]);
 
   const tabs: Array<{ id: typeof statusFilter; label: string; count: number; tone: string }> = [
-    { id: 'all', label: 'All', count: claims.length, tone: 'bg-slate-100 text-slate-700' },
-    { id: 'submitted', label: 'Submitted', count: submitted, tone: 'bg-blue-100 text-blue-700' },
-    { id: 'under_review', label: 'Under Review', count: review, tone: 'bg-amber-100 text-amber-700' },
-    { id: 'approved', label: 'Approved', count: approved, tone: 'bg-emerald-100 text-emerald-700' },
-    { id: 'denied', label: 'Denied', count: denied, tone: 'bg-rose-100 text-rose-700' },
-    { id: 'appealed', label: 'Appealed', count: appealed, tone: 'bg-violet-100 text-violet-700' },
+    { id: 'open', label: t('insurance.claimsPage.tabToDecide'), count: submitted + review + appealed, tone: 'bg-slate-100 text-slate-700' },
+    { id: 'submitted', label: t('insurance.claimsPage.tabSubmitted'), count: submitted, tone: 'bg-blue-100 text-blue-700' },
+    { id: 'under_review', label: t('insurance.claimsPage.tabUnderReview'), count: review, tone: 'bg-amber-100 text-amber-700' },
+    { id: 'appealed', label: t('insurance.claimsPage.tabAppealed'), count: appealed, tone: 'bg-violet-100 text-violet-700' },
+    { id: 'approved', label: t('insurance.claimsPage.tabApproved'), count: approved, tone: 'bg-emerald-100 text-emerald-700' },
+    { id: 'denied', label: t('insurance.claimsPage.tabDenied'), count: denied, tone: 'bg-rose-100 text-rose-700' },
+    { id: 'all', label: t('insurance.claimsPage.tabAll'), count: claims.length, tone: 'bg-slate-100 text-slate-700' },
   ];
 
   return (
@@ -1722,10 +1762,12 @@ export const InsuranceClaims = () => {
               {tabs.map((tab) => (
                 <button
                   key={tab.id}
+                  type="button"
+                  aria-pressed={statusFilter === tab.id}
                   onClick={() => setStatusFilter(tab.id)}
                   className={`rounded-full px-3 py-1 text-[11px] font-bold ${statusFilter === tab.id ? 'bg-[#1E3A5F] text-white' : `${tab.tone} hover:opacity-80`}`}
                 >
-                  {tab.label} <span className="opacity-70">{tab.count}</span>
+                  {tab.label} <span className="opacity-70">{formatNumber(tab.count)}</span>
                 </button>
               ))}
             </div>
@@ -1767,30 +1809,36 @@ export const InsuranceClaims = () => {
                       <td className="px-3 py-3 text-xs text-slate-500">{formatDate(claim.submittedAt)}</td>
                       <td className="px-3 py-3">
                         <div className="flex flex-wrap justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setPendingClaim({ claim, decision: 'approve' })}
-                            disabled={isClaimDecided(claim.status)}
-                            className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
-                          >
-                            Approve
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setPendingClaim({ claim, decision: 'review' })}
-                            disabled={claim.status === 'under_review' || isClaimDecided(claim.status)}
-                            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-                          >
-                            Review
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setPendingClaim({ claim, decision: 'deny' })}
-                            disabled={isClaimDecided(claim.status)}
-                            className="rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
-                          >
-                            Deny
-                          </button>
+                          {isClaimDecided(claim.status) ? (
+                            <ClaimDecisionSummary claim={claim} />
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => setPendingClaim({ claim, decision: 'approve' })}
+                                disabled={isClaimDecided(claim.status)}
+                                className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+                              >
+                                Approve
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setPendingClaim({ claim, decision: 'review' })}
+                                disabled={claim.status === 'under_review' || isClaimDecided(claim.status)}
+                                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                              >
+                                Review
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setPendingClaim({ claim, decision: 'deny' })}
+                                disabled={isClaimDecided(claim.status)}
+                                className="rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
+                              >
+                                Deny
+                              </button>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>
