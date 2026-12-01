@@ -12,7 +12,7 @@ vi.mock('../../hooks', async (importOriginal) => {
 import { useInsurancePortal, type InsurancePortalData, type InsurancePreAuthorization } from '../../hooks';
 import i18n from '../../i18n';
 import { supabase } from '../../lib/supabase';
-import { InsuranceClaims, InsurancePortal, InsurancePreAuthorizations } from './Portal';
+import { InsuranceClaims, InsuranceMembers, InsurancePortal, InsurancePreAuthorizations } from './Portal';
 
 const preAuth = (id: string, status: InsurancePreAuthorization['status']): InsurancePreAuthorization => ({
   id,
@@ -1828,5 +1828,47 @@ describe('Claims search (QA-348)', () => {
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search claims' }), { target: { value: '  imaging ' } });
     expect(screen.getByText('CLM-IMG')).toBeInTheDocument();
     expect(screen.queryByText('CLM-LAB')).not.toBeInTheDocument();
+  });
+});
+
+describe('Members KPI cards are counted from the member list (QA-349)', () => {
+  const member = (id: string, isActive: boolean) => ({
+    id,
+    externalMemberId: `M-${id}`,
+    patientName: `Member ${id}`,
+    planName: 'Plan',
+    utilizationPercent: 10,
+    claimCount: 1,
+    riskLevel: 'low' as const,
+    isActive,
+  });
+
+  beforeEach(() => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: {
+        ...data([]),
+        // Fixed numbers saved on the payer profile by the setup data.
+        profile: { activeMembers: 7843, membersGold: 2847, membersSilver: 3104, membersBasic: 1892 } as InsurancePortalData['profile'],
+        members: [member('1', true), member('2', true), member('3', true), member('4', false)],
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+  });
+
+  const card = (label: string) => (screen.getByText(label).closest('article') as HTMLElement).textContent ?? '';
+
+  it('shows active, inactive and total from the list, not the profile numbers or plan tiers', () => {
+    render(
+      <MemoryRouter>
+        <InsuranceMembers />
+      </MemoryRouter>
+    );
+    expect(card('Active members')).toContain('3');
+    expect(card('Inactive members')).toContain('1');
+    expect(card('All members')).toContain('4');
+    // The page content (the sidebar's member count belongs to the frame pass).
+    expect(within(screen.getByRole('main')).queryByText(/7,843|7843|2,847|Gold Tier|Silver Tier|Basic Tier|On CeenAiX platform/)).not.toBeInTheDocument();
   });
 });

@@ -4335,6 +4335,14 @@
       "colStatus": "Status",
       "colSubmitted": "Submitted",
       "colActions": "Actions"
+    },
+    "membersPage": {
+      "kpiActive": "Active members",
+      "kpiInactive": "Inactive members",
+      "kpiTotal": "All members",
+      "activeCaption": "Members who can use the plan",
+      "inactiveCaption": "Membership ended or paused",
+      "totalCaption": "In your member list"
     }
   }
 }

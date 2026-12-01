@@ -4605,6 +4605,14 @@
       "colStatus": "الحالة",
       "colSubmitted": "تاريخ التقديم",
       "colActions": "الإجراءات"
+    },
+    "membersPage": {
+      "kpiActive": "الأعضاء النشطون",
+      "kpiInactive": "الأعضاء غير النشطين",
+      "kpiTotal": "كل الأعضاء",
+      "activeCaption": "أعضاء يمكنهم استخدام الخطة",
+      "inactiveCaption": "عضوية منتهية أو موقوفة",
+      "totalCaption": "في قائمة أعضائكم"
     }
   }
 }

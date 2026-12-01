@@ -1941,9 +1941,10 @@ export const InsuranceClaims = () => {
 };
 
 export const InsuranceMembers = () => {
+  const { t } = useTranslation();
   const { data, loading, error, refetch } = useInsurancePageData();
   const members = useMemo(() => data?.members ?? [], [data?.members]);
-  const profile = data?.profile;
+  const activeCount = members.filter((member) => member.isActive).length;
   const [search, setSearch] = useState('');
   const [riskFilter, setRiskFilter] = useState<'all' | 'low' | 'medium' | 'high'>('all');
   const filtered = useMemo(() => {
@@ -1958,23 +1959,29 @@ export const InsuranceMembers = () => {
     return rows;
   }, [members, riskFilter, search]);
 
-  const tiers: Array<{ label: string; count: number | null; tone: string }> = [
-    { label: 'Gold Tier', count: profile?.membersGold ?? null, tone: 'bg-amber-50 text-amber-700 ring-amber-200' },
-    { label: 'Silver Tier', count: profile?.membersSilver ?? null, tone: 'bg-slate-50 text-slate-700 ring-slate-200' },
-    { label: 'Basic Tier', count: profile?.membersBasic ?? null, tone: 'bg-blue-50 text-blue-700 ring-blue-200' },
-  ];
-
   return (
     <InsuranceShell data={data} loadError={error ?? null} onRetry={() => void refetch()}>
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <KpiHostedCard label="Active Members" value={loading ? '...' : formatNumber(profile?.activeMembers ?? members.length)} caption="On CeenAiX platform" tone="blue" />
-        {tiers.map((tier) => (
-          <article key={tier.label} className={`rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-100`}>
-            <div className={`mb-2 inline-flex rounded-lg px-2 py-0.5 text-[10px] font-bold uppercase ring-1 ${tier.tone}`}>{tier.label}</div>
-            <div className="font-mono text-2xl font-bold text-slate-900">{tier.count != null ? formatNumber(tier.count) : '—'}</div>
-            <div className="mt-2 text-[11px] text-slate-500">members</div>
-          </article>
-        ))}
+      {/* QA-349: "Active Members" and the Gold / Silver / Basic cards were fixed numbers saved on the payer
+          profile (members have no tier). Counted from the member list instead. */}
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <KpiHostedCard
+          label={t('insurance.membersPage.kpiActive')}
+          value={loading ? t('insurance.dashboard.loadingValue') : formatNumber(activeCount)}
+          caption={t('insurance.membersPage.activeCaption')}
+          tone="blue"
+        />
+        <KpiHostedCard
+          label={t('insurance.membersPage.kpiInactive')}
+          value={loading ? t('insurance.dashboard.loadingValue') : formatNumber(members.length - activeCount)}
+          caption={t('insurance.membersPage.inactiveCaption')}
+          tone="slate"
+        />
+        <KpiHostedCard
+          label={t('insurance.membersPage.kpiTotal')}
+          value={loading ? t('insurance.dashboard.loadingValue') : formatNumber(members.length)}
+          caption={t('insurance.membersPage.totalCaption')}
+          tone="violet"
+        />
       </section>
       <article className="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
