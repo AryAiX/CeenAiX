@@ -31,7 +31,17 @@ export type ToneIconName =
   | 'key'
   | 'trash'
   | 'lock'
-  | 'plus';
+  | 'plus'
+  | 'bottle'
+  | 'check'
+  | 'trend'
+  | 'refill'
+  | 'wallet'
+  | 'warn'
+  | 'doc'
+  | 'clock'
+  | 'history'
+  | 'alarm';
 
 const INK = '#334155';
 /** Small detail colour: logo ocean blue (teal is kept only for the Appointments calendar). */
@@ -40,6 +50,81 @@ const APPOINTMENT_ACCENT = '#0D9488';
 const TINT = '#CFE6F3';
 
 const PATHS: Record<ToneIconName, ReactNode> = {
+  // Medications and Lab results (2026-12): none of these repeat a side-menu icon.
+  bottle: (
+    <>
+      <rect x="5.5" y="3" width="13" height="4.5" rx="1.4" fill="#fff" stroke={INK} />
+      <path d="M7 7.5h10V19a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z" fill="#fff" stroke={INK} />
+      <path d="M7 11.5h10M7 16.5h10" fill="none" stroke={INK} />
+      <circle cx="12" cy="14" r="1.3" fill={ACCENT} />
+    </>
+  ),
+  check: (
+    <>
+      <circle cx="12" cy="12" r="8.5" fill="#fff" stroke={INK} />
+      <path d="M8.3 12.2l2.5 2.5 4.9-5" fill="none" stroke={ACCENT} strokeWidth="2.2" />
+    </>
+  ),
+  trend: (
+    <>
+      <path d="M3.5 17.5l5.5-5.5 4 4 7.5-7.5" fill="none" stroke={INK} />
+      <path d="M15 8.5h5.5V14" fill="none" stroke={INK} />
+      <circle cx="9" cy="12" r="1.7" fill={ACCENT} />
+    </>
+  ),
+  refill: (
+    <>
+      <path d="M19.5 10.5A7.7 7.7 0 0 0 5.6 7.2L4 9" fill="none" stroke={INK} />
+      <path d="M4 4.5V9h4.5" fill="none" stroke={INK} />
+      <path d="M4.5 13.5a7.7 7.7 0 0 0 13.9 3.3L20 15" fill="none" stroke={INK} />
+      <path d="M20 19.5V15h-4.5" fill="none" stroke={INK} />
+      <circle cx="12" cy="12" r="2" fill={ACCENT} />
+    </>
+  ),
+  wallet: (
+    <>
+      <rect x="3" y="5.5" width="18" height="13" rx="2.8" fill="#fff" stroke={INK} />
+      <path d="M3 9.5h18" stroke={INK} />
+      <rect x="13.5" y="13" width="4.5" height="2.6" rx="1.2" fill={ACCENT} />
+    </>
+  ),
+  warn: (
+    <>
+      <path d="M12 3.8l9 15.6H3z" fill="#fff" stroke={INK} />
+      <path d="M12 9.5v4.2" stroke={INK} />
+      <circle cx="12" cy="16.6" r="1.3" fill={ACCENT} />
+    </>
+  ),
+  doc: (
+    <>
+      <path d="M6 3h8l4.5 4.5V20a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 20V4.5A1.5 1.5 0 0 1 6 3z" fill="#fff" stroke={INK} />
+      <path d="M14 3v4.5h4.5" fill="none" stroke={INK} />
+      <path d="M8 12h7M8 15.5h5" stroke={INK} />
+      <circle cx="16" cy="17.5" r="1.4" fill={ACCENT} />
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.5" fill="#fff" stroke={INK} />
+      <path d="M12 7.5V12l3 2" fill="none" stroke={INK} />
+      <circle cx="12" cy="12" r="1.5" fill={ACCENT} />
+    </>
+  ),
+  history: (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="3" fill="#fff" stroke={INK} />
+      <path d="M8 9h8M8 12.5h8M8 16h5" stroke={INK} />
+      <circle cx="16.5" cy="16" r="1.4" fill={ACCENT} />
+    </>
+  ),
+  alarm: (
+    <>
+      <circle cx="12" cy="13" r="7.5" fill="#fff" stroke={INK} />
+      <path d="M12 9.5V13l2.5 1.5" fill="none" stroke={INK} />
+      <path d="M4.5 5.5 7 3M19.5 5.5 17 3" fill="none" stroke={INK} />
+      <circle cx="12" cy="13" r="1.3" fill={ACCENT} />
+    </>
+  ),
   plus: (
     <>
       <circle cx="12" cy="12" r="8.5" fill="#fff" stroke={INK} />

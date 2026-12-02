@@ -1,29 +1,38 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
-  Bell,
-  CalendarClock,
-  CheckCircle,
+  Check,
   ChevronDown,
-  ChevronUp,
-  CreditCard,
-  Pencil,
-  DollarSign,
-  Pause,
-  PieChart,
+  MapPin,
   MessageSquare,
-  Pill,
+  Pause,
+  Pencil,
+  Play,
   Plus,
   RefreshCw,
+  Send,
   Trash2,
-  TrendingUp,
-  X,
 } from 'lucide-react';
 import { MedicationNameDisplay } from '../../components/MedicationNameDisplay';
 import { Skeleton } from '../../components/Skeleton';
+import { BottomSheet } from '../../components/patient-ui/BottomSheet';
+import {
+  BOX,
+  EmptyBox,
+  MINI_LABEL,
+  MedicineFormIcon,
+  Note,
+  SectionTabs,
+  StatCell,
+  StatStrip,
+  medicineFormOf,
+  plain,
+  type MedicineForm,
+} from '../../components/patient-ui/SectionParts';
+import { ToneIcon } from '../../components/patient-ui/ToneIcon';
+import { StatusPill, initialsOf, medicationsUi as mui, ui, type StatusTone } from '../../components/patient-ui/ui';
 import { lastSevenIsoDates, useMedicationLogs } from '../../hooks/use-medication-logs';
 import {
   assignPatientPrescriptionPharmacy,
@@ -31,6 +40,7 @@ import {
   listActivePharmacies,
   markPatientPrescriptionPickedUp,
   usePatientPrescriptions,
+  type PatientPrescriptionItem,
   type PatientPrescriptionRecord,
 } from '../../hooks/use-patient-prescriptions';
 import { usePatientPrimaryInsurance } from '../../hooks/use-patient-primary-insurance';
@@ -61,47 +71,7 @@ import type { PrescriptionItem } from '../../types/database';
 type MedicationTab = 'active' | 'schedule' | 'reminders' | 'past' | 'costs';
 type DoseSlotKey = 'morning' | 'afternoon' | 'evening' | 'bedtime';
 
-const CATEGORY_BG: readonly string[] = [
-  'bg-blue-100',
-  'bg-purple-100',
-  'bg-red-100',
-  'bg-amber-100',
-  'bg-teal-100',
-] as const;
-
-const CATEGORY_HEX: readonly string[] = [
-  '#3B82F6',
-  '#7C3AED',
-  '#EF4444',
-  '#F59E0B',
-  '#0D9488',
-] as const;
-
-const EMOJI_FOR_INDEX = ['💊', '❤️', '☀️', '🩸', '💜'];
-
-function hashString(s: string): number {
-  let h = 0;
-  for (let i = 0; i < s.length; i += 1) h = (h * 31 + s.charCodeAt(i)) | 0;
-  return Math.abs(h);
-}
-
-function lineAccent(name: string): { bg: string; hex: string; emoji: string } {
-  const h = hashString(name);
-  return {
-    bg: CATEGORY_BG[h % CATEGORY_BG.length] ?? 'bg-teal-100',
-    hex: CATEGORY_HEX[h % CATEGORY_HEX.length] ?? '#0D9488',
-    emoji: EMOJI_FOR_INDEX[h % EMOJI_FOR_INDEX.length] ?? '💊',
-  };
-}
-
-function doctorInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'Dr';
-  if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
-  return `${parts[0].charAt(0)}${parts[parts.length - 1].charAt(0)}`.toUpperCase();
-}
-
-type ActiveLine = { item: PrescriptionItem; prescription: PatientPrescriptionRecord };
+type ActiveLine = { item: PatientPrescriptionItem; prescription: PatientPrescriptionRecord };
 type ActiveLineWithDays = ActiveLine & { days: number | null };
 
 interface ScheduleDose {
@@ -116,6 +86,34 @@ interface ScheduleBlock {
   status: 'pending' | 'scheduled';
   noteKey?: string;
   doses: ScheduleDose[];
+}
+
+/** Short group names for the redesign ("Morning" instead of "Morning Cluster"). */
+const SLOT_SHORT_KEY: Record<DoseSlotKey, string> = {
+  morning: 'patientUi.meds.slotMorning',
+  afternoon: 'patientUi.meds.slotAfternoon',
+  evening: 'patientUi.meds.slotEvening',
+  bedtime: 'patientUi.meds.slotBedtime',
+};
+
+/** "8:00 AM" or "20:00" -> "20:00" for the time field. */
+function toTimeInputValue(value: string): string {
+  const match = /^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i.exec(value.trim());
+  if (!match) return value;
+  let hours = Number(match[1]);
+  const suffix = match[3]?.toUpperCase();
+  if (suffix === 'PM' && hours < 12) hours += 12;
+  if (suffix === 'AM' && hours === 12) hours = 0;
+  return `${String(hours).padStart(2, '0')}:${match[2]}`;
+}
+
+/** "20:00" or "8:00 PM" -> ["8:00", "PM"] for the big time label. */
+function splitClockTime(value: string): [string, string] {
+  const normalized = toTimeInputValue(value);
+  const match = /^(\d{2}):(\d{2})$/.exec(normalized);
+  if (!match) return [value, ''];
+  const hours = Number(match[1]);
+  return [`${hours % 12 || 12}:${match[2]}`, hours < 12 ? 'AM' : 'PM'];
 }
 
 const SLOT_META: Record<DoseSlotKey, { time: string; labelKey: string; noteKey?: string }> = {
@@ -669,1069 +667,224 @@ export const PatientPrescriptions: React.FC = () => {
     setUndoReminderId(null);
   };
 
+  const digits = (value: number) => formatLocaleDigits(value, uiLang);
+  const formLabel: Record<MedicineForm, string> = {
+    tablet: t('patientUi.meds.formTablet'),
+    capsule: t('patientUi.meds.formCapsule'),
+    injection: t('patientUi.meds.formInjection'),
+  };
+  const formIcon = (dosageForm: string | null | undefined) => {
+    const form = medicineFormOf(dosageForm);
+    return <MedicineFormIcon form={form} label={formLabel[form]} />;
+  };
+
+  /** Pharmacy status as one coloured tag (green ready, blue in progress or picked up, amber question, red cancelled). */
+  const pharmacyState = (rx: PatientPrescriptionRecord): { tone: StatusTone; title: string; body: string } => {
+    const justSent = pharmacySentId === rx.id;
+    if (rx.pharmacyStatus === 'picked_up' || pickedUpIds.has(rx.id)) {
+      return {
+        tone: 'blue',
+        title: t('patient.prescriptions.pharmacyStatusPickedUpTitle'),
+        body: t('patient.prescriptions.pharmacyStatusPickedUpBody'),
+      };
+    }
+    if (rx.pharmacyStatus === 'not_sent' && !justSent) {
+      return { tone: 'grey', title: t('patientUi.meds.notSentTitle'), body: t('patientUi.meds.notSentBody') };
+    }
+    const copy = pharmacyStatusCopy(rx.pharmacyStatus, justSent);
+    const tone: StatusTone =
+      rx.pharmacyStatus === 'dispensed'
+        ? 'green'
+        : rx.pharmacyStatus === 'on_hold'
+          ? 'amber'
+          : rx.pharmacyStatus === 'cancelled'
+            ? 'red'
+            : rx.pharmacyStatus === 'new' || rx.pharmacyStatus === 'in_progress' || justSent
+              ? 'blue'
+              : 'grey';
+    return { tone, title: plain(copy.title), body: copy.body };
+  };
+
+  const medicineName = (item: PatientPrescriptionItem) => (
+    <MedicationNameDisplay
+      canonicalName={item.medication_name}
+      localizedName={item.medication_name_ar}
+      language={uiLang}
+      variant="compact"
+      primaryClassName="text-slate-900"
+    />
+  );
+
   if (loading) {
     return (
-      <div className="animate-fadeIn">
-        <div className="mb-8">
-          <h1 className="mb-2 font-playfair text-3xl font-bold text-slate-900 md:text-4xl">
-            {t('patient.prescriptions.titleMedications')} <span aria-hidden>💊</span>
-          </h1>
-          <p className="text-[15px] text-slate-400">{t('patient.prescriptions.subtitleLoading')}</p>
-        </div>
-        <div className="space-y-4">
-          <Skeleton className="h-28 w-full rounded-2xl" />
-          <Skeleton className="h-16 w-full rounded-2xl" />
-          <Skeleton className="h-40 w-full rounded-2xl" />
+      <div className="mx-auto w-full max-w-6xl animate-fadeIn pb-6">
+        <h1 className={ui.pageTitle}>{t('patient.prescriptions.titleMedications')}</h1>
+        <p className="mt-1 text-sm text-slate-500 md:text-[15px]">{t('patient.prescriptions.subtitleLoading')}</p>
+        <div className="mt-4 space-y-3">
+          <Skeleton className="h-28 w-full rounded-[20px]" />
+          <Skeleton className="h-14 w-full rounded-[14px]" />
+          <Skeleton className="h-40 w-full rounded-[20px]" />
         </div>
       </div>
     );
   }
 
-  const renderPastTab = () => {
-    if (pastLineItems.length === 0) {
-      return (
-        <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-8 text-center text-sm text-gray-600">
-          {t('patient.prescriptions.historyEmpty')}
-        </div>
-      );
-    }
+  // ---------- Active medications ----------
 
-    return (
-      <div className="space-y-6">
-        <div className="mb-6">
-          <h3 className="mb-2 text-lg font-bold text-slate-900">{t('patient.prescriptions.pastTitle')}</h3>
-          <p className="text-sm text-slate-500">{t('patient.prescriptions.pastSubtitle')}</p>
-        </div>
-
-        <div className="space-y-4">
-          {pastLineItems.map(({ item, prescription }, idx) => (
-            <div
-              key={item.id}
-              style={{ animationDelay: `${idx * 80}ms` }}
-              className="animate-slideUp rounded-xl border-l-4 border-slate-200 bg-white p-5 opacity-85 shadow-sm transition-all duration-300 hover:opacity-100 hover:shadow-md"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex flex-1 items-center gap-4">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100">
-                    <Pill className="h-6 w-6 text-slate-400" />
-                  </div>
-
-                  <div className="flex-1">
-                    <div className="mb-2 flex flex-wrap items-center gap-3">
-                      <h4 className="text-base font-bold text-slate-700">
-                        <MedicationNameDisplay
-                          canonicalName={item.medication_name}
-                          localizedName={item.medication_name_ar}
-                          language={uiLang}
-                          variant="compact"
-                        />{' '}
-                        {item.dosage ?? ''}
-                      </h4>
-                      <div className="rounded-full bg-slate-100 px-4 py-2 text-sm font-bold text-slate-600">
-                        ⏹ {prescriptionStatusLabel(t, prescription.status)}
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-4 text-sm text-slate-600">
-                      <div>{formatDate(prescription.prescribed_at)}</div>
-                      <div className="h-1 w-1 rounded-full bg-slate-300" />
-                      <div>{item.duration ?? t('patient.prescriptions.durationNotRecorded')}</div>
-                      <div className="h-1 w-1 rounded-full bg-slate-300" />
-                      <div>{prescription.doctorName}</div>
-                    </div>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => navigate(`/patient/messages?doctor=${prescription.doctor_id}`)}
-                  className="flex items-center gap-2 rounded-lg border-2 border-slate-300 px-4 py-2 text-sm font-medium text-slate-600 transition-all duration-300 hover:bg-slate-50"
-                >
-                  <MessageSquare className="h-4 w-4" />
-                  {t('patient.prescriptions.requestAgain')}
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  };
-
-  const renderEmptyTab = (icon: React.ReactNode, titleKey: string, bodyKey: string) => (
-    <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-12 text-center">
-      <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-50 text-slate-500">
-        {icon}
-      </div>
-      <h3 className="font-playfair text-xl font-bold text-slate-900">{t(titleKey)}</h3>
-      <p className="mx-auto mt-2 max-w-xl text-sm text-slate-500">{t(bodyKey)}</p>
-    </div>
-  );
-
-  const renderScheduleTab = () => {
-    if (activeLineItems.length === 0 || scheduleBlocks.length === 0) {
-      return renderEmptyTab(
-        <CalendarClock className="h-7 w-7" />,
-        'patient.prescriptions.scheduleEmptyTitle',
-        'patient.prescriptions.scheduleEmptyBody'
-      );
-    }
-
-    const completion = totalMedsToday > 0 ? Math.round((takenMedsToday / totalMedsToday) * 100) : 0;
-
-    return (
-      <div className="space-y-6">
-        <div className="rounded-2xl border border-teal-200 bg-gradient-to-r from-teal-50 to-cyan-50 p-6">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 className="text-lg font-bold text-slate-900">{todayLabel}</h3>
-              <p className="mt-1 text-sm text-slate-600">
-                {t('patient.prescriptions.scheduleProgressMeds', {
-                  taken: formatLocaleDigits(takenMedsToday, uiLang),
-                  total: formatLocaleDigits(totalMedsToday, uiLang),
-                  percent: formatLocaleDigits(completion, uiLang),
-                })}
-              </p>
-            </div>
-            <div className="text-sm font-medium text-amber-600">
-              {t('patient.prescriptions.scheduleRemainingMeds', {
-                count: formatLocaleDigits(pendingMeds, uiLang),
-              })}
-            </div>
-          </div>
-
-          <div className="h-2 overflow-hidden rounded-full bg-white">
-            <div
-              className="h-full bg-gradient-to-r from-teal-500 to-teal-600 transition-all duration-500 ease-out"
-              style={{ width: `${completion}%` }}
-            />
-          </div>
-          <p className="mt-3 text-xs text-slate-500">{t('patient.prescriptions.scheduleDataNote')}</p>
-        </div>
-
-        <div className="space-y-4">
-          {scheduleBlocks.map((block, idx) => (
-            <div
-              key={block.key}
-              className={`rounded-2xl border-2 p-5 transition-all duration-300 ${
-                block.status === 'pending'
-                  ? 'border-amber-300 bg-amber-50 animate-glow'
-                  : 'border-slate-200 bg-slate-50'
-              }`}
-              style={{ animationDelay: `${idx * 80}ms` }}
-            >
-              <div className="mb-4 flex items-start justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <div
-                    className={`rounded-lg px-3 py-1.5 font-mono text-sm font-bold ${
-                      block.status === 'pending'
-                        ? 'bg-amber-500 text-white'
-                        : 'bg-slate-300 text-slate-700'
-                    }`}
-                  >
-                    {block.time}
-                  </div>
-                  <div>
-                    <div className="text-sm font-bold text-slate-900">{t(block.labelKey)}</div>
-                    {block.status === 'pending' ? (
-                      <div className="text-xs font-medium text-amber-600">
-                        {t('patient.prescriptions.scheduleNeedsConfirmation')}
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
-                {block.status === 'scheduled' ? (
-                  <div className="text-sm font-bold text-slate-400">{t('patient.prescriptions.schedulePlanned')}</div>
-                ) : null}
-              </div>
-
-              <div className="space-y-3">
-                {block.doses.map(({ row, doseIndex }) => {
-                  const accent = lineAccent(row.item.medication_name);
-                  const isTaken = takenItemIds.has(row.item.id);
-                  return (
-                    <div
-                      key={`${row.item.id}-${doseIndex}`}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white p-3"
-                    >
-                      <div className="flex items-center gap-3">
-                        <div
-                          className="flex h-10 w-10 items-center justify-center rounded-full"
-                          style={{ backgroundColor: `${accent.hex}20` }}
-                        >
-                          <Pill className="h-5 w-5" style={{ color: accent.hex }} />
-                        </div>
-                        <div>
-                          <div className="text-sm font-bold text-slate-900">
-                            <MedicationNameDisplay
-                              canonicalName={row.item.medication_name}
-                              localizedName={row.item.medication_name_ar}
-                              language={uiLang}
-                              variant="compact"
-                            />{' '}
-                            {row.item.dosage ?? ''}
-                          </div>
-                          <div
-                            className={`text-xs font-medium ${
-                              block.status === 'pending' ? 'text-amber-600' : 'text-slate-500'
-                            }`}
-                          >
-                            {block.status === 'pending'
-                              ? t('patient.prescriptions.schedulePendingDose', { time: block.time })
-                              : t('patient.prescriptions.scheduleScheduledDose', { time: block.time })}
-                          </div>
-                        </div>
-                      </div>
-                      {isTaken ? (
-                        <div className="flex items-center gap-1.5 rounded-full bg-emerald-100 px-4 py-2 text-xs font-bold text-emerald-700">
-                          <CheckCircle className="h-3.5 w-3.5" />
-                          {t('patient.prescriptions.takenTodayLabel')}
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => void handleMarkScheduleTaken(row.item.id, doseIndex)}
-                          className="rounded-full bg-teal-600 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-teal-700"
-                        >
-                          {t('patient.prescriptions.markTodayTaken')}
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-
-              {block.noteKey ? (
-                <div className="mt-3 text-xs font-medium text-slate-600">{t(block.noteKey)}</div>
-              ) : null}
-            </div>
-          ))}
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-          {scheduleSummaryBlocks.map((block) => (
-            <div key={block.key} className="rounded-xl bg-white p-4 shadow-sm">
-              <div className="mb-2 text-xs text-slate-400">{block.time}</div>
-              <div className={block.status === 'pending' ? 'text-lg font-bold text-amber-600' : 'text-lg font-bold text-slate-500'}>
-                {block.status === 'pending'
-                  ? t('patient.prescriptions.scheduleSummaryPending', {
-                      count: formatLocaleDigits(block.count, uiLang),
-                    })
-                  : t('patient.prescriptions.scheduleSummaryScheduled', {
-                      count: formatLocaleDigits(block.count, uiLang),
-                    })}
-              </div>
-            </div>
-          ))}
-          <div className="rounded-xl bg-white p-4 shadow-sm">
-            <div className="mb-2 text-xs text-slate-400">{t('patient.prescriptions.scheduleOverall')}</div>
-            <div className="text-lg font-bold text-teal-600">
-              {formatLocaleDigits(takenMedsToday, uiLang)}/{formatLocaleDigits(totalMedsToday, uiLang)} ({formatLocaleDigits(completion, uiLang)}%)
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  };
-
-  const renderRemindersTab = () => {
-    if (reminderRows.length === 0) {
-      return renderEmptyTab(
-        <Bell className="h-7 w-7" />,
-        'patient.prescriptions.remindersEmptyTitle',
-        'patient.prescriptions.remindersEmptyBody'
-      );
-    }
-
-    const weeklyBars = weeklyDays.map((day) => ({
-      key: day.date,
-      label: new Intl.DateTimeFormat(resolveLocale(uiLang), { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${day.date}T00:00:00Z`)),
-      percent: day.percent,
-    }));
-
-    return (
-      <div className="space-y-6">
-        <div className="rounded-2xl bg-gradient-to-r from-teal-600 to-teal-700 p-8 text-white">
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <div className="mb-2 font-playfair text-3xl font-bold">
-                {t('patient.prescriptions.reminderMarkedTitle', {
-                  percent: formatLocaleDigits(weeklyMarkedPercent, uiLang),
-                })}
-              </div>
-              <div className="flex items-center gap-2 text-teal-100">
-                <span className="text-2xl" aria-hidden>
-                  🔔
-                </span>{' '}
-                {t('patient.prescriptions.reminderAdherenceSub')}
-              </div>
-            </div>
-            <div className="text-sm text-teal-100">
-              {t('patient.prescriptions.reminderAdherenceCounts', {
-                configured: formatLocaleDigits(reminderRows.length, uiLang),
-                active: formatLocaleDigits(activeMedicationCount, uiLang),
-              })}
-            </div>
-          </div>
-
-          <div className="mb-6 h-2 overflow-hidden rounded-full bg-white/20">
-            <div
-              className="h-full bg-white transition-all duration-500 ease-out"
-              style={{ width: `${weeklyMarkedPercent}%` }}
-            />
-          </div>
-
-          <div className="flex items-end justify-between gap-2">
-            {weeklyBars.map((day, idx) => (
-              <div key={day.key} className="flex flex-col items-center gap-2">
-                <div
-                  className={`w-10 rounded-lg transition-all duration-500 ${
-                    day.percent >= 90 ? 'bg-white' : day.percent > 0 ? 'bg-amber-400' : 'bg-red-400'
-                  }`}
-                  style={{ height: `${Math.max((day.percent / 100) * 80, 12)}px`, animationDelay: `${idx * 80}ms` }}
-                />
-                <div className="text-xs text-teal-100">{day.label}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <h3 className="text-lg font-bold text-slate-900">{t('patient.prescriptions.activeReminders')}</h3>
-            <button
-              type="button"
-              onClick={() => navigate('/patient/settings')}
-              className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-teal-700"
-            >
-              {t('patient.prescriptions.setNewReminder')}
-            </button>
-          </div>
-
-          <div className="space-y-4">
-            {reminderRows.map((reminder, idx) => {
-              const accent = lineAccent(reminder.row.item.medication_name);
-              const isPaused = pausedReminderIds.has(reminder.id) || (dbReminders.get(reminder.id)?.isPaused ?? false);
-              const isDeleted = deletedReminderIds.has(reminder.id);
-
-              if (isDeleted) {
-                return undoReminderId === reminder.id ? (
-                  <div key={reminder.id} className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-                    <span className="text-sm text-amber-700">{t('patient.prescriptions.reminderDeleted')}</span>
-                    <button
-                      type="button"
-                      onClick={() => handleUndoDeleteReminder(reminder.id)}
-                      className="text-sm font-bold text-amber-700 underline transition hover:text-amber-900"
-                    >
-                      {t('patient.prescriptions.reminderUndo')}
-                    </button>
-                  </div>
-                ) : null;
-              }
-
-              return (
-                <div
-                  key={reminder.id}
-                  style={{ animationDelay: `${idx * 80}ms`, borderLeftColor: accent.hex }}
-                  className={`animate-slideUp rounded-xl border-l-4 bg-white p-5 shadow-sm transition-all duration-300 hover:shadow-md ${isPaused ? 'opacity-50' : ''}`}
-                >
-                  <div className="mb-3 flex items-start justify-between gap-3">
-                    <div className="flex items-start gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-teal-100">
-                        <Bell className="h-5 w-5 text-teal-600" />
-                      </div>
-                      <div>
-                        <h4 className="text-sm font-bold text-slate-900">
-                          <MedicationNameDisplay
-                            canonicalName={reminder.row.item.medication_name}
-                            localizedName={reminder.row.item.medication_name_ar}
-                            language={uiLang}
-                            variant="compact"
-                          />{' '}
-                          — {reminder.doseLabel}
-                        </h4>
-                        <div className="mt-1 text-sm text-slate-600">⏰ {dbReminders.get(reminder.id)?.time ?? reminder.time}</div>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">
-                      {t('patient.prescriptions.reminderDerivedStatus')}
-                    </div>
-                  </div>
-
-                  <div className="mb-3 flex flex-wrap items-center gap-3">
-                    <div className="flex items-center gap-1 text-xs text-slate-600">
-                      <span aria-hidden>📱</span> {t('patient.prescriptions.reminderAppOn')}
-                    </div>
-                    <div className="flex items-center gap-1 text-xs text-slate-400">
-                      <span aria-hidden>💬</span> {t('patient.prescriptions.reminderSmsOff')}
-                    </div>
-                    <div className="flex items-center gap-1 text-xs text-slate-400">
-                      <span aria-hidden>💚</span> {t('patient.prescriptions.reminderWhatsAppOff')}
-                    </div>
-                  </div>
-
-                  <div className="mb-3 rounded-lg bg-slate-50 p-3">
-                    <div className="text-xs italic text-slate-600">
-                      {t('patient.prescriptions.reminderPreview', {
-                        name: reminder.row.item.medication_name,
-                        dose: reminder.row.item.dosage ?? t('patient.prescriptions.frequencyDosing'),
-                        time: reminder.time,
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    {editingReminderId === reminder.id ? (
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="time"
-                          value={editingReminderTime}
-                          onChange={(e) => setEditingReminderTime(e.target.value)}
-                          className="rounded-lg border border-slate-200 px-2 py-1 text-xs text-slate-700 focus:border-teal-400 focus:outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => void handleSaveReminderTime(reminder.id)}
-                          className="rounded-lg bg-teal-600 px-2 py-1 text-xs font-semibold text-white hover:bg-teal-700"
-                        >
-                          {t('patient.prescriptions.reminderTimeSave')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setEditingReminderId(null)}
-                          className="rounded-lg px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100"
-                        >
-                          {t('patient.prescriptions.reminderTimeCancel')}
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => handleEditReminder(reminder.id, reminder.time)}
-                        className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-teal-600 transition-all hover:bg-teal-50"
-                      >
-                        <Pencil className="h-3.5 w-3.5" /> {t('patient.prescriptions.reminderEdit')}
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => void handlePauseReminder(reminder.id)}
-                      className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
-                        isPaused
-                          ? 'bg-amber-100 text-amber-700 hover:bg-amber-200'
-                          : 'text-amber-600 hover:bg-amber-50'
-                      }`}
-                    >
-                      <Pause className="h-3.5 w-3.5" />
-                      {isPaused ? t('patient.prescriptions.reminderResume') : t('patient.prescriptions.reminderPause')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteReminder(reminder.id)}
-                      className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-red-600 transition-all hover:bg-red-50"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" /> {t('patient.prescriptions.reminderDelete')}
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <button
-            type="button"
-            onClick={() => setShowMissedDoseAnalysis((prev) => !prev)}
-            className="flex w-full items-center justify-between rounded-lg p-3 transition-colors hover:bg-slate-50"
-          >
-            <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-              <TrendingUp className="h-5 w-5 text-teal-600" />
-              {t('patient.prescriptions.markedAnalysisTitle')}
-            </div>
-            {showMissedDoseAnalysis
-              ? <ChevronUp className="h-4 w-4 text-slate-400" />
-              : <ChevronDown className="h-4 w-4 text-slate-400" />}
-          </button>
-          {showMissedDoseAnalysis ? (
-            <div className="mt-4 space-y-3 border-t border-slate-100 pt-4">
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {[
-                  { key: 'statMarked', label: t('patient.prescriptions.statMarked'), value: formatLocaleDigits(weeklyMarked, uiLang), color: 'text-emerald-600' },
-                  { key: 'statNotMarked', label: t('patient.prescriptions.statNotMarked'), value: formatLocaleDigits(weeklySlots - weeklyMarked, uiLang), color: 'text-emerald-600' },
-                  { key: 'statFullDays', label: t('patient.prescriptions.statFullDays'), value: formatLocaleDigits(fullyMarkedDays, uiLang), color: 'text-teal-600' },
-                  { key: 'statRate', label: t('patient.prescriptions.statRate'), value: `${formatLocaleDigits(weeklyMarkedPercent, uiLang)}%`, color: 'text-teal-600' },
-                ].map((stat) => (
-                  <div key={stat.key} className="rounded-lg bg-slate-50 p-3 text-center">
-                    <div className={`text-xl font-bold ${stat.color}`}>{stat.value}</div>
-                    <div className="mt-1 text-xs text-slate-400">{stat.label}</div>
-                  </div>
-                ))}
-              </div>
-              <p className="text-xs text-slate-500 text-center">
-                {t('patient.prescriptions.markedNote')}
-              </p>
-            </div>
-          ) : null}
-        </div>
-      </div>
-    );
-  };
-
-  const renderCostsTab = () => {
-    const planName = primaryInsurance?.planName ?? t('patient.prescriptions.coverageNoPlan');
-    const coveredPercent = insuranceCoveragePercent ?? 0;
-    const patientPercent = insuranceCoPayPercent ?? 0;
-    const hasCoverage = Boolean(primaryInsurance);
-
-    return (
-      <div className="space-y-6">
-        <div className="rounded-2xl border-2 border-teal-200 bg-white p-5 shadow-lg sm:p-8">
-          <div className="grid gap-8 lg:grid-cols-2">
-            <div>
-              <div className="mb-3 text-sm font-bold uppercase tracking-wide text-slate-400">
-                {t('patient.prescriptions.costMonthlyTitle')}
-              </div>
-              <div className="mb-4 font-mono text-5xl font-bold text-teal-600">
-                {hasCoverage && insuranceCoPayPercent != null
-                  ? `${formatLocaleDigits(Math.round(insuranceCoPayPercent), uiLang)}%`
-                  : t('patient.prescriptions.kpiCostPlaceholder')}
-              </div>
-              <div className="mb-6 text-sm text-slate-400">
-                {hasCoverage
-                  ? t('patient.prescriptions.costMonthlySubWithPlan', { name: planName })
-                  : t('patient.prescriptions.costMonthlySubNoPlan')}
-              </div>
-
-              <div className="mb-6 space-y-3">
-                {activeLineItems.map(({ item }) => {
-                  const accent = lineAccent(item.medication_name);
-                  return (
-                    <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 text-sm">
-                      <div className="flex items-center gap-2">
-                        <span aria-hidden>{accent.emoji}</span>
-                        <span className="text-slate-700">
-                          <MedicationNameDisplay
-                            canonicalName={item.medication_name}
-                            localizedName={item.medication_name_ar}
-                            language={uiLang}
-                            variant="compact"
-                          />{' '}
-                          {item.dosage ?? ''}
-                        </span>
-                      </div>
-                      <div className="font-mono font-bold text-slate-900">
-                        {t('patient.prescriptions.costNotPriced')}
-                        <span className="ml-2 text-xs text-slate-400">
-                          {hasCoverage
-                            ? t('patient.prescriptions.costPlanApplies')
-                            : t('patient.prescriptions.costNoPlanRow')}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="border-t border-slate-200 pt-4">
-                <div className="mb-2 flex items-center justify-between">
-                  <div className="text-sm text-slate-400">{t('patient.prescriptions.costWithoutInsurance')}</div>
-                  <div className="font-mono text-sm text-slate-400 line-through">
-                    {t('patient.prescriptions.costNotPriced')}
-                  </div>
-                </div>
-                <div className="flex items-center justify-between">
-                  <div className="text-base font-bold text-emerald-600">{t('patient.prescriptions.costCoverage')}</div>
-                  <div className="font-mono text-xl font-bold text-emerald-600">
-                    {hasCoverage
-                      ? t('patient.prescriptions.costCoveragePercent', {
-                          percent: formatLocaleDigits(Math.round(coveredPercent), uiLang),
-                        })
-                      : t('patient.prescriptions.costNotPriced')}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <div className="mb-3 text-sm font-bold uppercase tracking-wide text-slate-400">
-                <span className="inline-flex items-center gap-2">
-                  <PieChart className="h-4 w-4 text-teal-600" />
-                  {t('patient.prescriptions.coverageBreakdown')}
-                </span>
-              </div>
-
-              <div className="mb-6 flex items-center justify-center">
-                <div className="relative h-48 w-48">
-                  <svg viewBox="0 0 100 100" className="-rotate-90 transform">
-                    <circle cx="50" cy="50" r="40" fill="none" stroke="#F0F9FF" strokeWidth="20" />
-                    <circle
-                      cx="50"
-                      cy="50"
-                      r="40"
-                      fill="none"
-                      stroke="#10B981"
-                      strokeWidth="20"
-                      strokeDasharray={`${(coveredPercent / 100) * 251.2} 251.2`}
-                      className="transition-all duration-1000 ease-out"
-                    />
-                    <circle
-                      cx="50"
-                      cy="50"
-                      r="40"
-                      fill="none"
-                      stroke="#0D9488"
-                      strokeWidth="20"
-                      strokeDasharray={`${(patientPercent / 100) * 251.2} 251.2`}
-                      strokeDashoffset={`-${(coveredPercent / 100) * 251.2}`}
-                      className="transition-all duration-1000 ease-out"
-                    />
-                  </svg>
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <div className="text-center">
-                      <div className="font-mono text-2xl font-bold text-teal-600">
-                        {hasCoverage
-                          ? `${formatLocaleDigits(Math.round(patientPercent), uiLang)}%`
-                          : t('patient.prescriptions.kpiCostPlaceholder')}
-                      </div>
-                      <div className="text-xs text-slate-400">{t('patient.prescriptions.yourShare')}</div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <div className="flex items-center justify-between rounded-lg bg-emerald-50 p-3">
-                  <div className="flex items-center gap-2">
-                    <div className="h-3 w-3 rounded-full bg-emerald-500" />
-                    <span className="text-sm text-slate-700">{planName}</span>
-                  </div>
-                  <span className="text-sm font-bold text-slate-900">
-                    {formatLocaleDigits(Math.round(coveredPercent), uiLang)}%
-                  </span>
-                </div>
-                <div className="flex items-center justify-between rounded-lg bg-teal-50 p-3">
-                  <div className="flex items-center gap-2">
-                    <div className="h-3 w-3 rounded-full bg-teal-500" />
-                    <span className="text-sm text-slate-700">{t('patient.prescriptions.youPay')}</span>
-                  </div>
-                  <span className="text-sm font-bold text-slate-900">
-                    {formatLocaleDigits(Math.round(patientPercent), uiLang)}%
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div>
-          <h3 className="mb-4 text-lg font-bold text-slate-900">{t('patient.prescriptions.coverageTableTitle')}</h3>
-          {/* On a phone, one card per medicine; the five-column table needs 720px so it shows from md up only. */}
-          <div className="space-y-3 md:hidden">
-            {activeLineItems.map(({ item }) => {
-              const accent = lineAccent(item.medication_name);
-              return (
-                <div key={item.id} className="rounded-xl bg-white p-4 shadow-sm">
-                  <div className="flex items-start gap-2">
-                    <span aria-hidden>{accent.emoji}</span>
-                    <span className="min-w-0 break-words text-sm font-medium text-slate-900">
-                      <MedicationNameDisplay
-                        canonicalName={item.medication_name}
-                        localizedName={item.medication_name_ar}
-                        language={uiLang}
-                        variant="compact"
-                      />{' '}
-                      {item.dosage ?? ''}
-                    </span>
-                  </div>
-                  <dl className="mt-3 space-y-2">
-                    <div className="flex justify-between gap-3">
-                      <dt className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                        {t('patient.prescriptions.coverageFullPrice')}
-                      </dt>
-                      <dd className="font-mono text-sm text-slate-600">
-                        {t('patient.prescriptions.costNotPriced')}
-                      </dd>
-                    </div>
-                    <div className="flex justify-between gap-3">
-                      <dt className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                        {t('patient.prescriptions.coveragePlanCovers')}
-                      </dt>
-                      <dd className="font-mono text-sm font-bold text-emerald-600">
-                        {hasCoverage
-                          ? t('patient.prescriptions.costCoveragePercent', {
-                              percent: formatLocaleDigits(Math.round(coveredPercent), uiLang),
-                            })
-                          : t('patient.prescriptions.costNotPriced')}
-                      </dd>
-                    </div>
-                    <div className="flex justify-between gap-3">
-                      <dt className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                        {t('patient.prescriptions.coverageYouPay')}
-                      </dt>
-                      <dd className="font-mono text-sm font-bold text-slate-900">
-                        {hasCoverage
-                          ? t('patient.prescriptions.costCoveragePercent', {
-                              percent: formatLocaleDigits(Math.round(patientPercent), uiLang),
-                            })
-                          : t('patient.prescriptions.costNotPriced')}
-                      </dd>
-                    </div>
-                  </dl>
-                  <div className="mt-3 flex items-center gap-1 border-t border-slate-100 pt-3 text-xs">
-                    <span className={hasCoverage ? 'text-emerald-600' : 'text-amber-600'}>
-                      {hasCoverage ? '✓' : '⚠️'}
-                    </span>
-                    <span className="text-slate-600">
-                      {hasCoverage
-                        ? t('patient.prescriptions.coveragePlanRule', { name: planName })
-                        : t('patient.prescriptions.coveragePlanMissing')}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          <div className="hidden overflow-hidden rounded-xl bg-white shadow-sm md:block">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[720px]">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50">
-                    <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-600">
-                      {t('patient.prescriptions.coverageMedication')}
-                    </th>
-                    <th className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wide text-slate-600">
-                      {t('patient.prescriptions.coverageFullPrice')}
-                    </th>
-                    <th className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wide text-slate-600">
-                      {t('patient.prescriptions.coveragePlanCovers')}
-                    </th>
-                    <th className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wide text-slate-600">
-                      {t('patient.prescriptions.coverageYouPay')}
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wide text-slate-600">
-                      {t('patient.prescriptions.coverageType')}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {activeLineItems.map(({ item }, idx) => {
-                    const accent = lineAccent(item.medication_name);
-                    return (
-                      <tr key={item.id} className={idx !== activeLineItems.length - 1 ? 'border-b border-slate-100' : ''}>
-                        <td className="px-4 py-4">
-                          <div className="flex items-center gap-2">
-                            <span aria-hidden>{accent.emoji}</span>
-                            <span className="text-sm font-medium text-slate-900">
-                              <MedicationNameDisplay
-                                canonicalName={item.medication_name}
-                                localizedName={item.medication_name_ar}
-                                language={uiLang}
-                                variant="compact"
-                              />{' '}
-                              {item.dosage ?? ''}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="px-4 py-4 text-right font-mono text-sm text-slate-600">
-                          {t('patient.prescriptions.costNotPriced')}
-                        </td>
-                        <td className="px-4 py-4 text-right font-mono text-sm font-bold text-emerald-600">
-                          {hasCoverage
-                            ? t('patient.prescriptions.costCoveragePercent', {
-                                percent: formatLocaleDigits(Math.round(coveredPercent), uiLang),
-                              })
-                            : t('patient.prescriptions.costNotPriced')}
-                        </td>
-                        <td className="px-4 py-4 text-right font-mono text-sm font-bold text-slate-900">
-                          {hasCoverage
-                            ? t('patient.prescriptions.costCoveragePercent', {
-                                percent: formatLocaleDigits(Math.round(patientPercent), uiLang),
-                              })
-                            : t('patient.prescriptions.costNotPriced')}
-                        </td>
-                        <td className="px-4 py-4">
-                          <div className="flex items-center gap-1 text-xs">
-                            <span className={hasCoverage ? 'text-emerald-600' : 'text-amber-600'}>
-                              {hasCoverage ? '✓' : '⚠️'}
-                            </span>
-                            <span className="text-slate-600">
-                              {hasCoverage
-                                ? t('patient.prescriptions.coveragePlanRule', { name: planName })
-                                : t('patient.prescriptions.coveragePlanMissing')}
-                            </span>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-          <div className="mt-3 text-xs italic text-slate-500">{t('patient.prescriptions.coverageNote')}</div>
-        </div>
-
-        <div className="rounded-2xl border border-teal-200 bg-gradient-to-br from-teal-50 to-cyan-50 p-5 sm:p-8">
-          <div className="mb-4 flex items-center gap-3">
-            <DollarSign className="h-8 w-8 text-teal-600" />
-            <h3 className="text-xl font-bold text-slate-900">{t('patient.prescriptions.annualProjection')}</h3>
-          </div>
-
-          <div className="grid gap-6 md:grid-cols-3">
-            <div className="rounded-xl bg-white p-6 shadow-sm">
-              <div className="mb-2 text-sm text-slate-400">{t('patient.prescriptions.withoutInsurance')}</div>
-              <div className="font-mono text-3xl font-bold text-slate-400 line-through">
-                {t('patient.prescriptions.costNotPriced')}
-              </div>
-              <div className="mt-1 text-xs text-slate-400">{t('patient.prescriptions.perYear')}</div>
-            </div>
-
-            <div className="rounded-xl bg-white p-6 shadow-sm">
-              <div className="mb-2 text-sm text-teal-600">{t('patient.prescriptions.withPlan', { name: planName })}</div>
-              <div className="font-mono text-3xl font-bold text-teal-600">
-                {hasCoverage
-                  ? `${formatLocaleDigits(Math.round(patientPercent), uiLang)}%`
-                  : t('patient.prescriptions.costNotPriced')}
-              </div>
-              <div className="mt-1 text-xs text-slate-500">{t('patient.prescriptions.coPayEstimate')}</div>
-            </div>
-
-            <div className="rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 p-6 text-white shadow-lg">
-              <div className="mb-2 text-sm text-emerald-100">{t('patient.prescriptions.planBenefit')}</div>
-              <div className="font-mono text-3xl font-bold">
-                {primaryInsurance?.annualLimit
-                  ? `AED ${formatLocaleDigits(Math.round(primaryInsurance.annualLimit), uiLang)}`
-                  : t('patient.prescriptions.costNotPriced')}
-              </div>
-              <div className="mt-1 text-xs text-emerald-100">{t('patient.prescriptions.annualLimit')}</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  };
-
-  const renderActiveLineCard = (row: ActiveLine, index: number) => {
-    const { item, prescription: rx } = row;
-    const accent = lineAccent(item.medication_name);
-    const isExpanded = expandedLineIds.has(item.id);
-    const slotCount = Math.max(1, estimateDosesPerDay(item.frequency) ?? 1);
+  const renderMedicineCard = ({ item, prescription: rx }: ActiveLine) => {
+    const open = expandedLineIds.has(item.id);
     const q = item.quantity;
     const daysRem = estimateDaysOfSupplyRemaining(q, item.frequency);
     const urgency = urgencyFromDaysRemaining(daysRem, q);
     const barPct = supplyBarPercent(daysRem, q, 30);
-    const refill = urgency;
-    const refillGradient =
-      refill === 'emerald'
-        ? 'from-emerald-500 to-emerald-600'
-        : refill === 'amber'
-          ? 'from-amber-500 to-amber-600'
-          : 'from-red-500 to-red-600';
-    const refillText =
-      refill === 'emerald'
-        ? 'text-emerald-600'
-        : refill === 'amber'
-          ? 'text-amber-600'
-          : 'text-red-600';
+    const supplyBar = urgency === 'emerald' ? 'bg-[#059669]' : urgency === 'amber' ? 'bg-[#D97706]' : 'bg-[#DC2626]';
+    const supplyText = urgency === 'emerald' ? 'text-[#047857]' : urgency === 'amber' ? 'text-[#B45309]' : 'text-[#B42318]';
+    const supplyLabel =
+      q == null
+        ? t('patientUi.meds.supplyUnknown')
+        : daysRem != null
+          ? t('patient.prescriptions.daysEst', { days: digits(daysRem) })
+          : `${digits(q)} ${t('patient.prescriptions.qtyUnit')}`;
+    const slotCount = Math.max(1, estimateDosesPerDay(item.frequency) ?? 1);
+    const slotNames = inferDoseSlots(item);
+    const markedOrDispensed = item.is_dispensed || takenItemIds.has(item.id);
+    const ph = pharmacyState(rx);
+    const pickedUp = rx.pharmacyStatus === 'picked_up' || pickedUpIds.has(rx.id);
+    const detailLine =
+      formatMedicationDetailLine(t, uiLang, {
+        dosage: null,
+        frequency: item.frequency,
+        duration: item.duration,
+        detail: '',
+        emptyFallback: '',
+      }) || t('patient.prescriptions.frequencyDosing');
 
     return (
-      <div
-        key={item.id}
-        className="animate-slideUp rounded-2xl border border-slate-100 bg-white shadow-sm transition-all duration-300 hover:scale-[1.012] hover:shadow-lg"
-        style={{ animationDelay: `${index * 50}ms`, borderLeftColor: accent.hex, borderLeftWidth: 5 }}
-      >
-        <div className="relative p-6">
-          {/* On a phone the three sections stack; from md up they sit side by side as before. */}
-          <div className="flex flex-col gap-4 md:flex-row md:items-start lg:gap-6">
-            <div className="w-full min-w-0 md:w-72 md:flex-shrink-0">
-              <div className="mb-4 flex items-start gap-4 pe-10 md:pe-0">
-                <div
-                  className={`relative flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full ${accent.bg}`}
-                >
-                  <Pill className="h-6 w-6" style={{ color: accent.hex }} />
-                  <div className="absolute -bottom-1 -right-1 text-base" aria-hidden>
-                    {accent.emoji}
-                  </div>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <h3 className="font-playfair text-lg font-bold text-slate-900">
-                    <MedicationNameDisplay
-                      canonicalName={item.medication_name}
-                      localizedName={item.medication_name_ar}
-                      language={uiLang}
-                      primaryClassName="block break-words md:truncate"
-                      secondaryClassName="mt-0.5 block break-words md:truncate text-sm font-normal text-slate-500"
-                    />
-                  </h3>
-                  <div className="mt-0.5 font-mono text-base font-bold" style={{ color: accent.hex }}>
-                    {item.dosage || '—'}
-                  </div>
-                  <div className="text-xs text-slate-400">
-                    {formatMedicationDetailLine(t, uiLang, {
-                      dosage: item.dosage,
-                      frequency: item.frequency,
-                      duration: item.duration,
-                      detail: '',
-                      emptyFallback: '',
-                    }) || t('patient.prescriptions.frequencyDosing')}
-                  </div>
-                </div>
+      <article key={item.id} className={`${BOX} mb-3 p-3.5 md:p-4`} data-testid="medicine-card">
+        <div className="flex flex-col gap-1.5 md:flex-row md:items-start md:justify-between md:gap-3">
+          <div className="min-w-0">
+            <h3 className="text-base font-bold leading-snug text-slate-900 md:text-[17px]">
+              {formIcon(item.dosageForm)}
+              {medicineName(item)}
+              {item.dosage ? (
+                <>
+                  {' '}
+                  <span className="text-[#B45309]" dir="auto">
+                    {item.dosage}
+                  </span>
+                </>
+              ) : null}
+            </h3>
+            <p className="mt-px text-[13px] text-slate-600 md:text-sm">{detailLine}</p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 md:mt-2 md:text-[13px]">
+              <span
+                aria-hidden="true"
+                className="grid h-7 w-7 shrink-0 place-items-center rounded-[9px] bg-gradient-to-br from-[#0A3558] via-[#0078A8] to-[#00B4CC] text-[11px] font-bold text-white"
+              >
+                {initialsOf(rx.doctorName)}
+              </span>
+              <b className="font-semibold text-slate-700">{rx.doctorName}</b>
+              {rx.doctorSpecialty ? <span>· {rx.doctorSpecialty}</span> : null}
+              <span className="basis-full ps-9 md:basis-auto md:ps-0">
+                <span className="hidden md:inline">· </span>
+                {t('patientUi.meds.prescribedOn', { date: formatDate(rx.prescribed_at) })}
+              </span>
+            </div>
+          </div>
+          <div className="shrink-0 self-start">
+            <StatusPill tone={ph.tone}>{ph.title}</StatusPill>
+          </div>
+        </div>
+
+        <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-100 pt-2.5 md:mt-3 md:pt-3">
+          <div className="flex min-w-0 flex-[1_1_100%] items-center gap-2.5 md:flex-[1_1_auto] md:min-w-[200px]">
+            <span className="text-[13px] font-medium text-slate-500">{t('patientUi.meds.supply')}</span>
+            <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100 md:max-w-[180px]">
+              <i className={`block h-full rounded-full ${supplyBar}`} style={{ width: `${q == null ? 0 : barPct}%` }} />
+            </span>
+            <span className={`whitespace-nowrap text-[13px] font-semibold ${q == null ? 'text-slate-500' : supplyText}`}>
+              {supplyLabel}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => toggleExpanded(item.id)}
+            aria-expanded={open}
+            className={`${ui.link} inline-flex min-h-[32px] items-center gap-1 md:ms-auto`}
+          >
+            {open ? t('patient.prescriptions.collapse') : t('patientUi.meds.showDetails')}
+            <ChevronDown className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`} />
+          </button>
+        </div>
+
+        {open ? (
+          <>
+            <div className="mt-3 grid gap-3 md:grid-cols-3">
+              <div className="rounded-2xl border border-[#EEF2F6] bg-[#FAFBFC] p-3">
+                <p className={`${MINI_LABEL} mb-1`}>{t('patient.prescriptions.dosingScheduleHeading')}</p>
+                {Array.from({ length: Math.min(4, slotCount) }).map((_, index) => {
+                  const slot = slotNames[index];
+                  return (
+                    <div
+                      key={index}
+                      className="flex items-center justify-between gap-2 border-b border-dashed border-slate-200 py-1.5 text-sm last:border-0"
+                    >
+                      <span className="min-w-0">
+                        {slot
+                          ? t('patientUi.meds.slotLabel', { n: digits(index + 1), slot: t(SLOT_SHORT_KEY[slot]) })
+                          : t('patient.prescriptions.slotN', { n: digits(index + 1) })}
+                      </span>
+                      <StatusPill tone={markedOrDispensed ? 'green' : 'grey'} dot={false}>
+                        {markedOrDispensed ? t('patient.prescriptions.pharmacyRecorded') : t('patient.prescriptions.scheduleTbd')}
+                      </StatusPill>
+                    </div>
+                  );
+                })}
+                {item.instructions ? (
+                  <p className="mt-1.5 text-[13px] text-slate-600" dir="auto">
+                    {item.instructions}
+                  </p>
+                ) : null}
+                <p className="mt-1 text-[13px] text-slate-500">{t('patient.prescriptions.timesPerDay', { n: digits(slotCount) })}</p>
+                <p className="mt-1 text-[13px] text-slate-500">{t('patient.prescriptions.markedNote')}</p>
               </div>
 
-              <div className="mb-3">
-                <div
-                  className="inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium"
-                  style={{ backgroundColor: `${accent.hex}18`, color: accent.hex }}
-                >
-                  {rx.doctorSpecialty
-                    ? `${t('patient.prescriptions.relatedCare')}: ${rx.doctorSpecialty}`
-                    : t('patient.prescriptions.activeTherapy')}
+              <div className="rounded-2xl border border-[#EEF2F6] bg-[#FAFBFC] p-3">
+                <p className={`${MINI_LABEL} mb-1`}>{t('patient.prescriptions.refillStatusHeading')}</p>
+                <div className={`text-[22px] font-extrabold leading-tight ${q == null ? 'text-slate-500' : supplyText}`}>
+                  {q == null ? '—' : supplyLabel}
                 </div>
-              </div>
-
-              <div className="mb-2 flex items-center gap-2">
-                <div className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-r from-cyan-500 to-blue-500 text-xs font-bold text-white">
-                  {doctorInitials(rx.doctorName)}
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs font-medium text-slate-600">{rx.doctorName}</div>
-                  {rx.doctorSpecialty ? (
-                    <div className="text-[11px] text-teal-600">{rx.doctorSpecialty}</div>
+                <p className="mt-1 text-[13px] text-slate-500">
+                  {daysRem != null ? t('patient.prescriptions.daysEstHint') : t('patient.prescriptions.quantityOnPrescription')}
+                </p>
+                {q != null ? <p className="mt-1 text-[13px] text-slate-500">{t('patientUi.meds.quantityLine', { qty: digits(q) })}</p> : null}
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  <StatusPill tone={item.is_dispensed ? 'green' : 'amber'}>
+                    {item.is_dispensed ? t('patient.prescriptions.dispensed') : t('patient.prescriptions.pendingItem')}
+                  </StatusPill>
+                  {isUrgentRefill(daysRem, q, 7) ? (
+                    <StatusPill tone="red">{t('patient.prescriptions.reviewSupply')}</StatusPill>
                   ) : null}
                 </div>
               </div>
 
-              <div className="text-[11px] text-slate-400">
-                {t('patient.prescriptions.since')}: {formatDate(rx.prescribed_at)}
-              </div>
-            </div>
-
-            <div className="min-w-0 flex-1 border-t border-slate-100 pt-4 md:border-t-0 md:pt-0">
-              <div className="mb-4">
-                <div className="mb-3 text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                  {t('patient.prescriptions.dosingScheduleHeading')}
-                </div>
-
-                <div className="mb-4 flex flex-wrap items-center gap-3">
-                  {Array.from({ length: Math.min(4, slotCount) }).map((_, idx) => (
-                    <div key={idx} className="flex flex-col items-center">
-                      <div
-                        className={`flex h-5 w-5 items-center justify-center rounded-full shadow-lg ${
-                          item.is_dispensed || takenItemIds.has(item.id)
-                            ? 'bg-emerald-500 shadow-emerald-500/30'
-                            : 'bg-slate-200'
-                        }`}
-                      >
-                        {item.is_dispensed || takenItemIds.has(item.id) ? <div className="h-2 w-2 rounded-full bg-white" /> : null}
-                      </div>
-                      <div className="mt-1 text-[11px] font-mono text-slate-500">
-                        {t('patient.prescriptions.slotN', { n: idx + 1 })}
-                      </div>
-                      <div
-                        className={`mt-0.5 text-xs font-medium ${
-                          item.is_dispensed || takenItemIds.has(item.id) ? 'text-emerald-600' : 'text-slate-400'
-                        }`}
-                      >
-                        {item.is_dispensed || takenItemIds.has(item.id)
-                          ? t('patient.prescriptions.pharmacyRecorded')
-                          : t('patient.prescriptions.scheduleTbd')}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                {item.instructions ? (
-                  <div className="mb-3 flex flex-wrap items-center gap-2">
-                    <div className="text-sm text-slate-600">📋 {item.instructions}</div>
-                    {slotCount > 1 ? (
-                      <div className="rounded-full bg-teal-50 px-2.5 py-1 text-[11px] font-medium text-teal-700">
-                        {t('patient.prescriptions.timesPerDay', { n: String(slotCount) })}
-                      </div>
-                    ) : null}
-                  </div>
+              <div className="rounded-2xl border border-[#EEF2F6] bg-[#FAFBFC] p-3">
+                <p className={`${MINI_LABEL} mb-1.5`}>{t('patient.prescriptions.rxStatus')}</p>
+                <StatusPill tone={ph.tone}>{ph.title}</StatusPill>
+                <p className="mt-1.5 text-[13px] text-slate-500">{ph.body}</p>
+                {rx.pharmacyName ? (
+                  <p className="mt-1.5 flex items-center gap-1 text-[13px] text-slate-600">
+                    <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                    {t('patient.prescriptions.pharmacyAtName', { name: rx.pharmacyName })}
+                  </p>
                 ) : null}
-
-                <p className="text-xs text-slate-500">{t('patient.prescriptions.markedNote')}</p>
-              </div>
-            </div>
-
-            <div className="w-full border-t border-slate-100 pt-4 md:w-56 md:flex-shrink-0 md:border-t-0 md:pt-0">
-              <div className="mb-3 text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                {t('patient.prescriptions.refillStatusHeading')}
-              </div>
-
-              <div className="mb-3">
-                <div className="h-2 overflow-hidden rounded-full bg-slate-100">
-                  <div
-                    className={`h-full bg-gradient-to-r ${refillGradient} transition-all duration-500 ease-out`}
-                    style={{ width: `${barPct}%` }}
-                  />
-                </div>
-                {q != null ? (
-                  <>
-                    <div className={`mt-2 font-mono text-sm font-bold ${refillText}`}>
-                      {daysRem != null
-                        ? t('patient.prescriptions.daysEst', { days: formatLocaleDigits(daysRem, uiLang) })
-                        : `${formatLocaleDigits(q, uiLang)} ${t('patient.prescriptions.qtyUnit')}`}
-                    </div>
-                    <div className="text-[11px] text-slate-400">
-                      {daysRem != null
-                        ? t('patient.prescriptions.daysEstHint')
-                        : t('patient.prescriptions.quantityOnPrescription')}
-                    </div>
-                  </>
-                ) : (
-                  <div className="mt-2 text-sm text-slate-500">—</div>
-                )}
-
-                {isUrgentRefill(daysRem, q, 7) ? (
-                  <div className="mt-2 animate-pulse rounded-full bg-red-500 px-2 py-1 text-center text-xs font-bold text-white">
-                    {t('patient.prescriptions.reviewSupply')}
-                  </div>
-                ) : null}
-              </div>
-
-              <div className="mb-3 space-y-1 text-xs text-slate-500">
-                <p>{t('patient.prescriptions.rxStatus')}</p>
-                <p
-                  className={item.is_dispensed ? 'font-medium text-emerald-600' : 'font-medium text-amber-600'}
-                >
-                  {item.is_dispensed
-                    ? t('patient.prescriptions.dispensed')
-                    : t('patient.prescriptions.pendingItem')}
-                </p>
-              </div>
-
-              <div className="mb-3 rounded-lg bg-slate-50 p-3">
-                <div className="mb-1.5 flex items-start gap-2">
-                  <div className="text-sm" aria-hidden>🏪</div>
-                  <div className="flex-1">
-                    {(() => {
-                      const copy = pharmacyStatusCopy(
-                        rx.pharmacyStatus,
-                        pharmacySentId === rx.id
-                      );
-                      return (
-                        <>
-                          <div className="text-xs font-medium text-slate-600">{copy.title}</div>
-                          <div className="text-[11px] text-slate-400">{copy.body}</div>
-                          {rx.pharmacyName ? (
-                            <div className="mt-1 text-[11px] font-medium text-teal-700">
-                              {t('patient.prescriptions.pharmacyAtName', { name: rx.pharmacyName })}
-                            </div>
-                          ) : null}
-                        </>
-                      );
-                    })()}
-                  </div>
-                </div>
                 {rx.pharmacyStatus === 'not_sent' && pharmacySentId !== rx.id ? (
                   <button
                     type="button"
                     onClick={() => void handleOpenPharmacyModal(rx.id)}
-                    className="mt-2 w-full rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-teal-700"
+                    className={`${mui.btnSmallPrimary} mt-2.5 w-full`}
                   >
+                    <Send className="h-4 w-4" />
                     {t('patient.prescriptions.sendToPharmacy')}
                   </button>
                 ) : null}
@@ -1739,562 +892,992 @@ export const PatientPrescriptions: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => void handleMarkPickedUp(rx.id)}
-                    className="mt-2 w-full rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-700"
+                    className={`${mui.btnSmallPrimary} mt-2.5 w-full`}
                   >
-                    ✅ {t('patient.prescriptions.markPickedUp')}
+                    <Check className="h-4 w-4" />
+                    {t('patient.prescriptions.markPickedUp')}
                   </button>
                 ) : null}
-                {(rx.pharmacyStatus === 'picked_up' || pickedUpIds.has(rx.id)) ? (
-                  <div className="mt-2 w-full rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs font-semibold text-emerald-700 text-center">
-                    ✅ {t('patient.prescriptions.pickedUpThanks')}
-                  </div>
+                {pickedUp ? (
+                  <p className="mt-2 text-sm font-bold text-[#047857]">{t('patientUi.meds.pickedUpThanks')}</p>
                 ) : null}
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => toggleExpanded(item.id)}
-              className="absolute end-4 top-4 rounded-lg p-2 transition-colors hover:bg-slate-50 md:static md:flex-shrink-0 md:self-start"
-              aria-label={isExpanded ? t('patient.prescriptions.collapse') : t('patient.prescriptions.expand')}
-            >
-              {isExpanded ? <ChevronUp className="h-5 w-5 text-slate-400" /> : <ChevronDown className="h-5 w-5 text-slate-400" />}
-            </button>
-          </div>
-
-          {isExpanded ? (
-            <div className="mt-6 border-t border-slate-100 pt-6">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" onClick={handleRefillCta} className={`${ui.btnSmallSecondary} max-sm:flex-1`}>
+                <RefreshCw className="h-4 w-4" />
+                {t('patient.prescriptions.refill')}
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate(`/patient/messages?doctor=${rx.doctor_id}`)}
+                className={`${ui.btnSmallSecondary} max-sm:flex-1`}
+              >
+                <MessageSquare className="h-4 w-4" />
+                {t('patient.messages.messagePrescriber')}
+              </button>
+              {rx.pharmacyOrganizationId ? (
                 <button
                   type="button"
-                  onClick={() => handleRefillCta()}
-                  className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-teal-600 transition-all duration-300 hover:bg-teal-50"
+                  onClick={() => void handleMessagePharmacy(rx.id)}
+                  className={`${ui.btnSmallSecondary} max-sm:flex-1`}
                 >
-                  <RefreshCw className="h-4 w-4" /> {t('patient.prescriptions.refill')}
+                  <MessageSquare className="h-4 w-4" />
+                  {t('patient.prescriptions.messagePharmacy')}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => navigate(`/patient/messages?doctor=${rx.doctor_id}`)}
-                  className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-teal-600 transition-all duration-300 hover:bg-teal-50"
-                >
-                  <MessageSquare className="h-4 w-4" /> {t('patient.messages.messagePrescriber')}
-                </button>
-                {rx.pharmacyOrganizationId ? (
-                  <button
-                    type="button"
-                    onClick={() => void handleMessagePharmacy(rx.id)}
-                    className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-emerald-600 transition-all duration-300 hover:bg-emerald-50"
-                  >
-                    <MessageSquare className="h-4 w-4" /> {t('patient.prescriptions.messagePharmacy')}
-                  </button>
-                ) : null}
-              </div>
+              ) : null}
             </div>
-          ) : null}
-        </div>
-      </div>
+          </>
+        ) : null}
+      </article>
     );
   };
 
   const renderActiveTab = () => {
     if (activeLineItems.length === 0) {
       return (
-        <div className="relative overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-md">
-          <div className="absolute right-0 top-0 h-64 w-64 opacity-5">
-            <img
-              src="https://images.pexels.com/photos/3873146/pexels-photo-3873146.jpeg?auto=compress&cs=tinysrgb&w=400"
-              alt=""
-              className="h-full w-full object-cover"
-            />
-          </div>
-          <div className="relative p-12 text-center">
-            <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-ceenai-cyan to-ceenai-blue shadow-lg">
-              <Pill className="h-10 w-10 text-white" />
-            </div>
-            <h3 className="mb-2 text-2xl font-bold text-gray-900">{t('patient.prescriptions.emptyActiveTitle')}</h3>
-            <p className="text-gray-600">{t('patient.prescriptions.emptyActiveBody')}</p>
-          </div>
-        </div>
+        <EmptyBox
+          icon="bottle"
+          hue="amber"
+          title={t('patient.prescriptions.emptyActiveTitle')}
+          body={t('patient.prescriptions.emptyActiveBody')}
+        />
       );
     }
-
     return (
-      <div className="space-y-6">
+      <div>
+        {activeLineItems.map((row) => renderMedicineCard(row))}
         {allergyRows && allergyRows.length > 0 ? (
-          <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4">
-            <AlertTriangle className="mt-0.5 h-5 w-5 flex-shrink-0 text-red-500" />
-            <div className="min-w-0 flex-1">
-              <p className="text-sm text-red-700">
-                {t('patient.prescriptions.allergyPrefix')}{' '}
-                {allergyRows
-                  .map((a) =>
-                    a.reaction
-                      ? `${a.allergen} (${a.reaction})${a.severity ? `, ${a.severity}` : ''}`
-                      : a.allergen
-                  )
-                  .join(' · ')}
-              </p>
-              <button
-                type="button"
-                onClick={() => navigate('/patient/records')}
-                className="mt-1 inline-block text-sm font-medium text-red-600 hover:text-red-700"
-              >
-                {t('patient.prescriptions.allergyLink')}
-              </button>
-            </div>
-          </div>
+          <Note tone="amber" icon={<AlertTriangle className="mt-px h-4 w-4 shrink-0" aria-hidden="true" />}>
+            {t('patient.prescriptions.allergyPrefix')}{' '}
+            <b>
+              {allergyRows
+                .map((a) =>
+                  a.reaction ? `${a.allergen} (${a.reaction})${a.severity ? `, ${a.severity}` : ''}` : a.allergen
+                )
+                .join(' · ')}
+            </b>{' '}
+            <button
+              type="button"
+              onClick={() => navigate('/patient/records')}
+              className="whitespace-nowrap font-bold text-[#0A6A96] hover:text-[#08587D]"
+            >
+              {plain(t('patient.prescriptions.allergyLink'))}
+            </button>
+          </Note>
         ) : null}
-
-        {activeLineItems.map((row, idx) => renderActiveLineCard(row, idx))}
       </div>
     );
   };
 
-  const tabs: Array<{ key: MedicationTab; labelKey: string; emoji: string; count?: number }> = [
-    { key: 'active', labelKey: 'patient.prescriptions.tabActive', emoji: '💊', count: activeMedicationCount },
-    { key: 'schedule', labelKey: 'patient.prescriptions.tabSchedule', emoji: '📅' },
-    { key: 'reminders', labelKey: 'patient.prescriptions.tabReminders', emoji: '📋' },
-    { key: 'past', labelKey: 'patient.prescriptions.tabPast', emoji: '🕐', count: pastPlanCount },
-    { key: 'costs', labelKey: 'patient.prescriptions.tabCosts', emoji: '💰' },
-  ];
+  // ---------- Today's schedule ----------
 
-  return (
-    <div className="animate-fadeIn">
-      {error ? (
-        <div className="mb-6 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
-          <p>{t('patient.prescriptions.loadError')}</p>
-          <p className="mt-1 text-xs text-red-800/80">{error}</p>
+  const renderScheduleTab = () => {
+    if (activeLineItems.length === 0 || scheduleBlocks.length === 0) {
+      return (
+        <EmptyBox
+          icon="clock"
+          hue="amber"
+          title={t('patient.prescriptions.scheduleEmptyTitle')}
+          body={t('patient.prescriptions.scheduleEmptyBody')}
+        />
+      );
+    }
+    const completion = totalMedsToday > 0 ? Math.round((takenMedsToday / totalMedsToday) * 100) : 0;
+
+    return (
+      <div>
+        <div className={`${BOX} mb-3 flex items-center gap-3 p-3 md:gap-3.5 md:p-4`}>
+          <ToneIcon name="check" hue="green" size={44} />
+          <div className="min-w-0 flex-1">
+            <b className="block text-[15px] font-bold text-slate-900 md:text-base">
+              {t('patientUi.meds.scheduleProgress', {
+                taken: digits(takenMedsToday),
+                total: digits(totalMedsToday),
+                percent: digits(completion),
+              })}
+            </b>
+            <span className="text-sm text-slate-500">
+              {todayLabel} ·{' '}
+              {pendingMeds > 0
+                ? t('patient.prescriptions.scheduleRemainingMeds', { count: digits(pendingMeds) })
+                : t('patientUi.meds.allDoneToday')}
+            </span>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+              <i
+                className="block h-full rounded-full bg-gradient-to-r from-[#34D399] to-[#059669] transition-all duration-500"
+                style={{ width: `${completion}%` }}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="mb-1 flex flex-wrap gap-2">
+          {scheduleSummaryBlocks.map((block) => (
+            <StatusPill key={block.key} tone={block.status === 'pending' ? 'amber' : 'grey'}>
+              {block.status === 'pending'
+                ? t('patientUi.meds.blockPending', { time: block.time, count: digits(block.count) })
+                : t('patientUi.meds.blockScheduled', { time: block.time, count: digits(block.count) })}
+            </StatusPill>
+          ))}
+          <StatusPill tone="green">{t('patientUi.meds.overall', { percent: digits(completion) })}</StatusPill>
+        </div>
+
+        {scheduleBlocks.map((block) => (
+          <div key={block.key}>
+            <div className="mx-0.5 mb-2 mt-4 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] font-bold text-slate-500 after:order-1 after:h-px after:flex-1 after:bg-gradient-to-r after:from-slate-200 after:to-transparent md:flex-nowrap md:after:order-none">
+              <span>{t(SLOT_SHORT_KEY[block.key])}</span>
+              {block.noteKey ? (
+                <span className="order-2 basis-full font-medium md:order-none md:basis-auto">
+                  <span className="hidden md:inline">· </span>
+                  {t(block.noteKey)}
+                </span>
+              ) : null}
+            </div>
+            <div className={`${BOX} divide-y divide-slate-100`}>
+              {block.doses.map(({ row, doseIndex }) => {
+                const isTaken = takenItemIds.has(row.item.id);
+                const [clock, meridiem] = splitClockTime(block.time);
+                return (
+                  <div
+                    key={`${row.item.id}-${doseIndex}`}
+                    className="grid grid-cols-[52px_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-3.5 py-3 md:grid-cols-[64px_minmax(0,1fr)_auto] md:px-4"
+                  >
+                    <span className="text-[15px] font-bold leading-tight text-slate-800" dir="ltr">
+                      {clock}
+                      <small className="block text-xs font-semibold text-slate-400">{meridiem}</small>
+                    </span>
+                    <span className="min-w-0">
+                      <b className="text-[15px] font-bold text-slate-900">
+                        {medicineName(row.item)} {row.item.dosage ?? ''}
+                      </b>
+                      <span className="block text-[13px] text-slate-500">
+                        {[
+                          formatMedicationDetailLine(t, uiLang, {
+                            dosage: null,
+                            frequency: row.item.frequency,
+                            duration: null,
+                            detail: '',
+                            emptyFallback: '',
+                          }),
+                          block.status === 'pending'
+                            ? t('patient.prescriptions.scheduleNeedsConfirmation')
+                            : t('patient.prescriptions.schedulePlanned'),
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                    </span>
+                    <span className="col-start-2 md:col-start-auto">
+                      {isTaken ? (
+                        <span className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[14px] bg-[#ECFDF5] px-3 text-sm font-bold text-[#047857]">
+                          <Check className="h-4 w-4" />
+                          {t('patientUi.meds.takenToday')}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => void handleMarkScheduleTaken(row.item.id, doseIndex)}
+                          className={ui.btnSmallSecondary}
+                        >
+                          {t('patient.prescriptions.markTodayTaken')}
+                        </button>
+                      )}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+
+        <Note className="mt-3">{t('patient.prescriptions.scheduleDataNote')}</Note>
+      </div>
+    );
+  };
+
+  // ---------- Reminders ----------
+
+  const renderRemindersTab = () => {
+    if (reminderRows.length === 0) {
+      return (
+        <EmptyBox
+          icon="alarm"
+          hue="amber"
+          title={t('patient.prescriptions.remindersEmptyTitle')}
+          body={t('patient.prescriptions.remindersEmptyBody')}
+        />
+      );
+    }
+
+    const weeklyBars = weeklyDays.map((day) => ({
+      key: day.date,
+      label: new Intl.DateTimeFormat(resolveLocale(uiLang), { weekday: 'short', timeZone: 'UTC' }).format(
+        new Date(`${day.date}T00:00:00Z`)
+      ),
+      percent: day.percent,
+    }));
+
+    return (
+      <div>
+        <div className={`${BOX} mb-3 flex items-center gap-3 p-3 md:gap-3.5 md:p-4`}>
+          <ToneIcon name="trend" hue="amber" size={44} />
+          <div className="min-w-0 flex-1">
+            <b className="block text-[15px] font-bold text-slate-900 md:text-base">
+              {t('patient.prescriptions.reminderMarkedTitle', { percent: digits(weeklyMarkedPercent) })}
+            </b>
+            <span className="text-sm text-slate-500">
+              {t('patientUi.meds.reminderSummarySub', {
+                configured: digits(reminderRows.length),
+                active: digits(activeMedicationCount),
+              })}
+            </span>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+              <i
+                className="block h-full rounded-full bg-gradient-to-r from-[#34D399] to-[#059669] transition-all duration-500"
+                style={{ width: `${weeklyMarkedPercent}%` }}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className={`${BOX} mb-3`}>
+          <div className="flex flex-wrap items-center gap-3 px-4 pt-4">
+            <h2 className={`${ui.sectionTitle} flex-1 max-md:text-base`}>{t('patient.prescriptions.activeReminders')}</h2>
+            <button type="button" onClick={() => navigate('/patient/settings')} className={ui.btnSmallSecondary}>
+              <Plus className="h-4 w-4" />
+              {t('patientUi.meds.setNewReminder')}
+            </button>
+          </div>
+          <div className="mt-2.5 divide-y divide-slate-100">
+            {reminderRows.map((reminder) => {
+              const isPaused = pausedReminderIds.has(reminder.id) || (dbReminders.get(reminder.id)?.isPaused ?? false);
+              const isDeleted = deletedReminderIds.has(reminder.id);
+              const time = dbReminders.get(reminder.id)?.time ?? reminder.time;
+              const [clock, meridiem] = splitClockTime(time);
+
+              if (isDeleted) {
+                return undoReminderId === reminder.id ? (
+                  <div key={reminder.id} className="flex items-center justify-between gap-2.5 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+                    <span>
+                      {t('patientUi.meds.reminderDeletedLine', {
+                        name: reminder.row.item.medication_name,
+                        time: `${clock} ${meridiem}`.trim(),
+                      })}
+                    </span>
+                    <button type="button" onClick={() => handleUndoDeleteReminder(reminder.id)} className={ui.link}>
+                      {t('patient.prescriptions.reminderUndo')}
+                    </button>
+                  </div>
+                ) : null;
+              }
+
+              const editing = editingReminderId === reminder.id;
+              return (
+                <div
+                  key={reminder.id}
+                  className="grid grid-cols-1 items-start gap-x-3.5 gap-y-1.5 px-4 py-3.5 md:grid-cols-[auto_minmax(0,1fr)_auto]"
+                >
+                  <span className={`min-w-[84px] leading-tight ${isPaused ? 'text-slate-400' : 'text-slate-800'}`}>
+                    {editing ? (
+                      <input
+                        type="time"
+                        value={toTimeInputValue(editingReminderTime)}
+                        onChange={(event) => setEditingReminderTime(event.target.value)}
+                        aria-label={t('patient.prescriptions.reminderEdit')}
+                        className="min-h-[40px] rounded-[10px] border border-slate-300 px-2 text-sm font-semibold outline-none focus:border-[#0A6A96] focus:ring-[3px] focus:ring-[#D3ECF7]"
+                      />
+                    ) : (
+                      <>
+                        <span className="text-lg font-extrabold" dir="ltr">
+                          {clock} {meridiem}
+                        </span>
+                        <small className="ms-2 text-xs font-semibold text-slate-400 md:ms-0 md:block">
+                          {t(SLOT_SHORT_KEY[reminder.slot])}
+                        </small>
+                      </>
+                    )}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="flex flex-wrap items-center gap-2">
+                      <b className={`text-[15px] font-bold ${isPaused ? 'text-slate-400' : 'text-slate-900'}`}>
+                        {medicineName(reminder.row.item)} {reminder.row.item.dosage ?? ''}
+                      </b>
+                      <StatusPill tone={isPaused ? 'grey' : 'green'}>
+                        {isPaused ? t('patientUi.meds.reminderPaused') : t('patientUi.meds.reminderActive')}
+                      </StatusPill>
+                    </span>
+                    <span className="my-0.5 block text-[13px] text-slate-500">
+                      “
+                      {t('patient.prescriptions.reminderPreview', {
+                        name: reminder.row.item.medication_name,
+                        dose: reminder.row.item.dosage ?? t('patient.prescriptions.frequencyDosing'),
+                        time: `${clock} ${meridiem}`.trim(),
+                      })}
+                      ”
+                    </span>
+                    <span className="mt-1 flex flex-wrap gap-1.5">
+                      <StatusPill tone="blue" dot={false}>
+                        <Check className="h-3.5 w-3.5" />
+                        {plain(t('patient.prescriptions.reminderAppOn'))}
+                      </StatusPill>
+                      <StatusPill tone="grey" dot={false}>
+                        {t('patient.prescriptions.reminderSmsOff')}
+                      </StatusPill>
+                      <StatusPill tone="grey" dot={false}>
+                        {t('patient.prescriptions.reminderWhatsAppOff')}
+                      </StatusPill>
+                    </span>
+                  </span>
+                  <span className="mt-1.5 flex flex-wrap gap-1.5 md:mt-0">
+                    {editing ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => void handleSaveReminderTime(reminder.id)}
+                          className={mui.btnSmallPrimary}
+                        >
+                          {t('patient.prescriptions.reminderTimeSave')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingReminderId(null)}
+                          className={ui.btnSmallSecondary}
+                        >
+                          {t('patient.prescriptions.reminderTimeCancel')}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleEditReminder(reminder.id, toTimeInputValue(time))}
+                          className={ui.btnSmallSecondary}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          {t('patient.prescriptions.reminderEdit')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handlePauseReminder(reminder.id)}
+                          className={ui.btnSmallSecondary}
+                        >
+                          {isPaused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+                          {isPaused ? t('patient.prescriptions.reminderResume') : t('patient.prescriptions.reminderPause')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteReminder(reminder.id)}
+                          className={ui.btnSmallSecondary}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          {t('patient.prescriptions.reminderDelete')}
+                        </button>
+                      </>
+                    )}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className={`${BOX} mb-3`}>
           <button
             type="button"
-            onClick={() => void refetch()}
-            className="mt-2 font-semibold text-red-800 underline"
+            onClick={() => setShowMissedDoseAnalysis((prev) => !prev)}
+            aria-expanded={showMissedDoseAnalysis}
+            className="flex w-full items-center gap-3 p-4 text-start"
           >
+            <h2 className={`${ui.sectionTitle} flex-1 max-md:text-base`}>{t('patientUi.meds.markedAnalysisTitle')}</h2>
+            <span className={`${ui.link} inline-flex items-center gap-1`}>
+              {showMissedDoseAnalysis ? t('patientUi.meds.hide') : t('patientUi.meds.show')}
+              <ChevronDown className={`h-4 w-4 transition-transform ${showMissedDoseAnalysis ? 'rotate-180' : ''}`} />
+            </span>
+          </button>
+          {showMissedDoseAnalysis ? (
+            <div className="px-4 pb-4">
+              <div className="grid h-[120px] grid-cols-7 items-end gap-2">
+                {weeklyBars.map((day) => (
+                  <div key={day.key} className="flex h-full flex-col items-center justify-end gap-1.5">
+                    <i
+                      className={`block w-[70%] max-w-[34px] rounded-t-lg rounded-b ${
+                        day.percent >= 99.5
+                          ? 'bg-gradient-to-b from-[#34D399] to-[#059669]'
+                          : day.percent > 0
+                            ? 'bg-gradient-to-b from-[#FCD34D] to-[#D97706]'
+                            : 'bg-slate-200'
+                      }`}
+                      style={{ height: `${Math.max(6, (day.percent / 100) * 90)}px` }}
+                    />
+                    <span className="text-xs font-semibold text-slate-500">{day.label}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-2.5 md:grid-cols-4">
+                {[
+                  { key: 'statMarked', label: t('patient.prescriptions.statMarked'), value: digits(weeklyMarked) },
+                  { key: 'statNotMarked', label: t('patient.prescriptions.statNotMarked'), value: digits(weeklySlots - weeklyMarked) },
+                  { key: 'statFullDays', label: t('patient.prescriptions.statFullDays'), value: digits(fullyMarkedDays) },
+                  { key: 'statRate', label: t('patient.prescriptions.statRate'), value: `${digits(weeklyMarkedPercent)}%` },
+                ].map((stat) => (
+                  <div key={stat.key} className="rounded-[14px] border border-[#EEF2F6] bg-[#FAFBFC] px-3 py-2.5">
+                    <b className="block text-xl font-bold text-slate-900">{stat.value}</b>
+                    <span className="text-[13px] text-slate-500">{stat.label}</span>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-2.5 text-[13px] text-slate-500">{t('patient.prescriptions.markedNote')}</p>
+            </div>
+          ) : null}
+        </div>
+      </div>
+    );
+  };
+
+  // ---------- Past medications ----------
+
+  const renderPastTab = () => {
+    if (pastLineItems.length === 0) {
+      return (
+        <EmptyBox icon="history" hue="amber" title={t('patient.prescriptions.tabPast')} body={t('patient.prescriptions.historyEmpty')} />
+      );
+    }
+
+    return (
+      <div>
+        <h3 className="sr-only">{t('patient.prescriptions.tabPast')}</h3>
+        <p className="mx-0.5 mb-2.5 text-sm text-slate-500">{t('patientUi.meds.pastSubtitle')}</p>
+        <div className={`${BOX} mb-3 divide-y divide-slate-100`}>
+          {pastLineItems.map(({ item, prescription }) => (
+            <div
+              key={item.id}
+              className="grid grid-cols-1 items-center gap-x-3 gap-y-2 px-4 py-3.5 md:grid-cols-[minmax(0,1fr)_auto]"
+            >
+              <span className="min-w-0">
+                <span className="flex flex-wrap items-center gap-2">
+                  <b className="text-[15px] font-bold text-slate-900">
+                    {formIcon(item.dosageForm)}
+                    {medicineName(item)} {item.dosage ?? ''}
+                  </b>
+                  <StatusPill tone={prescription.status === 'completed' ? 'green' : 'grey'}>
+                    {prescriptionStatusLabel(t, prescription.status)}
+                  </StatusPill>
+                </span>
+                <span className="block text-[13px] text-slate-500">
+                  {t('patientUi.meds.pastLine', {
+                    date: formatDate(prescription.prescribed_at),
+                    duration: item.duration ?? t('patient.prescriptions.durationNotRecorded'),
+                    doctor: prescription.doctorName,
+                  })}
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => navigate(`/patient/messages?doctor=${prescription.doctor_id}`)}
+                className={`${ui.btnSmallSecondary} justify-self-start`}
+              >
+                <RefreshCw className="h-4 w-4" />
+                {t('patient.prescriptions.requestAgain')}
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  // ---------- Costs and coverage ----------
+
+  const renderCostsTab = () => {
+    const planName = primaryInsurance?.planName ?? t('patient.prescriptions.coverageNoPlan');
+    const coveredPercent = insuranceCoveragePercent ?? 0;
+    const patientPercent = insuranceCoPayPercent ?? 0;
+    const hasCoverage = Boolean(primaryInsurance);
+    const circumference = 2 * Math.PI * 46;
+    const coveredText = hasCoverage
+      ? t('patient.prescriptions.costCoveragePercent', { percent: digits(Math.round(coveredPercent)) })
+      : t('patient.prescriptions.costNotPriced');
+    const shareText = hasCoverage
+      ? t('patient.prescriptions.costCoveragePercent', { percent: digits(Math.round(patientPercent)) })
+      : t('patient.prescriptions.costNotPriced');
+
+    return (
+      <div>
+        <div className={`${BOX} mb-3 grid gap-4 p-4 md:grid-cols-2`}>
+          <div>
+            <p className={MINI_LABEL}>{t('patient.prescriptions.costMonthlyTitle')}</p>
+            <div className="mb-0.5 mt-1.5 text-[32px] font-extrabold leading-tight tracking-[-0.02em] text-slate-900">
+              {hasCoverage && insuranceCoPayPercent != null
+                ? `${digits(Math.round(insuranceCoPayPercent))}%`
+                : t('patient.prescriptions.kpiCostPlaceholder')}
+            </div>
+            <p className="mb-3 text-sm text-slate-500">
+              {hasCoverage
+                ? t('patient.prescriptions.costMonthlySubWithPlan', { name: planName })
+                : t('patient.prescriptions.costMonthlySubNoPlan')}
+            </p>
+            <div className="flex justify-between gap-2.5 border-t border-slate-100 py-2 text-sm">
+              <span className="text-slate-500">{t('patientUi.meds.costWithoutInsurance')}</span>
+              <b className="font-bold text-slate-900">{t('patient.prescriptions.costNotPriced')}</b>
+            </div>
+            <div className="flex justify-between gap-2.5 border-t border-slate-100 py-2 text-sm">
+              <span className="text-slate-500">{t('patientUi.meds.costCoverageRule')}</span>
+              <b className="font-bold text-[#0A6A96]">
+                {hasCoverage ? `${coveredText} ${t('patient.prescriptions.costPlanApplies')}` : coveredText}
+              </b>
+            </div>
+            {!hasCoverage ? (
+              <button type="button" onClick={() => navigate('/patient/insurance')} className={`${ui.link} mt-2 inline-flex items-center gap-1`}>
+                {t('patientUi.meds.linkInsurance')}
+              </button>
+            ) : null}
+          </div>
+          <div>
+            <p className={MINI_LABEL}>{t('patient.prescriptions.coverageBreakdown')}</p>
+            <div className="mt-2 flex items-center gap-3 md:gap-4">
+              <svg viewBox="0 0 120 120" className="h-[104px] w-[104px] shrink-0 md:h-32 md:w-32" aria-hidden="true">
+                <circle cx="60" cy="60" r="46" fill="none" stroke="#EEF2F6" strokeWidth="16" />
+                {hasCoverage ? (
+                  <>
+                    <circle
+                      cx="60"
+                      cy="60"
+                      r="46"
+                      fill="none"
+                      stroke="#1D4ED8"
+                      strokeWidth="16"
+                      strokeDasharray={`${(coveredPercent / 100) * circumference} ${circumference}`}
+                      transform="rotate(-90 60 60)"
+                    />
+                    <circle
+                      cx="60"
+                      cy="60"
+                      r="46"
+                      fill="none"
+                      stroke="#D97706"
+                      strokeWidth="16"
+                      strokeDasharray={`${(patientPercent / 100) * circumference} ${circumference}`}
+                      strokeDashoffset={-(coveredPercent / 100) * circumference}
+                      transform="rotate(-90 60 60)"
+                    />
+                  </>
+                ) : null}
+                <text x="60" y="58" textAnchor="middle" fontSize="20" fontWeight="800" fill="#0F172A">
+                  {hasCoverage ? `${digits(Math.round(patientPercent))}%` : t('patient.prescriptions.kpiCostPlaceholder')}
+                </text>
+                <text x="60" y="76" textAnchor="middle" fontSize="11" fill="#64748B">
+                  {t('patient.prescriptions.yourShare')}
+                </text>
+              </svg>
+              <div className="grid min-w-0 flex-1 gap-2">
+                <div className="flex items-center gap-2 rounded-xl border border-[#EEF2F6] bg-[#FAFBFC] px-2.5 py-2 text-[13px] leading-snug md:text-sm">
+                  <i className={`h-2.5 w-2.5 shrink-0 rounded-full ${hasCoverage ? 'bg-[#1D4ED8]' : 'bg-slate-300'}`} />
+                  <span className="min-w-0 flex-1">
+                    {hasCoverage ? t('patientUi.meds.planCovers', { name: planName }) : planName}
+                  </span>
+                  <b>{digits(Math.round(coveredPercent))}%</b>
+                </div>
+                <div className="flex items-center gap-2 rounded-xl border border-[#EEF2F6] bg-[#FAFBFC] px-2.5 py-2 text-[13px] leading-snug md:text-sm">
+                  <i className={`h-2.5 w-2.5 shrink-0 rounded-full ${hasCoverage ? 'bg-[#D97706]' : 'bg-slate-300'}`} />
+                  <span className="min-w-0 flex-1">{t('patient.prescriptions.youPay')}</span>
+                  <b>{digits(Math.round(patientPercent))}%</b>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className={`${BOX} mb-3`}>
+          <h2 className={`${ui.sectionTitle} px-4 pt-4 max-md:text-base`}>{t('patient.prescriptions.coverageTableTitle')}</h2>
+          <div className="px-4 pb-4 pt-3">
+            {activeLineItems.length === 0 ? (
+              <p className="py-3 text-center text-sm text-slate-500">{t('patientUi.meds.noMedsToPrice')}</p>
+            ) : (
+              <>
+                {/* Phone: one small stacked row per medicine so nothing is cut off. */}
+                <div className="divide-y divide-slate-100 md:hidden">
+                  {activeLineItems.map(({ item }) => (
+                    <div key={item.id} className="grid grid-cols-2 gap-x-2.5 gap-y-1 py-2.5 text-[13px]">
+                      <b className="col-span-2 text-[15px] font-bold text-slate-900">
+                        {medicineName(item)} {item.dosage ?? ''}
+                      </b>
+                      <span>
+                        <span className="text-slate-500">{t('patient.prescriptions.coverageFullPrice')}: </span>
+                        {t('patient.prescriptions.costNotPriced')}
+                      </span>
+                      <span>
+                        <span className="text-slate-500">{t('patient.prescriptions.coveragePlanCovers')}: </span>
+                        {coveredText}
+                      </span>
+                      <span>
+                        <span className="text-slate-500">{t('patient.prescriptions.coverageYouPay')}: </span>
+                        <b>{shareText}</b>
+                      </span>
+                      <span className="col-span-2">
+                        <StatusPill tone={hasCoverage ? 'blue' : 'amber'} dot={false}>
+                          {hasCoverage
+                            ? t('patient.prescriptions.coveragePlanRule', { name: planName })
+                            : t('patient.prescriptions.coveragePlanMissing')}
+                        </StatusPill>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <table className="hidden w-full border-collapse text-sm md:table">
+                  <thead>
+                    <tr className="text-start text-xs font-bold uppercase tracking-[0.04em] text-slate-500">
+                      <th className="rounded-s-[10px] bg-slate-50 px-3 py-2.5 text-start">{t('patient.prescriptions.coverageMedication')}</th>
+                      <th className="bg-slate-50 px-3 py-2.5 text-start">{t('patient.prescriptions.coverageFullPrice')}</th>
+                      <th className="bg-slate-50 px-3 py-2.5 text-start">{t('patient.prescriptions.coveragePlanCovers')}</th>
+                      <th className="bg-slate-50 px-3 py-2.5 text-start">{t('patient.prescriptions.coverageYouPay')}</th>
+                      <th className="rounded-e-[10px] bg-slate-50 px-3 py-2.5 text-start">{t('patient.prescriptions.coverageType')}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {activeLineItems.map(({ item }) => (
+                      <tr key={item.id}>
+                        <td className="p-3">
+                          <b className="font-bold text-slate-900">
+                            {medicineName(item)} {item.dosage ?? ''}
+                          </b>
+                        </td>
+                        <td className="p-3">{t('patient.prescriptions.costNotPriced')}</td>
+                        <td className="p-3">{coveredText}</td>
+                        <td className="p-3">
+                          <b>{shareText}</b>
+                        </td>
+                        <td className="p-3">
+                          <StatusPill tone={hasCoverage ? 'blue' : 'amber'} dot={false}>
+                            {hasCoverage
+                              ? t('patient.prescriptions.coveragePlanRule', { name: planName })
+                              : t('patient.prescriptions.coveragePlanMissing')}
+                          </StatusPill>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </>
+            )}
+            <p className="mt-2.5 text-[13px] text-slate-500">{t('patient.prescriptions.coverageNote')}</p>
+          </div>
+        </div>
+
+        <div className={`${BOX} mb-3`}>
+          <div className="flex items-center gap-3 px-4 pt-4">
+            <ToneIcon name="wallet" hue="navy" size={40} />
+            <h2 className={`${ui.sectionTitle} max-md:text-base`}>{t('patient.prescriptions.annualProjection')}</h2>
+          </div>
+          <div className="grid gap-2.5 p-4 md:grid-cols-3">
+            {[
+              {
+                key: 'without',
+                label: t('patient.prescriptions.withoutInsurance'),
+                value: t('patient.prescriptions.costNotPriced'),
+                hint: t('patient.prescriptions.perYear'),
+                accent: false,
+              },
+              {
+                key: 'with',
+                label: t('patient.prescriptions.withPlan', { name: planName }),
+                value: hasCoverage ? `${digits(Math.round(patientPercent))}%` : t('patient.prescriptions.costNotPriced'),
+                hint: t('patient.prescriptions.coPayEstimate'),
+                accent: true,
+              },
+              {
+                key: 'benefit',
+                label: t('patient.prescriptions.planBenefit'),
+                value: primaryInsurance?.annualLimit
+                  ? `AED ${digits(Math.round(primaryInsurance.annualLimit))}`
+                  : t('patient.prescriptions.costNotPriced'),
+                hint: t('patient.prescriptions.annualLimit'),
+                accent: false,
+              },
+            ].map((cell) => (
+              <div key={cell.key} className="rounded-2xl border border-[#EEF2F6] bg-[#FAFBFC] px-3.5 py-3">
+                <small className="text-[13px] font-semibold text-slate-500">{cell.label}</small>
+                <b className={`my-0.5 block text-[22px] font-bold ${cell.accent ? 'text-[#0A6A96]' : 'text-slate-900'}`}>
+                  {cell.value}
+                </b>
+                <span className="text-[13px] text-slate-500">{cell.hint}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  // ---------- Page ----------
+
+  const tabs = [
+    { id: 'active' as const, label: t('patient.prescriptions.tabActive'), count: activeMedicationCount },
+    { id: 'schedule' as const, label: t('patient.prescriptions.tabSchedule') },
+    { id: 'reminders' as const, label: t('patient.prescriptions.tabReminders') },
+    { id: 'past' as const, label: t('patient.prescriptions.tabPast'), count: pastPlanCount },
+    { id: 'costs' as const, label: t('patient.prescriptions.tabCosts') },
+  ];
+
+  const refillName = firstLowSupplyLine
+    ? (firstLowSupplyLine.item.medication_name.split(/\s+/)[0] ?? firstLowSupplyLine.item.medication_name)
+    : '';
+
+  const closeAddModal = () => setShowAddModal(false);
+  const closePharmacyModal = () => {
+    setPharmacyModalPrescriptionId(null);
+    setPharmacyError(null);
+  };
+
+  return (
+    <div className="mx-auto w-full max-w-6xl animate-fadeIn pb-6">
+      {error ? (
+        <div className="mb-4 rounded-[14px] border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+          <p>{t('patient.prescriptions.loadError')}</p>
+          <p className="mt-1 text-xs text-red-800/80">{error}</p>
+          <button type="button" onClick={() => void refetch()} className="mt-2 font-semibold text-red-800 underline">
             {t('shared.retry', { defaultValue: 'Retry' })}
           </button>
         </div>
       ) : null}
 
       {actionError || medicationLogError ? (
-        <div className="mb-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">
-          {t('patient.prescriptions.actionError', {
-            message: actionError ?? medicationLogError,
-          })}
+        <div className="mb-4 rounded-[14px] border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">
+          {t('patient.prescriptions.actionError', { message: actionError ?? medicationLogError })}
         </div>
       ) : null}
 
-      <div className="mb-8 flex flex-col items-start justify-between gap-4 lg:flex-row lg:items-start">
-        <div>
-          <h1 className="mb-2 font-playfair text-3xl font-bold text-slate-900 tracking-tight md:text-4xl">
-            {t('patient.prescriptions.titleMedications')} <span aria-hidden>💊</span>
-          </h1>
-          <p className="text-[15px] text-slate-400">{t('patient.prescriptions.subtitleTrack')}</p>
+      {/* Title row: on a phone Request Refill sits next to the title and the taken-today pill is hidden (the Taken Today box shows the same numbers). */}
+      <div className="mb-3 flex items-start justify-between gap-3 md:mb-[18px] md:items-end md:gap-4">
+        <div className="min-w-0">
+          <h1 className={ui.pageTitle}>{t('patient.prescriptions.titleMedications')}</h1>
+          <p className="mt-0.5 text-sm text-slate-500 md:mt-1 md:text-[15px]">{t('patient.prescriptions.subtitleTrack')}</p>
         </div>
-        {/* On a phone the doses pill is hidden because the Taken Today card just below shows the same number, and Request Refill becomes one full-width button. */}
-        <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto sm:gap-4">
-          <div className="hidden items-center gap-2 rounded-full bg-gradient-to-r from-teal-600 to-teal-700 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-teal-500/30 sm:inline-flex sm:px-6 sm:py-3 sm:text-[13px]">
-            <Pill className="h-4 w-4" />
+        <div className="flex shrink-0 items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setActiveTab('schedule')}
+            className="hidden min-h-[40px] items-center gap-2.5 rounded-[14px] border border-slate-200 bg-white pe-3.5 ps-2 text-sm font-semibold text-slate-800 shadow-[0_2px_4px_-2px_rgba(15,23,42,0.12)] transition hover:bg-slate-50 md:inline-flex"
+          >
+            <svg viewBox="0 0 26 26" className="h-[26px] w-[26px] shrink-0" aria-hidden="true">
+              <circle cx="13" cy="13" r="10" fill="none" stroke="#E2E8F0" strokeWidth="3.5" />
+              <circle
+                cx="13"
+                cy="13"
+                r="10"
+                fill="none"
+                stroke="#059669"
+                strokeWidth="3.5"
+                strokeLinecap="round"
+                strokeDasharray={`${(todayProgress / 100) * 2 * Math.PI * 10} ${2 * Math.PI * 10}`}
+                transform="rotate(-90 13 13)"
+              />
+            </svg>
             <span>
-              {t('patient.prescriptions.medsTakenPill', {
-                taken: formatLocaleDigits(takenMedsToday, uiLang),
-                total: formatLocaleDigits(totalMedsToday, uiLang),
-              })}
+              {t('patient.prescriptions.medsTakenPill', { taken: digits(takenMedsToday), total: digits(totalMedsToday) })}
             </span>
-          </div>
+          </button>
           <button
             type="button"
             onClick={handleRefillCta}
-            className="inline-flex w-full items-center justify-center rounded-lg border-2 border-teal-600 px-5 py-2.5 font-medium text-teal-600 transition-all duration-300 hover:border-teal-600 hover:bg-teal-600 hover:text-white sm:w-auto"
+            className={ui.btnSmallSecondary}
           >
-            {t('patient.prescriptions.requestRefillCta')}
+            <RefreshCw className="h-4 w-4" />
+            {t('patientUi.meds.requestRefill')}
           </button>
         </div>
       </div>
 
-      {/* On a phone, two compact cards per row (the fifth spans both); from sm up the cards look as before. */}
-      <div
-        className="mb-8 grid grid-cols-2 gap-3 sm:gap-4 animate-slideUp xl:grid-cols-5"
-        style={{ animationDelay: '80ms' }}
-      >
-        <div
-          className="cursor-pointer rounded-2xl bg-white p-4 shadow-sm transition-all duration-300 hover:scale-[1.02] hover:shadow-md sm:p-6"
+      <StatStrip>
+        <StatCell
+          icon="bottle"
+          hue="amber"
+          value={digits(activeMedicationCount)}
+          label={t('patient.prescriptions.kpiActiveMeds')}
+          sub={t('patient.prescriptions.kpiForCarePlans', { count: String(activePlanCount) })}
+          subTone="link"
           onClick={() => setActiveTab('active')}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActiveTab('active'); } }}
-        >
-          <div className="mb-3 flex items-center gap-3 sm:gap-4">
-            <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full sm:h-14 sm:w-14 bg-blue-100">
-              <Pill className="h-5 w-5 sm:h-7 sm:w-7 text-blue-600" />
-            </div>
-            <div>
-              <div className="font-mono text-2xl font-bold text-slate-900 sm:text-3xl">
-                {formatLocaleDigits(activeMedicationCount, uiLang)}
-              </div>
-              <div className="text-xs text-slate-400">{t('patient.prescriptions.kpiActiveMeds')}</div>
-            </div>
-          </div>
-          <div className="text-xs font-medium text-teal-600">
-            {t('patient.prescriptions.kpiForCarePlans', { count: String(activePlanCount) })}
-          </div>
-        </div>
-
-        <div
-          className="cursor-pointer rounded-2xl bg-white p-4 shadow-sm transition-all duration-300 hover:scale-[1.02] hover:shadow-md sm:p-6"
+        />
+        <StatCell
+          icon="check"
+          hue="green"
+          value={`${digits(takenMedsToday)}/${digits(totalMedsToday)}`}
+          label={t('patient.prescriptions.kpiTakenToday')}
+          sub={
+            pendingMeds > 0
+              ? t('patient.prescriptions.medsNotMarked', { count: digits(pendingMeds) })
+              : t('patient.prescriptions.allMedsMarked')
+          }
+          subTone={pendingMeds > 0 ? 'amber' : 'green'}
+          bar={todayProgress}
           onClick={() => setActiveTab('schedule')}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActiveTab('schedule'); } }}
-        >
-          <div className="mb-3 flex items-center gap-3 sm:gap-4">
-            <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full sm:h-14 sm:w-14 bg-emerald-100">
-              <CheckCircle className="h-5 w-5 sm:h-7 sm:w-7 text-emerald-600" />
-            </div>
-            <div>
-              <div className="font-mono text-2xl font-bold text-emerald-600 sm:text-3xl">
-                {formatLocaleDigits(takenMedsToday, uiLang)}/{formatLocaleDigits(totalMedsToday, uiLang)}
-              </div>
-              <div className="text-xs text-slate-400">{t('patient.prescriptions.kpiTakenToday')}</div>
-            </div>
-          </div>
-          {pendingMeds > 0 ? (
-            <div className="mb-2 text-xs font-medium text-amber-500">
-              {t('patient.prescriptions.medsNotMarked', { count: formatLocaleDigits(pendingMeds, uiLang) })}
-            </div>
-          ) : (
-            <div className="mb-2 text-xs font-medium text-emerald-600">{t('patient.prescriptions.allMedsMarked')}</div>
-          )}
-          <div className="h-1 overflow-hidden rounded-full bg-slate-100">
-            <div
-              className="h-full bg-gradient-to-r from-emerald-500 to-emerald-600 transition-all duration-500 ease-out"
-              style={{ width: `${todayProgress}%` }}
-            />
-          </div>
-        </div>
-
-        <div
-          className="cursor-pointer rounded-2xl bg-white p-4 shadow-sm transition-all duration-300 hover:scale-[1.02] hover:shadow-md sm:p-6"
+        />
+        <StatCell
+          icon="trend"
+          hue="amber"
+          value={`${digits(weeklyMarkedPercent)}%`}
+          label={t('patient.prescriptions.kpiMarkedWeek')}
+          sub={t('patient.prescriptions.kpiMarkedWeekSub')}
           onClick={() => setActiveTab('reminders')}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActiveTab('reminders'); } }}
-        >
-          <div className="mb-3 flex items-center gap-3 sm:gap-4">
-            <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full sm:h-14 sm:w-14 bg-teal-100">
-              <TrendingUp className="h-5 w-5 sm:h-7 sm:w-7 text-teal-600" />
-            </div>
-            <div>
-              <div className="font-mono text-2xl font-bold text-teal-600 sm:text-3xl">
-                {formatLocaleDigits(weeklyMarkedPercent, uiLang)}%
-              </div>
-              <div className="text-xs text-slate-400">{t('patient.prescriptions.kpiMarkedWeek')}</div>
-            </div>
-          </div>
-          <div className="text-xs font-medium text-slate-500">
-            {t('patient.prescriptions.kpiMarkedWeekSub')}
-          </div>
-        </div>
-
-        <div
-          className="cursor-pointer rounded-2xl bg-white p-4 shadow-sm transition-all duration-300 hover:scale-[1.02] hover:shadow-md sm:p-6"
-          onClick={() => setActiveTab('active')}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActiveTab('active'); } }}
-        >
-          <div className="mb-3 flex items-center gap-3 sm:gap-4">
-            <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full sm:h-14 sm:w-14 bg-amber-100">
-              <RefreshCw className="h-5 w-5 sm:h-7 sm:w-7 text-amber-600" />
-            </div>
-            <div>
-              <div className="font-mono text-2xl font-bold text-amber-600 sm:text-3xl">
-                {formatLocaleDigits(refillsDueCount, uiLang)}
-              </div>
-              <div className="text-xs text-slate-400">{t('patient.prescriptions.kpiRefillSoon')}</div>
-            </div>
-          </div>
-          <div className="text-xs font-medium text-amber-500">
-            {firstLowSupplyLine
+        />
+        <StatCell
+          icon="refill"
+          hue="amber"
+          value={digits(refillsDueCount)}
+          label={t('patient.prescriptions.kpiRefillSoon')}
+          sub={
+            firstLowSupplyLine
               ? firstLowSupplyLine.days != null
-                ? t('patient.prescriptions.kpiRefillSubDays', {
-                    name:
-                      firstLowSupplyLine.item.medication_name.split(/\s+/)[0] ?? firstLowSupplyLine.item.medication_name,
-                    days: formatLocaleDigits(firstLowSupplyLine.days, uiLang),
+                ? t('patientUi.meds.refillSubDays', { name: refillName, days: digits(firstLowSupplyLine.days) })
+                : t('patientUi.meds.refillSub', {
+                    name: refillName,
+                    qty: firstLowSupplyLine.item.quantity == null ? '—' : digits(firstLowSupplyLine.item.quantity),
                   })
-                : t('patient.prescriptions.kpiRefillSub', {
-                    name:
-                      firstLowSupplyLine.item.medication_name.split(/\s+/)[0] ?? firstLowSupplyLine.item.medication_name,
-                    qty: firstLowSupplyLine.item.quantity == null ? '—' : String(firstLowSupplyLine.item.quantity),
-                  })
-              : t('patient.prescriptions.kpiRefillNone')}
-          </div>
-        </div>
-
-        <div
-          className="col-span-2 cursor-pointer rounded-2xl bg-white p-4 shadow-sm transition-all duration-300 hover:scale-[1.02] hover:shadow-md sm:col-span-1 sm:p-6"
-          role="button"
-          tabIndex={0}
+              : t('patient.prescriptions.kpiRefillNone')
+          }
+          subTone={refillsDueCount > 0 ? 'amber' : firstLowSupplyLine ? 'muted' : 'green'}
+          onClick={() => setActiveTab('active')}
+        />
+        <StatCell
+          icon="wallet"
+          hue="navy"
+          value={
+            insuranceLoading ? (
+              <span className="inline-block h-6 w-14 animate-pulse rounded bg-slate-200 align-middle" />
+            ) : primaryInsurance && primaryInsurance.coPayPercent != null ? (
+              `${digits(Math.round(primaryInsurance.coPayPercent))}%`
+            ) : (
+              t('patient.prescriptions.kpiCostPlaceholder')
+            )
+          }
+          label={
+            primaryInsurance && primaryInsurance.coPayPercent != null
+              ? t('patient.prescriptions.kpiCoPay')
+              : t('patient.prescriptions.kpiMonthlyCost')
+          }
+          sub={
+            insuranceLoading
+              ? undefined
+              : primaryInsurance
+                ? t('patient.prescriptions.kpiAfterPlan', { name: primaryInsurance.planName })
+                : t('patient.prescriptions.kpiCostHint')
+          }
+          subTone={primaryInsurance ? 'muted' : 'link'}
+          extra={
+            !insuranceLoading && primaryInsurance?.annualLimit != null && primaryInsurance.annualLimit > 0 ? (
+              <span className="text-xs leading-snug text-slate-500 md:text-[13px]">
+                {t('patient.prescriptions.kpiAnnualUsage', {
+                  used: digits(Math.round(primaryInsurance.annualLimitUsed ?? 0)),
+                  limit: digits(Math.round(primaryInsurance.annualLimit)),
+                })}
+              </span>
+            ) : null
+          }
           onClick={() => navigate('/patient/insurance')}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              navigate('/patient/insurance');
-            }
-          }}
-        >
-          <div className="mb-3 flex items-center gap-3 sm:gap-4">
-            <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full sm:h-14 sm:w-14 bg-purple-100">
-              <CreditCard className="h-5 w-5 sm:h-7 sm:w-7 text-purple-600" />
-            </div>
-            <div className="min-w-0">
-              {insuranceLoading ? (
-                <>
-                  <div className="h-8 w-16 animate-pulse rounded bg-slate-200" />
-                  <div className="mt-1 h-3 w-24 animate-pulse rounded bg-slate-100" />
-                </>
-              ) : primaryInsurance && primaryInsurance.coPayPercent != null ? (
-                <>
-                  <div className="font-mono text-2xl font-bold text-slate-900 sm:text-3xl">
-                    {formatLocaleDigits(Math.round(primaryInsurance.coPayPercent), uiLang)}%
-                  </div>
-                  <div className="text-xs text-slate-400">{t('patient.prescriptions.kpiCoPay')}</div>
-                </>
-              ) : (
-                <>
-                  <div className="font-mono text-2xl font-bold text-slate-900 sm:text-3xl">
-                    {t('patient.prescriptions.kpiCostPlaceholder')}
-                  </div>
-                  <div className="text-xs text-slate-400">{t('patient.prescriptions.kpiMonthlyCost')}</div>
-                </>
-              )}
-            </div>
-          </div>
-          {!insuranceLoading && primaryInsurance ? (
-            <div className="space-y-1">
-              <div className="text-xs font-medium text-teal-600">
-                {t('patient.prescriptions.kpiAfterPlan', { name: primaryInsurance.planName })}
-              </div>
-              {primaryInsurance.annualLimit != null && primaryInsurance.annualLimit > 0 ? (
-                <div className="text-[11px] text-slate-500">
-                  {t('patient.prescriptions.kpiAnnualUsage', {
-                    used: formatLocaleDigits(Math.round(primaryInsurance.annualLimitUsed ?? 0), uiLang),
-                    limit: formatLocaleDigits(Math.round(primaryInsurance.annualLimit), uiLang),
-                  })}
-                </div>
-              ) : null}
-            </div>
-          ) : !insuranceLoading ? (
-            <div className="text-xs font-medium text-teal-600">{t('patient.prescriptions.kpiCostHint')}</div>
-          ) : null}
-        </div>
+        />
+      </StatStrip>
+
+      <SectionTabs
+        tabs={tabs}
+        active={activeTab}
+        onChange={setActiveTab}
+        label={t('patientUi.meds.tabsLabel')}
+        formatCount={digits}
+        moreLabel={t('patientUi.sections.moreTabs')}
+        earlierLabel={t('patientUi.sections.earlierTabs')}
+      />
+
+      <div role="tabpanel">
+        {activeTab === 'active' ? renderActiveTab() : null}
+        {activeTab === 'schedule' ? renderScheduleTab() : null}
+        {activeTab === 'reminders' ? renderRemindersTab() : null}
+        {activeTab === 'past' ? renderPastTab() : null}
+        {activeTab === 'costs' ? renderCostsTab() : null}
       </div>
 
-      <div
-        className="mb-6 animate-slideUp rounded-2xl bg-white shadow-sm"
-        style={{ animationDelay: '160ms' }}
-      >
-        {/* The five tabs are wider than a phone screen. The row scrolls inside its card rather than stretching the page. */}
-        <div className="overflow-x-auto border-b border-slate-100 px-4 sm:px-6">
-          <div className="flex w-max gap-6 sm:gap-8">
-            {tabs.map((tab) => {
-              const isActive = activeTab === tab.key;
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={(event) => {
-                    setActiveTab(tab.key);
-                    // jsdom has no scrollIntoView, so calling it directly makes the existing Prescriptions tests throw.
-                    event.currentTarget.scrollIntoView?.({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
-                  }}
-                  className={`py-4 px-2 text-[15px] font-medium transition-all duration-300 relative whitespace-nowrap ${
-                    isActive ? 'text-teal-600' : 'text-slate-400 hover:text-slate-600'
-                  }`}
-                >
-                  <span className="flex items-center gap-2">
-                    <span aria-hidden>{tab.emoji}</span>
-                    {t(tab.labelKey)}
-                    {typeof tab.count === 'number' ? (
-                      <span
-                        className={`flex h-5 w-5 items-center justify-center rounded-full text-xs font-bold ${
-                          tab.key === 'past' ? 'bg-slate-400 text-white' : 'bg-teal-500 text-white'
-                        }`}
-                      >
-                        {formatLocaleDigits(tab.count, uiLang)}
-                      </span>
-                    ) : null}
-                  </span>
-                  {isActive ? <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-teal-600" /> : null}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+      <Note className="mb-3 mt-1">{t('patient.prescriptions.footerNoteData')}</Note>
 
-        <div className="p-4 sm:p-6">
-          {activeTab === 'active' ? renderActiveTab() : null}
-          {activeTab === 'schedule' ? renderScheduleTab() : null}
-          {activeTab === 'reminders' ? renderRemindersTab() : null}
-          {activeTab === 'past' ? renderPastTab() : null}
-          {activeTab === 'costs' ? renderCostsTab() : null}
-        </div>
-      </div>
-
-      <div className="mt-6 rounded-xl border border-teal-100 bg-teal-50 px-4 py-3 text-sm text-teal-700">
-        {t('patient.prescriptions.footerNoteData')}
-      </div>
-
-      {pharmacyModalPrescriptionId
-        ? createPortal(
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 sheet-backdrop">
-              <div className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl sheet-panel">
-                <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-                  <div>
-                    <h2 className="text-base font-semibold text-slate-900">{t('patient.prescriptions.pharmacyAssignTitle')}</h2>
-                    <p className="mt-0.5 text-xs text-slate-500">{t('patient.prescriptions.pharmacyAssignSubtitle')}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => { setPharmacyModalPrescriptionId(null); setPharmacyError(null); }}
-                    className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
-                  >
-                    ✕
-                  </button>
-                </div>
-                <div className="divide-y divide-slate-100 px-4 py-3">
-                  {pharmacyError ? (
-                    <div className="mb-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                      {pharmacyError}
-                    </div>
-                  ) : null}
-                  {loadingPharmacies ? (
-                    <div className="py-8 text-center text-sm text-slate-400">{t('patient.prescriptions.pharmacyAssignLoading')}</div>
-                  ) : pharmacyList.length === 0 ? (
-                    <div className="py-8 text-center text-sm text-slate-400">{t('patient.prescriptions.pharmacyAssignEmpty')}</div>
-                  ) : (
-                    pharmacyList.map((pharmacy) => (
-                      <button
-                        key={pharmacy.id}
-                        type="button"
-                        disabled={sendingToPharmacy}
-                        onClick={() => void handleSelectPharmacy(pharmacy.id)}
-                        className="flex w-full items-center justify-between rounded-xl px-4 py-3 text-left transition-colors hover:bg-teal-50 disabled:opacity-60"
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-teal-100 text-lg">🏪</div>
-                          <div>
-                            <div className="text-sm font-semibold text-slate-800">{pharmacy.name}</div>
-                            <div className="text-xs text-slate-400">{pharmacy.city}, UAE</div>
-                          </div>
-                        </div>
-                        <span className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white">
-                          {sendingToPharmacy
-                            ? t('patient.prescriptions.pharmacyAssignSending')
-                            : t('patient.prescriptions.pharmacyAssignSelect')}
-                        </span>
-                      </button>
-                    ))
-                  )}
-                </div>
-                <div className="border-t border-slate-100 px-6 py-4">
-                  <button
-                    type="button"
-                    onClick={() => { setPharmacyModalPrescriptionId(null); setPharmacyError(null); }}
-                    className="w-full rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-                  >
-                    {t('patient.prescriptions.pharmacyAssignCancel')}
-                  </button>
-                </div>
-              </div>
-            </div>,
-            document.body
-          )
-        : null}
-
-      <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
-        {/* On a phone the Add button sits under the title instead of squeezing it. */}
-        <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900">{t('patient.prescriptions.reportedTitle')}</h2>
-            <p className="mt-0.5 text-sm text-slate-500">{t('patient.prescriptions.reportedSubtitle')}</p>
+      <section className={BOX} aria-labelledby="reported-medications-title">
+        {/* On a phone the Add button sits full width under the title, so it is never cut off. */}
+        <div className="grid grid-cols-[40px_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-4 pt-4 md:flex md:gap-3">
+          <ToneIcon name="bottle" hue="amber" size={40} />
+          <div className="min-w-0 md:flex-1">
+            <h2 id="reported-medications-title" className={`${ui.sectionTitle} max-md:text-base`}>
+              {t('patient.prescriptions.reportedTitle')}
+            </h2>
+            <p className="mt-0.5 text-sm text-slate-500">{plain(t('patient.prescriptions.reportedSubtitle').replace(' — ', ', '))}</p>
           </div>
           <button
             type="button"
             onClick={() => setShowAddModal(true)}
-            className="inline-flex flex-shrink-0 items-center gap-2 self-start whitespace-nowrap rounded-xl bg-cyan-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-cyan-700 sm:self-auto"
+            className={`${mui.btnSmallPrimary} col-span-2 mt-1 w-full md:mt-0 md:w-auto`}
           >
             <Plus className="h-4 w-4" />
             {t('patient.prescriptions.reportedAdd')}
           </button>
         </div>
 
-        <div className="divide-y divide-slate-100">
+        <div className="mt-2.5 divide-y divide-slate-100">
           {loadingReportedMeds ? (
-            <div className="p-4 text-sm text-slate-400 sm:p-6">{t('patient.prescriptions.reportedLoading')}</div>
+            <div className="px-4 py-4 text-sm text-slate-400">{t('patient.prescriptions.reportedLoading')}</div>
           ) : reportedMeds.length === 0 ? (
-            <div className="px-4 py-10 text-center sm:px-6">
-              <p className="font-semibold text-slate-700">{t('patient.prescriptions.reportedEmptyTitle')}</p>
+            <div className="px-4 pb-6 pt-4 text-center">
+              <b className="text-[15px] font-bold text-slate-800">{t('patient.prescriptions.reportedEmptyTitle')}</b>
               <p className="mt-1 text-sm text-slate-500">{t('patient.prescriptions.reportedEmptyBody')}</p>
             </div>
           ) : (
             reportedMeds.map((med) => {
               const change = medicationChangeByMedId.get(med.id);
               return (
-                <div key={med.id} className="flex items-start justify-between gap-3 px-4 py-4 sm:gap-4 sm:px-6">
-                  <div className="min-w-0 flex-1">
-                    {/* The badges wrap under the name on a phone instead of squeezing it. */}
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <p dir="auto" className="break-words font-semibold text-slate-900">{med.medication_name}</p>
+                <div key={med.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3">
+                  <span className="min-w-0">
+                    <b className="text-[15px] font-bold text-slate-900" dir="auto">
+                      {formIcon(null)}
+                      {med.medication_name}
+                      {med.dosage ? ` ${med.dosage}` : ''}
+                    </b>
+                    {/* The patient types these in either language; dir="auto" keeps "1000 IU" in order in the Arabic layout. */}
+                    <span dir="auto" className="mb-1 mt-px block text-[13px] text-slate-500">
+                      {[med.frequency, med.duration, med.instructions].filter(Boolean).join(' · ') ||
+                        t('patient.prescriptions.reportedNoDetails')}
+                    </span>
+                    <span className="flex flex-wrap gap-1.5">
                       {change ? (
-                        <span
-                          data-testid="medication-change-status"
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                            change.status === 'approved'
-                              ? 'bg-emerald-100 text-emerald-700'
+                        <span data-testid="medication-change-status" className="inline-flex">
+                          <StatusPill tone={change.status === 'approved' ? 'green' : change.status === 'rejected' ? 'red' : 'amber'}>
+                            {change.status === 'approved'
+                              ? t('medicationChanges.patient.approved')
                               : change.status === 'rejected'
-                                ? 'bg-rose-100 text-rose-700'
-                                : 'bg-amber-100 text-amber-700'
-                          }`}
-                        >
-                          {change.status === 'approved'
-                            ? <>✅ {t('medicationChanges.patient.approved')}</>
-                            : change.status === 'rejected'
-                              ? <>❌ {t('medicationChanges.patient.rejected')}</>
-                              : <>⏳ {t('medicationChanges.patient.waiting')}</>}
+                                ? t('medicationChanges.patient.rejected')
+                                : t('medicationChanges.patient.waiting')}
+                          </StatusPill>
                         </span>
                       ) : (
-                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                          med.review_status === 'reviewed'
-                            ? 'bg-emerald-100 text-emerald-700'
-                            : 'bg-amber-100 text-amber-700'
-                        }`}>
-                          {med.review_status === 'reviewed' ? <>✅ {t('patient.prescriptions.reportedReviewed')}</> : <>⏳ {t('patient.prescriptions.reportedPendingReview')}</>}
-                        </span>
+                        <StatusPill tone={med.review_status === 'reviewed' ? 'green' : 'amber'}>
+                          {med.review_status === 'reviewed'
+                            ? t('patient.prescriptions.reportedReviewed')
+                            : t('patient.prescriptions.reportedPendingReview')}
+                        </StatusPill>
                       )}
                       {med.is_current ? (
-                        <span className="rounded-full bg-cyan-100 px-2 py-0.5 text-[10px] font-semibold text-cyan-700">
+                        <StatusPill tone="blue" dot={false}>
                           {t('patient.prescriptions.reportedCurrentlyTaking')}
-                        </span>
+                        </StatusPill>
                       ) : null}
-                    </div>
-                    {/* The patient types these in either language, and without dir="auto" an English dose like "1000 IU" is reordered to "IU 1000" in the Arabic layout. */}
-                    <p dir="auto" className="mt-1 text-sm text-slate-500">
-                      {[med.dosage, med.frequency, med.duration].filter(Boolean).join(' · ') || t('patient.prescriptions.reportedNoDetails')}
-                    </p>
-                    {med.instructions ? (
-                      <p dir="auto" className="mt-1 text-xs text-slate-400">{med.instructions}</p>
-                    ) : null}
+                    </span>
                     {change?.status === 'rejected' && change.decision_note ? (
-                      <p dir="auto" className="mt-1 text-xs text-rose-600">
+                      <span dir="auto" className="mt-1 block text-[13px] text-[#B42318]">
                         {t('medicationChanges.patient.doctorNote', { note: change.decision_note })}
-                      </p>
+                      </span>
                     ) : null}
-                  </div>
+                  </span>
                   <button
                     type="button"
                     onClick={() => void handleDeleteMedication(med.id)}
                     disabled={deletingMedId === med.id}
                     aria-label={t('patient.prescriptions.reportedDelete')}
-                    className="flex-shrink-0 rounded-lg p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-500 disabled:opacity-50"
+                    className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-red-200 hover:bg-red-50 hover:text-[#B42318] disabled:opacity-50"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -2304,123 +1887,150 @@ export const PatientPrescriptions: React.FC = () => {
           )}
         </div>
         {pendingStops.length > 0 ? (
-          <div className="border-t border-slate-100 px-4 py-4 sm:px-6" data-testid="pending-medication-stops">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              {t('medicationChanges.patient.pendingStopsTitle')}
-            </p>
+          <div className="border-t border-slate-100 px-4 py-3.5" data-testid="pending-medication-stops">
+            <p className={MINI_LABEL}>{t('medicationChanges.patient.pendingStopsTitle')}</p>
             <ul className="mt-2 space-y-1">
               {pendingStops.map((change) => (
-                <li key={change.id} dir="auto" className="text-sm text-amber-700">
-                  ⏳ {t('medicationChanges.patient.stopWaiting', { name: change.medication_name })}
+                <li key={change.id} dir="auto" className="text-sm text-[#B45309]">
+                  {t('medicationChanges.patient.stopWaiting', { name: change.medication_name })}
                 </li>
               ))}
             </ul>
           </div>
         ) : null}
-      </div>
+        <div className="h-1" />
+      </section>
 
-      {/* QA-104: placed at the top level of the page, so an animated section can't trap the full-screen layer. */}
-      {showAddModal ? createPortal(
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm sheet-backdrop">
-          <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl sheet-panel">
-            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-              <h3 className="font-bold text-slate-900">{t('patient.prescriptions.reportedAdd')}</h3>
-              <button
-                type="button"
-                onClick={() => setShowAddModal(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <div className="space-y-4 p-5">
-              <div>
-                <label className="mb-1 block text-sm font-semibold text-slate-700">
-                  {t('patient.prescriptions.reportedFieldName')} <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={newMed.medication_name}
-                  onChange={(e) => setNewMed((prev) => ({ ...prev, medication_name: e.target.value }))}
-                  placeholder={t('patient.prescriptions.reportedPlaceholderName')}
-                  className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block text-sm font-semibold text-slate-700">{t('patient.prescriptions.reportedFieldDosage')}</label>
-                  <input
-                    type="text"
-                    value={newMed.dosage}
-                    onChange={(e) => setNewMed((prev) => ({ ...prev, dosage: e.target.value }))}
-                    placeholder={t('patient.prescriptions.reportedPlaceholderDosage')}
-                    className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20"
-                  />
+      {/* QA-104: sheets are portalled to the top of the page, so an animated section can't trap them. */}
+      {pharmacyModalPrescriptionId ? (
+        <BottomSheet
+          title={t('patient.prescriptions.pharmacyAssignTitle')}
+          onClose={closePharmacyModal}
+          footer={
+            <button type="button" onClick={closePharmacyModal} className={`${ui.btnSecondary} w-full`}>
+              {t('patient.prescriptions.pharmacyAssignCancel')}
+            </button>
+          }
+        >
+          <p className="mb-2 text-sm text-slate-500">{t('patient.prescriptions.pharmacyAssignSubtitle')}</p>
+          {pharmacyError ? (
+            <div className="mb-3 rounded-[14px] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{pharmacyError}</div>
+          ) : null}
+          {loadingPharmacies ? (
+            <div className="py-8 text-center text-sm text-slate-400">{t('patient.prescriptions.pharmacyAssignLoading')}</div>
+          ) : pharmacyList.length === 0 ? (
+            <div className="py-8 text-center text-sm text-slate-400">{t('patient.prescriptions.pharmacyAssignEmpty')}</div>
+          ) : (
+            <div className="divide-y divide-slate-100 pb-2">
+              {pharmacyList.map((pharmacy) => (
+                <div key={pharmacy.id} className="flex items-center justify-between gap-3 py-3">
+                  <span className="min-w-0">
+                    <b className="block text-[15px] font-bold text-slate-900">{pharmacy.name}</b>
+                    <span className="text-[13px] text-slate-500">{pharmacy.city ? `${pharmacy.city}, UAE` : 'UAE'}</span>
+                  </span>
+                  <button
+                    type="button"
+                    disabled={sendingToPharmacy}
+                    onClick={() => void handleSelectPharmacy(pharmacy.id)}
+                    className={ui.btnSmallSecondary}
+                  >
+                    {sendingToPharmacy
+                      ? t('patient.prescriptions.pharmacyAssignSending')
+                      : t('patient.prescriptions.pharmacyAssignSelect')}
+                  </button>
                 </div>
-                <div>
-                  <label className="mb-1 block text-sm font-semibold text-slate-700">{t('patient.prescriptions.reportedFieldFrequency')}</label>
-                  <input
-                    type="text"
-                    value={newMed.frequency}
-                    onChange={(e) => setNewMed((prev) => ({ ...prev, frequency: e.target.value }))}
-                    placeholder={t('patient.prescriptions.reportedPlaceholderFrequency')}
-                    className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="mb-1 block text-sm font-semibold text-slate-700">{t('patient.prescriptions.reportedFieldDuration')}</label>
-                <input
-                  type="text"
-                  value={newMed.duration}
-                  onChange={(e) => setNewMed((prev) => ({ ...prev, duration: e.target.value }))}
-                  placeholder={t('patient.prescriptions.reportedPlaceholderDuration')}
-                  className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-sm font-semibold text-slate-700">{t('patient.prescriptions.reportedFieldInstructions')}</label>
-                <textarea
-                  value={newMed.instructions}
-                  onChange={(e) => setNewMed((prev) => ({ ...prev, instructions: e.target.value }))}
-                  placeholder={t('patient.prescriptions.reportedPlaceholderInstructions')}
-                  rows={2}
-                  className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20"
-                />
-              </div>
-              <div className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  id="is_current"
-                  checked={newMed.is_current}
-                  onChange={(e) => setNewMed((prev) => ({ ...prev, is_current: e.target.checked }))}
-                  className="h-4 w-4 rounded border-slate-300 text-cyan-600"
-                />
-                <label htmlFor="is_current" className="text-sm font-medium text-slate-700">
-                  {t('patient.prescriptions.reportedCurrentCheckbox')}
-                </label>
-              </div>
+              ))}
             </div>
-            <div className="flex items-center gap-3 border-t border-slate-100 px-5 py-4">
-              <button
-                type="button"
-                onClick={() => setShowAddModal(false)}
-                className="flex-1 rounded-xl border border-slate-200 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-              >
+          )}
+        </BottomSheet>
+      ) : null}
+
+      {showAddModal ? (
+        <BottomSheet
+          title={t('patient.prescriptions.reportedAdd')}
+          onClose={closeAddModal}
+          footer={
+            <div className="grid grid-cols-2 gap-2.5">
+              <button type="button" onClick={closeAddModal} className={ui.btnSecondary}>
                 {t('patient.prescriptions.reportedCancel')}
               </button>
               <button
                 type="button"
                 onClick={() => void handleAddMedication()}
                 disabled={savingMed || !newMed.medication_name.trim()}
-                className="flex-1 rounded-xl bg-cyan-600 py-2.5 text-sm font-semibold text-white transition hover:bg-cyan-700 disabled:opacity-60"
+                className={mui.btnPrimary}
               >
                 {savingMed ? t('patient.prescriptions.reportedSaving') : t('patient.prescriptions.reportedAdd')}
               </button>
             </div>
+          }
+        >
+          <div className="grid gap-3 pb-3">
+            <label className="grid gap-1.5 text-sm font-semibold text-slate-800">
+              <span>
+                {t('patient.prescriptions.reportedFieldName')} <em className="not-italic text-[#B42318]">*</em>
+              </span>
+              <input
+                type="text"
+                value={newMed.medication_name}
+                onChange={(e) => setNewMed((prev) => ({ ...prev, medication_name: e.target.value }))}
+                placeholder={t('patient.prescriptions.reportedPlaceholderName')}
+                className={`${ui.input} font-normal`}
+              />
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="grid gap-1.5 text-sm font-semibold text-slate-800">
+                {t('patient.prescriptions.reportedFieldDosage')}
+                <input
+                  type="text"
+                  value={newMed.dosage}
+                  onChange={(e) => setNewMed((prev) => ({ ...prev, dosage: e.target.value }))}
+                  placeholder={t('patient.prescriptions.reportedPlaceholderDosage')}
+                  className={`${ui.input} font-normal`}
+                />
+              </label>
+              <label className="grid gap-1.5 text-sm font-semibold text-slate-800">
+                {t('patient.prescriptions.reportedFieldFrequency')}
+                <input
+                  type="text"
+                  value={newMed.frequency}
+                  onChange={(e) => setNewMed((prev) => ({ ...prev, frequency: e.target.value }))}
+                  placeholder={t('patient.prescriptions.reportedPlaceholderFrequency')}
+                  className={`${ui.input} font-normal`}
+                />
+              </label>
+            </div>
+            <label className="grid gap-1.5 text-sm font-semibold text-slate-800">
+              {t('patient.prescriptions.reportedFieldDuration')}
+              <input
+                type="text"
+                value={newMed.duration}
+                onChange={(e) => setNewMed((prev) => ({ ...prev, duration: e.target.value }))}
+                placeholder={t('patient.prescriptions.reportedPlaceholderDuration')}
+                className={`${ui.input} font-normal`}
+              />
+            </label>
+            <label className="grid gap-1.5 text-sm font-semibold text-slate-800">
+              {t('patient.prescriptions.reportedFieldInstructions')}
+              <textarea
+                value={newMed.instructions}
+                onChange={(e) => setNewMed((prev) => ({ ...prev, instructions: e.target.value }))}
+                placeholder={t('patient.prescriptions.reportedPlaceholderInstructions')}
+                rows={2}
+                className={`${ui.input} py-2.5 font-normal`}
+              />
+            </label>
+            <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-slate-800">
+              <input
+                type="checkbox"
+                checked={newMed.is_current}
+                onChange={(e) => setNewMed((prev) => ({ ...prev, is_current: e.target.checked }))}
+                className="h-5 w-5 rounded border-slate-300 accent-[#0078A8]"
+              />
+              {t('patient.prescriptions.reportedCurrentCheckbox')}
+            </label>
           </div>
-        </div>,
-        document.body
+        </BottomSheet>
       ) : null}
     </div>
   );

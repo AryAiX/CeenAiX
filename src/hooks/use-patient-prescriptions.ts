@@ -23,10 +23,13 @@ export type PatientPharmacyWorkflowStatus =
   | 'picked_up'
   | 'cancelled';
 
+/** A prescription line plus its medicine's form from the medicine list (read only, for the small form icon). */
+export type PatientPrescriptionItem = PrescriptionItem & { dosageForm?: string | null };
+
 export interface PatientPrescriptionRecord extends Prescription {
   doctorName: string;
   doctorSpecialty: string | null;
-  items: PrescriptionItem[];
+  items: PatientPrescriptionItem[];
   pharmacyStatus: PatientPharmacyWorkflowStatus | null;
   pharmacyName: string | null;
   pharmacyOrganizationId?: string | null;
@@ -146,16 +149,22 @@ export function usePatientPrescriptions(userId: string | null | undefined) {
       throw activePharmaciesError;
     }
 
+    const catalogRows = await loadMedicationCatalogRowsForPrescriptionItems((prescriptionItems ?? []) as PrescriptionItem[]);
     const hydratedPrescriptionItems = hydratePrescriptionItemsWithCatalog(
       (prescriptionItems ?? []) as PrescriptionItem[],
-      await loadMedicationCatalogRowsForPrescriptionItems((prescriptionItems ?? []) as PrescriptionItem[])
+      catalogRows
     );
+    const dosageFormByCatalogId = new Map(catalogRows.map((row) => [row.id, row.dosage_form ?? null]));
 
-    const itemsByPrescriptionId = new Map<string, PrescriptionItem[]>();
+    const itemsByPrescriptionId = new Map<string, PatientPrescriptionItem[]>();
 
     for (const item of hydratedPrescriptionItems) {
       const existingItems = itemsByPrescriptionId.get(item.prescription_id) ?? [];
-      existingItems.push(item);
+      existingItems.push(
+        item.medication_catalog_id
+          ? { ...item, dosageForm: dosageFormByCatalogId.get(item.medication_catalog_id) ?? null }
+          : item
+      );
       itemsByPrescriptionId.set(item.prescription_id, existingItems);
     }
 

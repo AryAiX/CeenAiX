@@ -53,7 +53,32 @@ export const appointmentUi: typeof ui = Object.fromEntries(
   Object.entries(ui).map(([key, cls]) => [key, toAppointmentTeal(cls)]),
 ) as typeof ui;
 
-export type StatusTone = 'green' | 'grey' | 'red' | 'amber' | 'teal';
+/**
+ * Swap only the main (filled) buttons to a section's own colour; links and focus rings stay logo blue.
+ * Class names are written out in full so Tailwind can see them.
+ */
+const withMainButtons = (gradient: string, shadow: string): typeof ui => ({
+  ...ui,
+  btnPrimary: ui.btnPrimary
+    .replace('from-[#0E8FC2] to-[#0A6A96]', gradient)
+    .replace('shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_8px_18px_-8px_rgba(10,106,150,0.7)]', shadow)
+    .replace(' hover:brightness-105', ''),
+  btnSmallPrimary: ui.btnSmallPrimary.replace('from-[#0E8FC2] to-[#0A6A96]', gradient).replace(' hover:brightness-105', ''),
+});
+
+/** Medications: deep amber main buttons (rezhina 2026-12-02, "for now"), darker than the warning amber. */
+export const medicationsUi = withMainButtons(
+  'from-[#C2650C] to-[#8E3F0B] hover:from-[#B45309] hover:to-[#7C3708]',
+  'shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_8px_18px_-8px_rgba(142,63,11,0.7)]',
+);
+
+/** Lab results: deep violet main buttons (rezhina 2026-12-02). */
+export const labResultsUi = withMainButtons(
+  'from-[#7C4DE6] to-[#4C2A9E] hover:from-[#6E3FD8] hover:to-[#40238A]',
+  'shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_8px_18px_-8px_rgba(76,42,158,0.75)]',
+);
+
+export type StatusTone = 'green' | 'grey' | 'red' | 'amber' | 'teal' | 'violet' | 'blue';
 
 const STATUS_CLASS: Record<StatusTone, string> = {
   green: 'bg-[#ECFDF5] text-[#047857]',
@@ -61,6 +86,8 @@ const STATUS_CLASS: Record<StatusTone, string> = {
   red: 'bg-[#FEF3F2] text-[#B42318]',
   amber: 'bg-amber-50 text-amber-800',
   teal: 'bg-[#E6FBF7] text-teal-700',
+  violet: 'bg-[#F3EEFE] text-[#5B33B6]',
+  blue: 'bg-[#E6F3FA] text-[#0A6A96]',
 };
 
 export const StatusPill = ({ tone, children, dot = true }: { tone: StatusTone; children: ReactNode; dot?: boolean }) => (

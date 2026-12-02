@@ -168,7 +168,7 @@ describe('PatientPrescriptions', () => {
     expect(screen.queryByText('Vitamin D3')).not.toBeInTheDocument();
 
     await user.click(
-      await screen.findByRole('button', {
+      await screen.findByRole('tab', {
         name: /Past Medications/i,
       })
     );
@@ -237,7 +237,7 @@ describe('PatientPrescriptions', () => {
     renderWithRouter(<PatientPrescriptions />);
 
     const user = userEvent.setup();
-    const expand = await waitFor(() => screen.getAllByRole('button', { name: 'Show actions' })[0]);
+    const expand = await waitFor(() => screen.getAllByRole('button', { name: 'Show details and actions' })[0]);
     await user.click(expand);
     const followUps = await waitFor(() => screen.getAllByRole('button', { name: 'Mark for refill follow-up' }));
     expect(followUps.length).toBeGreaterThan(0);
@@ -316,15 +316,15 @@ describe('PatientPrescriptions', () => {
     renderWithRouter(<PatientPrescriptions />);
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole('button', { name: /Today's Schedule/i }));
+    await user.click(await screen.findByRole('tab', { name: /Today's Schedule/i }));
     expect((await screen.findAllByText(/not marked yet today/i)).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Suggested dose|Scheduled for/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Needs dose-level confirmation|Scheduled/i).length).toBeGreaterThan(0);
 
-    await user.click(screen.getByRole('button', { name: /Reminders/i }));
+    await user.click(screen.getByRole('tab', { name: /Reminders/i }));
     expect(await screen.findByText('Active Reminders')).toBeInTheDocument();
     expect(screen.getAllByText(/This reminder is inferred/i).length).toBeGreaterThan(0);
 
-    await user.click(screen.getByRole('button', { name: /Costs & Coverage/i }));
+    await user.click(screen.getByRole('tab', { name: /Costs & Coverage/i }));
     expect(await screen.findByText('Coverage Breakdown')).toBeInTheDocument();
     expect(screen.getAllByText(/With Enhanced Care/i).length).toBeGreaterThan(0);
     expect(screen.getByText('Medication Coverage Table')).toBeInTheDocument();
@@ -377,6 +377,8 @@ describe('PatientPrescriptions', () => {
 
     renderWithRouter(<PatientPrescriptions />);
 
+    // Medicine cards are compact; pickup sits under "Show details and actions".
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Show details and actions' }))[0]);
     await userEvent.click(await screen.findByRole('button', { name: /Mark as Picked Up/ }));
 
     expect(markPatientPrescriptionPickedUp).toHaveBeenCalledWith('prescription-1');
