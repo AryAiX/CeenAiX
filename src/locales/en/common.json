@@ -2371,7 +2371,8 @@
           "title": "No past medications",
           "body": "Medicines you finish or stop will move here, so you can look them up or request them again."
         }
-      }
+      },
+      "noDosesToday": "No doses today"
     },
     "labs": {
       "tabsLabel": "Lab result sections",

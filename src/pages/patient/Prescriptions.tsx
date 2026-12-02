@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   Check,
   ChevronDown,
+  Info,
   MapPin,
   MessageSquare,
   Pause,
@@ -32,7 +33,6 @@ import {
   plain,
   type MedicineForm,
 } from '../../components/patient-ui/SectionParts';
-import { ToneIcon } from '../../components/patient-ui/ToneIcon';
 import { StatusPill, initialsOf, medicationsUi as mui, ui, type StatusTone } from '../../components/patient-ui/ui';
 import { lastSevenIsoDates, useMedicationLogs } from '../../hooks/use-medication-logs';
 import {
@@ -1708,9 +1708,11 @@ export const PatientPrescriptions: React.FC = () => {
           sub={
             pendingMeds > 0
               ? t('patient.prescriptions.medsNotMarked', { count: digits(pendingMeds) })
-              : t('patient.prescriptions.allMedsMarked')
+              : totalMedsToday === 0
+                ? t('patientUi.meds.noDosesToday')
+                : t('patient.prescriptions.allMedsMarked')
           }
-          subTone={pendingMeds > 0 ? 'amber' : 'green'}
+          subTone={pendingMeds > 0 ? 'amber' : totalMedsToday === 0 ? 'muted' : 'green'}
           bar={todayProgress}
           onClick={() => setActiveTab('schedule')}
         />
@@ -1737,7 +1739,7 @@ export const PatientPrescriptions: React.FC = () => {
                   })
               : t('patient.prescriptions.kpiRefillNone')
           }
-          subTone={refillsDueCount > 0 ? 'amber' : firstLowSupplyLine ? 'muted' : 'green'}
+          subTone={refillsDueCount > 0 ? 'amber' : firstLowSupplyLine || activeLineItems.length === 0 ? 'muted' : 'green'}
           onClick={() => setActiveTab('active')}
         />
         <StatCell
@@ -1797,12 +1799,10 @@ export const PatientPrescriptions: React.FC = () => {
         {activeTab === 'costs' ? renderCostsTab() : null}
       </div>
 
-      <Note className="mb-3 mt-1">{t('patient.prescriptions.footerNoteData')}</Note>
-
       <section className={BOX} aria-labelledby="reported-medications-title">
         {/* On a phone the Add button sits full width under the title, so it is never cut off. */}
-        <div className="grid grid-cols-[40px_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-4 pt-4 md:flex md:gap-3">
-          <ToneIcon name="bottle" hue="amber" size={40} />
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 px-4 pt-4 md:flex md:items-center md:gap-3">
+          <LineMark name="bottle" tone="amber" className="mt-[2px] md:mt-0" />
           <div className="min-w-0 md:flex-1">
             <h2 id="reported-medications-title" className={`${ui.sectionTitle} max-md:text-base`}>
               {t('patient.prescriptions.reportedTitle')}
@@ -1823,9 +1823,9 @@ export const PatientPrescriptions: React.FC = () => {
           {loadingReportedMeds ? (
             <div className="px-4 py-4 text-sm text-slate-400">{t('patient.prescriptions.reportedLoading')}</div>
           ) : reportedMeds.length === 0 ? (
-            <div className="px-4 pb-6 pt-4 text-center">
-              <b className="text-[15px] font-bold text-slate-800">{t('patient.prescriptions.reportedEmptyTitle')}</b>
-              <p className="mt-1 text-sm text-slate-500">{t('patient.prescriptions.reportedEmptyBody')}</p>
+            <div className="px-4 pb-2 pt-5 text-center">
+              <b className="block text-base font-bold leading-snug text-slate-900">{t('patient.prescriptions.reportedEmptyTitle')}</b>
+              <p className="mx-auto mt-1 max-w-[440px] text-sm leading-normal text-slate-500">{t('patient.prescriptions.reportedEmptyBody')}</p>
             </div>
           ) : (
             reportedMeds.map((med) => {
@@ -1901,6 +1901,12 @@ export const PatientPrescriptions: React.FC = () => {
         ) : null}
         <div className="h-1" />
       </section>
+
+      {/* Where the data comes from: a quiet footnote at the very bottom of the page. */}
+      <p className="mx-1 mt-3.5 flex items-start justify-center gap-1.5 text-center text-[13px] text-slate-500">
+        <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+        <span>{t('patient.prescriptions.footerNoteData')}</span>
+      </p>
 
       {/* QA-104: sheets are portalled to the top of the page, so an animated section can't trap them. */}
       {pharmacyModalPrescriptionId ? (

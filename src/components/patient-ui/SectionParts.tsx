@@ -452,7 +452,10 @@ export const LineMark = ({ name, tone, className = '' }: { name: LineMarkName; t
   </svg>
 );
 
-/** Calm empty tab: a plain white box, one small line icon in the page colour, a title and one sentence, centred. */
+/**
+ * Calm empty tab: a plain white box, one small line icon in the page colour, a title and one sentence, centred.
+ * Every empty tab has the same height (250px phone, 230px desktop) so the box doesn't jump when you switch tabs.
+ */
 export const EmptyBox = ({
   icon,
   tone,
@@ -466,7 +469,9 @@ export const EmptyBox = ({
   body: string;
   action?: ReactNode;
 }) => (
-  <div className={`${BOX} grid justify-items-center px-4 py-[22px] text-center md:px-5 md:py-7`}>
+  <div
+    className={`${BOX} mb-3 flex min-h-[250px] flex-col items-center justify-center px-4 py-[22px] text-center md:min-h-[230px] md:px-5 md:py-7`}
+  >
     <LineMark name={icon} tone={tone} className="mb-2" />
     <b className="text-base font-bold leading-snug text-slate-900">{title}</b>
     <p className="mt-1 max-w-[440px] text-sm leading-normal text-slate-500">{body}</p>
