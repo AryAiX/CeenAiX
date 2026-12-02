@@ -1812,7 +1812,7 @@ export const PatientPrescriptions: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowAddModal(true)}
-            className={`${mui.btnSmallPrimary} col-start-2 mt-1 justify-self-start md:mt-0`}
+            className={`${mui.btnSmallPrimary} col-span-2 mt-1 justify-self-start md:mt-0`}
           >
             <Plus className="h-4 w-4" />
             {t('patient.prescriptions.reportedAdd')}
@@ -1823,7 +1823,7 @@ export const PatientPrescriptions: React.FC = () => {
           {loadingReportedMeds ? (
             <div className="px-4 py-4 text-sm text-slate-400">{t('patient.prescriptions.reportedLoading')}</div>
           ) : reportedMeds.length === 0 ? (
-            <div className="px-4 pb-7 pt-6 text-center">
+            <div className="px-4 pb-6 pt-2 text-center md:pb-7 md:pt-6">
               <b className={`block ${ui.itemTitle}`}>{t('patient.prescriptions.reportedEmptyTitle')}</b>
               <p className="mx-auto mt-2 max-w-[560px] text-sm leading-normal text-slate-500 [text-wrap:balance]">{t('patient.prescriptions.reportedEmptyBody')}</p>
             </div>

@@ -494,7 +494,7 @@ export const LineMark = ({
 
 /**
  * Calm empty tab: a plain white box, one small line icon in the page colour, a title and one sentence, centred.
- * Every empty tab has the same height (250px phone, 230px desktop) so the box doesn't jump when you switch tabs.
+ * Every empty tab has the same height (200px phone, 230px desktop) so the box doesn't jump when you switch tabs.
  */
 export const EmptyBox = ({
   icon,
@@ -510,7 +510,7 @@ export const EmptyBox = ({
   action?: ReactNode;
 }) => (
   <div
-    className={`${BOX} mb-3 flex min-h-[250px] flex-col items-center justify-center px-4 py-[22px] text-center md:min-h-[230px] md:px-5 md:py-7`}
+    className={`${BOX} mb-3 flex min-h-[200px] flex-col items-center justify-center px-4 py-[22px] text-center md:min-h-[230px] md:px-5 md:py-7`}
   >
     <LineMark name={icon} tone={tone} className="mb-2" />
     <b className={ui.itemTitle}>{title}</b>
