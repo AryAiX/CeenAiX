@@ -434,14 +434,14 @@ export const PortalShell = ({
                 onClick={() => navigate('/patient/dashboard')}
                 className={`flex min-w-0 items-center gap-3 ${isArabic ? 'flex-row-reverse' : ''}`}
               >
-                <img
-                  src="/ChatGPT_Image_Feb_27,_2026,_11_29_01_AM.png"
-                  alt="CeenAiX"
-                  className="h-10 w-10 object-contain transition-transform duration-300 hover:scale-110"
-                />
-                <h1 className="hidden bg-gradient-to-r from-cyan-600 to-blue-600 bg-clip-text text-xl font-bold text-transparent sm:block">
-                  CeenAiX
-                </h1>
+                {/* Patient redesign (2026-12, rezhina option B): desktop uses the phone's mark + wordmark, larger, with the tagline as real text. */}
+                <img src="/ceenaix-logo-mark.png" alt="" className="h-[38px] w-[38px] shrink-0" />
+                <span className={`flex flex-col ${isArabic ? 'items-end' : 'items-start'}`}>
+                  <img src="/ceenaix-logo-word.png" alt="CeenAiX" className="h-[22px] w-auto" />
+                  <span className="mt-0.5 whitespace-nowrap text-[11px] font-medium leading-none tracking-[0.02em] text-slate-500">
+                    {t('nav.brandTagline', { defaultValue: 'AI That Sees Health' })}
+                  </span>
+                </span>
               </button>
             </div>
 
