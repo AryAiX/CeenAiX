@@ -1800,7 +1800,7 @@ export const PatientPrescriptions: React.FC = () => {
       </div>
 
       <section className={BOX} aria-labelledby="reported-medications-title">
-        {/* On a phone the Add button sits full width under the title, so it is never cut off. */}
+        {/* On a phone the Add button sits centred under the title, above the list or empty message (rezhina 2026-12-02). */}
         <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 px-4 pt-4 md:flex md:items-center md:gap-3">
           <LineMark name="bottle" tone="amber" className="mt-[2px] md:mt-0" />
           <div className="min-w-0 md:flex-1">
@@ -1812,18 +1812,18 @@ export const PatientPrescriptions: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowAddModal(true)}
-            className={`${mui.btnSmallPrimary} col-span-2 mt-1 justify-self-start md:mt-0`}
+            className={`${mui.btnSmallPrimary} col-span-2 mt-2 justify-self-center md:mt-0`}
           >
             <Plus className="h-4 w-4" />
             {t('patient.prescriptions.reportedAdd')}
           </button>
         </div>
 
-        <div className="mt-2.5 divide-y divide-slate-100">
+        <div className="mt-2 divide-y divide-slate-100">
           {loadingReportedMeds ? (
             <div className="px-4 py-4 text-sm text-slate-400">{t('patient.prescriptions.reportedLoading')}</div>
           ) : reportedMeds.length === 0 ? (
-            <div className="px-4 pb-6 pt-2 text-center md:pb-7 md:pt-6">
+            <div className="px-4 pb-5 pt-4 text-center md:pb-7 md:pt-6">
               <b className={`block ${ui.itemTitle}`}>{t('patient.prescriptions.reportedEmptyTitle')}</b>
               <p className="mx-auto mt-2 max-w-[560px] text-sm leading-normal text-slate-500 [text-wrap:balance]">{t('patient.prescriptions.reportedEmptyBody')}</p>
             </div>
