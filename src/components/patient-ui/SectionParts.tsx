@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { ChevronRight, Info } from 'lucide-react';
+import { ui } from './ui';
 
 /**
  * Shared pieces for the Medications and Lab results pages (approved demo v14, 2026-12-02):
@@ -77,10 +78,10 @@ export const StatCell = ({ icon, tone, value, label, sub, subTone = 'muted', ext
       <LineMark name={icon} tone={tone} size={16} className="mt-px" />
       <span className="text-[13px] font-semibold leading-snug text-slate-500">{label}</span>
     </span>
-    <span className="mb-1 mt-2 truncate whitespace-nowrap text-lg font-extrabold leading-tight tracking-[-0.01em] text-slate-900 md:text-[22px]">
+    <span className="mb-1 mt-2 truncate whitespace-nowrap text-[22px] font-extrabold leading-tight tracking-[-0.01em] text-slate-900">
       {value}
     </span>
-    {sub ? <span className={`text-xs leading-snug md:text-[13px] ${SUB_TONE[subTone]}`}>{sub}</span> : null}
+    {sub ? <span className={`text-[13px] leading-snug ${SUB_TONE[subTone]}`}>{sub}</span> : null}
     {extra}
     {bar != null ? (
       <span className="mt-1.5 block h-[5px] overflow-hidden rounded-full bg-slate-100 md:mt-auto md:h-1.5">
@@ -175,7 +176,7 @@ export function SectionTabs<T extends string>({
     if (!tab) return;
     const rowBox = row.getBoundingClientRect();
     const tabBox = tab.getBoundingClientRect();
-    if (tabBox.left >= rowBox.left + 6 && tabBox.right <= rowBox.right - 44) return;
+    if (tabBox.left >= rowBox.left + 44 && tabBox.right <= rowBox.right - 44) return;
     const delta = tabBox.left + tabBox.width / 2 - (rowBox.left + rowBox.width / 2);
     row.scrollBy?.({ left: delta, behavior: 'smooth' });
   }, [active]);
@@ -201,14 +202,31 @@ export function SectionTabs<T extends string>({
   const showStart = state.scrollable && !state.atStart;
   const showEnd = state.scrollable && !state.atEnd;
 
+  // The tabs fade out under the arrows (a mask on the tabs themselves), so a dark selected tab never smears into grey.
+  const fadeStart = isRtlDocument() ? 'right' : 'left';
+  const fadeEnd = isRtlDocument() ? 'left' : 'right';
+  const mask = [
+    showStart ? `linear-gradient(to ${fadeEnd}, transparent 0, transparent 44px, #000 64px)` : null,
+    showEnd ? `linear-gradient(to ${fadeStart}, transparent 0, transparent 44px, #000 64px)` : null,
+  ].filter(Boolean);
+  const maskStyle = mask.length
+    ? {
+        WebkitMaskImage: mask.join(', '),
+        maskImage: mask.join(', '),
+        WebkitMaskComposite: mask.length > 1 ? 'source-in' : undefined,
+        maskComposite: mask.length > 1 ? 'intersect' : undefined,
+      }
+    : undefined;
+
   return (
-    <div className={`relative ${state.scrollable ? 'mb-6' : 'mb-3.5'}`}>
+    <div className={`relative rounded-[14px] bg-slate-100 p-1 ${state.scrollable ? 'mb-6' : 'mb-3.5'}`}>
       <div
         ref={rowRef}
         role="tablist"
         aria-label={label}
         onKeyDown={onKeyDown}
-        className="flex gap-1 overflow-x-auto rounded-[14px] bg-slate-100 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        style={maskStyle as CSSProperties | undefined}
+        className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {tabs.map((tab) => {
           const selected = tab.id === active;
@@ -238,19 +256,7 @@ export function SectionTabs<T extends string>({
           );
         })}
       </div>
-      {/* Soft fades and round arrows on the side that has more tabs (only when the row scrolls). */}
-      <span
-        aria-hidden="true"
-        className={`pointer-events-none absolute inset-y-0 start-0 w-16 rounded-s-[14px] bg-gradient-to-r from-slate-100 from-[38%] to-transparent transition-opacity rtl:bg-gradient-to-l ${
-          showStart ? 'opacity-100' : 'opacity-0'
-        }`}
-      />
-      <span
-        aria-hidden="true"
-        className={`pointer-events-none absolute inset-y-0 end-0 w-16 rounded-e-[14px] bg-gradient-to-l from-slate-100 from-[38%] to-transparent transition-opacity rtl:bg-gradient-to-r ${
-          showEnd ? 'opacity-100' : 'opacity-0'
-        }`}
-      />
+      {/* Round arrows on the side that has more tabs (only when the row scrolls). */}
       {showStart ? (
         <button
           type="button"
@@ -507,7 +513,7 @@ export const EmptyBox = ({
     className={`${BOX} mb-3 flex min-h-[250px] flex-col items-center justify-center px-4 py-[22px] text-center md:min-h-[230px] md:px-5 md:py-7`}
   >
     <LineMark name={icon} tone={tone} className="mb-2" />
-    <b className="text-base font-bold leading-snug text-slate-900">{title}</b>
+    <b className={ui.itemTitle}>{title}</b>
     <p className="mt-2 max-w-[560px] text-sm leading-normal text-slate-500 [text-wrap:balance]">{body}</p>
     {action ? <div className="mt-3">{action}</div> : null}
   </div>

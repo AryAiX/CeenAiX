@@ -827,7 +827,7 @@ export const PatientLabResults: React.FC = () => {
           <div className="grid grid-cols-[20px_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-4 pt-4 md:flex">
             <LineMark name="trend" tone="violet" />
             <div className="min-w-0 md:flex-1">
-              <h2 className={`${ui.sectionTitle} max-md:text-base`}>{t('patientUi.labs.hba1cTitle')}</h2>
+              <h2 className={`${ui.sectionTitle}`}>{t('patientUi.labs.hba1cTitle')}</h2>
               <p className="mt-0.5 text-sm text-slate-500">{t('patientUi.labs.hba1cSubtitle')}</p>
             </div>
             <span className="col-span-2 flex flex-wrap gap-1.5">
@@ -861,7 +861,7 @@ export const PatientLabResults: React.FC = () => {
         <div className={`${BOX} mb-3`}>
           <div className="flex items-center gap-3 px-4 pt-4">
             <LineMark name="list" tone="violet" />
-            <h2 className={`${ui.sectionTitle} max-md:text-base`}>{plain(t('patient.labResults.trendsKeyInsightsTitle'))}</h2>
+            <h2 className={`${ui.sectionTitle}`}>{plain(t('patient.labResults.trendsKeyInsightsTitle'))}</h2>
           </div>
           <div className="grid gap-3 p-4 md:grid-cols-3">
             {insights.map((insight) => (
@@ -1175,7 +1175,7 @@ export const PatientLabResults: React.FC = () => {
                 <div className={BOX}>
                   <div className="flex items-center gap-3 px-4 pt-4">
                     <LineMark name="wallet" tone="navy" />
-                    <h2 className={`${ui.sectionTitle} max-md:text-base`}>{t('patientUi.labs.costSummary')}</h2>
+                    <h2 className={`${ui.sectionTitle}`}>{t('patientUi.labs.costSummary')}</h2>
                   </div>
                   <div className="px-4 pb-4 pt-3 text-sm">
                     <div className="flex justify-between gap-2.5 py-2">
@@ -1198,7 +1198,7 @@ export const PatientLabResults: React.FC = () => {
                   <div className={BOX}>
                     <div className="flex items-center gap-3 px-4 pt-4">
                       <LineMark name="clock" tone="violet" />
-                      <h2 className={`${ui.sectionTitle} max-md:text-base`}>{plain(t('patient.labResults.upcomingFastingTitle'))}</h2>
+                      <h2 className={`${ui.sectionTitle}`}>{plain(t('patient.labResults.upcomingFastingTitle'))}</h2>
                     </div>
                     <div className="px-4 pb-4 pt-3">
                       <p className="text-sm text-slate-600">
@@ -1225,7 +1225,7 @@ export const PatientLabResults: React.FC = () => {
               {showBookingForm ? (
                 <div className={`${BOX} mt-3`}>
                   <div className="px-4 pt-4">
-                    <h2 className={`${ui.sectionTitle} max-md:text-base`}>{t('patient.labResults.upcomingBookingFormTitle')}</h2>
+                    <h2 className={`${ui.sectionTitle}`}>{t('patient.labResults.upcomingBookingFormTitle')}</h2>
                   </div>
                   <div className="grid gap-3 px-4 pb-4 pt-3">
                     <label className="grid gap-1.5">

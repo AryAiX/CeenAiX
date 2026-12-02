@@ -33,6 +33,8 @@ export const ui = {
   /** Phone 22px (just under the top-bar logo's weight), desktop 26px. */
   pageTitle: 'text-[22px] font-bold leading-tight tracking-[-0.02em] text-slate-900 lg:text-[26px]',
   sectionTitle: 'text-[17px] font-bold text-slate-900',
+  /** Title of a row, small card or empty state (one step above body text, so it never towers over a 14px button label). */
+  itemTitle: 'text-[15px] font-bold leading-snug text-slate-900',
   link: 'text-sm font-semibold text-[#0A6A96] hover:text-[#08587D]',
 };
 

@@ -992,7 +992,7 @@ export const PatientPrescriptions: React.FC = () => {
         <div className={`${BOX} mb-3 flex items-center gap-3 p-3 md:gap-3.5 md:p-4`}>
           <LineMark name="check" tone="green" />
           <div className="min-w-0 flex-1">
-            <b className="block text-[15px] font-bold text-slate-900 md:text-base">
+            <b className={`block ${ui.itemTitle}`}>
               {t('patientUi.meds.scheduleProgress', {
                 taken: digits(takenMedsToday),
                 total: digits(totalMedsToday),
@@ -1125,7 +1125,7 @@ export const PatientPrescriptions: React.FC = () => {
         <div className={`${BOX} mb-3 flex items-center gap-3 p-3 md:gap-3.5 md:p-4`}>
           <LineMark name="trend" tone="amber" />
           <div className="min-w-0 flex-1">
-            <b className="block text-[15px] font-bold text-slate-900 md:text-base">
+            <b className={`block ${ui.itemTitle}`}>
               {t('patient.prescriptions.reminderMarkedTitle', { percent: digits(weeklyMarkedPercent) })}
             </b>
             <span className="text-sm text-slate-500">
@@ -1145,7 +1145,7 @@ export const PatientPrescriptions: React.FC = () => {
 
         <div className={`${BOX} mb-3`}>
           <div className="flex flex-wrap items-center gap-3 px-4 pt-4">
-            <h2 className={`${ui.sectionTitle} flex-1 max-md:text-base`}>{t('patient.prescriptions.activeReminders')}</h2>
+            <h2 className={`${ui.sectionTitle} flex-1`}>{t('patient.prescriptions.activeReminders')}</h2>
             <button type="button" onClick={() => navigate('/patient/settings')} className={ui.btnSmallSecondary}>
               <Plus className="h-4 w-4" />
               {t('patientUi.meds.setNewReminder')}
@@ -1291,7 +1291,7 @@ export const PatientPrescriptions: React.FC = () => {
             aria-expanded={showMissedDoseAnalysis}
             className="flex w-full items-center gap-3 p-4 text-start"
           >
-            <h2 className={`${ui.sectionTitle} flex-1 max-md:text-base`}>{t('patientUi.meds.markedAnalysisTitle')}</h2>
+            <h2 className={`${ui.sectionTitle} flex-1`}>{t('patientUi.meds.markedAnalysisTitle')}</h2>
             <span className={`${ui.link} inline-flex items-center gap-1`}>
               {showMissedDoseAnalysis ? t('patientUi.meds.hide') : t('patientUi.meds.show')}
               <ChevronDown className={`h-4 w-4 transition-transform ${showMissedDoseAnalysis ? 'rotate-180' : ''}`} />
@@ -1409,7 +1409,7 @@ export const PatientPrescriptions: React.FC = () => {
         <div className={`${BOX} mb-3 grid gap-4 p-4 md:grid-cols-2`}>
           <div>
             <p className={MINI_LABEL}>{t('patient.prescriptions.costMonthlyTitle')}</p>
-            <div className="mb-0.5 mt-1.5 text-[32px] font-extrabold leading-tight tracking-[-0.02em] text-slate-900">
+            <div className="mb-0.5 mt-1.5 text-[22px] font-extrabold md:text-[26px] leading-tight tracking-[-0.02em] text-slate-900">
               {hasCoverage && insuranceCoPayPercent != null
                 ? `${digits(Math.round(insuranceCoPayPercent))}%`
                 : t('patient.prescriptions.kpiCostPlaceholder')}
@@ -1491,7 +1491,7 @@ export const PatientPrescriptions: React.FC = () => {
         </div>
 
         <div className={`${BOX} mb-3`}>
-          <h2 className={`${ui.sectionTitle} px-4 pt-4 max-md:text-base`}>{t('patient.prescriptions.coverageTableTitle')}</h2>
+          <h2 className={`${ui.sectionTitle} px-4 pt-4`}>{t('patient.prescriptions.coverageTableTitle')}</h2>
           <div className="px-4 pb-4 pt-3">
             {activeLineItems.length === 0 ? (
               <p className="py-3 text-center text-sm text-slate-500">{t('patientUi.meds.noMedsToPrice')}</p>
@@ -1569,7 +1569,7 @@ export const PatientPrescriptions: React.FC = () => {
         <div className={`${BOX} mb-3`}>
           <div className="flex items-center gap-3 px-4 pt-4">
             <LineMark name="wallet" tone="navy" />
-            <h2 className={`${ui.sectionTitle} max-md:text-base`}>{t('patient.prescriptions.annualProjection')}</h2>
+            <h2 className={`${ui.sectionTitle}`}>{t('patient.prescriptions.annualProjection')}</h2>
           </div>
           <div className="grid gap-2.5 p-4 md:grid-cols-3">
             {[
@@ -1804,7 +1804,7 @@ export const PatientPrescriptions: React.FC = () => {
         <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 px-4 pt-4 md:flex md:items-center md:gap-3">
           <LineMark name="bottle" tone="amber" className="mt-[2px] md:mt-0" />
           <div className="min-w-0 md:flex-1">
-            <h2 id="reported-medications-title" className={`${ui.sectionTitle} max-md:text-base`}>
+            <h2 id="reported-medications-title" className={`${ui.sectionTitle}`}>
               {t('patient.prescriptions.reportedTitle')}
             </h2>
             <p className="mt-0.5 text-sm text-slate-500">{plain(t('patient.prescriptions.reportedSubtitle').replace(' — ', ', '))}</p>
@@ -1812,7 +1812,7 @@ export const PatientPrescriptions: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowAddModal(true)}
-            className={`${mui.btnSmallPrimary} col-span-2 mt-1 w-full md:mt-0 md:w-auto`}
+            className={`${mui.btnSmallPrimary} col-start-2 mt-1 justify-self-start md:mt-0`}
           >
             <Plus className="h-4 w-4" />
             {t('patient.prescriptions.reportedAdd')}
@@ -1824,7 +1824,7 @@ export const PatientPrescriptions: React.FC = () => {
             <div className="px-4 py-4 text-sm text-slate-400">{t('patient.prescriptions.reportedLoading')}</div>
           ) : reportedMeds.length === 0 ? (
             <div className="px-4 pb-7 pt-6 text-center">
-              <b className="block text-base font-bold leading-snug text-slate-900">{t('patient.prescriptions.reportedEmptyTitle')}</b>
+              <b className={`block ${ui.itemTitle}`}>{t('patient.prescriptions.reportedEmptyTitle')}</b>
               <p className="mx-auto mt-2 max-w-[560px] text-sm leading-normal text-slate-500 [text-wrap:balance]">{t('patient.prescriptions.reportedEmptyBody')}</p>
             </div>
           ) : (
