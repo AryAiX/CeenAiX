@@ -127,7 +127,7 @@ export const MonthCalendar = ({
               aria-label={`${date.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}${
                 dayLabel ? `, ${dayLabel(date)}` : ''
               }`}
-              className={`relative grid h-11 place-content-center text-[15px] leading-none transition disabled:cursor-default ${shape} ${look}`}
+              className={`relative grid h-11 place-content-center text-sm leading-none transition disabled:cursor-default ${shape} ${look}`}
             >
               {formatLocaleDigits(index + 1, i18n.language)}
               {dot ? (
