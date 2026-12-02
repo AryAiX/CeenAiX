@@ -1,34 +1,34 @@
 import React, { useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import {
-  AlertCircle,
   AlertTriangle,
-  Building2,
-  Calendar,
-  CheckCircle,
+  CalendarPlus,
+  Check,
   ChevronDown,
-  ChevronUp,
-  CreditCard,
+  ChevronRight,
+  Clock,
+  Copy,
   Download,
   Eye,
   FileText,
-  FlaskConical,
-  LineChart,
-  Copy,
+  Info,
   Mail,
-  MessageCircle,
+  MessageSquare,
+  Minus,
   Share2,
   Sparkles,
   TrendingDown,
   TrendingUp,
-  X,
 } from 'lucide-react';
 import { Skeleton } from '../../components/Skeleton';
+import { BottomSheet } from '../../components/patient-ui/BottomSheet';
+import { BOX, EmptyBox, GreyFilter, MINI_LABEL, Note, SectionTabs, StatCell, StatStrip, plain } from '../../components/patient-ui/SectionParts';
+import { ToneIcon } from '../../components/patient-ui/ToneIcon';
+import { StatusPill, labResultsUi as lui, ui, type StatusTone } from '../../components/patient-ui/ui';
 import { usePatientLabResults } from '../../hooks';
-import type { PatientLabOrderRecord } from '../../hooks/use-patient-lab-results';
+import type { PatientLabOrderRecord, PatientLabTrendSeries } from '../../hooks/use-patient-lab-results';
 import { useAuth } from '../../lib/auth-context';
 import { dateTimeFormatWithNumerals, formatLocaleDecimal, formatLocaleDigits, resolveLocale } from '../../lib/i18n-ui';
 import { labItemDisplayStatus, summarizeLabItemForReport, type LabDisplayStatus } from '../../lib/lab-report-item';
@@ -230,6 +230,11 @@ const METHOD_SUCCESS_KEY: Record<'link' | 'email' | 'whatsapp', string> = {
   whatsapp: 'patient.labResults.shareSuccessWhatsapp',
 };
 
+
+/** Lab status colours follow the status rule: green normal, amber to monitor, red critical, grey pending. */
+const statusTone = (status: LabDisplayStatus): StatusTone =>
+  status === 'normal' ? 'green' : status === 'pending' ? 'grey' : status === 'critical' ? 'red' : 'amber';
+
 const ShareModal: React.FC<ShareModalProps> = ({
   order,
   language,
@@ -243,129 +248,155 @@ const ShareModal: React.FC<ShareModalProps> = ({
   const { t } = useTranslation('common');
   const dateStr = formatDate(language, order.results_released_at ?? order.ordered_at, true);
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 sheet-backdrop"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-md rounded-2xl bg-white shadow-2xl sheet-panel"
-        onClick={(e) => e.stopPropagation()}
+  if (shareSuccess) {
+    return (
+      <BottomSheet
+        title={t('patient.labResults.shareTitle')}
+        onClose={onClose}
+        closeLabel={t('patient.labResults.shareClose')}
+        footer={
+          <button type="button" onClick={onClose} className={`${lui.btnPrimary} w-full`}>
+            {t('patient.labResults.shareDone')}
+          </button>
+        }
       >
-        {/* Header */}
-        <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-5">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100">
-              <Share2 className="h-5 w-5 text-blue-600" />
-            </div>
-            <div>
-              <h2 className="text-base font-bold text-slate-900">{t('patient.labResults.shareTitle')}</h2>
-              <p className="text-xs text-slate-500">
-                {order.labName ?? t('patient.labResults.shareLabFallback')} · {dateStr}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg border border-slate-200 p-1.5 text-slate-400 transition hover:bg-slate-50 hover:text-slate-600"
-            aria-label={t('patient.labResults.shareClose')}
-          >
-            <X className="h-4 w-4" />
+        <div className="grid justify-items-center gap-1.5 py-5 text-center">
+          <ToneIcon name="check" hue="green" size={56} />
+          <b className="mt-2 text-[17px] font-bold text-slate-900">{plain(t('patient.labResults.shareSuccessTitle'))}</b>
+          <p className="max-w-xs text-sm text-slate-500">{t(METHOD_SUCCESS_KEY[shareMethod])}</p>
+        </div>
+      </BottomSheet>
+    );
+  }
+
+  return (
+    <BottomSheet
+      title={t('patient.labResults.shareTitle')}
+      onClose={onClose}
+      closeLabel={t('patient.labResults.shareClose')}
+      footer={
+        <div className="grid grid-cols-2 gap-2.5">
+          <button type="button" onClick={onClose} className={ui.btnSecondary}>
+            {t('patient.labResults.shareCancel')}
+          </button>
+          <button type="button" onClick={onShare} className={lui.btnPrimary}>
+            <Share2 className="h-4 w-4" />
+            {plain(t('patient.labResults.shareConfirm'))}
           </button>
         </div>
-
-        <div className="p-6">
-          {shareSuccess ? (
-            /* Success screen */
-            <div className="py-4 text-center">
-              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100">
-                <CheckCircle className="h-9 w-9 text-emerald-600" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900">{t('patient.labResults.shareSuccessTitle')}</h3>
-              <p className="mx-auto mt-2 max-w-xs text-sm text-slate-500">
-                {t(METHOD_SUCCESS_KEY[shareMethod])}
-              </p>
+      }
+    >
+      <div className="grid gap-3 pb-3">
+        <Note icon={<FileText className="mt-px h-4 w-4 shrink-0" aria-hidden="true" />}>
+          <span>
+            <b className="font-bold text-slate-800">{order.labName ?? t('patient.labResults.shareReportFallback')}</b>
+            <br />
+            {dateStr} · {t('patient.labResults.shareTestCount', { count: order.parentItems.length })}
+          </span>
+        </Note>
+        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={t('patient.labResults.shareTitle')}>
+          {SHARE_METHODS.map((m) => {
+            const selected = shareMethod === m.id;
+            return (
               <button
+                key={m.id}
                 type="button"
-                onClick={onClose}
-                className="mt-6 w-full rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700"
+                role="radio"
+                aria-checked={selected}
+                onClick={() => onMethodChange(m.id)}
+                className={`flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-[14px] border px-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] ${
+                  selected
+                    ? 'border-slate-800 bg-white text-slate-900 shadow-[inset_0_0_0_1px_#1E293B]'
+                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                }`}
               >
-                {t('patient.labResults.shareDone')}
+                {m.icon}
+                {t(m.labelKey)}
               </button>
-            </div>
-          ) : (
-            /* Form screen */
-            <>
-              {/* Report summary card */}
-              <div className="mb-5 flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50 p-4">
-                <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-red-100">
-                  <FileText className="h-5 w-5 text-red-600" />
-                </div>
-                <div>
-                  <div className="text-sm font-bold text-slate-900">
-                    {order.labName ?? t('patient.labResults.shareReportFallback')}
-                  </div>
-                  <div className="text-xs text-slate-500">
-                    {dateStr} · {t('patient.labResults.shareTestCount', { count: order.parentItems.length })}
-                  </div>
-                </div>
-              </div>
-
-              {/* Share method grid */}
-              <div className="mb-5 grid grid-cols-3 gap-3">
-                {SHARE_METHODS.map((m) => {
-                  const selected = shareMethod === m.id;
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => onMethodChange(m.id)}
-                      className={`flex flex-col items-center gap-2 rounded-xl border-2 px-3 py-4 text-xs font-semibold transition ${
-                        selected
-                          ? 'border-teal-500 bg-teal-50 text-teal-700'
-                          : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50'
-                      }`}
-                    >
-                      {m.icon}
-                      {t(m.labelKey)}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Disclaimer */}
-              <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
-                ⚠️ {t('patient.labResults.shareDisclaimerPlain')}
-              </div>
-
-              {shareError ? (
-                <p role="alert" className="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{shareError}</p>
-              ) : null}
-
-              {/* Actions */}
-              <div className="flex gap-3">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="flex-1 rounded-xl border-2 border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-                >
-                  {t('patient.labResults.shareCancel')}
-                </button>
-                <button
-                  type="button"
-                  onClick={onShare}
-                  className="flex-1 rounded-xl bg-gradient-to-r from-blue-600 to-teal-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:shadow-md"
-                >
-                  {t('patient.labResults.shareConfirm')}
-                </button>
-              </div>
-            </>
-          )}
+            );
+          })}
         </div>
+        <p className="text-[13px] text-slate-500">{t('patient.labResults.shareDisclaimerPlain')}</p>
+        {shareError ? (
+          <p role="alert" className="rounded-[14px] bg-rose-50 px-3 py-2.5 text-sm text-rose-700">
+            {shareError}
+          </p>
+        ) : null}
       </div>
-    </div>,
-    document.body
+    </BottomSheet>
+  );
+};
+
+/**
+ * Line chart for one lab value over time (HbA1c): violet line with a soft fill and a dashed green target line.
+ * Drawn twice, narrow for a phone and wide for a desktop, so text stays the same size on both.
+ */
+const TrendChart = ({
+  series,
+  target,
+  targetLabel,
+  ariaLabel,
+  width,
+  height,
+  pad,
+  formatValue,
+}: {
+  series: PatientLabTrendSeries;
+  target: number;
+  targetLabel: string;
+  ariaLabel: string;
+  width: number;
+  height: number;
+  pad: number;
+  formatValue: (value: number) => string;
+}) => {
+  const values = series.points.map((p) => p.value);
+  const lo = Math.floor((Math.min(...values, target) - 0.5) * 2) / 2;
+  const hi = Math.ceil((Math.max(...values, target) + 0.5) * 2) / 2;
+  const top = 26;
+  const bottom = height - 30;
+  const n = series.points.length;
+  const x = (i: number) => (n === 1 ? width / 2 : pad + (i * (width - 2 * pad)) / (n - 1));
+  const y = (v: number) => top + ((hi - v) / (hi - lo || 1)) * (bottom - top);
+  const grid: number[] = [];
+  const step = hi - lo > 4 ? 1 : 0.5;
+  for (let v = lo; v <= hi + 1e-9; v += step) grid.push(Math.round(v * 10) / 10);
+  const line = series.points.map((p, i) => `${x(i)},${y(p.value)}`).join(' L');
+  const gradientId = `lab-trend-fill-${width}`;
+  return (
+    <svg viewBox={`0 0 ${width} ${height}`} className="block h-auto w-full" role="img" aria-label={ariaLabel} direction="ltr">
+      <defs>
+        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#7C3AED" stopOpacity="0.18" />
+          <stop offset="1" stopColor="#7C3AED" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      {grid.map((v) => (
+        <g key={v}>
+          <line x1={40} x2={width - 20} y1={y(v)} y2={y(v)} stroke="#F1F5F9" />
+          <text x={32} y={y(v) + 4} textAnchor="end" fontSize={11} fill="#94A3B8">
+            {formatValue(v)}
+          </text>
+        </g>
+      ))}
+      <line x1={40} x2={width - 20} y1={y(target)} y2={y(target)} stroke="#059669" strokeDasharray="5 4" />
+      <text x={width - 22} y={y(target) - 6} textAnchor="end" fontSize={11} fontWeight={700} fill="#047857">
+        {targetLabel}
+      </text>
+      <path d={`M${line} L${x(n - 1)},${bottom} L${x(0)},${bottom}Z`} fill={`url(#${gradientId})`} />
+      <path d={`M${line}`} fill="none" stroke="#6E3FD8" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+      {series.points.map((p, i) => (
+        <g key={`${p.label}-${i}`}>
+          <circle cx={x(i)} cy={y(p.value)} r={6} fill="#fff" stroke="#6E3FD8" strokeWidth={3} />
+          <text x={x(i)} y={y(p.value) - 14} textAnchor="middle" fontSize={13} fontWeight={800} fill="#0F172A">
+            {formatValue(p.value)}%
+          </text>
+          <text x={x(i)} y={height - 10} textAnchor="middle" fontSize={12} fill="#64748B">
+            {p.label}
+          </text>
+        </g>
+      ))}
+    </svg>
   );
 };
 
@@ -440,22 +471,13 @@ export const PatientLabResults: React.FC = () => {
 
   if (loading) {
     return (
-      <>
-        <div className="animate-fadeIn">
-          <h1 className="font-playfair text-3xl md:text-4xl font-bold text-slate-900 tracking-tight">
-            {t('patient.labResults.title')}
-          </h1>
-          <p className="mt-2 text-[15px] text-slate-400">{t('patient.labResults.subtitleFallback')}</p>
-        </div>
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
-          <Skeleton className="h-32 w-full rounded-2xl" />
-          <Skeleton className="h-32 w-full rounded-2xl" />
-          <Skeleton className="h-32 w-full rounded-2xl" />
-          <Skeleton className="h-32 w-full rounded-2xl" />
-          <Skeleton className="h-32 w-full rounded-2xl" />
-        </div>
-        <Skeleton className="h-96 w-full rounded-2xl" />
-      </>
+      <div className="mx-auto w-full max-w-6xl animate-fadeIn pb-6">
+        <h1 className={ui.pageTitle}>{t('patient.labResults.title')}</h1>
+        <p className="mt-0.5 text-sm text-slate-500 md:mt-1 md:text-[15px]">{t('patient.labResults.subtitleFallback')}</p>
+        <Skeleton className="mt-4 h-28 w-full rounded-[20px]" />
+        <Skeleton className="mt-3 h-12 w-full rounded-[14px]" />
+        <Skeleton className="mt-3 h-80 w-full rounded-[20px]" />
+      </div>
     );
   }
 
@@ -489,446 +511,279 @@ export const PatientLabResults: React.FC = () => {
     return t('patient.labResults.subtitleFallback');
   };
 
-  const renderEmpty = (title: string, body: string, icon: React.ReactNode) => (
-    <div className="rounded-2xl border-2 border-dashed border-slate-200 bg-white p-12 text-center shadow-sm">
-      <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-50">
-        {icon}
-      </div>
-      <h2 className="font-playfair text-xl font-bold text-slate-900">{title}</h2>
-      <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">{body}</p>
-    </div>
-  );
+  const lang = i18n.language;
+  const digits = (value: number) => formatLocaleDigits(value, lang);
+  const statusLabel = (item: LabOrderItem) =>
+    plain(item.status_label ?? t(`patient.labResults.${statusBadgeKey(labItemDisplayStatus(item))}`));
+  const orderDate = (order: PatientLabOrderRecord) => formatDate(lang, order.results_released_at ?? order.ordered_at, true);
+  const visitLine = (order: PatientLabOrderRecord) =>
+    t('patientUi.labs.visitLine', {
+      date: orderDate(order),
+      tests: t('patient.labResults.shareTestCount', { count: order.parentItems.length }),
+      doctor: order.doctorName ?? t('patient.labResults.orderedByFallback'),
+    });
+
+  const trendBadge = (direction: 'improving' | 'worsening' | 'stable' | null | undefined) =>
+    direction === 'improving' ? (
+      <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#047857]">
+        <TrendingDown className="h-3.5 w-3.5" />
+        {plain(t('patient.labResults.trendImproving'))}
+      </span>
+    ) : direction === 'worsening' ? (
+      <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#B42318]">
+        <TrendingUp className="h-3.5 w-3.5" />
+        {plain(t('patient.labResults.trendWorsening'))}
+      </span>
+    ) : direction === 'stable' ? (
+      <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-slate-500">
+        <Minus className="h-3.5 w-3.5" />
+        {plain(t('patient.labResults.trendStable'))}
+      </span>
+    ) : null;
+
+  /** Coloured range bar under a result: reference zones when the lab sends them, else a plain normal band. */
+  const renderZoneBar = (item: LabOrderItem) => {
+    const color = getItemColor(item);
+    const zones = item.reference_zones ?? null;
+    const axisMax = zoneAxisMax(zones);
+    const markerPercent = zoneMarkerPercent(item);
+    if (zones && zones.length > 0 && axisMax) {
+      return (
+        /* In the Arabic layout the labels flipped, so "4–5.6 %" read as "% 5.6–4". */
+        <div dir="ltr">
+          <div className="relative h-2.5 overflow-hidden rounded-full bg-slate-100">
+            {zones.map((zone, zIdx) => {
+              const zoneMin = zone.min ?? 0;
+              const zoneMax = zone.max ?? axisMax;
+              const left = Math.max(0, (zoneMin / axisMax) * 100);
+              const widthPercent = Math.min(100 - left, Math.max(0, ((zoneMax - zoneMin) / axisMax) * 100));
+              return (
+                <div
+                  key={`${item.id}-zone-${zIdx}`}
+                  className="absolute h-full"
+                  style={{ left: `${left}%`, width: `${widthPercent}%`, backgroundColor: withAlpha(zone.color, 0.28) }}
+                />
+              );
+            })}
+            {markerPercent != null ? (
+              <div className="absolute top-0 h-full w-[3px] rounded-full" style={{ left: `${markerPercent}%`, backgroundColor: color }} />
+            ) : null}
+          </div>
+          <div className="mt-1 flex justify-between gap-2">
+            {zones.map((zone, zIdx) => (
+              <span key={`${item.id}-zonelabel-${zIdx}`} className="text-xs font-semibold" style={{ color: zone.color }}>
+                {zone.label}
+              </span>
+            ))}
+          </div>
+        </div>
+      );
+    }
+    const position = getZonePosition(item);
+    if (item.numeric_value != null && position != null) {
+      return (
+        <div dir="ltr">
+          <div className="relative h-2.5 overflow-hidden rounded-full bg-slate-100">
+            <div
+              className="absolute h-full"
+              style={{
+                left: 0,
+                width: `${item.reference_max && item.reference_max > 0 ? Math.min(100, (item.reference_max / Math.max(item.reference_max * 1.6, item.numeric_value ?? 0)) * 100) : 40}%`,
+                backgroundColor: withAlpha('#059669', 0.3),
+              }}
+            />
+            <div className="absolute top-0 h-full w-[3px] rounded-full" style={{ left: `${position}%`, backgroundColor: color }} />
+          </div>
+        </div>
+      );
+    }
+    return null;
+  };
 
   // ----- Recent Results ------------------------------------------------------
   const renderRecentTab = () => {
     if (!latestVisit) {
-      return renderEmpty(
-        t('patient.labResults.emptyTitle'),
-        t('patient.labResults.emptyBody'),
-        <FlaskConical className="h-8 w-8 text-teal-600" />
+      return (
+        <EmptyBox icon="lab" hue="violet" title={t('patient.labResults.emptyTitle')} body={t('patient.labResults.emptyBody')} />
       );
     }
 
-    const labBadge = latestVisit.labShortCode ?? latestVisit.labName?.slice(0, 3).toUpperCase() ?? 'LAB';
-    const gradientFrom = latestVisit.labGradientFrom ?? '#0D9488';
-    const gradientTo = latestVisit.labGradientTo ?? '#06B6D4';
-
     return (
-      <div className="space-y-6">
-        <section
-          className="rounded-2xl border p-6"
-          style={{
-            background: `linear-gradient(90deg, ${withAlpha(gradientFrom, 0.08)}, ${withAlpha(
-              gradientTo,
-              0.08
-            )})`,
-            borderColor: withAlpha(gradientFrom, 0.25),
-          }}
-        >
-          <div className="mb-4 flex items-start justify-between">
-            <div className="flex items-center gap-4">
-              <div
-                className="flex h-14 w-14 items-center justify-center rounded-full text-lg font-bold text-white"
-                style={{ background: `linear-gradient(135deg, ${gradientFrom}, ${gradientTo})` }}
-              >
-                {labBadge}
-              </div>
-              <div>
-                <h3 className="font-playfair text-xl font-bold text-slate-900">
-                  {latestVisit.labName ?? t('patient.labResults.orderedByFallback')}
-                </h3>
-                <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
-                  {latestVisit.labCity ? <span>📍 {latestVisit.labCity}</span> : null}
-                  {latestVisit.labDhaAccreditationCode ? (
-                    <span className="rounded bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700">
-                      {t('patient.labResults.dhaAccredited')}
-                    </span>
-                  ) : null}
-                </div>
-              </div>
-            </div>
-            <div className="text-right">
-              <div className="font-mono text-base font-bold text-slate-700">
-                {formatDate(i18n.language, latestVisit.results_released_at ?? latestVisit.ordered_at, true)}
-              </div>
-              {latestVisit.sample_collection_at ? (
-                <div className="text-sm text-slate-500">
-                  {t('patient.labResults.sampleCollected', {
-                    time: formatTime(i18n.language, latestVisit.sample_collection_at),
-                  })}
-                </div>
-              ) : null}
-              {latestVisit.results_released_at ? (
-                <div className="text-sm text-slate-500">
-                  {t('patient.labResults.resultsReleased', {
-                    time: formatTime(i18n.language, latestVisit.results_released_at),
-                  })}
-                </div>
-              ) : null}
-            </div>
-          </div>
-
-          {latestVisit.reviewStatus === 'reviewed' && latestVisit.overall_comment ? (
-            <div className="mt-4 rounded-lg border border-blue-200 bg-blue-50 p-4">
-              <div className="mb-2 flex items-center gap-2">
-                <span className="rounded-full bg-emerald-500 px-3 py-1 text-xs font-bold text-white">
-                  {t('patient.labResults.doctorReviewedBadge')}
-                </span>
-                {latestVisit.doctorName && latestVisit.reviewed_at ? (
-                  <span className="text-xs text-slate-500">
-                    {t('patient.labResults.doctorReviewedBy', {
-                      name: latestVisit.doctorName,
-                      date: formatDate(i18n.language, latestVisit.reviewed_at, true),
-                    })}
+      <div>
+        <div className={`${BOX} mb-3 pb-2`}>
+          <div className="flex flex-wrap items-start gap-3 p-4">
+            <ToneIcon name="lab" hue="violet" size={44} />
+            <div className="min-w-[200px] flex-1">
+              <h3 className="text-[17px] font-bold text-slate-900">
+                {t('patientUi.labs.mostRecentOrder', { date: orderDate(latestVisit) })}
+              </h3>
+              <p className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-slate-500">
+                <span>{latestVisit.labName ?? t('patient.labResults.orderedByFallback')}</span>
+                {latestVisit.labCity ? <span>{latestVisit.labCity}</span> : null}
+                {latestVisit.labDhaAccreditationCode ? (
+                  <StatusPill tone="violet" dot={false}>
+                    {plain(t('patient.labResults.dhaAccredited'))}
+                  </StatusPill>
+                ) : null}
+              </p>
+              <p className="mt-0.5 flex flex-wrap items-center gap-x-2.5 text-[13px] text-slate-500">
+                {latestVisit.sample_collection_at ? (
+                  <span className="inline-flex items-center gap-1">
+                    <Clock className="h-3.5 w-3.5" />
+                    {t('patient.labResults.sampleCollected', { time: formatTime(lang, latestVisit.sample_collection_at) })}
                   </span>
                 ) : null}
+                {latestVisit.results_released_at ? (
+                  <span>{t('patient.labResults.resultsReleased', { time: formatTime(lang, latestVisit.results_released_at) })}</span>
+                ) : null}
+              </p>
+            </div>
+            <span className="flex flex-wrap gap-1.5">
+              <StatusPill tone="green">{t('patient.labResults.normalCountBadge', { count: latestVisit.normalCount })}</StatusPill>
+              {latestVisit.monitorCount > 0 ? (
+                <StatusPill tone="amber">{t('patient.labResults.monitorCountBadge', { count: latestVisit.monitorCount })}</StatusPill>
+              ) : null}
+            </span>
+          </div>
+
+          {latestVisit.reviewStatus === 'reviewed' ? (
+            <div className="mx-4 rounded-[14px] border border-[#E9E1FC] bg-[#F7F4FE] px-3 py-2.5 text-sm">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Check className="h-[18px] w-[18px] shrink-0 text-[#6E3FD8]" aria-hidden="true" />
+                <span className="min-w-[180px] flex-1 text-slate-700">
+                  <b className="font-bold text-slate-900">{t('patientUi.labs.doctorReviewed')}</b>
+                  {latestVisit.doctorName && latestVisit.reviewed_at
+                    ? ` · ${t('patientUi.labs.reviewedBy', { name: latestVisit.doctorName, date: formatDate(lang, latestVisit.reviewed_at, true) })}`
+                    : null}
+                </span>
+                {latestVisit.doctorName ? (
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/patient/messages?doctor=${latestVisit.doctor_id}`)}
+                    className={ui.btnSmallSecondary}
+                  >
+                    <MessageSquare className="h-4 w-4" />
+                    {t('patient.labResults.doctorMessageCta', { name: latestVisit.doctorName })}
+                  </button>
+                ) : null}
               </div>
-              <p className="text-sm italic text-blue-800">"{latestVisit.overall_comment}"</p>
-              {latestVisit.doctorName ? (
-                <button
-                  type="button"
-                  onClick={() => navigate(`/patient/messages?doctor=${latestVisit.doctor_id}`)}
-                  className="mt-2 inline-flex items-center gap-2 rounded-lg border-2 border-teal-600 px-4 py-2 text-sm font-medium text-teal-600 transition-all hover:bg-teal-600 hover:text-white"
-                >
-                  <MessageCircle className="h-4 w-4" />
-                  {t('patient.labResults.doctorMessageCta', { name: latestVisit.doctorName })}
-                </button>
+              {latestVisit.overall_comment ? (
+                <p className="mt-1.5 text-sm text-[#4C2A9E]">"{latestVisit.overall_comment}"</p>
               ) : null}
             </div>
           ) : null}
 
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            {latestVisit.parentItems.map((item) => (
-              <div
-                key={item.id}
-                title={item.test_name}
-                className="h-3 w-3 rounded-full"
-                style={{ backgroundColor: getItemColor(item) }}
-              />
-            ))}
-            <span className="ms-2 text-xs text-slate-500">
-              {t('patient.labResults.normalCountBadge', { count: latestVisit.normalCount })} ·{' '}
-              {t('patient.labResults.monitorCountBadge', { count: latestVisit.monitorCount })}
-            </span>
-          </div>
-          <MedicalSources
-            tone="light"
-            className="mt-4 border-t border-slate-100 pt-4"
-            citations={selectLabResultCitations(latestVisit.parentItems.map((item) => item.test_name))}
-          />
-        </section>
+          <div className="mt-2 divide-y divide-slate-100">
+            {latestVisit.parentItems.map((item) => {
+              const isExpanded = expandedTests.includes(item.id);
+              const subTests = latestVisit.subItemsByParent[item.id] ?? [];
+              const trend = item.test_code ? latestVisit.trends[item.test_code.toUpperCase()] : null;
+              const direction = trend && trend.points.length > 1 ? item.trend_direction ?? trend.direction : null;
+              const status = labItemDisplayStatus(item);
+              const reference = item.reference_text;
+              return (
+                <div key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() => toggleTest(item.id)}
+                    aria-expanded={isExpanded}
+                    className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-0.5 px-4 py-3 text-start transition hover:bg-[#FAFBFC] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-[#D3ECF7] md:grid-cols-[minmax(0,1fr)_150px_150px_112px_24px] md:gap-3"
+                  >
+                    <span className="min-w-0">
+                      <b className="block text-[15px] font-bold text-slate-900">{item.test_name}</b>
+                      {reference ? (
+                        <span className="block text-[13px] text-slate-500">
+                          {t('patientUi.labs.reference', { range: '' })}
+                          <span dir="ltr">{reference}</span>
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="col-start-2 row-start-2 text-end md:col-start-auto md:row-start-auto md:text-start">
+                      {item.numeric_value != null || (item.result_value ?? '').trim() !== '' ? (
+                        <span className="whitespace-nowrap text-base font-extrabold text-slate-900" dir="ltr">
+                          {item.numeric_value ?? item.result_value}
+                          {item.result_unit ? <small className="ms-1 text-xs font-semibold text-slate-500">{item.result_unit}</small> : null}
+                        </span>
+                      ) : subTests.length === 0 ? (
+                        <span className="text-sm text-slate-500">{t('patient.labResults.noResultYet')}</span>
+                      ) : null}
+                    </span>
+                    <span className="hidden md:block">{trendBadge(direction)}</span>
+                    <span className="col-start-2 row-start-1 md:col-start-auto md:row-start-auto">
+                      <StatusPill tone={statusTone(status)}>{statusLabel(item)}</StatusPill>
+                    </span>
+                    <ChevronDown
+                      className={`hidden h-[18px] w-[18px] text-slate-400 transition-transform md:block ${isExpanded ? 'rotate-180' : ''}`}
+                      aria-hidden="true"
+                    />
+                  </button>
 
-        <div className="space-y-4">
-          {latestVisit.parentItems.map((item, index) => {
-            const isExpanded = expandedTests.includes(item.id);
-            const color = getItemColor(item);
-            const subTests = latestVisit.subItemsByParent[item.id] ?? [];
-            const trend = item.test_code ? latestVisit.trends[item.test_code.toUpperCase()] : null;
-            const zones = item.reference_zones ?? null;
-            const axisMax = zoneAxisMax(zones);
-            const markerPercent = zoneMarkerPercent(item);
-            const pillLabel =
-              item.status_label ??
-              t(`patient.labResults.${statusBadgeKey(labItemDisplayStatus(item))}`);
-            return (
-              <div
-                key={item.id}
-                style={{
-                  animationDelay: `${index * 60}ms`,
-                  borderLeftColor: color,
-                }}
-                className="animate-slideUp cursor-pointer rounded-2xl border-l-[5px] bg-white shadow-sm transition-all duration-300 hover:shadow-lg"
-                onClick={() => toggleTest(item.id)}
-              >
-                <div className="p-4 sm:p-6">
-                  {/* On a phone name, result and trend stack; from md up they sit side by side as before, because side by side on a phone they pushed the result off the screen. */}
-                  <div className="flex flex-col gap-4 md:flex-row md:items-start md:gap-6">
-                    <div className="w-full md:w-60 md:flex-shrink-0">
-                      <div className="flex items-start gap-3">
-                        <div
-                          className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full"
-                          style={{ backgroundColor: withAlpha(color, 0.18) }}
-                        >
-                          {labItemDisplayStatus(item) === 'normal' ? (
-                            <CheckCircle className="h-6 w-6" style={{ color }} />
-                          ) : (
-                            <AlertTriangle className="h-6 w-6" style={{ color }} />
-                          )}
-                        </div>
-                        <div>
-                          <h4 className="font-playfair text-base font-bold text-slate-900">
-                            {item.test_name}
-                          </h4>
-                          {item.display_name_long ? (
-                            <div className="text-xs text-slate-400">{item.display_name_long}</div>
-                          ) : null}
-                          {item.loinc_code ? (
-                            <div className="font-mono text-[10px] text-slate-300">
-                              {t('patient.labResults.loincLabel', { code: item.loinc_code })}
+                  {isExpanded ? (
+                    <div className="grid gap-2.5 px-4 pb-3.5">
+                      {item.display_name_long ? <p className="text-[13px] text-slate-500">{item.display_name_long}</p> : null}
+                      {subTests.length === 0 ? renderZoneBar(item) : (
+                        <div className="divide-y divide-dashed divide-slate-200 rounded-[14px] border border-[#EEF2F6] bg-[#FAFBFC] px-3">
+                          {subTests.map((sub) => (
+                            <div key={sub.id} className="flex items-center justify-between gap-2.5 py-2 text-sm">
+                              <span className="min-w-0 text-slate-700">{sub.test_name}</span>
+                              <span className="flex shrink-0 items-center gap-2">
+                                <b className="font-bold text-slate-900" dir="ltr">
+                                  {sub.numeric_value ?? sub.result_value ?? '—'} {sub.result_unit ?? ''}
+                                </b>
+                                <StatusPill tone={statusTone(labItemDisplayStatus(sub))} dot={false}>
+                                  {statusLabel(sub)}
+                                </StatusPill>
+                              </span>
                             </div>
-                          ) : null}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      {subTests.length === 0 ? (
-                        <>
-                          <div className="mb-3 flex flex-wrap items-baseline gap-2">
-                            {item.numeric_value != null ? (
-                              <>
-                                <div className="font-mono text-4xl font-bold" style={{ color }}>
-                                  {item.numeric_value}
-                                </div>
-                                {item.result_unit ? (
-                                  <div className="font-mono text-xl text-slate-400">
-                                    {item.result_unit}
-                                  </div>
-                                ) : null}
-                              </>
-                            ) : (
-                              <div className="text-base text-slate-400">
-                                {t('patient.labResults.noResultYet')}
-                              </div>
-                            )}
-                            <div
-                              className="rounded-full px-3 py-1 text-xs font-bold"
-                              style={{
-                                backgroundColor: withAlpha(color, 0.18),
-                                color,
-                              }}
-                            >
-                              {pillLabel}
-                            </div>
-                          </div>
-
-                          {zones && zones.length > 0 && axisMax ? (
-                            /* In the Arabic layout the labels flipped, so "4–5.6 %" read as "% 5.6–4". */
-                            <div className="mb-3" dir="ltr">
-                              <div className="relative h-3 overflow-hidden rounded-full bg-slate-100">
-                                {zones.map((zone, zIdx) => {
-                                  const zoneMin = zone.min ?? 0;
-                                  const zoneMax = zone.max ?? axisMax;
-                                  const left = Math.max(0, (zoneMin / axisMax) * 100);
-                                  const widthPercent = Math.min(
-                                    100 - left,
-                                    Math.max(0, ((zoneMax - zoneMin) / axisMax) * 100)
-                                  );
-                                  return (
-                                    <div
-                                      key={`${item.id}-zone-${zIdx}`}
-                                      className="absolute h-full"
-                                      style={{
-                                        left: `${left}%`,
-                                        width: `${widthPercent}%`,
-                                        backgroundColor: withAlpha(zone.color, 0.28),
-                                      }}
-                                    />
-                                  );
-                                })}
-                                {markerPercent != null ? (
-                                  <div
-                                    className="absolute top-0 h-full w-0.5 animate-slideInRight"
-                                    style={{
-                                      left: `${markerPercent}%`,
-                                      backgroundColor: color,
-                                    }}
-                                  >
-                                    <div
-                                      className="absolute -top-1 left-1/2 -translate-x-1/2 text-lg"
-                                      style={{ color }}
-                                    >
-                                      ▼
-                                    </div>
-                                  </div>
-                                ) : null}
-                              </div>
-                              <div className="mt-1 flex justify-between">
-                                {zones.map((zone, zIdx) => (
-                                  <div
-                                    key={`${item.id}-zonelabel-${zIdx}`}
-                                    className="font-mono text-[10px]"
-                                    style={{ color: zone.color }}
-                                  >
-                                    {zone.label}
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          ) : item.numeric_value != null && getZonePosition(item) != null ? (
-                            <div className="mb-3" dir="ltr">
-                              <div className="relative h-3 overflow-hidden rounded-full bg-slate-100">
-                                <div
-                                  className="absolute h-full"
-                                  style={{
-                                    left: 0,
-                                    width: `${item.reference_max && item.reference_max > 0 ? Math.min(100, (item.reference_max / Math.max(item.reference_max * 1.6, item.numeric_value ?? 0)) * 100) : 40}%`,
-                                    backgroundColor: withAlpha('#059669', 0.3),
-                                  }}
-                                />
-                                <div
-                                  className="absolute top-0 h-full w-0.5 animate-slideInRight"
-                                  style={{ left: `${getZonePosition(item)}%`, backgroundColor: color }}
-                                >
-                                  <div
-                                    className="absolute -top-1 left-1/2 -translate-x-1/2 text-lg"
-                                    style={{ color }}
-                                  >
-                                    ▼
-                                  </div>
-                                </div>
-                              </div>
-                              {item.reference_text ? (
-                                <div className="mt-1 font-mono text-[11px] text-slate-400">
-                                  {item.reference_text}
-                                </div>
-                              ) : null}
-                            </div>
-                          ) : null}
-
-                          {item.patient_explanation ? (
-                            <p className="text-sm italic text-slate-600">
-                              {item.patient_explanation}
-                            </p>
-                          ) : null}
-                        </>
-                      ) : (
-                        <div className="space-y-2">
-                          {subTests.map((sub) => {
-                            const subColor = getItemColor(sub);
-                            return (
-                              <div
-                                key={sub.id}
-                                className="flex items-center gap-4 rounded-lg bg-slate-50 p-2"
-                              >
-                                <div className="flex-1">
-                                  <div className="text-sm font-medium text-slate-700">
-                                    {sub.test_name}
-                                  </div>
-                                </div>
-                                <div className="font-mono text-sm font-bold text-slate-900">
-                                  {sub.numeric_value ?? sub.result_value ?? '—'}{' '}
-                                  {sub.result_unit ?? ''}
-                                </div>
-                                <div className="h-2 w-32 overflow-hidden rounded-full bg-slate-200">
-                                  <div
-                                    className="h-full"
-                                    style={{
-                                      width: '70%',
-                                      backgroundColor: subColor,
-                                    }}
-                                  />
-                                </div>
-                                <div
-                                  className="text-xs font-bold"
-                                  style={{ color: subColor }}
-                                >
-                                  {sub.status_label ??
-                                    t(`patient.labResults.${statusBadgeKey(labItemDisplayStatus(sub))}`)}
-                                </div>
-                              </div>
-                            );
-                          })}
-                          {item.patient_explanation ? (
-                            <p className="pt-2 text-sm italic text-slate-600">
-                              {item.patient_explanation}
-                            </p>
-                          ) : null}
+                          ))}
                         </div>
                       )}
-                    </div>
-
-                    <div className="w-full md:w-44 md:flex-shrink-0">
+                      {direction ? <span className="md:hidden">{trendBadge(direction)}</span> : null}
                       {trend && trend.points.length > 1 ? (
-                        <div className="mb-3">
-                          <div className="mb-2 text-xs uppercase text-slate-400">
-                            {t('patient.labResults.trendLabel')}
-                          </div>
-                          <div className="flex h-16 items-end gap-1">
-                            {trend.points.map((point, pointIdx) => (
-                              <div
-                                key={pointIdx}
-                                className="flex-1 rounded-t bg-gradient-to-t from-teal-500 to-teal-400 transition-all duration-700"
-                                style={{
-                                  height: `${
-                                    (point.value / Math.max(...trend.points.map((p) => p.value))) *
-                                    100
-                                  }%`,
-                                }}
-                              />
-                            ))}
-                          </div>
-                          <div className="mt-2 flex items-center gap-1">
-                            {(item.trend_direction ?? trend.direction) === 'improving' ? (
-                              <>
-                                <TrendingDown className="h-4 w-4 text-emerald-600" />
-                                <span className="text-xs font-bold text-emerald-600">
-                                  {t('patient.labResults.trendImproving')}
-                                </span>
-                              </>
-                            ) : (item.trend_direction ?? trend.direction) === 'worsening' ? (
-                              <>
-                                <TrendingUp className="h-4 w-4 text-red-600" />
-                                <span className="text-xs font-bold text-red-600">
-                                  {t('patient.labResults.trendWorsening')}
-                                </span>
-                              </>
-                            ) : (
-                              <span className="text-xs text-slate-400">
-                                {t('patient.labResults.trendStable')}
-                              </span>
-                            )}
-                          </div>
+                        <p className="text-[13px] text-slate-500" dir="auto">
+                          {t('patient.labResults.trendLabel')}:{' '}
+                          {trend.points.map((point) => `${point.label} ${point.value}`).join(' → ')}
+                        </p>
+                      ) : null}
+                      {item.patient_explanation ? <p className="text-sm text-slate-600">{item.patient_explanation}</p> : null}
+                      {item.doctor_comment ? (
+                        <div className="rounded-[14px] border border-[#EEF2F6] bg-[#FAF8FF] px-3 py-2.5 text-sm text-slate-700">
+                          <small className="mb-0.5 block text-xs font-bold uppercase tracking-[0.05em] text-[#5B33B6]">
+                            {t('patient.labResults.doctorNoteTitle')}
+                          </small>
+                          "{item.doctor_comment}"
+                          {latestVisit.doctorName ? (
+                            <span className="mt-1 block text-[13px] text-slate-500">
+                              {latestVisit.doctorName}
+                              {latestVisit.doctorSpecialty ? `, ${latestVisit.doctorSpecialty}` : ''}
+                            </span>
+                          ) : null}
                         </div>
                       ) : null}
-
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleTest(item.id);
-                        }}
-                        className="text-xs font-medium text-teal-600 hover:text-teal-700"
-                      >
-                        {isExpanded
-                          ? t('patient.labResults.lessDetails')
-                          : t('patient.labResults.moreDetails')}
-                      </button>
-                    </div>
-                  </div>
-
-                  {isExpanded && item.doctor_comment ? (
-                    <div className="mt-6 border-t border-slate-100 pt-6">
-                      <div className="rounded-lg border-l-4 border-blue-500 bg-blue-50 p-4">
-                        <div className="mb-1 text-xs font-bold text-blue-900">
-                          {t('patient.labResults.doctorNoteTitle')}
-                        </div>
-                        <p className="text-sm text-blue-800">"{item.doctor_comment}"</p>
-                        {latestVisit.doctorName ? (
-                          <p className="mt-2 text-xs text-blue-600">
-                            — {latestVisit.doctorName}
-                            {latestVisit.doctorSpecialty ? `, ${latestVisit.doctorSpecialty}` : ''}
-                          </p>
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        {item.loinc_code ? (
+                          <span className="text-[13px] text-slate-500">{t('patient.labResults.loincLabel', { code: item.loinc_code })}</span>
                         ) : null}
+                        <span className="flex-1" />
+                        <button type="button" onClick={() => navigate('/patient/ai-chat')} className={ui.btnSmallSecondary}>
+                          <Sparkles className="h-4 w-4" />
+                          {t('patient.labResults.explainWithAi')}
+                        </button>
                       </div>
                     </div>
                   ) : null}
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
 
-        <div className="flex items-center justify-end">
-          <button
-            type="button"
-            onClick={() => navigate('/patient/ai-chat')}
-            className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:shadow-md"
-          >
-            <Sparkles className="h-4 w-4" />
-            <span>{t('patient.labResults.explainWithAi')}</span>
-          </button>
+          <MedicalSources
+            tone="light"
+            className="mx-4 mt-1 border-t border-slate-100 pb-2 pt-3"
+            citations={selectLabResultCitations(latestVisit.parentItems.map((item) => item.test_name))}
+          />
         </div>
+        <p className="mx-1 mb-3 text-[13px] text-slate-500">{t('patientUi.labs.tapHint')}</p>
       </div>
     );
   };
@@ -937,130 +792,90 @@ export const PatientLabResults: React.FC = () => {
   const renderTrendsTab = () => {
     const hba1c = trendsByCode['HBA1C'];
     if (!hba1c || hba1c.points.length < 2) {
-      return renderEmpty(
-        t('patient.labResults.trendsEmptyTitle'),
-        t('patient.labResults.trendsEmptyBody'),
-        <LineChart className="h-8 w-8 text-indigo-600" />
+      return (
+        <EmptyBox
+          icon="trend"
+          hue="violet"
+          title={t('patient.labResults.trendsEmptyTitle')}
+          body={t('patient.labResults.trendsEmptyBody')}
+        />
       );
     }
     const first = hba1c.points[0];
     const last = hba1c.points[hba1c.points.length - 1];
-    const maxVal = Math.max(...hba1c.points.map((p) => p.value));
     const HBA1C_TARGET = 6.5;
-    const scaleMax = Math.max(maxVal, HBA1C_TARGET) * 1.15;
+    const formatValue = (value: number) => formatLocaleDecimal(value, lang, 1);
+    const targetLabel = t('patientUi.labs.targetLine', { value: formatValue(HBA1C_TARGET) });
+    const ariaLabel = t('patientUi.labs.chartLabel', { first: formatValue(first.value), last: formatValue(last.value) });
+    const deltaKey =
+      hba1c.direction === 'improving'
+        ? 'patientUi.labs.deltaImproving'
+        : hba1c.direction === 'worsening'
+          ? 'patientUi.labs.deltaWorsening'
+          : 'patientUi.labs.deltaStable';
+    const deltaTone: StatusTone = hba1c.direction === 'improving' ? 'green' : hba1c.direction === 'worsening' ? 'red' : 'grey';
+    const insights: Array<{ dot: string; title: string; body: string }> = [
+      { dot: '#059669', title: t('patient.labResults.trendsInsightDiabetesTitle'), body: t('patient.labResults.trendsInsightDiabetesBody') },
+      { dot: '#D97706', title: t('patient.labResults.trendsInsightVitDTitle'), body: t('patient.labResults.trendsInsightVitDBody') },
+      { dot: '#059669', title: t('patient.labResults.trendsInsightCholTitle'), body: t('patient.labResults.trendsInsightCholBody') },
+    ];
 
     return (
-      <div className="space-y-6">
-        <div>
-          <h3 className="text-lg font-bold text-slate-900">
-            {t('patient.labResults.trendsHeading')}
-          </h3>
-          <p className="text-sm text-slate-500">{t('patient.labResults.trendsSubtitle')}</p>
-        </div>
-
-        <div className="rounded-2xl bg-white p-6 shadow-sm">
-          <div className="mb-4 flex items-start justify-between">
-            <div>
-              <h4 className="font-playfair text-lg font-bold text-slate-900">
-                {t('patient.labResults.trendsCardHbA1cTitle')}
-              </h4>
-              <p className="text-sm text-slate-500">
-                {t('patient.labResults.trendsCardHbA1cSubtitle')}
-              </p>
+      <div>
+        <p className="mx-0.5 mb-2.5 text-sm text-slate-500">{t('patientUi.labs.trendsSubtitle')}</p>
+        <div className={`${BOX} mb-3`}>
+          <div className="grid grid-cols-[40px_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-4 pt-4 md:flex">
+            <ToneIcon name="trend" hue="violet" size={40} />
+            <div className="min-w-0 md:flex-1">
+              <h2 className={`${ui.sectionTitle} max-md:text-base`}>{t('patientUi.labs.hba1cTitle')}</h2>
+              <p className="mt-0.5 text-sm text-slate-500">{t('patientUi.labs.hba1cSubtitle')}</p>
             </div>
-            <div className="text-right">
-              <div className="mb-1 rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700">
-                {last.value}% ·{' '}
-                {t(`patient.labResults.${statusBadgeKey(last.status)}`)}
-              </div>
+            <span className="col-span-2 flex flex-wrap gap-1.5">
+              <StatusPill tone={statusTone(last.status)}>
+                {formatValue(last.value)}% · {plain(t(`patient.labResults.${statusBadgeKey(last.status)}`))}
+              </StatusPill>
               {hba1c.delta != null ? (
-                <div className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
-                  {t(
-                    hba1c.direction === 'improving'
-                      ? 'patient.labResults.trendsDeltaImproving'
-                      : hba1c.direction === 'worsening'
-                        ? 'patient.labResults.trendsDeltaWorsening'
-                        : 'patient.labResults.trendsDeltaStable',
-                    { delta: hba1c.delta }
-                  )}
-                </div>
+                <StatusPill tone={deltaTone}>{t(deltaKey, { delta: formatValue(Math.abs(hba1c.delta)) })}</StatusPill>
               ) : null}
-            </div>
+            </span>
           </div>
-
-          <div className="relative h-56">
-            <div className="absolute inset-x-0 top-0 bottom-12 flex items-end gap-2">
-              {hba1c.points.map((point, idx) => (
-                <div key={idx} className="flex h-full flex-1 items-end">
-                  <div
-                    className="w-full rounded-t bg-gradient-to-t from-teal-600 to-teal-400 transition-all duration-1000"
-                    style={{ height: `${(point.value / scaleMax) * 100}%` }}
-                  />
-                </div>
-              ))}
+          <div className="px-4 pb-4 pt-3">
+            <div className="md:hidden">
+              <TrendChart series={hba1c} target={HBA1C_TARGET} targetLabel={targetLabel} ariaLabel={ariaLabel} width={330} height={190} pad={44} formatValue={formatValue} />
             </div>
-            <div className="absolute inset-x-0 bottom-0 flex h-12 gap-2">
-              {hba1c.points.map((point, idx) => (
-                <div key={idx} className="flex flex-1 flex-col items-center justify-end gap-1">
-                  <div className="font-mono text-xs text-slate-400">{point.label}</div>
-                  <div className="font-mono text-xs font-bold text-slate-700">
-                    {point.value}%
-                  </div>
-                </div>
-              ))}
+            <div className="hidden md:block">
+              <TrendChart series={hba1c} target={HBA1C_TARGET} targetLabel={targetLabel} ariaLabel={ariaLabel} width={900} height={230} pad={90} formatValue={formatValue} />
             </div>
-            <div
-              className="absolute inset-x-0 z-10 h-0.5 bg-emerald-600"
-              style={{ bottom: `calc(3rem + (100% - 3rem) * ${HBA1C_TARGET / scaleMax})` }}
-            >
-              <div className="absolute end-0 -top-5 rounded bg-white/90 px-1 text-xs font-bold text-emerald-600">
-                {t('patient.labResults.trendsTargetLine', { value: formatLocaleDecimal(HBA1C_TARGET, i18n.language, 1) })}
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-6 rounded-lg bg-emerald-50 p-4">
-            <p className="text-sm font-medium text-emerald-800">
-              {t('patient.labResults.trendsSummary', {
+            <p className="mt-1 text-[13px] text-slate-500">
+              {t('patientUi.labs.trendsSummary', {
                 first: first.label,
-                firstValue: first.value,
+                firstValue: formatValue(first.value),
                 last: last.label,
-                lastValue: last.value,
-                delta: hba1c.delta ?? 0,
+                lastValue: formatValue(last.value),
+                delta: formatValue(Math.abs(hba1c.delta ?? 0)),
               })}
             </p>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-teal-200 bg-gradient-to-br from-teal-50 to-cyan-50 p-8">
-          <h4 className="mb-4 text-lg font-bold text-slate-900">
-            {t('patient.labResults.trendsKeyInsightsTitle')}
-          </h4>
-          <div className="grid gap-4 md:grid-cols-3">
-            <div className="rounded-xl bg-white p-4 shadow-sm">
-              <div className="mb-2 font-bold text-emerald-600">
-                {t('patient.labResults.trendsInsightDiabetesTitle')}
+        <div className={`${BOX} mb-3`}>
+          <div className="flex items-center gap-3 px-4 pt-4">
+            <ToneIcon name="lab" hue="violet" size={40} />
+            <h2 className={`${ui.sectionTitle} max-md:text-base`}>{plain(t('patient.labResults.trendsKeyInsightsTitle'))}</h2>
+          </div>
+          <div className="grid gap-3 p-4 md:grid-cols-3">
+            {insights.map((insight) => (
+              <div
+                key={insight.title}
+                className="rounded-2xl border border-[#EEF2F6] bg-white p-3.5 shadow-[0_6px_14px_-10px_rgba(15,23,42,0.2)]"
+              >
+                <b className="mb-1 flex items-start gap-2 text-[15px] font-bold text-slate-900">
+                  <i className="mt-[7px] h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: insight.dot }} />
+                  {plain(insight.title)}
+                </b>
+                <p className="text-sm text-slate-600">{plain(insight.body)}</p>
               </div>
-              <p className="text-sm text-slate-600">
-                {t('patient.labResults.trendsInsightDiabetesBody')}
-              </p>
-            </div>
-            <div className="rounded-xl bg-white p-4 shadow-sm">
-              <div className="mb-2 font-bold text-amber-600">
-                {t('patient.labResults.trendsInsightVitDTitle')}
-              </div>
-              <p className="text-sm text-slate-600">
-                {t('patient.labResults.trendsInsightVitDBody')}
-              </p>
-            </div>
-            <div className="rounded-xl bg-white p-4 shadow-sm">
-              <div className="mb-2 font-bold text-blue-600">
-                {t('patient.labResults.trendsInsightCholTitle')}
-              </div>
-              <p className="text-sm text-slate-600">
-                {t('patient.labResults.trendsInsightCholBody')}
-              </p>
-            </div>
+            ))}
           </div>
         </div>
       </div>
@@ -1070,10 +885,8 @@ export const PatientLabResults: React.FC = () => {
   // ----- History -------------------------------------------------------------
   const renderHistoryTab = () => {
     if (resultedOrders.length === 0) {
-      return renderEmpty(
-        t('patient.labResults.emptyTitle'),
-        t('patient.labResults.emptyBody'),
-        <FlaskConical className="h-8 w-8 text-teal-600" />
+      return (
+        <EmptyBox icon="lab" hue="violet" title={t('patient.labResults.emptyTitle')} body={t('patient.labResults.emptyBody')} />
       );
     }
 
@@ -1094,163 +907,106 @@ export const PatientLabResults: React.FC = () => {
     });
 
     return (
-      <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 className="text-lg font-bold text-slate-900">
-              {t('patient.labResults.historyHeading')}
-            </h3>
-            <p className="text-sm text-slate-500">
-              {t('patient.labResults.historySubtitle')}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <select
+      <div>
+        <h3 className="sr-only">{plain(t('patient.labResults.historyHeading'))}</h3>
+        <div className="mb-2.5 flex flex-wrap items-center gap-2.5">
+          <div className="min-w-[260px] flex-1">
+            <GreyFilter
+              options={[
+                { value: 'all', label: t('patient.labResults.historyFilterAll') },
+                { value: 'abnormal', label: t('patient.labResults.historyFilterAbnormal') },
+                { value: 'normal', label: t('patient.labResults.historyFilterNormal') },
+              ]}
               value={historyFilter}
-              onChange={(e) => setHistoryFilter(e.target.value as 'all' | 'abnormal' | 'normal')}
-              className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
-            >
-              <option value="all">{t('patient.labResults.historyFilterAll')}</option>
-              <option value="abnormal">{t('patient.labResults.historyFilterAbnormal')}</option>
-              <option value="normal">{t('patient.labResults.historyFilterNormal')}</option>
-            </select>
-            <select
-              value={historySort}
-              onChange={(e) => setHistorySort(e.target.value as 'newest' | 'oldest')}
-              className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
-            >
-              <option value="newest">{t('patient.labResults.historyFilterNewest')}</option>
-              <option value="oldest">{t('patient.labResults.historyFilterOldest')}</option>
-            </select>
+              onChange={setHistoryFilter}
+              label={t('patientUi.labs.filterLabel')}
+            />
           </div>
+          <select
+            value={historySort}
+            onChange={(e) => setHistorySort(e.target.value as 'newest' | 'oldest')}
+            aria-label={t('patientUi.labs.sortLabel')}
+            className={`${ui.input} !w-auto max-sm:!w-full`}
+          >
+            <option value="newest">{t('patient.labResults.historyFilterNewest')}</option>
+            <option value="oldest">{t('patient.labResults.historyFilterOldest')}</option>
+          </select>
         </div>
 
         {sortedFilteredOrders.length === 0 ? (
-          <div className="rounded-2xl border-2 border-dashed border-slate-200 bg-white p-12 text-center shadow-sm">
-            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-50">
-              <FlaskConical className="h-8 w-8 text-teal-600" />
-            </div>
-            <h2 className="font-playfair text-xl font-bold text-slate-900">
-              {t('patient.labResults.emptyTitle')}
-            </h2>
-            <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">
-              {t('patient.labResults.emptyBody')}
-            </p>
-          </div>
-        ) : null}
-
-        {sortedFilteredOrders.map((order, idx) => {
-          const isExpanded = expandedVisits.includes(order.id);
-          return (
-            <div
-              key={order.id}
-              style={{ animationDelay: `${idx * 60}ms` }}
-              className="animate-slideUp rounded-xl border-l-4 border-teal-500 bg-white shadow-sm transition-all duration-300 hover:shadow-md"
-            >
-              {/* On a phone the badges sit under the lab name and the arrow in the top corner, instead of all on one line that pushed the badges off the screen. */}
-              <div
-                className="relative flex cursor-pointer flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
-                onClick={() => toggleVisit(order.id)}
-              >
-                <div className="flex min-w-0 items-center gap-4 pe-8 sm:pe-0">
-                  <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-teal-100 text-sm font-bold text-teal-600">
-                    {order.labShortCode ?? order.labName?.slice(0, 3).toUpperCase() ?? 'LAB'}
-                  </div>
-                  <div>
-                    <h4 className="text-base font-bold text-slate-900">
-                      {order.labName ?? t('patient.labResults.orderedByFallback')}
-                    </h4>
-                    <div className="text-sm text-slate-500">
-                      {t('patient.labResults.historyVisitSummary', {
-                        date: formatDate(
-                          i18n.language,
-                          order.results_released_at ?? order.ordered_at,
-                          true
-                        ),
-                        count: order.parentItems.length,
-                        doctor: order.doctorName ?? t('patient.labResults.orderedByFallback'),
-                      })}
-                    </div>
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 sm:flex-shrink-0 sm:flex-nowrap sm:gap-3">
-                  {order.normalCount > 0 ? (
-                    <span className="rounded bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700">
-                      {t('patient.labResults.normalCountBadge', { count: order.normalCount })}
+          <EmptyBox icon="lab" hue="violet" title={t('patient.labResults.emptyTitle')} body={t('patient.labResults.emptyBody')} />
+        ) : (
+          <div className={`${BOX} mb-3 divide-y divide-slate-100`}>
+            {sortedFilteredOrders.map((order) => {
+              const isExpanded = expandedVisits.includes(order.id);
+              return (
+                <div key={order.id}>
+                  <button
+                    type="button"
+                    onClick={() => toggleVisit(order.id)}
+                    aria-expanded={isExpanded}
+                    className="grid w-full grid-cols-[44px_minmax(0,1fr)_20px] items-center gap-3 px-4 py-3.5 text-start transition hover:bg-[#FAFBFC] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-[#D3ECF7]"
+                  >
+                    <ToneIcon name="lab" hue="violet" size={44} />
+                    <span className="min-w-0">
+                      <b className="block text-[15px] font-bold text-slate-900">
+                        {order.labName ?? t('patient.labResults.orderedByFallback')}
+                      </b>
+                      <span className="block text-[13px] text-slate-500">{visitLine(order)}</span>
+                      <span className="mt-1 flex flex-wrap gap-1.5">
+                        {order.reviewStatus === 'reviewed' ? (
+                          <StatusPill tone="green" dot={false}>{t('patientUi.labs.reviewed')}</StatusPill>
+                        ) : null}
+                        {order.normalCount > 0 ? (
+                          <StatusPill tone="green" dot={false}>{t('patient.labResults.normalCountBadge', { count: order.normalCount })}</StatusPill>
+                        ) : null}
+                        {order.monitorCount > 0 ? (
+                          <StatusPill tone="amber" dot={false}>{t('patient.labResults.monitorCountBadge', { count: order.monitorCount })}</StatusPill>
+                        ) : null}
+                      </span>
                     </span>
-                  ) : null}
-                  {order.monitorCount > 0 ? (
-                    <span className="rounded bg-amber-50 px-2 py-1 text-xs font-bold text-amber-700">
-                      {t('patient.labResults.monitorCountBadge', {
-                        count: order.monitorCount,
-                      })}
-                    </span>
-                  ) : null}
-                  {order.reviewStatus === 'reviewed' ? (
-                    <span className="rounded bg-blue-50 px-2 py-1 text-xs font-bold text-blue-700">
-                      {t('patient.labResults.historyReviewedBadge')}
-                    </span>
-                  ) : null}
+                    <ChevronDown
+                      className={`h-[18px] w-[18px] text-slate-400 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+                      aria-hidden="true"
+                    />
+                  </button>
                   {isExpanded ? (
-                    <ChevronUp className="absolute end-4 top-4 h-5 w-5 text-slate-400 sm:static" />
-                  ) : (
-                    <ChevronDown className="absolute end-4 top-4 h-5 w-5 text-slate-400 sm:static" />
-                  )}
-                </div>
-              </div>
-
-              {isExpanded ? (
-                <div className="space-y-2 border-t border-slate-100 px-4 pb-4 pt-4 sm:px-5 sm:pb-5">
-                  {order.parentItems.map((item) => {
-                    const color = STATUS_COLOR[labItemDisplayStatus(item)];
-                    return (
-                      // On a phone, name on the first line, value and status on the next.
-                      <div
-                        key={item.id}
-                        className="flex flex-col gap-2 rounded-lg bg-slate-50 p-3 sm:flex-row sm:items-center sm:justify-between"
-                      >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <div
-                            className="flex h-8 min-w-[2rem] flex-shrink-0 items-center justify-center rounded-full px-1.5 text-xs font-bold"
-                            style={{ backgroundColor: withAlpha(color, 0.2), color }}
-                          >
-                            {item.numeric_value ?? '—'}
-                          </div>
-                          <div>
-                            <div className="text-sm font-bold text-slate-900">
-                              {item.test_name}
-                            </div>
+                    <div className="grid gap-0 px-4 pb-3 md:ps-[72px]">
+                      {order.parentItems.map((item) => (
+                        <div
+                          key={item.id}
+                          className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 border-b border-dashed border-slate-200 py-2 text-sm last:border-0"
+                        >
+                          <span className="min-w-0">
+                            <span className="block text-slate-800">{item.test_name}</span>
                             {item.display_name_long ? (
-                              <div className="text-xs text-slate-500">
-                                {item.display_name_long}
-                              </div>
+                              <span className="block text-[13px] text-slate-500">{item.display_name_long}</span>
                             ) : null}
-                          </div>
+                          </span>
+                          <span className="flex items-center gap-2">
+                            <span className="text-end">
+                              <b className="block whitespace-nowrap font-bold text-slate-900" dir="ltr">
+                                {renderValue(item) || '—'}
+                              </b>
+                              {item.reference_text ? (
+                                <span className="block whitespace-nowrap text-xs text-slate-500" dir="ltr">
+                                  {item.reference_text}
+                                </span>
+                              ) : null}
+                            </span>
+                            <StatusPill tone={statusTone(labItemDisplayStatus(item))} dot={false}>
+                              {plain(t(`patient.labResults.${statusBadgeKey(labItemDisplayStatus(item))}`))}
+                            </StatusPill>
+                          </span>
                         </div>
-                        <div className="flex items-center justify-between gap-3 ps-11 sm:justify-end sm:ps-0">
-                          <div className="text-start sm:text-right">
-                            <div className="whitespace-nowrap font-mono text-sm font-bold text-slate-900">
-                              <span dir="ltr">{renderValue(item)}</span>
-                            </div>
-                            {item.reference_text ? (
-                              <div className="text-xs text-slate-500"><span dir="ltr" className="whitespace-nowrap">{item.reference_text}</span></div>
-                            ) : null}
-                          </div>
-                          <div
-                            className="flex-shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold"
-                            style={{ backgroundColor: withAlpha(color, 0.2), color }}
-                          >
-                            {t(`patient.labResults.${statusBadgeKey(labItemDisplayStatus(item))}`)}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
-              ) : null}
-            </div>
-          );
-        })}
+              );
+            })}
+          </div>
+        )}
       </div>
     );
   };
@@ -1258,84 +1014,51 @@ export const PatientLabResults: React.FC = () => {
   // ----- Upcoming ------------------------------------------------------------
   const renderUpcomingTab = () => {
     if (upcomingOrders.length === 0) {
-      return renderEmpty(
-        t('patient.labResults.upcomingEmptyTitle'),
-        t('patient.labResults.upcomingEmptyBody'),
-        <Calendar className="h-8 w-8 text-blue-600" />
+      return (
+        <EmptyBox
+          icon="clipboard"
+          hue="violet"
+          title={t('patient.labResults.upcomingEmptyTitle')}
+          body={t('patient.labResults.upcomingEmptyBody')}
+        />
       );
     }
 
     if (bookingConfirmed && upcomingPrimary) {
+      const rows: Array<[string, React.ReactNode]> = [
+        [t('patient.labResults.upcomingConfirmedLab'), upcomingPrimary.labName ?? t('patient.labResults.labNotAssigned')],
+        [t('patient.labResults.upcomingConfirmedDate'), bookingDate || '—'],
+        [t('patient.labResults.upcomingConfirmedTime'), bookingTime],
+      ];
+      if (upcomingPrimary.labAddress) rows.push([t('patient.labResults.upcomingConfirmedAddress'), upcomingPrimary.labAddress]);
+      if (upcomingPrimary.lab_order_code) rows.push([t('patient.labResults.upcomingConfirmedRef'), upcomingPrimary.lab_order_code]);
       return (
-        <div className="mx-auto max-w-2xl py-12 text-center">
-          <div className="animate-fadeIn mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-emerald-100">
-            <CheckCircle className="h-12 w-12 text-emerald-600" />
+        <div className={`${BOX} mx-auto mb-3 max-w-xl p-5 text-center`}>
+          <div className="grid justify-items-center gap-1.5">
+            <ToneIcon name="check" hue="green" size={56} />
+            <b className="mt-1.5 text-[17px] font-bold text-slate-900">{plain(t('patient.labResults.upcomingConfirmedTitle'))}</b>
           </div>
-          <h3 className="font-playfair text-2xl font-bold text-emerald-700">
-            {t('patient.labResults.upcomingConfirmedTitle')}
-          </h3>
-          <div className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 p-6 text-left">
-            <div className="space-y-2">
-              <div className="flex justify-between">
-                <span className="text-sm text-slate-600">
-                  {t('patient.labResults.upcomingConfirmedLab')}
-                </span>
-                <span className="text-sm font-bold text-slate-900">
-                  {upcomingPrimary.labName ?? t('patient.labResults.labNotAssigned')}
-                </span>
+          <div className="mt-4 text-start">
+            {rows.map(([label, value]) => (
+              <div key={label} className="flex justify-between gap-2.5 border-t border-slate-100 py-2 text-sm">
+                <span className="text-slate-500">{label}</span>
+                <b className="font-bold text-slate-900">{value}</b>
               </div>
-              <div className="flex justify-between">
-                <span className="text-sm text-slate-600">
-                  {t('patient.labResults.upcomingConfirmedDate')}
-                </span>
-                <span className="text-sm font-bold text-slate-900">{bookingDate || '—'}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-sm text-slate-600">
-                  {t('patient.labResults.upcomingConfirmedTime')}
-                </span>
-                <span className="text-sm font-bold text-slate-900">{bookingTime}</span>
-              </div>
-              {upcomingPrimary.labAddress ? (
-                <div className="flex justify-between">
-                  <span className="text-sm text-slate-600">
-                    {t('patient.labResults.upcomingConfirmedAddress')}
-                  </span>
-                  <span className="text-sm font-bold text-slate-900">
-                    {upcomingPrimary.labAddress}
-                  </span>
-                </div>
-              ) : null}
-              {upcomingPrimary.lab_order_code ? (
-                <div className="flex justify-between border-t border-emerald-200 pt-2">
-                  <span className="text-sm text-slate-600">
-                    {t('patient.labResults.upcomingConfirmedRef')}
-                  </span>
-                  <span className="font-mono text-sm font-bold text-slate-900">
-                    {upcomingPrimary.lab_order_code}
-                  </span>
-                </div>
-              ) : null}
-            </div>
-            {upcomingPrimary.fasting_required ? (
-              <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3">
-                <p className="text-xs font-bold text-amber-800">
-                  {t('patient.labResults.upcomingFastingReminder')}
-                </p>
-              </div>
-            ) : null}
+            ))}
           </div>
-          <div className="mt-6 flex justify-center gap-3">
+          {upcomingPrimary.fasting_required ? (
+            <Note tone="violet" className="mt-3 text-start" icon={<Clock className="mt-px h-4 w-4 shrink-0" aria-hidden="true" />}>
+              {plain(t('patient.labResults.upcomingFastingReminder'))}
+            </Note>
+          ) : null}
+          <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
             <button
               type="button"
               onClick={() => {
                 if (!upcomingPrimary) return;
-                const start = upcomingPrimary.due_by
-                  ? new Date(upcomingPrimary.due_by)
-                  : new Date();
+                const start = upcomingPrimary.due_by ? new Date(upcomingPrimary.due_by) : new Date();
                 const end = new Date(start.getTime() + 60 * 60 * 1000);
-                const toIcs = (d: Date) =>
-                  d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+                const toIcs = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
                 const icsContent = [
                   'BEGIN:VCALENDAR',
                   'VERSION:2.0',
@@ -1351,12 +1074,11 @@ export const PatientLabResults: React.FC = () => {
                   'END:VEVENT',
                   'END:VCALENDAR',
                 ].join('\r\n');
-                void saveTextFile(icsContent, `lab-booking-${upcomingPrimary.id}.ics`, 'text/calendar').catch(
-                  () => undefined
-                );
+                void saveTextFile(icsContent, `lab-booking-${upcomingPrimary.id}.ics`, 'text/calendar').catch(() => undefined);
               }}
-              className="rounded-lg bg-teal-600 px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-teal-700"
+              className={lui.btnPrimary}
             >
+              <CalendarPlus className="h-4 w-4" />
               {t('patient.labResults.upcomingAddToCalendar')}
             </button>
             <button
@@ -1365,7 +1087,7 @@ export const PatientLabResults: React.FC = () => {
                 setBookingConfirmed(false);
                 setActiveTab('recent');
               }}
-              className="rounded-lg border-2 border-slate-300 px-6 py-3 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+              className={ui.btnSecondary}
             >
               {t('patient.labResults.upcomingBackToResults')}
             </button>
@@ -1375,247 +1097,182 @@ export const PatientLabResults: React.FC = () => {
     }
 
     return (
-      <div className="space-y-6">
+      <div>
         {upcomingOrders.map((order) => {
           const daysRemaining = order.daysUntilDue ?? 0;
           const totalCost = order.total_cost_aed ?? 0;
           const totalInsurance = order.insurance_coverage_aed ?? 0;
           const totalPatient = order.patient_cost_aed ?? 0;
           const fastingTests = order.parentItems.filter((item) => item.fasting_required);
+          const daysText =
+            daysRemaining > 0
+              ? plain(t('patient.labResults.upcomingHeadingDaysLine', { count: daysRemaining }))
+              : daysRemaining === 0
+                ? plain(t('patient.labResults.alertDueToday'))
+                : plain(t('patient.labResults.upcomingHeadingOverdueLine', { count: Math.abs(daysRemaining) }));
           return (
-            <div key={order.id} className="space-y-6">
-              <div className="rounded-2xl border-2 border-amber-200 bg-amber-50 p-6">
-                <div className="flex items-start gap-4">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-amber-100">
-                    <Calendar className="h-6 w-6 text-amber-600" />
-                  </div>
-                  <div className="flex-1">
-                    <h3 className="font-playfair text-lg font-bold text-amber-900">
-                      {t('patient.labResults.upcomingHeadingTitle', {
-                        date: order.due_by
-                          ? formatDateOnly(i18n.language, order.due_by, true)
-                          : '—',
+            <div key={order.id} className="mb-3">
+              <div className={`${BOX} mb-3`}>
+                <div className="flex flex-wrap items-start gap-3 p-4">
+                  <ToneIcon name="clipboard" hue="violet" size={44} />
+                  <div className="min-w-[200px] flex-1">
+                    <h3 className="text-[17px] font-bold text-slate-900">
+                      {t('patientUi.labs.upcomingTitle', {
+                        date: order.due_by ? formatDateOnly(lang, order.due_by, true) : '—',
                       })}
                     </h3>
                     {order.doctorName ? (
-                      <div className="text-sm text-amber-700">
-                        {t('patient.labResults.upcomingHeadingOrderedBy', {
+                      <p className="mt-0.5 text-[13px] text-slate-500">
+                        {t('patientUi.labs.orderedByLine', {
                           name: order.doctorName,
-                          specialty:
-                            order.doctorSpecialty ?? t('patient.labResults.orderedByFallback'),
+                          specialty: order.doctorSpecialty ?? t('patient.labResults.orderedByFallback'),
                         })}
-                      </div>
+                      </p>
                     ) : null}
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {order.parentItems.map((item) => (
-                        <div
-                          key={item.id}
-                          className="rounded-full border border-amber-300 bg-white px-3 py-1 text-xs font-bold text-amber-700"
-                        >
-                          {item.test_name}
-                        </div>
-                      ))}
-                    </div>
-                    <div className="mt-4">
-                      <div className="mb-2 text-xs text-amber-700">
-                        {daysRemaining > 0
-                          ? t('patient.labResults.upcomingHeadingDaysLine', {
-                              count: daysRemaining,
-                            })
-                          : daysRemaining === 0
-                          ? t('patient.labResults.alertDueToday')
-                          : t('patient.labResults.upcomingHeadingOverdueLine', {
-                              count: Math.abs(daysRemaining),
-                            })}
-                      </div>
-                      <div className="h-2 overflow-hidden rounded-full bg-white">
-                        <div
-                          className="h-full bg-gradient-to-r from-amber-500 to-amber-600 transition-all duration-700"
-                          style={{
-                            width: `${Math.min(100, Math.max(0, ((30 - Math.max(0, daysRemaining)) / 30) * 100))}%`,
-                          }}
-                        />
-                      </div>
-                      <div className="mt-1 text-xs text-amber-600">
-                        {t('patient.labResults.upcomingOrderedDueLine', {
-                          doctor: order.doctorName?.replace(/^Dr\.\s*/, '') ?? '',
-                          orderDate: formatDate(i18n.language, order.ordered_at, true),
-                          dueDate: order.due_by
-                            ? formatDateOnly(i18n.language, order.due_by, true)
-                            : '—',
-                        })}
-                      </div>
-                    </div>
+                    <p className="text-[13px] text-slate-500">
+                      {t('patientUi.labs.orderedDueLine', {
+                        orderDate: formatDate(lang, order.ordered_at, true),
+                        dueDate: order.due_by ? formatDateOnly(lang, order.due_by, true) : '—',
+                      })}
+                    </p>
                   </div>
+                  <StatusPill tone={daysRemaining < 0 ? 'red' : 'violet'}>{daysText}</StatusPill>
                 </div>
-              </div>
 
-              <div className="rounded-2xl bg-white p-6 shadow-sm">
-                <h4 className="mb-4 text-lg font-bold text-slate-900">
-                  {t('patient.labResults.upcomingOrderedTests')}
-                </h4>
-                <div className="space-y-3">
-                  {order.parentItems.map((item, idx) => (
-                    <div
-                      key={item.id}
-                      style={{ animationDelay: `${idx * 60}ms` }}
-                      className="animate-slideUp rounded-lg bg-slate-50 p-4"
-                    >
-                      <div className="flex items-start justify-between">
-                        <div className="flex items-start gap-3">
-                          <FlaskConical className="mt-0.5 h-5 w-5 text-teal-600" />
-                          <div>
-                            <div className="text-sm font-bold text-slate-900">
-                              {item.test_name}
-                            </div>
-                            {item.description ? (
-                              <div className="text-xs text-slate-500">{item.description}</div>
-                            ) : null}
-                            {item.loinc_code ? (
-                              <div className="mt-1 font-mono text-[10px] text-slate-400">
-                                {t('patient.labResults.loincLabel', {
-                                  code: item.loinc_code,
-                                })}
-                              </div>
-                            ) : null}
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <div className="text-sm text-slate-600">
-                            {t('patient.labResults.upcomingPerTestCost', {
+                <p className={`${MINI_LABEL} mx-4 mb-1`}>{plain(t('patient.labResults.upcomingOrderedTests'))}</p>
+                <div className="divide-y divide-slate-100">
+                  {order.parentItems.map((item) => (
+                    <div key={item.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 px-4 py-3">
+                      <span className="min-w-0">
+                        <b className="block text-[15px] font-bold text-slate-900">{item.test_name}</b>
+                        {item.description ? <span className="block text-[13px] text-slate-500">{item.description}</span> : null}
+                        <span className="block text-[13px] text-slate-500">
+                          {[
+                            item.loinc_code ? t('patient.labResults.loincLabel', { code: item.loinc_code }) : null,
+                            t('patientUi.labs.testCostLine', {
                               cost: item.unit_cost_aed ?? 0,
                               insurance: item.insurance_coverage_aed ?? 0,
-                            })}
-                          </div>
-                          <div className="text-sm font-bold text-teal-600">
-                            {t('patient.labResults.upcomingPerTestPays', {
-                              amount: item.patient_cost_aed ?? 0,
-                            })}
-                          </div>
-                          {item.fasting_required ? (
-                            <div className="mt-1 rounded bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-700">
-                              {t('patient.labResults.upcomingFastingFlag')}
-                            </div>
-                          ) : null}
-                        </div>
-                      </div>
+                            }),
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
+                        {item.fasting_required ? (
+                          <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#F3EEFE] px-2 py-0.5 text-xs font-bold text-[#5B33B6]">
+                            <Clock className="h-3 w-3" />
+                            {t('patientUi.labs.fastingRequired')}
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="text-end text-sm font-bold text-slate-900">
+                        {t('patient.labResults.upcomingPerTestPays', { amount: item.patient_cost_aed ?? 0 })}
+                      </span>
                     </div>
                   ))}
                 </div>
+              </div>
 
-                <div className="mt-6 rounded-lg border border-teal-200 bg-teal-50 p-4">
-                  <div className="mb-2 flex items-center justify-between">
-                    <span className="text-sm text-slate-600">
-                      {t('patient.labResults.upcomingSummarySelfPay')}
-                    </span>
-                    <span className="text-sm text-slate-400 line-through">
-                      AED {totalCost}
-                    </span>
+              <div className="grid items-start gap-3 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+                <div className={BOX}>
+                  <div className="flex items-center gap-3 px-4 pt-4">
+                    <ToneIcon name="wallet" hue="navy" size={40} />
+                    <h2 className={`${ui.sectionTitle} max-md:text-base`}>{t('patientUi.labs.costSummary')}</h2>
                   </div>
-                  <div className="mb-2 flex items-center justify-between">
-                    <span className="text-sm text-slate-600">
-                      {t('patient.labResults.upcomingSummaryInsurance')}
-                    </span>
-                    <span className="text-sm font-bold text-emerald-600">
-                      AED {totalInsurance}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between border-t border-teal-200 pt-2">
-                    <span className="text-base font-bold text-slate-900">
-                      {t('patient.labResults.upcomingSummaryYourCost')}
-                    </span>
-                    <span className="font-mono text-2xl font-bold text-teal-600">
-                      AED {totalPatient}
-                    </span>
-                  </div>
-                  <div className="mt-2 text-xs text-teal-700">
-                    <CreditCard className="me-1 inline h-3.5 w-3.5" />
-                    {t('patient.labResults.upcomingSummaryBillNote')}
+                  <div className="px-4 pb-4 pt-3 text-sm">
+                    <div className="flex justify-between gap-2.5 py-2">
+                      <span className="text-slate-500">{t('patientUi.labs.selfPay')}</span>
+                      <b className="font-bold text-slate-900">AED {totalCost}</b>
+                    </div>
+                    <div className="flex justify-between gap-2.5 border-t border-slate-100 py-2">
+                      <span className="text-slate-500">{t('patientUi.labs.insuranceCovers')}</span>
+                      <b className="font-bold text-slate-900">AED {totalInsurance}</b>
+                    </div>
+                    <div className="flex items-center justify-between gap-2.5 border-t border-slate-100 py-2">
+                      <b className="font-bold text-slate-900">{t('patientUi.labs.yourCost')}</b>
+                      <b className="text-lg font-bold text-[#0A6A96]">AED {totalPatient}</b>
+                    </div>
+                    <p className="mt-1 text-[13px] text-slate-500">{plain(t('patient.labResults.upcomingSummaryBillNote'))}</p>
                   </div>
                 </div>
 
                 {fastingTests.length > 0 ? (
-                  <div className="mt-6 rounded-lg border border-amber-200 bg-amber-50 p-4">
-                    <h5 className="mb-2 text-sm font-bold text-amber-900">
-                      {t('patient.labResults.upcomingFastingTitle')}
-                    </h5>
-                    <p className="mb-3 text-sm text-amber-800">
-                      {t('patient.labResults.upcomingFastingBody', {
-                        count: fastingTests.length,
-                      })}
-                    </p>
-                    <ul className="space-y-1 text-sm text-amber-700">
-                      <li>{t('patient.labResults.upcomingFastingStopEating')}</li>
-                      <li>{t('patient.labResults.upcomingFastingDrink')}</li>
-                      <li>{t('patient.labResults.upcomingFastingArrive')}</li>
-                      <li>{t('patient.labResults.upcomingFastingBring')}</li>
-                    </ul>
-                  </div>
-                ) : null}
-
-                <div className="mt-6">
-                  <button
-                    type="button"
-                    onClick={() => setShowBookingForm(true)}
-                    className="w-full rounded-lg bg-amber-600 px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-amber-700"
-                  >
-                    {order.labName
-                      ? t('patient.labResults.upcomingBookCta', { labName: order.labName })
-                      : t('patient.labResults.upcomingBookCtaNoLab')}
-                  </button>
-                </div>
-
-                {showBookingForm ? (
-                  <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-6">
-                    <h5 className="mb-4 text-sm font-bold text-slate-900">
-                      {t('patient.labResults.upcomingBookingFormTitle')}
-                    </h5>
-                    <div className="space-y-4">
-                      <div>
-                        <label className="mb-2 block text-xs font-bold text-slate-600">
-                          {t('patient.labResults.upcomingPreferredDate')}
-                        </label>
-                        <input
-                          type="date"
-                          value={bookingDate}
-                          onChange={(event) => setBookingDate(event.target.value)}
-                          className="w-full rounded-lg border border-slate-300 px-3 py-2"
-                        />
-                      </div>
-                      <div>
-                        <label className="mb-2 block text-xs font-bold text-slate-600">
-                          {t('patient.labResults.upcomingPreferredTime')}
-                        </label>
-                        <select
-                          value={bookingTime}
-                          onChange={(event) => setBookingTime(event.target.value)}
-                          className="w-full rounded-lg border border-slate-300 px-3 py-2"
-                        >
-                          {Array.from({ length: 28 }).map((_, i) => {
-                            const totalMinutes = 7 * 60 + i * 30;
-                            const hours = Math.floor(totalMinutes / 60);
-                            const minutes = totalMinutes % 60;
-                            const value = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
-                            return (
-                              <option key={value} value={value}>{value}</option>
-                            );
-                          })}
-                        </select>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => navigate('/patient/messages')}
-                        className="w-full rounded-lg bg-teal-600 px-6 py-3 font-bold text-white transition-colors hover:bg-teal-700"
-                      >
-                        {t('patient.labResults.upcomingConfirmBtn')}
-                      </button>
-                      <p className="mt-2 text-center text-xs text-slate-500">
-                        {t('patient.labResults.bookingComingSoonNote')}
+                  <div className={BOX}>
+                    <div className="flex items-center gap-3 px-4 pt-4">
+                      <ToneIcon name="clock" hue="violet" size={40} />
+                      <h2 className={`${ui.sectionTitle} max-md:text-base`}>{plain(t('patient.labResults.upcomingFastingTitle'))}</h2>
+                    </div>
+                    <div className="px-4 pb-4 pt-3">
+                      <p className="text-sm text-slate-600">
+                        {plain(t('patient.labResults.upcomingFastingBody', { count: fastingTests.length }))}
                       </p>
+                      <ul className="mt-2.5 grid gap-2">
+                        {[
+                          'upcomingFastingStopEating',
+                          'upcomingFastingDrink',
+                          'upcomingFastingArrive',
+                          'upcomingFastingBring',
+                        ].map((key) => (
+                          <li key={key} className="flex items-center gap-2.5 text-sm text-slate-700">
+                            <i className="h-[18px] w-[18px] shrink-0 rounded-[5px] border-[1.5px] border-slate-300 bg-white" aria-hidden="true" />
+                            {plain(t(`patient.labResults.${key}`))}
+                          </li>
+                        ))}
+                      </ul>
                     </div>
                   </div>
                 ) : null}
               </div>
+
+              {showBookingForm ? (
+                <div className={`${BOX} mt-3`}>
+                  <div className="px-4 pt-4">
+                    <h2 className={`${ui.sectionTitle} max-md:text-base`}>{t('patient.labResults.upcomingBookingFormTitle')}</h2>
+                  </div>
+                  <div className="grid gap-3 px-4 pb-4 pt-3">
+                    <label className="grid gap-1.5">
+                      <span className="text-sm font-semibold text-slate-700">{t('patient.labResults.upcomingPreferredDate')}</span>
+                      <input
+                        type="date"
+                        value={bookingDate}
+                        onChange={(event) => setBookingDate(event.target.value)}
+                        className={ui.input}
+                      />
+                    </label>
+                    <label className="grid gap-1.5">
+                      <span className="text-sm font-semibold text-slate-700">{t('patient.labResults.upcomingPreferredTime')}</span>
+                      <select value={bookingTime} onChange={(event) => setBookingTime(event.target.value)} className={ui.input}>
+                        {Array.from({ length: 28 }).map((_, i) => {
+                          const totalMinutes = 7 * 60 + i * 30;
+                          const hours = Math.floor(totalMinutes / 60);
+                          const minutes = totalMinutes % 60;
+                          const value = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+                          return (
+                            <option key={value} value={value}>
+                              {value}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </label>
+                    <Note tone="violet" icon={<Info className="mt-px h-4 w-4 shrink-0" aria-hidden="true" />}>
+                      {t('patient.labResults.bookingComingSoonNote')}
+                    </Note>
+                    <div className="flex justify-end">
+                      <button type="button" onClick={() => navigate('/patient/messages')} className={`${lui.btnPrimary} max-sm:w-full`}>
+                        {t('patient.labResults.upcomingConfirmBtn')}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-3 flex justify-end">
+                  <button type="button" onClick={() => setShowBookingForm(true)} className={`${lui.btnPrimary} max-sm:w-full`}>
+                    {order.labName
+                      ? plain(t('patient.labResults.upcomingBookCta', { labName: order.labName }))
+                      : plain(t('patient.labResults.upcomingBookCtaNoLab'))}
+                  </button>
+                </div>
+              )}
             </div>
           );
         })}
@@ -1771,498 +1428,310 @@ export const PatientLabResults: React.FC = () => {
     setShareSuccess(true);
   };
 
+
   // ----- Reports -------------------------------------------------------------
   const renderReportsTab = () => {
     if (resultedOrders.length === 0) {
-      return renderEmpty(
-        t('patient.labResults.reportsEmptyTitle'),
-        t('patient.labResults.reportsEmptyBody'),
-        <FileText className="h-8 w-8 text-purple-600" />
+      return (
+        <EmptyBox
+          icon="doc"
+          hue="violet"
+          title={t('patient.labResults.reportsEmptyTitle')}
+          body={t('patient.labResults.reportsEmptyBody')}
+        />
       );
     }
     return (
-      <div className="space-y-6">
-        <div>
-          <h3 className="text-lg font-bold text-slate-900">
-            {t('patient.labResults.reportsHeading')}
-          </h3>
-          <p className="text-sm text-slate-500">
-            {t('patient.labResults.reportsSubtitle')}
-          </p>
-        </div>
-
-        {resultedOrders.map((order, idx) => (
-          <div
-            key={order.id}
-            style={{ animationDelay: `${idx * 60}ms` }}
-            className="animate-slideUp rounded-xl bg-white p-4 shadow-sm transition-all duration-300 hover:shadow-md sm:p-5"
-          >
-            {/* On a phone the buttons drop onto their own line (Download full width, Preview and Share side by side) instead of being pushed off the screen. */}
-            <div className="flex flex-wrap items-center gap-4">
-              <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-lg bg-red-100">
-                <FileText className="h-6 w-6 text-red-600" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <h4 className="text-base font-bold text-slate-900">
-                  {t('patient.labResults.reportsRowTitle', {
+      <div>
+        <h3 className="sr-only">{plain(t('patient.labResults.reportsHeading'))}</h3>
+        <p className="mx-0.5 mb-2.5 text-sm text-slate-500">{t('patient.labResults.reportsSubtitle')}</p>
+        <div className={`${BOX} mb-3 divide-y divide-slate-100`}>
+          {resultedOrders.map((order) => (
+            <div
+              key={order.id}
+              className="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-3 px-4 py-3.5 lg:grid-cols-[44px_minmax(0,1fr)_auto]"
+            >
+              <ToneIcon name="doc" hue="violet" size={44} />
+              <span className="min-w-0">
+                <b className="block text-[15px] font-bold text-slate-900">
+                  {t('patientUi.labs.reportRowTitle', {
                     labName: order.labName ?? t('patient.labResults.orderedByFallback'),
                   })}
-                </h4>
-                <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-500">
-                  <span>
-                    {formatDate(
-                      i18n.language,
-                      order.results_released_at ?? order.ordered_at,
-                      true
-                    )}
-                  </span>
-                  <span>·</span>
-                  <span>
-                    {t('patient.labResults.historyVisitSummary', {
-                      date: '',
-                      count: order.parentItems.length,
-                      doctor: order.doctorName ?? t('patient.labResults.orderedByFallback'),
-                    }).replace('·', '')}
-                  </span>
-                </div>
-                <div className="mt-1 text-xs text-slate-400">
-                  {t('patient.labResults.reportsRowFormat')}
-                </div>
-                {order.nabidh_reference ? (
-                  <div className="mt-1 font-mono text-[10px] text-slate-300">
-                    {t('patient.labResults.reportsRef', { nabidh: order.nabidh_reference })}
-                  </div>
-                ) : null}
-              </div>
-              <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
+                </b>
+                <span className="block text-[13px] text-slate-500">{visitLine(order)}</span>
+                <span className="block text-[13px] text-slate-500">
+                  {order.nabidh_reference
+                    ? t('patientUi.labs.reportFormatRef', { ref: order.nabidh_reference })
+                    : t('patient.labResults.reportsRowFormat')}
+                </span>
+              </span>
+              {/* On a phone the buttons sit under the report: Preview and Share side by side, Download full width. */}
+              <span className="col-span-2 grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_1.3fr] lg:col-span-1 lg:flex">
+                <button type="button" onClick={() => setPreviewOrder(order)} className={ui.btnSmallSecondary}>
+                  <Eye className="h-4 w-4" />
+                  {t('patient.labResults.reportsPreviewBtn')}
+                </button>
+                <button type="button" onClick={() => setShareOrder(order)} className={ui.btnSmallSecondary}>
+                  <Share2 className="h-4 w-4" />
+                  {t('patient.labResults.reportsShareBtn')}
+                </button>
                 <button
                   type="button"
                   onClick={() => void handleDownload(order).catch(() => undefined)}
-                  className="col-span-2 inline-flex items-center justify-center gap-2 rounded-lg bg-teal-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-teal-700"
+                  className={`${lui.btnSmallPrimary} max-sm:col-span-2`}
                 >
                   <Download className="h-4 w-4" />
                   {t('patient.labResults.reportsDownloadBtn')}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setPreviewOrder(order)}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg border-2 border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
-                >
-                  <Eye className="h-4 w-4" />
-                  {t('patient.labResults.reportsPreviewBtn')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShareOrder(order)}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg border-2 border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
-                >
-                  <Share2 className="h-4 w-4" />
-                  {t('patient.labResults.reportsShareBtn')}
-                </button>
-              </div>
+              </span>
             </div>
-          </div>
-        ))}
-
-        <div className="rounded-lg border border-amber-200 bg-amber-50 p-4">
-          <p className="text-sm text-amber-800">
-            {t('patient.labResults.reportsWarning')}
-          </p>
+          ))}
         </div>
+        <Note className="mb-3" icon={<AlertTriangle className="mt-px h-4 w-4 shrink-0" aria-hidden="true" />}>
+          {plain(t('patient.labResults.reportsWarning'))}
+        </Note>
       </div>
     );
   };
 
-  // --- Tabs shell -----------------------------------------------------------
+  // --- Page shell -----------------------------------------------------------
 
-  const tabs: Array<{ id: LabTab; label: string; badge?: number }> = [
-    { id: 'recent', label: t('patient.labResults.tabRecent') },
-    { id: 'trends', label: t('patient.labResults.tabTrends') },
-    { id: 'history', label: t('patient.labResults.tabHistory') },
-    {
-      id: 'upcoming',
-      label: t('patient.labResults.tabUpcoming'),
-      badge: upcomingOrders.length || undefined,
-    },
-    { id: 'reports', label: t('patient.labResults.tabReports') },
+  const tabs = [
+    { id: 'recent' as const, label: plain(t('patient.labResults.tabRecent')) },
+    { id: 'trends' as const, label: plain(t('patient.labResults.tabTrends')) },
+    { id: 'history' as const, label: plain(t('patient.labResults.tabHistory')) },
+    { id: 'upcoming' as const, label: plain(t('patient.labResults.tabUpcoming')), count: upcomingOrders.length || null },
+    { id: 'reports' as const, label: plain(t('patient.labResults.tabReports')) },
   ];
 
-  const upcomingAlertDue = upcomingPrimary?.due_by
-    ? formatDateOnly(i18n.language, upcomingPrimary.due_by, true)
-    : null;
+  const upcomingAlertDue = upcomingPrimary?.due_by ? formatDateOnly(lang, upcomingPrimary.due_by, true) : null;
+  const upcomingDaysText =
+    upcomingPrimary?.daysUntilDue != null
+      ? upcomingPrimary.daysUntilDue > 0
+        ? plain(t('patient.labResults.alertDueBeforeDays', { count: upcomingPrimary.daysUntilDue }))
+        : upcomingPrimary.daysUntilDue === 0
+          ? plain(t('patient.labResults.alertDueToday'))
+          : plain(t('patient.labResults.alertOverdueDays', { count: Math.abs(upcomingPrimary.daysUntilDue) }))
+      : null;
+  const latestReviewed = latestVisit?.reviewStatus === 'reviewed';
 
   return (
-    <>
-      <div className="flex flex-wrap items-start justify-between gap-4 animate-fadeIn">
-        <div>
-          <h1 className="font-playfair text-3xl md:text-4xl font-bold text-slate-900 tracking-tight">
-            {t('patient.labResults.title')} 🔬
-          </h1>
-          <p className="mt-2 text-[15px] text-slate-400">{getVisitSubtitle()}</p>
-        </div>
-        {upcomingOrders.length > 0 && upcomingPrimary ? (
-          <div className="animate-glow max-w-xs rounded-xl border-2 border-amber-200 bg-amber-50 p-4">
-            <div className="flex items-start gap-3">
-              <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600" />
-              <div>
-                {upcomingAlertDue ? (
-                  <div className="mb-1 text-xs font-bold text-amber-700">
-                    {t('patient.labResults.alertDueBeforeTitle', { date: upcomingAlertDue })}
-                  </div>
-                ) : null}
-                <div className="text-xs text-amber-600">
-                  {t('patient.labResults.alertDueBeforeTests', {
-                    count: totalUpcomingTests,
-                    doctor: upcomingPrimary.doctorName ?? t('patient.labResults.orderedByFallback'),
-                  })}
-                </div>
-                {upcomingPrimary.daysUntilDue != null ? (
-                  <div className="mt-1 text-xs font-bold text-amber-700">
-                    {upcomingPrimary.daysUntilDue > 0
-                      ? t('patient.labResults.alertDueBeforeDays', {
-                          count: upcomingPrimary.daysUntilDue,
-                        })
-                      : upcomingPrimary.daysUntilDue === 0
-                      ? t('patient.labResults.alertDueToday')
-                      : t('patient.labResults.alertOverdueDays', {
-                          count: Math.abs(upcomingPrimary.daysUntilDue),
-                        })}
-                  </div>
-                ) : null}
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('upcoming')}
-                  className="mt-2 w-full rounded-lg bg-amber-600 px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-amber-700"
-                >
-                  {t('patient.labResults.alertDueBeforeCta')}
-                </button>
-              </div>
-            </div>
-          </div>
-        ) : null}
-      </div>
-
+    <div className="mx-auto w-full max-w-6xl animate-fadeIn pb-6">
       {error ? (
-        <div className="rounded-xl border border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-700" role="alert">
+        <div className="mb-4 rounded-[14px] border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
           <p>{t('patient.labResults.loadError')}</p>
-          <p className="mt-1 text-xs text-amber-900/80">{error}</p>
-          <button type="button" onClick={() => void refetch()} className="mt-2 font-semibold text-amber-900 underline">
+          <p className="mt-1 text-xs text-red-800/80">{error}</p>
+          <button type="button" onClick={() => void refetch()} className="mt-2 font-semibold text-red-800 underline">
             {t('shared.retry', { defaultValue: 'Retry' })}
           </button>
         </div>
       ) : null}
 
-      <div
-        className="grid grid-cols-2 gap-4 animate-slideUp md:grid-cols-5"
-        style={{ animationDelay: '80ms' }}
-      >
-        <button
-          type="button"
+      <div className="mb-3 md:mb-[18px]">
+        <h1 className={ui.pageTitle}>{t('patient.labResults.title')}</h1>
+        <p className="mt-0.5 text-sm text-slate-500 md:mt-1 md:text-[15px]">{getVisitSubtitle()}</p>
+      </div>
+
+      {upcomingOrders.length > 0 && upcomingPrimary ? (
+        <div className="mb-3 flex flex-wrap items-center gap-3.5 rounded-[20px] border border-[#E4DBFB] bg-[linear-gradient(135deg,#F7F4FE,#fff_70%)] px-4 py-3.5 shadow-[0_6px_16px_-10px_rgba(110,63,216,0.3)] md:mb-4">
+          <ToneIcon name="clock" hue="violet" size={44} />
+          <div className="min-w-[200px] flex-1">
+            <b className="block text-[15px] font-bold text-slate-900">
+              {upcomingAlertDue
+                ? t('patientUi.labs.alertTitle', { date: upcomingAlertDue })
+                : plain(t('patient.labResults.statOrderedPending'))}
+            </b>
+            <span className="text-[13px] text-[#5B33B6]">
+              {[
+                plain(
+                  t('patient.labResults.alertDueBeforeTests', {
+                    count: totalUpcomingTests,
+                    doctor: upcomingPrimary.doctorName ?? t('patient.labResults.orderedByFallback'),
+                  }),
+                ),
+                upcomingDaysText,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          </div>
+          <button type="button" onClick={() => setActiveTab('upcoming')} className={`${lui.btnPrimary} max-md:w-full`}>
+            {plain(t('patient.labResults.alertDueBeforeCta'))}
+            <ChevronRight className="h-4 w-4 rtl:rotate-180" />
+          </button>
+        </div>
+      ) : null}
+
+      <StatStrip>
+        <StatCell
+          icon="lab"
+          hue="violet"
+          value={digits(totalTests)}
+          label={t('patient.labResults.statCompleted')}
+          sub={t('patient.labResults.statAcrossVisits', { count: resultedOrders.length })}
+          subTone="link"
           onClick={() => setActiveTab('history')}
-          className="rounded-2xl bg-white p-6 shadow-sm transition-all duration-300 hover:scale-[1.02] hover:shadow-md text-left w-full"
-        >
-          <div className="mb-3 flex items-center gap-4">
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-teal-100">
-              <FlaskConical className="h-7 w-7 text-teal-600" />
-            </div>
-            <div>
-              <div className="font-mono text-3xl font-bold text-slate-900">{totalTests}</div>
-              <div className="text-xs text-slate-400">
-                {t('patient.labResults.statCompleted')}
-              </div>
-            </div>
-          </div>
-          <div className="text-xs font-medium text-teal-600">
-            {t('patient.labResults.statAcrossVisits', { count: resultedOrders.length })}
-          </div>
-        </button>
-
-        <button
-          type="button"
+        />
+        <StatCell
+          icon="check"
+          hue="green"
+          value={digits(latestVisit?.parentItems.length ?? 0)}
+          label={t('patient.labResults.statLatest')}
+          sub={
+            latestVisit
+              ? latestReviewed && latestVisit.doctorName
+                ? t('patient.labResults.statLatestReviewedBy', { name: latestVisit.doctorName })
+                : orderDate(latestVisit)
+              : t('patient.labResults.statLastVisitNever')
+          }
+          subTone={latestReviewed ? 'green' : 'muted'}
           onClick={() => setActiveTab('recent')}
-          className="rounded-2xl bg-white p-6 shadow-sm transition-all duration-300 hover:scale-[1.02] hover:shadow-md text-left w-full"
-        >
-          <div className="mb-3 flex items-center gap-4">
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100">
-              <CheckCircle className="h-7 w-7 text-emerald-600" />
-            </div>
-            <div>
-              <div className="font-mono text-3xl font-bold text-slate-900">
-                {latestVisit?.parentItems.length ?? 0}
-              </div>
-              <div className="text-xs text-slate-400">
-                {t('patient.labResults.statLatest')}
-              </div>
-            </div>
-          </div>
-          {latestVisit ? (
-            <>
-              <div className="text-xs font-medium text-emerald-600">
-                {formatDate(i18n.language, latestVisit.results_released_at ?? latestVisit.ordered_at, true)}{' '}
-                ✓
-              </div>
-              {latestVisit.doctorName ? (
-                <div className="mt-1 text-[11px] text-slate-400">
-                  {t('patient.labResults.statLatestReviewedBy', { name: latestVisit.doctorName })}
-                </div>
-              ) : null}
-            </>
-          ) : (
-            <div className="text-xs text-slate-400">
-              {t('patient.labResults.statLastVisitNever')}
-            </div>
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => { setActiveTab('history'); setHistoryFilter('abnormal'); }}
-          className="rounded-2xl bg-white p-6 shadow-sm transition-all duration-300 hover:scale-[1.02] hover:shadow-md text-left w-full"
-        >
-          <div className="mb-3 flex items-center gap-4">
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-amber-100">
-              <AlertTriangle className="h-7 w-7 text-amber-600" />
-            </div>
-            <div>
-              <div className="font-mono text-3xl font-bold text-amber-600">{abnormalTotal}</div>
-              <div className="text-xs text-slate-400">
-                {t('patient.labResults.statToMonitor')}
-              </div>
-            </div>
-          </div>
-          <div className="text-xs font-medium text-amber-600">
-            {t('patient.labResults.statFlaggedAbnormal')}
-          </div>
-        </button>
-
-        <button
-          type="button"
+        />
+        <StatCell
+          icon="warn"
+          hue="violet"
+          value={digits(abnormalTotal)}
+          label={t('patient.labResults.statToMonitor')}
+          sub={t('patient.labResults.statFlaggedAbnormal')}
+          subTone={abnormalTotal > 0 ? 'amber' : 'muted'}
+          onClick={() => {
+            setActiveTab('history');
+            setHistoryFilter('abnormal');
+          }}
+        />
+        <StatCell
+          icon="clipboard"
+          hue="violet"
+          value={digits(totalUpcomingTests)}
+          label={t('patient.labResults.statOrdered')}
+          sub={
+            upcomingAlertDue
+              ? plain(t('patient.labResults.statOrderedDueByShort', { date: upcomingAlertDue }))
+              : t('patient.labResults.statOrderedPending')
+          }
+          subTone={upcomingAlertDue ? 'amber' : 'muted'}
           onClick={() => setActiveTab('upcoming')}
-          className={`rounded-2xl bg-white p-6 shadow-sm transition-all duration-300 hover:scale-[1.02] hover:shadow-md text-left w-full ${upcomingOrders.length > 0 ? 'animate-glow' : ''}`}
-        >
-          <div className="mb-3 flex items-center gap-4">
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-blue-100">
-              <Calendar className="h-7 w-7 text-blue-600" />
-            </div>
-            <div>
-              <div className="font-mono text-3xl font-bold text-blue-600">{totalUpcomingTests}</div>
-              <div className="text-xs text-slate-400">
-                {t('patient.labResults.statOrdered')}
-              </div>
-            </div>
-          </div>
-          {upcomingAlertDue ? (
-            <div className="text-xs font-medium text-amber-500">
-              {t('patient.labResults.statOrderedDueByShort', { date: upcomingAlertDue })}
-            </div>
-          ) : (
-            <div className="text-xs font-medium text-amber-500">
-              {t('patient.labResults.statOrderedPending')}
-            </div>
-          )}
-        </button>
-
-        <button
-          type="button"
+        />
+        <StatCell
+          icon="pin"
+          hue="violet"
+          value={
+            latestVisit
+              ? latestVisit.daysSinceOrdered != null
+                ? t('patient.labResults.statLastVisitDaysAgo', { count: latestVisit.daysSinceOrdered })
+                : formatDate(lang, latestVisit.results_released_at ?? latestVisit.ordered_at)
+              : '—'
+          }
+          label={t('patient.labResults.statLastVisit')}
+          sub={
+            latestVisit
+              ? [orderDate(latestVisit), latestVisit.labName].filter(Boolean).join(' · ')
+              : t('patient.labResults.statLastVisitNever')
+          }
           onClick={() => setActiveTab('reports')}
-          className="rounded-2xl bg-white p-6 shadow-sm transition-all duration-300 hover:scale-[1.02] hover:shadow-md text-left w-full"
-        >
-          <div className="mb-3 flex items-center gap-4">
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-purple-100">
-              <Building2 className="h-7 w-7 text-purple-600" />
-            </div>
-            <div>
-              <div className="font-mono text-2xl font-bold text-slate-900">
-                {latestVisit
-                  ? formatDate(
-                      i18n.language,
-                      latestVisit.results_released_at ?? latestVisit.ordered_at
-                    )
-                  : '—'}
-              </div>
-              <div className="text-xs text-slate-400">
-                {t('patient.labResults.statLastVisit')}
-              </div>
-            </div>
-          </div>
-          {latestVisit?.labName ? (
-            <div className="text-xs font-medium text-purple-600">{latestVisit.labName}</div>
-          ) : (
-            <div className="text-xs text-slate-400">
-              {t('patient.labResults.statLastVisitNever')}
-            </div>
-          )}
-          {latestVisit?.daysSinceOrdered != null ? (
-            <div className="mt-1 text-[11px] text-slate-400">
-              {t('patient.labResults.statLastVisitDaysAgo', {
-                count: latestVisit.daysSinceOrdered,
-              })}
-            </div>
-          ) : null}
-        </button>
+        />
+      </StatStrip>
+
+      <SectionTabs
+        tabs={tabs}
+        active={activeTab}
+        onChange={setActiveTab}
+        label={t('patientUi.labs.tabsLabel')}
+        formatCount={digits}
+        moreLabel={t('patientUi.sections.moreTabs')}
+        earlierLabel={t('patientUi.sections.earlierTabs')}
+      />
+
+      <div role="tabpanel">
+        {activeTab === 'recent' ? renderRecentTab() : null}
+        {activeTab === 'trends' ? renderTrendsTab() : null}
+        {activeTab === 'history' ? renderHistoryTab() : null}
+        {activeTab === 'upcoming' ? renderUpcomingTab() : null}
+        {activeTab === 'reports' ? renderReportsTab() : null}
       </div>
 
-      <div
-        className="rounded-2xl bg-white shadow-sm animate-slideUp"
-        style={{ animationDelay: '160ms' }}
-      >
-        {/* On a phone the five tabs are wider than the screen; they used to wrap onto three rows, and now they stay on one row that scrolls inside the card, as on Medications. */}
-        <div className="overflow-x-auto border-b border-slate-100 px-4 sm:px-6">
-          <div className="flex w-max gap-6">
-            {tabs.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={(event) => {
-                  setActiveTab(tab.id);
-                  // The jsdom test environment has no scrollIntoView.
-                  event.currentTarget.scrollIntoView?.({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
-                }}
-                className={`relative whitespace-nowrap px-2 py-4 text-[15px] font-medium transition-all duration-300 ${
-                  activeTab === tab.id ? 'text-teal-600' : 'text-slate-400 hover:text-slate-600'
-                }`}
-              >
-                <span className="flex items-center gap-2">
-                  {tab.label}
-                  {tab.badge ? (
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-500 text-xs font-bold text-white">
-                      {tab.badge}
-                    </span>
-                  ) : null}
-                </span>
-                {activeTab === tab.id ? (
-                  <span className="absolute inset-x-0 bottom-0 h-0.5 bg-teal-600" />
-                ) : null}
+      {/* QA-104: sheets open from the page's top level (BottomSheet uses a portal), so an animated section can't trap them. */}
+      {previewOrder ? (
+        <BottomSheet
+          title={previewOrder.labName ?? t('patient.labResults.orderedByFallback')}
+          onClose={() => setPreviewOrder(null)}
+          closeLabel={t('patient.labResults.previewCloseAria')}
+          footer={
+            <div className="grid grid-cols-2 gap-2.5">
+              <button type="button" onClick={() => setPreviewOrder(null)} className={ui.btnSecondary}>
+                {t('patient.labResults.previewClose')}
               </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="p-6">
-          {activeTab === 'recent' ? renderRecentTab() : null}
-          {activeTab === 'trends' ? renderTrendsTab() : null}
-          {activeTab === 'history' ? renderHistoryTab() : null}
-          {activeTab === 'upcoming' ? renderUpcomingTab() : null}
-          {activeTab === 'reports' ? renderReportsTab() : null}
-        </div>
-      </div>
-
-      {/* QA-104: placed at the top level of the page, so an animated section can't trap the full-screen layer. */}
-      {previewOrder ? createPortal(
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 sheet-backdrop"
-          onClick={() => setPreviewOrder(null)}
-        >
-          <div
-            className="relative max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl sheet-panel"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="sticky top-0 flex items-start justify-between gap-4 rounded-t-2xl border-b border-slate-100 bg-white px-6 py-5">
-              <div>
-                <h2 className="font-playfair text-xl font-bold text-slate-900">
-                  {previewOrder.labName ?? t('patient.labResults.orderedByFallback')}
-                </h2>
-                <p className="mt-0.5 text-sm text-slate-500">
-                  {formatDate(
-                    i18n.language,
-                    previewOrder.results_released_at ?? previewOrder.ordered_at,
-                    true
-                  )}
-                  {previewOrder.doctorName ? ` · ${previewOrder.doctorName}` : ''}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPreviewOrder(null)}
-                className="rounded-lg border border-slate-200 p-2 text-slate-400 transition hover:bg-slate-50 hover:text-slate-600"
-                aria-label={t('patient.labResults.previewCloseAria')}
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="space-y-2 p-6">
-              {previewOrder.parentItems.map((item) => {
-                const color = item.category_color ?? STATUS_COLOR[labItemDisplayStatus(item)];
-                const value =
-                  item.numeric_value != null
-                    ? `${item.numeric_value}${item.result_unit ? ` ${item.result_unit}` : ''}`
-                    : (item.result_value ?? '—');
-                const label =
-                  item.status_label ?? t(`patient.labResults.${statusBadgeKey(labItemDisplayStatus(item))}`);
-                return (
-                  <div
-                    key={item.id}
-                    className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 px-4 py-3"
-                  >
-                    <div>
-                      <div className="text-sm font-bold text-slate-900">{item.test_name}</div>
-                      {item.reference_text ? (
-                        <div className="text-xs text-slate-400"><span dir="ltr">{item.reference_text}</span></div>
-                      ) : null}
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span className="font-mono text-sm font-bold text-slate-900">{value}</span>
-                      <span
-                        className="rounded-full px-3 py-1 text-xs font-bold"
-                        style={{ backgroundColor: withAlpha(color, 0.18), color }}
-                      >
-                        {label}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
-
-              {previewOrder.overall_comment ? (
-                <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50 p-4">
-                  <div className="mb-1 text-xs font-bold text-blue-800">
-                    {t('patient.labResults.doctorNoteTitle')}
-                  </div>
-                  <p className="text-sm italic text-blue-700">"{previewOrder.overall_comment}"</p>
-                  {previewOrder.doctorName ? (
-                    <p className="mt-1 text-xs text-blue-500">— {previewOrder.doctorName}</p>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
-
-            <div className="sticky bottom-0 flex justify-end gap-2 rounded-b-2xl border-t border-slate-100 bg-white px-6 py-4">
               <button
                 type="button"
                 onClick={() => {
                   void handleDownload(previewOrder).catch(() => undefined);
                 }}
-                className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-teal-700"
+                className={lui.btnPrimary}
               >
                 <Download className="h-4 w-4" />
                 {t('patient.labResults.reportsDownloadBtn')}
               </button>
-              <button
-                type="button"
-                onClick={() => setPreviewOrder(null)}
-                className="rounded-lg border-2 border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
-              >
-                {t('patient.labResults.previewClose')}
-              </button>
             </div>
+          }
+        >
+          <div className="mb-2 flex items-start justify-between gap-3 border-b-2 border-[#6E3FD8] pb-2.5 text-sm">
+            <span className="text-slate-600">
+              {previewOrder.lab_order_code ?? previewOrder.nabidh_reference ?? ''}
+            </span>
+            <span className="text-end text-slate-700">
+              {formatDate(lang, previewOrder.results_released_at ?? previewOrder.ordered_at, true)}
+              {previewOrder.doctorName ? <span className="block text-slate-500">{previewOrder.doctorName}</span> : null}
+            </span>
           </div>
-        </div>,
-        document.body
+          <div className="divide-y divide-slate-100">
+            {previewOrder.parentItems.map((item) => {
+              const value =
+                item.numeric_value != null
+                  ? `${item.numeric_value}${item.result_unit ? ` ${item.result_unit}` : ''}`
+                  : (item.result_value ?? '—');
+              return (
+                <div key={item.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-0.5 py-2.5">
+                  <b className="text-[15px] font-bold text-slate-900">{item.test_name}</b>
+                  <StatusPill tone={statusTone(labItemDisplayStatus(item))} dot={false}>
+                    {statusLabel(item)}
+                  </StatusPill>
+                  <span className="text-[13px] text-slate-500" dir="ltr">
+                    {item.reference_text ?? ''}
+                  </span>
+                  <b className="text-end text-sm font-bold text-slate-900" dir="ltr">
+                    {value}
+                  </b>
+                </div>
+              );
+            })}
+          </div>
+          {previewOrder.overall_comment ? (
+            <div className="my-3 rounded-[14px] border border-[#EEF2F6] bg-[#FAF8FF] px-3 py-2.5 text-sm text-slate-700">
+              <small className="mb-0.5 block text-xs font-bold uppercase tracking-[0.05em] text-[#5B33B6]">
+                {t('patient.labResults.doctorNoteTitle')}
+              </small>
+              "{previewOrder.overall_comment}"
+              {previewOrder.doctorName ? <span className="mt-1 block text-[13px] text-slate-500">{previewOrder.doctorName}</span> : null}
+            </div>
+          ) : null}
+        </BottomSheet>
       ) : null}
 
       {shareOrder ? (
         <ShareModal
           order={shareOrder}
-          language={i18n.language}
+          language={lang}
           shareMethod={shareMethod}
           shareSuccess={shareSuccess}
           shareError={shareError}
-          onMethodChange={(method) => { setShareError(null); setShareMethod(method); }}
+          onMethodChange={(method) => {
+            setShareError(null);
+            setShareMethod(method);
+          }}
           onShare={handleShareAction}
           onClose={closeShareModal}
         />
       ) : null}
-    </>
+    </div>
   );
 };
