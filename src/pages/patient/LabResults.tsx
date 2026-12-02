@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import { Skeleton } from '../../components/Skeleton';
 import { BottomSheet } from '../../components/patient-ui/BottomSheet';
-import { BOX, EmptyBox, GreyFilter, MINI_LABEL, Note, SectionTabs, StatCell, StatStrip, plain } from '../../components/patient-ui/SectionParts';
+import { BOX, EmptyBox, GreyFilter, LineMark, MINI_LABEL, Note, SectionTabs, StatCell, StatStrip, plain } from '../../components/patient-ui/SectionParts';
 import { ToneIcon } from '../../components/patient-ui/ToneIcon';
 import { StatusPill, labResultsUi as lui, ui, type StatusTone } from '../../components/patient-ui/ui';
 import { usePatientLabResults } from '../../hooks';
@@ -604,7 +604,7 @@ export const PatientLabResults: React.FC = () => {
   const renderRecentTab = () => {
     if (!latestVisit) {
       return (
-        <EmptyBox icon="lab" hue="violet" title={t('patient.labResults.emptyTitle')} body={t('patient.labResults.emptyBody')} />
+        <EmptyBox icon="list" tone="violet" title={t('patientUi.labs.empty.recent.title')} body={t('patientUi.labs.empty.recent.body')} />
       );
     }
 
@@ -612,7 +612,7 @@ export const PatientLabResults: React.FC = () => {
       <div>
         <div className={`${BOX} mb-3 pb-2`}>
           <div className="flex flex-wrap items-start gap-3 p-4">
-            <ToneIcon name="lab" hue="violet" size={44} />
+            <LineMark name="list" tone="violet" className="mt-[3px]" />
             <div className="min-w-[200px] flex-1">
               <h3 className="text-[17px] font-bold text-slate-900">
                 {t('patientUi.labs.mostRecentOrder', { date: orderDate(latestVisit) })}
@@ -795,9 +795,9 @@ export const PatientLabResults: React.FC = () => {
       return (
         <EmptyBox
           icon="trend"
-          hue="violet"
-          title={t('patient.labResults.trendsEmptyTitle')}
-          body={t('patient.labResults.trendsEmptyBody')}
+          tone="violet"
+          title={t('patientUi.labs.empty.trends.title')}
+          body={t('patientUi.labs.empty.trends.body')}
         />
       );
     }
@@ -824,8 +824,8 @@ export const PatientLabResults: React.FC = () => {
       <div>
         <p className="mx-0.5 mb-2.5 text-sm text-slate-500">{t('patientUi.labs.trendsSubtitle')}</p>
         <div className={`${BOX} mb-3`}>
-          <div className="grid grid-cols-[40px_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-4 pt-4 md:flex">
-            <ToneIcon name="trend" hue="violet" size={40} />
+          <div className="grid grid-cols-[20px_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-4 pt-4 md:flex">
+            <LineMark name="trend" tone="violet" />
             <div className="min-w-0 md:flex-1">
               <h2 className={`${ui.sectionTitle} max-md:text-base`}>{t('patientUi.labs.hba1cTitle')}</h2>
               <p className="mt-0.5 text-sm text-slate-500">{t('patientUi.labs.hba1cSubtitle')}</p>
@@ -860,7 +860,7 @@ export const PatientLabResults: React.FC = () => {
 
         <div className={`${BOX} mb-3`}>
           <div className="flex items-center gap-3 px-4 pt-4">
-            <ToneIcon name="lab" hue="violet" size={40} />
+            <LineMark name="list" tone="violet" />
             <h2 className={`${ui.sectionTitle} max-md:text-base`}>{plain(t('patient.labResults.trendsKeyInsightsTitle'))}</h2>
           </div>
           <div className="grid gap-3 p-4 md:grid-cols-3">
@@ -886,7 +886,7 @@ export const PatientLabResults: React.FC = () => {
   const renderHistoryTab = () => {
     if (resultedOrders.length === 0) {
       return (
-        <EmptyBox icon="lab" hue="violet" title={t('patient.labResults.emptyTitle')} body={t('patient.labResults.emptyBody')} />
+        <EmptyBox icon="history" tone="violet" title={t('patientUi.labs.empty.history.title')} body={t('patientUi.labs.empty.history.body')} />
       );
     }
 
@@ -934,7 +934,7 @@ export const PatientLabResults: React.FC = () => {
         </div>
 
         {sortedFilteredOrders.length === 0 ? (
-          <EmptyBox icon="lab" hue="violet" title={t('patient.labResults.emptyTitle')} body={t('patient.labResults.emptyBody')} />
+          <EmptyBox icon="history" tone="violet" title={t('patient.labResults.emptyTitle')} body={t('patient.labResults.emptyBody')} />
         ) : (
           <div className={`${BOX} mb-3 divide-y divide-slate-100`}>
             {sortedFilteredOrders.map((order) => {
@@ -945,9 +945,8 @@ export const PatientLabResults: React.FC = () => {
                     type="button"
                     onClick={() => toggleVisit(order.id)}
                     aria-expanded={isExpanded}
-                    className="grid w-full grid-cols-[44px_minmax(0,1fr)_20px] items-center gap-3 px-4 py-3.5 text-start transition hover:bg-[#FAFBFC] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-[#D3ECF7]"
+                    className="grid w-full grid-cols-[minmax(0,1fr)_20px] items-center gap-3 px-4 py-3.5 text-start transition hover:bg-[#FAFBFC] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-[#D3ECF7]"
                   >
-                    <ToneIcon name="lab" hue="violet" size={44} />
                     <span className="min-w-0">
                       <b className="block text-[15px] font-bold text-slate-900">
                         {order.labName ?? t('patient.labResults.orderedByFallback')}
@@ -1016,10 +1015,10 @@ export const PatientLabResults: React.FC = () => {
     if (upcomingOrders.length === 0) {
       return (
         <EmptyBox
-          icon="clipboard"
-          hue="violet"
-          title={t('patient.labResults.upcomingEmptyTitle')}
-          body={t('patient.labResults.upcomingEmptyBody')}
+          icon="hourglass"
+          tone="violet"
+          title={t('patientUi.labs.empty.upcoming.title')}
+          body={t('patientUi.labs.empty.upcoming.body')}
         />
       );
     }
@@ -1114,7 +1113,7 @@ export const PatientLabResults: React.FC = () => {
             <div key={order.id} className="mb-3">
               <div className={`${BOX} mb-3`}>
                 <div className="flex flex-wrap items-start gap-3 p-4">
-                  <ToneIcon name="clipboard" hue="violet" size={44} />
+                  <LineMark name="clipboard" tone="violet" className="mt-[3px]" />
                   <div className="min-w-[200px] flex-1">
                     <h3 className="text-[17px] font-bold text-slate-900">
                       {t('patientUi.labs.upcomingTitle', {
@@ -1175,7 +1174,7 @@ export const PatientLabResults: React.FC = () => {
               <div className="grid items-start gap-3 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
                 <div className={BOX}>
                   <div className="flex items-center gap-3 px-4 pt-4">
-                    <ToneIcon name="wallet" hue="navy" size={40} />
+                    <LineMark name="wallet" tone="navy" />
                     <h2 className={`${ui.sectionTitle} max-md:text-base`}>{t('patientUi.labs.costSummary')}</h2>
                   </div>
                   <div className="px-4 pb-4 pt-3 text-sm">
@@ -1198,7 +1197,7 @@ export const PatientLabResults: React.FC = () => {
                 {fastingTests.length > 0 ? (
                   <div className={BOX}>
                     <div className="flex items-center gap-3 px-4 pt-4">
-                      <ToneIcon name="clock" hue="violet" size={40} />
+                      <LineMark name="clock" tone="violet" />
                       <h2 className={`${ui.sectionTitle} max-md:text-base`}>{plain(t('patient.labResults.upcomingFastingTitle'))}</h2>
                     </div>
                     <div className="px-4 pb-4 pt-3">
@@ -1434,10 +1433,10 @@ export const PatientLabResults: React.FC = () => {
     if (resultedOrders.length === 0) {
       return (
         <EmptyBox
-          icon="doc"
-          hue="violet"
-          title={t('patient.labResults.reportsEmptyTitle')}
-          body={t('patient.labResults.reportsEmptyBody')}
+          icon="file"
+          tone="violet"
+          title={t('patientUi.labs.empty.reports.title')}
+          body={t('patientUi.labs.empty.reports.body')}
         />
       );
     }
@@ -1449,9 +1448,8 @@ export const PatientLabResults: React.FC = () => {
           {resultedOrders.map((order) => (
             <div
               key={order.id}
-              className="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-3 px-4 py-3.5 lg:grid-cols-[44px_minmax(0,1fr)_auto]"
+              className="grid grid-cols-1 items-center gap-3 px-4 py-3.5 lg:grid-cols-[minmax(0,1fr)_auto]"
             >
-              <ToneIcon name="doc" hue="violet" size={44} />
               <span className="min-w-0">
                 <b className="block text-[15px] font-bold text-slate-900">
                   {t('patientUi.labs.reportRowTitle', {
@@ -1466,7 +1464,7 @@ export const PatientLabResults: React.FC = () => {
                 </span>
               </span>
               {/* On a phone the buttons sit under the report: Preview and Share side by side, Download full width. */}
-              <span className="col-span-2 grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_1.3fr] lg:col-span-1 lg:flex">
+              <span className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_1.3fr] lg:flex">
                 <button type="button" onClick={() => setPreviewOrder(order)} className={ui.btnSmallSecondary}>
                   <Eye className="h-4 w-4" />
                   {t('patient.labResults.reportsPreviewBtn')}

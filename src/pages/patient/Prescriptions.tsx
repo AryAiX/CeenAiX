@@ -21,6 +21,7 @@ import { BottomSheet } from '../../components/patient-ui/BottomSheet';
 import {
   BOX,
   EmptyBox,
+  LineMark,
   MINI_LABEL,
   MedicineFormIcon,
   Note,
@@ -939,9 +940,9 @@ export const PatientPrescriptions: React.FC = () => {
       return (
         <EmptyBox
           icon="bottle"
-          hue="amber"
-          title={t('patient.prescriptions.emptyActiveTitle')}
-          body={t('patient.prescriptions.emptyActiveBody')}
+          tone="amber"
+          title={t('patientUi.meds.empty.active.title')}
+          body={t('patientUi.meds.empty.active.body')}
         />
       );
     }
@@ -977,10 +978,10 @@ export const PatientPrescriptions: React.FC = () => {
     if (activeLineItems.length === 0 || scheduleBlocks.length === 0) {
       return (
         <EmptyBox
-          icon="clock"
-          hue="amber"
-          title={t('patient.prescriptions.scheduleEmptyTitle')}
-          body={t('patient.prescriptions.scheduleEmptyBody')}
+          icon="sun"
+          tone="amber"
+          title={t('patientUi.meds.empty.schedule.title')}
+          body={t('patientUi.meds.empty.schedule.body')}
         />
       );
     }
@@ -989,7 +990,7 @@ export const PatientPrescriptions: React.FC = () => {
     return (
       <div>
         <div className={`${BOX} mb-3 flex items-center gap-3 p-3 md:gap-3.5 md:p-4`}>
-          <ToneIcon name="check" hue="green" size={44} />
+          <LineMark name="check" tone="green" />
           <div className="min-w-0 flex-1">
             <b className="block text-[15px] font-bold text-slate-900 md:text-base">
               {t('patientUi.meds.scheduleProgress', {
@@ -1104,9 +1105,9 @@ export const PatientPrescriptions: React.FC = () => {
       return (
         <EmptyBox
           icon="alarm"
-          hue="amber"
-          title={t('patient.prescriptions.remindersEmptyTitle')}
-          body={t('patient.prescriptions.remindersEmptyBody')}
+          tone="amber"
+          title={t('patientUi.meds.empty.reminders.title')}
+          body={t('patientUi.meds.empty.reminders.body')}
         />
       );
     }
@@ -1122,7 +1123,7 @@ export const PatientPrescriptions: React.FC = () => {
     return (
       <div>
         <div className={`${BOX} mb-3 flex items-center gap-3 p-3 md:gap-3.5 md:p-4`}>
-          <ToneIcon name="trend" hue="amber" size={44} />
+          <LineMark name="trend" tone="amber" />
           <div className="min-w-0 flex-1">
             <b className="block text-[15px] font-bold text-slate-900 md:text-base">
               {t('patient.prescriptions.reminderMarkedTitle', { percent: digits(weeklyMarkedPercent) })}
@@ -1341,7 +1342,7 @@ export const PatientPrescriptions: React.FC = () => {
   const renderPastTab = () => {
     if (pastLineItems.length === 0) {
       return (
-        <EmptyBox icon="history" hue="amber" title={t('patient.prescriptions.tabPast')} body={t('patient.prescriptions.historyEmpty')} />
+        <EmptyBox icon="history" tone="amber" title={t('patientUi.meds.empty.past.title')} body={t('patientUi.meds.empty.past.body')} />
       );
     }
 
@@ -1567,7 +1568,7 @@ export const PatientPrescriptions: React.FC = () => {
 
         <div className={`${BOX} mb-3`}>
           <div className="flex items-center gap-3 px-4 pt-4">
-            <ToneIcon name="wallet" hue="navy" size={40} />
+            <LineMark name="wallet" tone="navy" />
             <h2 className={`${ui.sectionTitle} max-md:text-base`}>{t('patient.prescriptions.annualProjection')}</h2>
           </div>
           <div className="grid gap-2.5 p-4 md:grid-cols-3">

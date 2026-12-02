@@ -2353,7 +2353,25 @@
       "formTablet": "Tablet",
       "formCapsule": "Capsule",
       "formInjection": "Injection",
-      "doctorAvatar": "Prescribed by {{name}}"
+      "doctorAvatar": "Prescribed by {{name}}",
+      "empty": {
+        "active": {
+          "title": "No active medications",
+          "body": "When a doctor prescribes medicine, it will show here with the dose, how much is left and the pharmacy status."
+        },
+        "schedule": {
+          "title": "No doses planned for today",
+          "body": "Once your doctor sets dose times, today's doses will show here so you can mark each one as taken. Until then, how often to take each medicine is shown in Active Medications."
+        },
+        "reminders": {
+          "title": "No reminders yet",
+          "body": "Reminders by app, SMS or WhatsApp will show here for each medicine you take."
+        },
+        "past": {
+          "title": "No past medications",
+          "body": "Medicines you finish or stop will move here, so you can look them up or request them again."
+        }
+      }
     },
     "labs": {
       "tabsLabel": "Lab result sections",
@@ -2388,7 +2406,29 @@
       "sortLabel": "Sort",
       "filterLabel": "Show tests",
       "reviewed": "Reviewed",
-      "historySubtitle": "Every past lab visit. Filter abnormal or normal results."
+      "historySubtitle": "Every past lab visit. Filter abnormal or normal results.",
+      "empty": {
+        "recent": {
+          "title": "No results yet",
+          "body": "When your first lab test is done, each value and your doctor's notes will show here."
+        },
+        "trends": {
+          "title": "No trends yet",
+          "body": "Once you have the same test done twice, such as HbA1c, you will see how it has changed here. You can also ask the AI assistant to compare results."
+        },
+        "history": {
+          "title": "No past lab visits",
+          "body": "Every lab visit will be listed here, newest first. You can then show only abnormal or normal results."
+        },
+        "upcoming": {
+          "title": "No tests ordered right now",
+          "body": "When your doctor orders a test, it will show here with costs, fasting notes and how to book sample collection."
+        },
+        "reports": {
+          "title": "No reports yet",
+          "body": "Each finished lab visit gets a PDF report here that you can preview, share or download."
+        }
+      }
     }
   }
 }

@@ -5,7 +5,7 @@ import { ToneIcon, type ToneHue, type ToneIconName } from './ToneIcon';
 /**
  * Shared pieces for the Medications and Lab results pages (approved demo v14, 2026-12-02):
  * one calm stat strip, the grey Appointments-style tab bar with an iPhone swipe hint,
- * white boxes, calm notes, dashed empty states and the small medicine-form icon.
+ * white boxes, calm notes, calm empty tabs with one small line icon, and the small medicine-form icon.
  */
 
 /** White box around each part of a page: radius 20, hairline edge, light shadow. */
@@ -340,25 +340,137 @@ export const Note = ({
   </div>
 );
 
-/** Dashed, calm empty state with the page's own icon colour. */
+// ---------- Calm marks inside tabs (approved "A + B mix", 2026-12-02) ----------
+
+/** Plain line icons used inside the tabs. None of them repeats a side-menu icon (no flask, pulse, pill or calendar). */
+export type LineMarkName =
+  | 'list'
+  | 'trend'
+  | 'history'
+  | 'hourglass'
+  | 'file'
+  | 'bottle'
+  | 'sun'
+  | 'alarm'
+  | 'check'
+  | 'wallet'
+  | 'clock'
+  | 'clipboard';
+
+const LINE_PATHS: Record<LineMarkName, ReactNode> = {
+  list: (
+    <>
+      <path d="M9 6h11M9 12h11M9 18h11" />
+      <circle cx="4.5" cy="6" r="1" />
+      <circle cx="4.5" cy="12" r="1" />
+      <circle cx="4.5" cy="18" r="1" />
+    </>
+  ),
+  trend: (
+    <>
+      <path d="M3 17l6-6 4 4 8-8" />
+      <path d="M15 7h6v6" />
+    </>
+  ),
+  history: (
+    <>
+      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+      <path d="M3 3v5h5M12 7v5l3 2" />
+    </>
+  ),
+  hourglass: <path d="M6 2h12M6 22h12M7 2v4a5 5 0 0 0 10 0V2M7 22v-4a5 5 0 0 1 10 0v4" />,
+  file: (
+    <>
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+      <path d="M14 3v5h5M9 13h6M9 17h4" />
+    </>
+  ),
+  bottle: (
+    <>
+      <rect x="6" y="2.5" width="12" height="4" rx="1" />
+      <path d="M7.5 6.5h9V20a1.5 1.5 0 0 1-1.5 1.5H9A1.5 1.5 0 0 1 7.5 20zM7.5 11h9M7.5 16.5h9" />
+    </>
+  ),
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+    </>
+  ),
+  alarm: (
+    <>
+      <circle cx="12" cy="13" r="8" />
+      <path d="M12 9v4l2.5 1.5M5 3 2 6M19 3l3 3" />
+    </>
+  ),
+  check: <path d="M20 6 9 17l-5-5" />,
+  wallet: (
+    <>
+      <rect x="2.5" y="5" width="19" height="14" rx="2.5" />
+      <path d="M2.5 9.5h19M16 14h2" />
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 6v6l4 2" />
+    </>
+  ),
+  clipboard: (
+    <>
+      <rect x="5" y="4" width="14" height="17" rx="2" />
+      <path d="M9 2.5h6v3H9zM9 11h6M9 15h4" />
+    </>
+  ),
+};
+
+/** Line colours: Lab results violet, Medications amber; green only for "taken", navy only for costs. */
+const MARK_TONE = {
+  violet: 'text-[#6D3FD8]',
+  amber: 'text-[#B45309]',
+  green: 'text-[#059669]',
+  navy: 'text-[#1E3A8A]',
+} as const;
+
+export type LineMarkTone = keyof typeof MARK_TONE;
+
+/** One small 20px line icon in the page colour, with no tile behind it. Used for headings inside tabs. */
+export const LineMark = ({ name, tone, className = '' }: { name: LineMarkName; tone: LineMarkTone; className?: string }) => (
+  <svg
+    aria-hidden="true"
+    width="20"
+    height="20"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={`shrink-0 ${MARK_TONE[tone]} ${className}`}
+  >
+    {LINE_PATHS[name]}
+  </svg>
+);
+
+/** Calm empty tab: a plain white box, one small line icon in the page colour, a title and one sentence, centred. */
 export const EmptyBox = ({
   icon,
-  hue,
+  tone,
   title,
   body,
   action,
 }: {
-  icon: ToneIconName;
-  hue: ToneHue;
+  icon: LineMarkName;
+  tone: LineMarkTone;
   title: string;
   body: string;
   action?: ReactNode;
 }) => (
-  <div className="grid justify-items-center gap-1.5 rounded-[20px] border-[1.5px] border-dashed border-slate-300 bg-[#FAFBFC] px-4 py-8 text-center">
-    <ToneIcon name={icon} hue={hue} size={48} />
-    <b className="mt-1.5 text-[17px] font-bold text-slate-900">{title}</b>
-    <p className="max-w-[440px] text-sm text-slate-500">{body}</p>
-    {action ? <div className="mt-2">{action}</div> : null}
+  <div className={`${BOX} grid justify-items-center px-4 py-[22px] text-center md:px-5 md:py-7`}>
+    <LineMark name={icon} tone={tone} className="mb-2" />
+    <b className="text-base font-bold leading-snug text-slate-900">{title}</b>
+    <p className="mt-1 max-w-[440px] text-sm leading-normal text-slate-500">{body}</p>
+    {action ? <div className="mt-3">{action}</div> : null}
   </div>
 );
 
