@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { ChevronRight, Info } from 'lucide-react';
-import { ToneIcon, type ToneHue, type ToneIconName } from './ToneIcon';
 
 /**
  * Shared pieces for the Medications and Lab results pages (approved demo v14, 2026-12-02):
@@ -28,8 +27,9 @@ const SUB_TONE: Record<StatSubTone, string> = {
 };
 
 export interface StatCellProps {
-  icon: ToneIconName;
-  hue: ToneHue;
+  /** Small line icon before the name, in the cell's colour (approved "B + small colour icon", 2026-12-02). */
+  icon: LineMarkName;
+  tone: LineMarkTone;
   value: ReactNode;
   label: string;
   sub?: ReactNode;
@@ -41,7 +41,7 @@ export interface StatCellProps {
   testId?: string;
 }
 
-/** Five stat boxes as one white strip; on a phone two per row and the last one full width. Each opens its tab. */
+/** Five stat boxes as one white strip (name with a small colour icon, then the number); on a phone two per row and the last one full width. Each opens its tab. */
 export const StatStrip = ({ children }: { children: ReactNode }) => (
   <div
     className={`${BOX} mb-3 grid grid-cols-2 gap-px overflow-hidden !bg-[#EEF2F6] md:mb-4 md:grid-cols-5`}
@@ -50,29 +50,25 @@ export const StatStrip = ({ children }: { children: ReactNode }) => (
   </div>
 );
 
-export const StatCell = ({ icon, hue, value, label, sub, subTone = 'muted', extra, bar, onClick, testId }: StatCellProps) => (
+export const StatCell = ({ icon, tone, value, label, sub, subTone = 'muted', extra, bar, onClick, testId }: StatCellProps) => (
   <button
     type="button"
     onClick={onClick}
     data-testid={testId}
-    className="relative flex min-w-0 flex-col gap-[3px] bg-white px-3 py-2.5 text-start transition last:col-span-2 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-[#D3ECF7] md:gap-1.5 md:p-4 md:last:col-span-1"
+    className="relative flex min-w-0 flex-col bg-white px-3 py-2.5 text-start transition last:col-span-2 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-[#D3ECF7] md:p-4 md:last:col-span-1"
   >
-    <span className="mb-0.5 flex min-w-0 items-center gap-2 pe-4 md:mb-1 md:gap-2.5">
-      <ToneIcon
-        name={icon}
-        hue={hue}
-        size={36}
-        className="max-md:!h-[30px] max-md:!w-[30px] max-md:!rounded-[9px] [&_svg]:max-md:h-[18px] [&_svg]:max-md:w-[18px]"
-      />
-      <span className="truncate whitespace-nowrap text-lg font-extrabold leading-tight tracking-[-0.01em] text-slate-900 md:text-[22px]">
-        {value}
-      </span>
+    {/* Name first, with a small line icon in the cell's colour (no tile). */}
+    <span className="flex min-w-0 items-start gap-1.5 pe-4">
+      <LineMark name={icon} tone={tone} size={15} className="mt-[2px]" />
+      <span className="text-[13px] font-semibold leading-snug text-slate-500">{label}</span>
     </span>
-    <span className="text-[13px] font-semibold leading-snug text-slate-700 md:text-sm">{label}</span>
+    <span className="my-0.5 truncate whitespace-nowrap text-lg font-extrabold leading-tight tracking-[-0.01em] text-slate-900 md:text-[22px]">
+      {value}
+    </span>
     {sub ? <span className={`text-xs leading-snug md:text-[13px] ${SUB_TONE[subTone]}`}>{sub}</span> : null}
     {extra}
     {bar != null ? (
-      <span className="mt-1 block h-[5px] overflow-hidden rounded-full bg-slate-100 md:mt-auto md:h-1.5">
+      <span className="mt-1.5 block h-[5px] overflow-hidden rounded-full bg-slate-100 md:mt-auto md:h-1.5">
         <i
           className="block h-full rounded-full bg-gradient-to-r from-[#34D399] to-[#059669] transition-all duration-500"
           style={{ width: `${Math.max(0, Math.min(100, bar))}%` }}
@@ -355,9 +351,22 @@ export type LineMarkName =
   | 'check'
   | 'wallet'
   | 'clock'
-  | 'clipboard';
+  | 'clipboard'
+  | 'checks'
+  | 'warn'
+  | 'refresh'
+  | 'pin';
 
 const LINE_PATHS: Record<LineMarkName, ReactNode> = {
+  checks: <path d="M18 6 7 17l-5-5M22 10l-7.5 7.5L13 16" />,
+  warn: <path d="m21.7 18-8-14a2 2 0 0 0-3.5 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3zM12 9v4M12 17h.01" />,
+  refresh: <path d="M3 12a9 9 0 0 1 15.7-6L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.7 6L3 16M8 16H3v5" />,
+  pin: (
+    <>
+      <path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z" />
+      <circle cx="12" cy="9.5" r="2.5" />
+    </>
+  ),
   list: (
     <>
       <path d="M9 6h11M9 12h11M9 18h11" />
@@ -435,11 +444,21 @@ const MARK_TONE = {
 export type LineMarkTone = keyof typeof MARK_TONE;
 
 /** One small 20px line icon in the page colour, with no tile behind it. Used for headings inside tabs. */
-export const LineMark = ({ name, tone, className = '' }: { name: LineMarkName; tone: LineMarkTone; className?: string }) => (
+export const LineMark = ({
+  name,
+  tone,
+  size = 20,
+  className = '',
+}: {
+  name: LineMarkName;
+  tone: LineMarkTone;
+  size?: number;
+  className?: string;
+}) => (
   <svg
     aria-hidden="true"
-    width="20"
-    height="20"
+    width={size}
+    height={size}
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"

@@ -1693,7 +1693,7 @@ export const PatientPrescriptions: React.FC = () => {
       <StatStrip>
         <StatCell
           icon="bottle"
-          hue="amber"
+          tone="amber"
           value={digits(activeMedicationCount)}
           label={t('patient.prescriptions.kpiActiveMeds')}
           sub={t('patient.prescriptions.kpiForCarePlans', { count: String(activePlanCount) })}
@@ -1702,7 +1702,7 @@ export const PatientPrescriptions: React.FC = () => {
         />
         <StatCell
           icon="check"
-          hue="green"
+          tone="green"
           value={`${digits(takenMedsToday)}/${digits(totalMedsToday)}`}
           label={t('patient.prescriptions.kpiTakenToday')}
           sub={
@@ -1718,15 +1718,15 @@ export const PatientPrescriptions: React.FC = () => {
         />
         <StatCell
           icon="trend"
-          hue="amber"
+          tone="amber"
           value={`${digits(weeklyMarkedPercent)}%`}
           label={t('patient.prescriptions.kpiMarkedWeek')}
           sub={t('patient.prescriptions.kpiMarkedWeekSub')}
           onClick={() => setActiveTab('reminders')}
         />
         <StatCell
-          icon="refill"
-          hue="amber"
+          icon="refresh"
+          tone="amber"
           value={digits(refillsDueCount)}
           label={t('patient.prescriptions.kpiRefillSoon')}
           sub={
@@ -1744,7 +1744,7 @@ export const PatientPrescriptions: React.FC = () => {
         />
         <StatCell
           icon="wallet"
-          hue="navy"
+          tone="navy"
           value={
             insuranceLoading ? (
               <span className="inline-block h-6 w-14 animate-pulse rounded bg-slate-200 align-middle" />

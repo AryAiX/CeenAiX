@@ -1562,8 +1562,8 @@ export const PatientLabResults: React.FC = () => {
 
       <StatStrip>
         <StatCell
-          icon="lab"
-          hue="violet"
+          icon="checks"
+          tone="violet"
           value={digits(totalTests)}
           label={t('patient.labResults.statCompleted')}
           sub={t('patient.labResults.statAcrossVisits', { count: resultedOrders.length })}
@@ -1572,7 +1572,7 @@ export const PatientLabResults: React.FC = () => {
         />
         <StatCell
           icon="check"
-          hue="green"
+          tone="green"
           value={digits(latestVisit?.parentItems.length ?? 0)}
           label={t('patient.labResults.statLatest')}
           sub={
@@ -1587,7 +1587,7 @@ export const PatientLabResults: React.FC = () => {
         />
         <StatCell
           icon="warn"
-          hue="violet"
+          tone="violet"
           value={digits(abnormalTotal)}
           label={t('patient.labResults.statToMonitor')}
           sub={t('patient.labResults.statFlaggedAbnormal')}
@@ -1599,7 +1599,7 @@ export const PatientLabResults: React.FC = () => {
         />
         <StatCell
           icon="clipboard"
-          hue="violet"
+          tone="violet"
           value={digits(totalUpcomingTests)}
           label={t('patient.labResults.statOrdered')}
           sub={
@@ -1612,7 +1612,7 @@ export const PatientLabResults: React.FC = () => {
         />
         <StatCell
           icon="pin"
-          hue="violet"
+          tone="violet"
           value={
             latestVisit
               ? latestVisit.daysSinceOrdered != null
