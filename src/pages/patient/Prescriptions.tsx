@@ -1769,7 +1769,7 @@ export const PatientPrescriptions: React.FC = () => {
           subTone={primaryInsurance ? 'muted' : 'link'}
           extra={
             !insuranceLoading && primaryInsurance?.annualLimit != null && primaryInsurance.annualLimit > 0 ? (
-              <span className="text-xs leading-snug text-slate-500 md:text-[13px]">
+              <span className="text-[13px] leading-snug text-slate-500">
                 {t('patient.prescriptions.kpiAnnualUsage', {
                   used: digits(Math.round(primaryInsurance.annualLimitUsed ?? 0)),
                   limit: digits(Math.round(primaryInsurance.annualLimit)),

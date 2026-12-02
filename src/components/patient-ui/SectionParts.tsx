@@ -66,10 +66,24 @@ export const StatStrip = ({ tone, children }: { tone: keyof typeof STRIP_TONE; c
   </div>
 );
 
+/** After a stat box opens its tab, slide the page down to the tabs so you see the tab open (most useful on a phone). */
+const scrollToSectionTabs = () => {
+  if (typeof window === 'undefined') return;
+  window.requestAnimationFrame(() => {
+    const bar = document.querySelector<HTMLElement>('[data-section-tabs]');
+    if (!bar) return;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    bar.scrollIntoView?.({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  });
+};
+
 export const StatCell = ({ icon, tone, value, label, sub, subTone = 'muted', extra, bar, onClick, testId }: StatCellProps) => (
   <button
     type="button"
-    onClick={onClick}
+    onClick={() => {
+      onClick();
+      scrollToSectionTabs();
+    }}
     data-testid={testId}
     className="relative flex min-w-0 flex-col bg-transparent px-3 py-2.5 text-start shadow-[1px_0_0_#CBD5E1,0_1px_0_#CBD5E1] transition last:col-span-2 hover:bg-white/50 rtl:shadow-[-1px_0_0_#CBD5E1,0_1px_0_#CBD5E1] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-[#D3ECF7] md:p-4 md:last:col-span-1"
   >
@@ -127,6 +141,7 @@ export function SectionTabs<T extends string>({
   earlierLabel: string;
 }) {
   const rowRef = useRef<HTMLDivElement>(null);
+  const choose = (id: T) => onChange(id);
   const trackRef = useRef<HTMLSpanElement>(null);
   const [state, setState] = useState({ scrollable: false, atStart: true, atEnd: true, thumb: 0, offset: 0 });
 
@@ -195,7 +210,7 @@ export function SectionTabs<T extends string>({
     const forward = (event.key === 'ArrowRight') !== isRtl();
     const nextIndex =
       event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (index + (forward ? 1 : -1) + tabs.length) % tabs.length;
-    onChange(tabs[nextIndex].id);
+    choose(tabs[nextIndex].id);
     rowRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[nextIndex]?.focus();
   };
 
@@ -219,7 +234,7 @@ export function SectionTabs<T extends string>({
     : undefined;
 
   return (
-    <div className={`relative rounded-[14px] bg-slate-100 p-1 ${state.scrollable ? 'mb-6' : 'mb-3.5'}`}>
+    <div data-section-tabs="" className={`relative scroll-mt-20 rounded-[14px] bg-slate-100 p-1 ${state.scrollable ? 'mb-6' : 'mb-3.5'}`}>
       <div
         ref={rowRef}
         role="tablist"
@@ -237,7 +252,7 @@ export function SectionTabs<T extends string>({
               role="tab"
               aria-selected={selected}
               tabIndex={selected ? 0 : -1}
-              onClick={() => onChange(tab.id)}
+              onClick={() => choose(tab.id)}
               className={`flex min-h-[42px] min-w-max flex-1 basis-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[11px] px-3.5 text-[13px] font-semibold transition focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] md:min-h-[48px] md:px-2 md:text-sm ${
                 selected ? 'bg-slate-800 text-white shadow-[0_1px_2px_rgba(15,23,42,0.2)]' : 'text-slate-600 hover:bg-white/70'
               }`}
