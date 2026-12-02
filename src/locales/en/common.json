@@ -2428,6 +2428,10 @@
         "reports": {
           "title": "No reports yet",
           "body": "Each finished lab visit gets a PDF report here that you can preview, share or download."
+        },
+        "monitor": {
+          "title": "Nothing to monitor",
+          "body": "Any result outside the normal range will be listed here, so you can keep an eye on it and ask your doctor."
         }
       }
     }

@@ -885,8 +885,15 @@ export const PatientLabResults: React.FC = () => {
   // ----- History -------------------------------------------------------------
   const renderHistoryTab = () => {
     if (resultedOrders.length === 0) {
+      // Opened from "To Monitor": say so, so it doesn't look the same as "Tests Completed".
+      const monitor = historyFilter === 'abnormal';
       return (
-        <EmptyBox icon="history" tone="violet" title={t('patientUi.labs.empty.history.title')} body={t('patientUi.labs.empty.history.body')} />
+        <EmptyBox
+          icon={monitor ? 'warn' : 'history'}
+          tone="violet"
+          title={t(monitor ? 'patientUi.labs.empty.monitor.title' : 'patientUi.labs.empty.history.title')}
+          body={t(monitor ? 'patientUi.labs.empty.monitor.body' : 'patientUi.labs.empty.history.body')}
+        />
       );
     }
 
@@ -1568,7 +1575,10 @@ export const PatientLabResults: React.FC = () => {
           label={t('patient.labResults.statCompleted')}
           sub={t('patient.labResults.statAcrossVisits', { count: resultedOrders.length })}
           subTone="link"
-          onClick={() => setActiveTab('history')}
+          onClick={() => {
+            setActiveTab('history');
+            setHistoryFilter('all');
+          }}
         />
         <StatCell
           icon="check"
@@ -1633,14 +1643,19 @@ export const PatientLabResults: React.FC = () => {
       <SectionTabs
         tabs={tabs}
         active={activeTab}
-        onChange={setActiveTab}
+        onChange={(id) => {
+          // Opening All History from the tab row shows every visit; only "To Monitor" opens it filtered.
+          if (id === 'history' && activeTab !== 'history') setHistoryFilter('all');
+          setActiveTab(id);
+        }}
         label={t('patientUi.labs.tabsLabel')}
         formatCount={digits}
         moreLabel={t('patientUi.sections.moreTabs')}
         earlierLabel={t('patientUi.sections.earlierTabs')}
       />
 
-      <div role="tabpanel">
+      {/* On a phone, leave room so a stat box can slide the tabs up to the top, like on Medications. */}
+      <div role="tabpanel" className="max-md:min-h-[calc(100dvh-160px)]">
         {activeTab === 'recent' ? renderRecentTab() : null}
         {activeTab === 'trends' ? renderTrendsTab() : null}
         {activeTab === 'history' ? renderHistoryTab() : null}
