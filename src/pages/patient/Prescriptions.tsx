@@ -1690,7 +1690,7 @@ export const PatientPrescriptions: React.FC = () => {
         </div>
       </div>
 
-      <StatStrip>
+      <StatStrip tone="amber">
         <StatCell
           icon="bottle"
           tone="amber"
@@ -1702,7 +1702,7 @@ export const PatientPrescriptions: React.FC = () => {
         />
         <StatCell
           icon="check"
-          tone="green"
+          tone="amber"
           value={`${digits(takenMedsToday)}/${digits(totalMedsToday)}`}
           label={t('patient.prescriptions.kpiTakenToday')}
           sub={
@@ -1744,7 +1744,7 @@ export const PatientPrescriptions: React.FC = () => {
         />
         <StatCell
           icon="wallet"
-          tone="navy"
+          tone="amber"
           value={
             insuranceLoading ? (
               <span className="inline-block h-6 w-14 animate-pulse rounded bg-slate-200 align-middle" />

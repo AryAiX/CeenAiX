@@ -19,7 +19,8 @@ export const MINI_LABEL = 'text-xs font-bold uppercase tracking-[0.06em] text-sl
 export type StatSubTone = 'link' | 'green' | 'amber' | 'red' | 'muted';
 
 const SUB_TONE: Record<StatSubTone, string> = {
-  link: 'text-[#0A6A96]',
+  // The whole box is already clickable, so the plain info line is grey, not link blue.
+  link: 'text-slate-500',
   green: 'text-[#047857]',
   amber: 'text-[#B45309]',
   red: 'text-[#B42318]',
@@ -41,10 +42,19 @@ export interface StatCellProps {
   testId?: string;
 }
 
-/** Five stat boxes as one white strip (name with a small colour icon, then the number); on a phone two per row and the last one full width. Each opens its tab. */
-export const StatStrip = ({ children }: { children: ReactNode }) => (
+/** Page colours for the strip: a 3px line on top and a very faint wash that fades to white. */
+const STRIP_TONE = {
+  violet: '!border-t-[#6D3FD8] bg-[linear-gradient(180deg,#F9F6FF_0%,#fff_100%)]',
+  amber: '!border-t-[#C2650C] bg-[linear-gradient(180deg,#FFFAF3_0%,#fff_100%)]',
+} as const;
+
+/**
+ * Five stat boxes as one strip ("Wash + line", approved 2026-12-02): a thin page-colour line on top, a faint
+ * page-colour wash and clear slate-300 lines between the boxes. On a phone two per row and the last one full width.
+ */
+export const StatStrip = ({ tone, children }: { tone: keyof typeof STRIP_TONE; children: ReactNode }) => (
   <div
-    className={`${BOX} mb-3 grid grid-cols-2 gap-px overflow-hidden !bg-[#EEF2F6] md:mb-4 md:grid-cols-5`}
+    className={`${BOX} mb-3 grid grid-cols-2 overflow-hidden !border-t-[3px] md:mb-4 md:grid-cols-5 ${STRIP_TONE[tone]}`}
   >
     {children}
   </div>
@@ -55,14 +65,14 @@ export const StatCell = ({ icon, tone, value, label, sub, subTone = 'muted', ext
     type="button"
     onClick={onClick}
     data-testid={testId}
-    className="relative flex min-w-0 flex-col bg-white px-3 py-2.5 text-start transition last:col-span-2 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-[#D3ECF7] md:p-4 md:last:col-span-1"
+    className="relative flex min-w-0 flex-col bg-transparent px-3 py-2.5 text-start shadow-[1px_0_0_#CBD5E1,0_1px_0_#CBD5E1] transition last:col-span-2 hover:bg-white/50 rtl:shadow-[-1px_0_0_#CBD5E1,0_1px_0_#CBD5E1] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-[#D3ECF7] md:p-4 md:last:col-span-1"
   >
     {/* Name first, with a small line icon in the cell's colour (no tile). */}
     <span className="flex min-w-0 items-start gap-1.5 pe-4">
-      <LineMark name={icon} tone={tone} size={15} className="mt-[2px]" />
+      <LineMark name={icon} tone={tone} size={16} className="mt-px" />
       <span className="text-[13px] font-semibold leading-snug text-slate-500">{label}</span>
     </span>
-    <span className="my-0.5 truncate whitespace-nowrap text-lg font-extrabold leading-tight tracking-[-0.01em] text-slate-900 md:text-[22px]">
+    <span className="mb-1 mt-2 truncate whitespace-nowrap text-lg font-extrabold leading-tight tracking-[-0.01em] text-slate-900 md:text-[22px]">
       {value}
     </span>
     {sub ? <span className={`text-xs leading-snug md:text-[13px] ${SUB_TONE[subTone]}`}>{sub}</span> : null}

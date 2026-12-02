@@ -1560,7 +1560,7 @@ export const PatientLabResults: React.FC = () => {
         </div>
       ) : null}
 
-      <StatStrip>
+      <StatStrip tone="violet">
         <StatCell
           icon="checks"
           tone="violet"
@@ -1572,7 +1572,7 @@ export const PatientLabResults: React.FC = () => {
         />
         <StatCell
           icon="check"
-          tone="green"
+          tone="violet"
           value={digits(latestVisit?.parentItems.length ?? 0)}
           label={t('patient.labResults.statLatest')}
           sub={
