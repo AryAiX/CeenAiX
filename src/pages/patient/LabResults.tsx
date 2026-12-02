@@ -885,15 +885,8 @@ export const PatientLabResults: React.FC = () => {
   // ----- History -------------------------------------------------------------
   const renderHistoryTab = () => {
     if (resultedOrders.length === 0) {
-      // Opened from "To Monitor": say so, so it doesn't look the same as "Tests Completed".
-      const monitor = historyFilter === 'abnormal';
       return (
-        <EmptyBox
-          icon={monitor ? 'warn' : 'history'}
-          tone="violet"
-          title={t(monitor ? 'patientUi.labs.empty.monitor.title' : 'patientUi.labs.empty.history.title')}
-          body={t(monitor ? 'patientUi.labs.empty.monitor.body' : 'patientUi.labs.empty.history.body')}
-        />
+        <EmptyBox icon="history" tone="violet" title={t('patientUi.labs.empty.history.title')} body={t('patientUi.labs.empty.history.body')} />
       );
     }
 
