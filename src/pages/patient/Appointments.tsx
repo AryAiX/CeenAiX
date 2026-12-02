@@ -516,7 +516,7 @@ export const PatientAppointments: React.FC = () => {
             <DateTile date={when} language={i18n.language} muted={cancelled} />
             <div className="min-w-0 flex-1">
               <div className="flex items-start justify-between gap-2">
-                <p className="truncate text-base font-semibold text-slate-900">{doctorName}</p>
+                <p className="truncate text-sm font-semibold text-slate-900">{doctorName}</p>
                 {status}
               </div>
               <p className="truncate text-sm text-slate-600">{specialty}</p>
@@ -589,10 +589,10 @@ export const PatientAppointments: React.FC = () => {
         {/* Soft Appointments tint that runs edge to edge under the card's own rounded corners, then fades out. */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-36 bg-gradient-to-b from-[#E3FAF5] via-[#F1FDFA] to-transparent" />
         <div className="flex items-center gap-3 pb-3">
-          <DateTile date={when} language={i18n.language} size="lg" />
+          <DateTile date={when} language={i18n.language} />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[20px] font-bold leading-tight text-slate-900">{timeLabel}</p>
+              <p className="text-base font-bold leading-tight text-slate-900">{timeLabel}</p>
               {status}
             </div>
             <p className="mt-0.5 text-sm text-slate-600">
@@ -613,11 +613,11 @@ export const PatientAppointments: React.FC = () => {
           </div>
         </div>
 
-        <div className="space-y-3 px-4 pb-4 pt-1">
+        <div className="space-y-3 pt-1">
           <div className="flex items-center gap-3">
-            <InitialsAvatar name={doctorName} seed={appointment.doctor_id} size={44} />
+            <InitialsAvatar name={doctorName} seed={appointment.doctor_id} size={40} />
             <div className="min-w-0">
-              <p className="truncate text-base font-semibold text-slate-900">{doctorName}</p>
+              <p className="truncate text-sm font-semibold text-slate-900">{doctorName}</p>
               <p className="truncate text-sm text-slate-600">{specialty}</p>
             </div>
           </div>
@@ -671,16 +671,17 @@ export const PatientAppointments: React.FC = () => {
               onClick={() => (canJoin ? navigate(`/patient/telemedicine/${appointment.id}`) : undefined)}
               className={`${ui.btnPrimary} w-full`}
             >
-              <Video className="h-5 w-5" />
+              <Video className="h-4 w-4" />
               {canJoin ? t('patient.appointments.joinCall') : t('patient.appointments.joinCallDisabled')}
             </button>
           ) : null}
 
-          <div className="grid grid-cols-2 gap-2.5">
+          {/* Phone: two buttons, More options below. Desktop: one slim row, More options on the left. */}
+          <div className="grid grid-cols-2 gap-2.5 lg:flex lg:items-center lg:justify-end">
             <button
               type="button"
               onClick={() => navigate(`/patient/appointments/${appointment.id}`)}
-              className={`${ui.btnPrimary} px-3`}
+              className={`${ui.btnPrimary} px-3 lg:order-3 lg:px-6`}
             >
               {t('patient.appointments.viewDetails', { defaultValue: 'View details' })}
             </button>
@@ -688,19 +689,19 @@ export const PatientAppointments: React.FC = () => {
               type="button"
               onClick={() => navigate(`/patient/appointments/book?reschedule=${appointment.id}`)}
               disabled={busyAppointmentId === appointment.id}
-              className={ui.btnSecondary}
+              className={`${ui.btnSecondary} lg:order-2 lg:px-6`}
             >
               {t('patient.appointments.reschedule')}
             </button>
+            <button
+              type="button"
+              onClick={() => setMoreOptionsId(appointment.id)}
+              className={`${ui.btnGhost} col-span-2 w-full text-slate-700 hover:bg-slate-50 lg:order-1 lg:me-auto lg:w-auto lg:px-2`}
+            >
+              <MoreHorizontal className="h-4 w-4" />
+              {t('patientUi.appointments.moreOptions', { defaultValue: 'More options' })}
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => setMoreOptionsId(appointment.id)}
-            className={`${ui.btnGhost} w-full text-slate-700 hover:bg-slate-50`}
-          >
-            <MoreHorizontal className="h-5 w-5" />
-            {t('patientUi.appointments.moreOptions', { defaultValue: 'More options' })}
-          </button>
         </div>
       </article>
     );
@@ -732,7 +733,7 @@ export const PatientAppointments: React.FC = () => {
           close();
           onClick();
         }}
-        className={`flex min-h-[56px] w-full items-center gap-3 rounded-2xl px-2 text-start text-base font-semibold transition hover:bg-slate-50 ${
+        className={`flex min-h-[56px] w-full items-center gap-3 rounded-2xl px-2 text-start text-sm font-semibold transition hover:bg-slate-50 ${
           danger ? 'text-[#B42318]' : 'text-slate-900'
         }`}
       >
@@ -1198,7 +1199,7 @@ export const PatientAppointments: React.FC = () => {
           <div className="flex items-center justify-between p-6 border-b border-gray-200">
             <div className="flex items-center gap-3">
               <AlertCircle className="h-5 w-5 text-red-500" />
-              <h2 className="text-lg font-semibold text-gray-900">{t('patient.appointments.cancelModalTitle')}</h2>
+              <h2 className="text-[17px] font-semibold text-gray-900">{t('patient.appointments.cancelModalTitle')}</h2>
             </div>
             <button
               type="button"
@@ -1374,7 +1375,7 @@ export const PatientAppointments: React.FC = () => {
           <div className="flex items-center justify-between p-6 border-b border-gray-200">
             <div className="flex items-center gap-3">
               <ClipboardList className="h-5 w-5 text-teal-600" />
-              <h2 className="text-lg font-semibold text-gray-900">Pre-Visit Intake Summary</h2>
+              <h2 className="text-[17px] font-semibold text-gray-900">Pre-Visit Intake Summary</h2>
             </div>
             <button
               type="button"
@@ -1636,7 +1637,7 @@ export const PatientAppointments: React.FC = () => {
           <div className={`${ui.card} overflow-hidden !p-0`}>
             <div className="grid justify-items-center gap-2 bg-gradient-to-b from-[#ECFDF9] to-white px-6 pb-6 pt-10 text-center">
               <ToneIcon name="calendar" hue="teal" size={56} className="mb-1" />
-              <h2 className="text-[20px] font-bold text-slate-900">
+              <h2 className="text-[17px] font-bold text-slate-900">
                 {t('patientUi.appointments.firstBookingTitle', { defaultValue: 'Get started with your first booking' })}
               </h2>
               <p className="max-w-md text-sm text-slate-500">
