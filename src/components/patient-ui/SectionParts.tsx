@@ -42,10 +42,15 @@ export interface StatCellProps {
   testId?: string;
 }
 
-/** Page colours for the strip: a 3px line on top and a very faint wash that fades to white. */
+/**
+ * Page colours for the strip: a 3px line along the top and a very faint wash that fades to white.
+ * The line fades out before the rounded corners, so it never bends into a hard curve.
+ */
 const STRIP_TONE = {
-  violet: '!border-t-[#6D3FD8] bg-[linear-gradient(180deg,#F9F6FF_0%,#fff_100%)]',
-  amber: '!border-t-[#C2650C] bg-[linear-gradient(180deg,#FFFAF3_0%,#fff_100%)]',
+  violet:
+    'bg-[linear-gradient(180deg,#F9F6FF_0%,#fff_100%)] before:bg-[linear-gradient(90deg,rgba(109,63,216,0)_6px,#6D3FD8_48px,#6D3FD8_calc(100%-48px),rgba(109,63,216,0)_calc(100%-6px))]',
+  amber:
+    'bg-[linear-gradient(180deg,#FFFAF3_0%,#fff_100%)] before:bg-[linear-gradient(90deg,rgba(194,101,12,0)_6px,#C2650C_48px,#C2650C_calc(100%-48px),rgba(194,101,12,0)_calc(100%-6px))]',
 } as const;
 
 /**
@@ -54,7 +59,7 @@ const STRIP_TONE = {
  */
 export const StatStrip = ({ tone, children }: { tone: keyof typeof STRIP_TONE; children: ReactNode }) => (
   <div
-    className={`${BOX} mb-3 grid grid-cols-2 overflow-hidden !border-t-[3px] md:mb-4 md:grid-cols-5 ${STRIP_TONE[tone]}`}
+    className={`${BOX} relative mb-3 grid grid-cols-2 overflow-hidden before:pointer-events-none before:absolute before:z-[1] before:inset-x-0 before:top-0 before:h-[3px] before:content-[''] md:mb-4 md:grid-cols-5 ${STRIP_TONE[tone]}`}
   >
     {children}
   </div>
