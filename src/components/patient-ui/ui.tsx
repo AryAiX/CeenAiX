@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
 
 /**
- * Shared look for the patient redesign (size system: text 26/20/17/16/14/13, cards radius 20 + padding 16,
- * controls radius 14 and 48px tall, main buttons 52px, gaps 10-12px). Ink (slate-800) marks selections,
+ * Shared look for the patient redesign. TYPE + SIZE SCALE (rezhina 2026-12-02: keep it consistent everywhere):
+ * page title 22 phone / 26 desktop, section title 17, card title 16, body 14, meta 13.
+ * Button labels are body size (14px semibold) on every button; main buttons 44px tall, small buttons 40px.
+ * Never enlarge a button label above body text. Cards radius 20 + padding 16, controls radius 14, gaps 10-12px. Ink (slate-800) marks selections,
  * logo ocean blue (#0E8FC2 to #0A6A96) is for buttons and links; teal is only the Appointments hue;
  * green/amber/red only for status.
  */
@@ -10,13 +12,13 @@ export const ui = {
   card: 'rounded-[20px] border border-slate-900/[0.04] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.05),0_6px_16px_-6px_rgba(15,23,42,0.10)]',
   cardDashed: 'rounded-[20px] border-[1.5px] border-dashed border-slate-300 bg-[#FAFBFC] p-4',
   btnPrimary:
-    'inline-flex min-h-[52px] items-center justify-center gap-2 rounded-[14px] bg-gradient-to-b from-[#0E8FC2] to-[#0A6A96] px-5 text-base font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_8px_18px_-8px_rgba(10,106,150,0.7)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] focus-visible:ring-offset-1',
+    'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[14px] bg-gradient-to-b from-[#0E8FC2] to-[#0A6A96] px-5 text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_8px_18px_-8px_rgba(10,106,150,0.7)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] focus-visible:ring-offset-1',
   btnSecondary:
-    'inline-flex min-h-[48px] items-center justify-center gap-2 rounded-[14px] border border-slate-300 bg-white px-4 text-base font-semibold text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)] transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] focus-visible:ring-offset-1',
+    'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[14px] border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)] transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] focus-visible:ring-offset-1',
   btnGhost:
-    'inline-flex min-h-[48px] items-center justify-center gap-2 rounded-[14px] px-3 text-base font-semibold text-[#0A6A96] transition hover:bg-[#EAF5FB] disabled:cursor-not-allowed disabled:opacity-60 outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] focus-visible:ring-offset-1',
+    'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[14px] px-3 text-sm font-semibold text-[#0A6A96] transition hover:bg-[#EAF5FB] disabled:cursor-not-allowed disabled:opacity-60 outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] focus-visible:ring-offset-1',
   btnDanger:
-    'inline-flex min-h-[48px] items-center justify-center gap-2 rounded-[14px] px-3 text-base font-semibold text-[#B42318] transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60 outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] focus-visible:ring-offset-1',
+    'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[14px] px-3 text-sm font-semibold text-[#B42318] transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60 outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] focus-visible:ring-offset-1',
   /** Small inline buttons (same size as "Add reading"): 40px tall, 14px text. */
   btnSmallPrimary:
     'inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-[14px] bg-gradient-to-b from-[#0E8FC2] to-[#0A6A96] px-3.5 text-sm font-semibold text-white transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60 outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] focus-visible:ring-offset-1',

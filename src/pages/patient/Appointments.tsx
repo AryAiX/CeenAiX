@@ -680,7 +680,7 @@ export const PatientAppointments: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate(`/patient/appointments/${appointment.id}`)}
-              className={`${ui.btnPrimary} min-h-[48px] px-3`}
+              className={`${ui.btnPrimary} px-3`}
             >
               {t('patient.appointments.viewDetails', { defaultValue: 'View details' })}
             </button>
@@ -1098,7 +1098,7 @@ export const PatientAppointments: React.FC = () => {
             <button type="button" onClick={clearAllFilters} className={ui.btnSecondary}>
               {t('patient.appointments.clearFilters')}
             </button>
-            <button type="button" onClick={close} className={`${ui.btnPrimary} min-h-[48px] px-3`}>
+            <button type="button" onClick={close} className={`${ui.btnPrimary} px-3`}>
               {t('patientUi.appointments.showResults', {
                 value: formatLocaleDigits(filteredAppointments.length, i18n.language),
                 defaultValue: 'Show {{value}}',

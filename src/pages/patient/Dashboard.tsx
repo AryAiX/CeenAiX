@@ -648,14 +648,14 @@ export const PatientDashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate(`/patient/appointments/${nextAppointment.id}`)}
-                  className={`${appointmentUi.btnPrimary} min-h-[44px] px-3 text-[15px] lg:order-3 lg:min-h-[40px] lg:px-5 lg:text-sm`}
+                  className={`${appointmentUi.btnPrimary} px-3 lg:order-3 lg:px-5`}
                 >
                   {t('patient.appointments.viewDetails', { defaultValue: 'View details' })}
                 </button>
                 <button
                   type="button"
                   onClick={() => navigate(`/patient/appointments/book?reschedule=${nextAppointment.id}`)}
-                  className={`${ui.btnSecondary} min-h-[44px] px-3 text-[15px] lg:order-2 lg:min-h-[40px] lg:px-5 lg:text-sm`}
+                  className={`${ui.btnSecondary} px-3 lg:order-2 lg:px-5`}
                 >
                   {t('patient.appointments.reschedule')}
                 </button>
@@ -665,7 +665,7 @@ export const PatientDashboard: React.FC = () => {
                     onClick={() => setDirectionsOpen(true)}
                     aria-label={localCopy.directions}
                     title={localCopy.directions}
-                    className={`${appointmentUi.btnGhost} min-h-[44px] w-11 border border-teal-200 px-0 lg:order-1 lg:me-auto lg:min-h-[40px] lg:w-auto lg:border-0 lg:px-2 lg:text-sm`}
+                    className={`${appointmentUi.btnGhost} w-11 border border-teal-200 px-0 lg:order-1 lg:me-auto lg:w-auto lg:border-0 lg:px-2`}
                   >
                     <MapPin className="h-4 w-4" />
                     <span className="hidden lg:inline">{localCopy.directions}</span>
@@ -1286,7 +1286,7 @@ export const PatientDashboard: React.FC = () => {
                   : 'No remaining value available'}
             </p>
             <div className="mt-3 flex justify-center border-t border-slate-100 pt-2">
-              <button type="button" onClick={() => navigate('/patient/insurance')} className={`${ui.btnGhost} min-h-[44px] px-1`}>
+              <button type="button" onClick={() => navigate('/patient/insurance')} className={`${ui.btnGhost} px-1`}>
                 {localCopy.viewFullDetails.replace(/\s*[←→]\s*$/, '')}
                 <ArrowRight className="h-4 w-4 rtl:rotate-180" />
               </button>

@@ -1484,7 +1484,7 @@ export const BookAppointment: React.FC = () => {
             {continueLabel}
           </button>
           {step === 5 ? (
-            <button type="button" onClick={leaveBooking} className={`${ui.btnDanger} w-full min-h-[44px]`}>
+            <button type="button" onClick={leaveBooking} className={`${ui.btnDanger} w-full`}>
               {isRescheduling
                 ? t('patientUi.book.cancelReschedule', { defaultValue: 'Keep my current time' })
                 : t('patientUi.book.cancelBooking', { defaultValue: 'Cancel booking' })}
