@@ -8,6 +8,15 @@
  * headlines; DM Sans / DM Mono are used in numeric KPI blocks in the portals.
  * The stylesheets themselves are loaded from index.html.
  */
+/*
+ * Keep every text size exactly as designed on phones. Without this, iPhone (Safari and the app) enlarges text in
+ * wide boxes (a full-width button, a long sentence) more than text in narrow ones, so sizes look uneven.
+ */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 body {
   font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Tahoma, Arial, sans-serif;
 }

@@ -44,13 +44,13 @@ export interface StatCellProps {
 
 /**
  * Page colours for the strip: a 3px line along the top and a very faint wash that fades to white.
- * The line fades out before the rounded corners, so it never bends into a hard curve.
+ * The line is solid across the strip and fades only right at the rounded corners, so it never bends into a hard curve.
  */
 const STRIP_TONE = {
   violet:
-    'bg-[linear-gradient(180deg,#F9F6FF_0%,#fff_100%)] before:bg-[linear-gradient(90deg,rgba(109,63,216,0)_6px,#6D3FD8_48px,#6D3FD8_calc(100%-48px),rgba(109,63,216,0)_calc(100%-6px))]',
+    'bg-[linear-gradient(180deg,#F9F6FF_0%,#fff_100%)] before:bg-[linear-gradient(90deg,rgba(109,63,216,0)_4px,#6D3FD8_24px,#6D3FD8_calc(100%-24px),rgba(109,63,216,0)_calc(100%-4px))]',
   amber:
-    'bg-[linear-gradient(180deg,#FFFAF3_0%,#fff_100%)] before:bg-[linear-gradient(90deg,rgba(194,101,12,0)_6px,#C2650C_48px,#C2650C_calc(100%-48px),rgba(194,101,12,0)_calc(100%-6px))]',
+    'bg-[linear-gradient(180deg,#FFFAF3_0%,#fff_100%)] before:bg-[linear-gradient(90deg,rgba(194,101,12,0)_4px,#C2650C_24px,#C2650C_calc(100%-24px),rgba(194,101,12,0)_calc(100%-4px))]',
 } as const;
 
 /**
