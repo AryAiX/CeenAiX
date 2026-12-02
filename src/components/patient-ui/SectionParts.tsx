@@ -474,7 +474,7 @@ export const EmptyBox = ({
   >
     <LineMark name={icon} tone={tone} className="mb-2" />
     <b className="text-base font-bold leading-snug text-slate-900">{title}</b>
-    <p className="mt-1 max-w-[440px] text-sm leading-normal text-slate-500">{body}</p>
+    <p className="mt-2 max-w-[560px] text-sm leading-normal text-slate-500 [text-wrap:balance]">{body}</p>
     {action ? <div className="mt-3">{action}</div> : null}
   </div>
 );

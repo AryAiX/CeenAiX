@@ -1825,7 +1825,7 @@ export const PatientPrescriptions: React.FC = () => {
           ) : reportedMeds.length === 0 ? (
             <div className="px-4 pb-2 pt-5 text-center">
               <b className="block text-base font-bold leading-snug text-slate-900">{t('patient.prescriptions.reportedEmptyTitle')}</b>
-              <p className="mx-auto mt-1 max-w-[440px] text-sm leading-normal text-slate-500">{t('patient.prescriptions.reportedEmptyBody')}</p>
+              <p className="mx-auto mt-2 max-w-[560px] text-sm leading-normal text-slate-500 [text-wrap:balance]">{t('patient.prescriptions.reportedEmptyBody')}</p>
             </div>
           ) : (
             reportedMeds.map((med) => {
