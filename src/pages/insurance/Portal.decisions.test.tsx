@@ -2869,7 +2869,6 @@ describe('The sidebar shows real figures, no filler (QA-378)', () => {
     renderDashboard();
     expect(screen.getByTestId('insurance-sidebar-members')).toHaveTextContent(/^2 active members$/);
     expect(screen.queryByText(/7,843|· CeenAiX|live workspace/)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Open pre-authorizations' })).toBeInTheDocument();
   });
 
   it('shows no "Regulator pending" or "UAE" filler when the data is missing', () => {
@@ -2901,5 +2900,58 @@ describe('Frame counts use the right plural (QA-379)', () => {
     expect(screen.getAllByText('2 pre-auths overdue')).toHaveLength(2);
     expect(screen.queryByText('2 pre-auth overdue')).not.toBeInTheDocument();
     expect(screen.getByText('2 pre-auths pending review')).toBeInTheDocument();
+  });
+});
+
+describe('The bell opens Notifications with the unread count (QA-382)', () => {
+  const countBuilder = (count: number) => {
+    const builder: Record<string, unknown> = {};
+    for (const method of ['select', 'eq']) builder[method] = vi.fn(() => builder);
+    builder.then = (resolve: (value: unknown) => unknown) => Promise.resolve({ data: null, error: null, count }).then(resolve);
+    return builder;
+  };
+
+  beforeEach(() => {
+    authState.value = { user: { id: 'officer-1' }, profile: { full_name: 'Mariam Al Hashimi' } };
+    vi.mocked(useInsurancePortal).mockReturnValue({ data: data([preAuth('A', 'overdue')]), loading: false, error: null, refetch: vi.fn() });
+  });
+
+  afterEach(async () => {
+    authState.value = {};
+    vi.mocked(supabase.from).mockReset();
+    await i18n.changeLanguage('en');
+  });
+
+  const renderDashboard = () =>
+    render(
+      <MemoryRouter>
+        <InsurancePortal />
+      </MemoryRouter>
+    );
+
+  it('links to Notifications and shows the unread count on the bell and the menu', async () => {
+    vi.mocked(supabase.from).mockImplementation((() => countBuilder(3)) as never);
+    renderDashboard();
+    const bell = await screen.findByRole('link', { name: 'Notifications, 3 unread' });
+    expect(bell).toHaveAttribute('href', '/insurance/notifications');
+    expect(bell).toHaveTextContent('3');
+    expect(screen.getAllByRole('button', { name: /^Notifications 3$/ }).length).toBeGreaterThan(0);
+    expect(supabase.from).toHaveBeenCalledWith('notifications');
+  });
+
+  it('shows no count and no red dot when nothing is unread, even with an open pre-auth', async () => {
+    vi.mocked(supabase.from).mockImplementation((() => countBuilder(0)) as never);
+    renderDashboard();
+    const bell = await screen.findByRole('link', { name: 'Notifications' });
+    await waitFor(() => expect(supabase.from).toHaveBeenCalledWith('notifications'));
+    expect(bell.querySelector('span')).toBeNull();
+  });
+
+  it('words the bell in Arabic with Arabic digits', async () => {
+    vi.mocked(supabase.from).mockImplementation((() => countBuilder(2)) as never);
+    await i18n.changeLanguage('ar');
+    renderDashboard();
+    const bell = await screen.findByRole('link', { name: 'الإشعارات، إشعاران غير مقروءين' });
+    expect(bell).toHaveTextContent('٢');
   });
 });

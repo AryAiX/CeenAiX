@@ -4496,7 +4496,6 @@
       "activeMembers_one": "{{count}} active member",
       "activeMembers_other": "{{count}} active members",
       "claimsTotal": "Claims total {{amount}} (all claims)",
-      "bellLabel": "Open pre-authorizations",
       "nav": {
         "dashboard": "Dashboard",
         "preauth": "Pre-Authorizations",
@@ -4528,7 +4527,10 @@
       "fraudOpen_other": "{{count}} fraud alerts open",
       "pendingReview_one": "{{count}} pre-auth pending review",
       "pendingReview_other": "{{count}} pre-auths pending review",
-      "settingsLabel": "Open insurance settings"
+      "settingsLabel": "Open insurance settings",
+      "bell": "Notifications",
+      "bellUnread_one": "Notifications, {{count}} unread",
+      "bellUnread_other": "Notifications, {{count}} unread"
     },
     "notificationsPage": {
       "title": "Notifications",

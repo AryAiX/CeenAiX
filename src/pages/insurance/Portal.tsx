@@ -1,7 +1,7 @@
 import { type ReactNode, useMemo, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertOctagon,
   BarChart3,
@@ -37,6 +37,7 @@ import i18n from '../../i18n';
 import { useAuth } from '../../lib/auth-context';
 import { OpsSignOutDialog } from '../../components/OpsSignOutDialog';
 import { LanguageSwitcher } from '../../components/LanguageSwitcher';
+import { useInsuranceUnreadNotifications } from '../../hooks/use-insurance-notifications';
 import { formatClinicDate, formatClinicTime } from '../../lib/clinic-booking-time';
 import { formatLocaleCurrency, resolveLocale, usesArabicEasternNumerals } from '../../lib/i18n-ui';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
@@ -163,7 +164,7 @@ const KpiCard = ({ label, value, helper, tone }: { label: string; value: string 
   );
 };
 
-const navItemsForData = (data: InsurancePortalData | null, t: TFunction): InsuranceNavItem[] => {
+const navItemsForData = (data: InsurancePortalData | null, t: TFunction, unreadNotifications = 0): InsuranceNavItem[] => {
   const overduePreAuths = data?.preAuthorizations.filter((item) => isPreAuthOverdue(item)).length ?? 0;
   const pendingPreAuths = data?.preAuthorizations.filter(isPreAuthOpen).length ?? 0;
   const openClaims = data?.claims.filter((item) => item.status === 'submitted' || item.status === 'under_review').length ?? 0;
@@ -178,7 +179,7 @@ const navItemsForData = (data: InsurancePortalData | null, t: TFunction): Insura
     { href: '/insurance/analytics', label: t('insurance.frame.nav.analytics'), icon: BarChart3, section: 'intelligence' },
     { href: '/insurance/network', label: t('insurance.frame.nav.network'), icon: Building2, section: 'intelligence' },
     { href: '/insurance/reports', label: t('insurance.frame.nav.reports'), icon: BookOpen, section: 'admin' },
-    { href: '/insurance/notifications', label: t('insurance.frame.nav.notifications'), icon: Bell, section: 'admin' },
+    { href: '/insurance/notifications', label: t('insurance.frame.nav.notifications'), icon: Bell, section: 'admin', badge: unreadNotifications || undefined, badgeTone: 'blue' },
     { href: '/insurance/settings', label: t('insurance.frame.nav.settings'), icon: Settings, section: 'admin' },
   ];
 };
@@ -212,7 +213,12 @@ export const InsuranceShell = ({
   const title = t(routeTitleKeys[location.pathname] ?? 'insurance.frame.dashboardTitle');
   // QA-330: plain message on screen; the raw error is logged once per change.
   const plainLoadError = useMemo(() => (loadError ? insuranceLoadErrorMessage(loadError, t) : null), [loadError, t]);
-  const navItems = navItemsForData(data, t);
+  // QA-382: unread notifications (bell and menu badge).
+  const unreadNotifications = useInsuranceUnreadNotifications() ?? 0;
+  const bellLabel = unreadNotifications
+    ? t('insurance.frame.bellUnread', { count: unreadNotifications })
+    : t('insurance.frame.bell');
+  const navItems = navItemsForData(data, t, unreadNotifications);
   const navSections = [
     { id: 'main', title: t('insurance.frame.section.main'), items: navItems.filter((item) => item.section === 'main') },
     { id: 'intelligence', title: t('insurance.frame.section.intelligence'), items: navItems.filter((item) => item.section === 'intelligence') },
@@ -402,16 +408,26 @@ export const InsuranceShell = ({
             <LanguageSwitcher dense variant="light" />
             {/* QA-374: "Export" downloaded every pre-auth with patient, clinician and procedure in one click — no confirmation,
                 no audit record, and cells starting with = + - @ ran as formulas in Excel. Removed for now (see PR notes). */}
-            <button
-              type="button"
-              onClick={() => navigate('/insurance/preauth')}
+            {/* QA-382: the bell opened the pre-auths list with a red dot for any open pre-auth; it now opens
+                Notifications with the unread count. */}
+            <Link
+              to="/insurance/notifications"
+              aria-label={bellLabel}
+              title={bellLabel}
+              aria-current={currentPath === '/insurance/notifications' ? 'page' : undefined}
+              data-testid="insurance-bell"
               className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 transition hover:bg-slate-200"
-              aria-label={t('insurance.frame.bellLabel')}
-              title={t('insurance.frame.bellLabel')}
             >
-              <Bell className="h-4 w-4 text-slate-600" />
-              {urgentPreAuth ? <span className="absolute end-1.5 top-1.5 h-2 w-2 rounded-full bg-red-500" /> : null}
-            </button>
+              <Bell className="h-4 w-4 text-slate-600" aria-hidden="true" />
+              {unreadNotifications > 0 ? (
+                <span
+                  className="absolute -end-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-blue-600 px-1 text-[9px] font-bold text-white"
+                  aria-hidden="true"
+                >
+                  {unreadNotifications > 99 ? '99+' : formatNumber(unreadNotifications)}
+                </span>
+              ) : null}
+            </Link>
             <button
               type="button"
               onClick={() => navigate('/insurance/settings')}

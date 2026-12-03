@@ -4790,7 +4790,6 @@
       "activeMembers_many": "{{count}} عضوًا نشطًا",
       "activeMembers_other": "{{count}} عضو نشط",
       "claimsTotal": "إجمالي المطالبات {{amount}} (كل المطالبات)",
-      "bellLabel": "فتح طلبات الموافقة المسبقة",
       "nav": {
         "dashboard": "لوحة التحكم",
         "preauth": "الموافقات المسبقة",
@@ -4838,7 +4837,14 @@
       "pendingReview_few": "{{count}} طلبات بانتظار المراجعة",
       "pendingReview_many": "{{count}} طلبًا بانتظار المراجعة",
       "pendingReview_other": "{{count}} طلب بانتظار المراجعة",
-      "settingsLabel": "فتح إعدادات التأمين"
+      "settingsLabel": "فتح إعدادات التأمين",
+      "bell": "الإشعارات",
+      "bellUnread_zero": "الإشعارات، لا يوجد غير مقروء",
+      "bellUnread_one": "الإشعارات، إشعار واحد غير مقروء",
+      "bellUnread_two": "الإشعارات، إشعاران غير مقروءين",
+      "bellUnread_few": "الإشعارات، {{count}} إشعارات غير مقروءة",
+      "bellUnread_many": "الإشعارات، {{count}} إشعارًا غير مقروء",
+      "bellUnread_other": "الإشعارات، {{count}} إشعار غير مقروء"
     },
     "notificationsPage": {
       "title": "الإشعارات",
