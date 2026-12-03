@@ -26,7 +26,7 @@ export const ChatbotButton: React.FC = () => {
     <>
       {/* Floating chatbot button */}
       {/* Patients on phones reach the AI Assistant from the top bar, so the floating button cannot cover page buttons (QA-108). */}
-      <div className={`chatbot-fab fixed bottom-6 right-6 z-50${role === 'patient' ? ' hidden lg:block' : ''}`}>
+      <div className={`chatbot-fab fixed bottom-[calc(1.5rem+var(--safe-bottom))] right-6 z-50${role === 'patient' ? ' hidden lg:block' : ''}`}>
         <div className="relative">
           {/* Tooltip */}
           {showTooltip && (

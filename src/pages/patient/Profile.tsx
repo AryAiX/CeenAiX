@@ -1443,7 +1443,7 @@ export const Profile: React.FC = () => {
       </div>
 
       {saveSuccess ? (
-        <div className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4">
+        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(1.5rem+var(--safe-bottom))] z-50 flex justify-center px-4">
           <div
             role="status"
             className="flex items-center gap-2 rounded-[14px] bg-slate-900 px-4 py-3 text-sm font-semibold text-white shadow-[0_12px_28px_-12px_rgba(15,23,42,0.6)]"

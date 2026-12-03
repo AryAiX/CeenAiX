@@ -1472,7 +1472,7 @@ export const BookAppointment: React.FC = () => {
       </div>
 
       {/* Sticky action bar on a phone, normal row on a wider screen. */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3 backdrop-blur sm:static sm:mt-6 sm:border-0 sm:bg-transparent sm:p-0">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-4 pb-[max(16px,var(--safe-bottom))] pt-3 backdrop-blur sm:static sm:mt-6 sm:border-0 sm:bg-transparent sm:p-0">
         <div className="mx-auto flex max-w-2xl flex-col gap-2">
           <button
             type="button"

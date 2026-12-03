@@ -606,7 +606,7 @@ export const PortalShell = ({
               aria-modal="true"
               aria-label={t('nav.menu')}
               data-testid="patient-mobile-menu"
-              className="absolute inset-y-0 start-0 flex w-[85%] max-w-xs flex-col bg-white shadow-xl"
+              className="safe-bottom absolute inset-y-0 start-0 flex w-[85%] max-w-xs flex-col bg-white shadow-xl"
             >
               <div className="flex items-center gap-2 border-b border-gray-200 p-4">
                 <button
@@ -733,7 +733,10 @@ export const PortalShell = ({
               <div className="h-full">{children}</div>
             ) : (
               <div
-                className={contentClassName ?? 'mx-auto w-full max-w-[1320px] space-y-6 px-4 py-4 sm:px-6 sm:py-6'}
+                className={
+                  contentClassName ??
+                  'mx-auto w-full max-w-[1320px] space-y-6 px-4 py-4 pb-[calc(1rem+var(--safe-bottom))] sm:px-6 sm:py-6 sm:pb-[calc(1.5rem+var(--safe-bottom))]'
+                }
               >
                 {children}
               </div>
@@ -742,7 +745,7 @@ export const PortalShell = ({
         </div>
         {toastNotification && (
           <div
-            className={`fixed bottom-6 right-6 z-[100] w-full max-w-sm transition-all duration-300 ${
+            className={`fixed bottom-[calc(1.5rem+var(--safe-bottom))] right-6 z-[100] w-full max-w-sm transition-all duration-300 ${
               toastVisible ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'
             }`}
           >

@@ -1055,7 +1055,7 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
           <div
             className={`${PATIENT_MSG.card} ${
               conversationId
-                ? '-mx-4 -my-4 h-[calc(100dvh-56px)] rounded-none border-0 shadow-none sm:-mx-6 sm:-my-6 lg:mx-0 lg:my-0 lg:h-auto lg:rounded-[20px] lg:border lg:shadow-[0_1px_2px_rgba(15,23,42,0.05),0_6px_16px_-6px_rgba(15,23,42,0.10)]'
+                ? '-mx-4 -mt-4 -mb-[calc(1rem+var(--safe-bottom))] h-[calc(100dvh-56px)] rounded-none border-0 shadow-none sm:-mx-6 sm:-mt-6 sm:-mb-[calc(1.5rem+var(--safe-bottom))] lg:mx-0 lg:my-0 lg:h-auto lg:rounded-[20px] lg:border lg:shadow-[0_1px_2px_rgba(15,23,42,0.05),0_6px_16px_-6px_rgba(15,23,42,0.10)]'
                 : 'hidden lg:flex'
             }`}
           >
@@ -1298,7 +1298,7 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
                 </div>
 
                 {/* relative anchors the sr-only "Message draft" label to this form (see the note on the other layout). */}
-                <form onSubmit={handleSubmit} className="relative shrink-0 border-t border-slate-100 bg-white px-2.5 pb-2.5 pt-2 lg:px-4 lg:py-3">
+                <form onSubmit={handleSubmit} className="safe-bottom relative shrink-0 border-t border-slate-100 bg-white px-2.5 pb-2.5 pt-2 lg:px-4 lg:py-3">
                   <label className="sr-only" htmlFor={`${role}-message-draft`}>
                     {t(`${namespace}.composerLabel`)}
                   </label>

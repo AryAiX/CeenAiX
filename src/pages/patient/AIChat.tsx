@@ -1214,7 +1214,7 @@ export const PatientAIChat: React.FC = () => {
               </div>
             </div>
 
-            <div className="shrink-0 border-t border-white/5 bg-[#0F172A] px-2.5 pb-2.5 pt-2 sm:px-7 sm:py-3 ailt:border-slate-200 ailt:bg-white">
+            <div className="safe-bottom shrink-0 border-t border-white/5 bg-[#0F172A] px-2.5 pb-2.5 pt-2 sm:px-7 sm:py-3 ailt:border-slate-200 ailt:bg-white">
               <form onSubmit={handleSubmit} className="mx-auto max-w-[720px]">
                 <div aria-live="polite" role="status">
                   {actionNotice ? (
@@ -1324,7 +1324,7 @@ export const PatientAIChat: React.FC = () => {
 
           {/* Chat history. Desktop: a side panel. Phone: full screen over the chat, with its own close button. */}
           {isHistoryOpen ? (
-            <aside className="fixed inset-0 z-[60] flex flex-col bg-[#0F172A] md:static md:inset-auto md:z-auto md:w-[280px] md:shrink-0 md:border-s md:border-white/5 ailt:bg-white ailt:md:border-slate-200">
+            <aside className="safe-bottom fixed inset-0 z-[60] flex flex-col bg-[#0F172A] md:static md:inset-auto md:z-auto md:w-[280px] md:shrink-0 md:border-s md:border-white/5 ailt:bg-white ailt:md:border-slate-200">
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 border-b border-white/5 px-4 py-3.5 ailt:border-slate-200">
                 <h3 className="text-base font-bold">{t('patient.aiChat.chats')}</h3>
                 <div className="flex items-center gap-1.5">

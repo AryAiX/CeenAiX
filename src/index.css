@@ -351,6 +351,25 @@ html[lang='ar'] body {
 }
 
 /*
+ * Phone app (iPhone): the page runs edge-to-edge, under the home bar at the bottom of the screen, so
+ * content scrolls under it instead of stopping above a separate strip. --safe-bottom is the height of that
+ * home-bar area (0 in a normal browser, and 0 while the keyboard is open, see src/lib/safe-area.ts).
+ * Things that must stay tappable (input bars, sheets, the menu, end of page) keep that much space free.
+ */
+:root {
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html.keyboard-open {
+  --safe-bottom: 0px;
+}
+
+/* Adds the home-bar space under a bar or panel; the element's own background fills it. */
+.safe-bottom.safe-bottom {
+  border-bottom: var(--safe-bottom) solid transparent;
+}
+
+/*
  * QA-101: on phones, pop-ups slide up from the bottom as a sheet (full width, rounded top, grab bar),
  * which feels native in the app. From the sm breakpoint up they stay centred as before.
  * Add "sheet-backdrop" to the dark full-screen layer and "sheet-panel" to the white box.
@@ -374,6 +393,11 @@ html[lang='ar'] body {
     overscroll-behavior: contain;
     border-radius: 1.25rem 1.25rem 0 0;
     animation: sheet-up 0.22s ease-out;
+  }
+
+  /* Sheets sit on the bottom edge on phones, so their white continues under the home bar. */
+  .sheet-backdrop.sheet-backdrop > * {
+    border-bottom: var(--safe-bottom) solid transparent;
   }
 
   .sheet-panel.sheet-panel::before {

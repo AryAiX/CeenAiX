@@ -20,6 +20,13 @@ void SplashScreen.preventAutoHideAsync();
 
 const BACKGROUND = '#ffffff';
 
+/**
+ * iPhone: the page runs edge-to-edge under the home bar, so content scrolls under it instead of stopping
+ * above a separate strip; the page keeps its input bars, sheets and menu clear of it. Android keeps the
+ * bottom edge, painted in the page's bottom colour.
+ */
+const BOTTOM_EDGES = Platform.OS === 'ios' ? ([] as const) : (['bottom'] as const);
+
 /** Hosts whose links should open the matching native app (Maps, Waze, WhatsApp) rather than a browser sheet. */
 const APP_LINK_HOSTS = ['maps.apple.com', 'waze.com', 'wa.me', 'api.whatsapp.com'];
 
@@ -36,7 +43,7 @@ const BOOTSTRAP_SCRIPT = `
       meta.setAttribute('name', 'viewport');
       document.head.appendChild(meta);
     }
-    meta.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1');
+    meta.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover');
   });
 })();
 true;
@@ -192,9 +199,9 @@ export function App(): React.ReactElement | null {
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
-      {/* The top strip (behind the clock) gets its own colour so it can dim with the page's sheets and menu (QA-102); the bottom strip (behind the home bar) takes the colour at the bottom of the page, so dark screens have no white band. */}
+      {/* The top strip (behind the clock) gets its own colour so it can dim with the page's sheets and menu (QA-102); on iPhone the page runs under the home bar (BOTTOM_EDGES); elsewhere the bottom strip takes the colour at the bottom of the page. */}
       <SafeAreaView style={[styles.root, { backgroundColor: topInsetColor }]} edges={['top']}>
-        <SafeAreaView style={[styles.root, { backgroundColor: bottomInsetColor }]} edges={['bottom']}>
+        <SafeAreaView style={[styles.root, { backgroundColor: bottomInsetColor }]} edges={BOTTOM_EDGES}>
           <WebView<object>
             key={webKey}
             ref={webRef}

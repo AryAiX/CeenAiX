@@ -1648,7 +1648,7 @@ export const PatientLabResults: React.FC = () => {
       />
 
       {/* On a phone, leave room so a stat box can slide the tabs up to the top, like on Medications. */}
-      <div role="tabpanel" className="max-md:min-h-[calc(100dvh-160px)]">
+      <div role="tabpanel" className="max-md:min-h-[calc(100dvh-160px-var(--safe-bottom))]">
         {activeTab === 'recent' ? renderRecentTab() : null}
         {activeTab === 'trends' ? renderTrendsTab() : null}
         {activeTab === 'history' ? renderHistoryTab() : null}
