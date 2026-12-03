@@ -4723,6 +4723,9 @@
       "kpiClaims": "إجمالي المطالبات",
       "kpiApproval": "متوسط نسبة الموافقة",
       "kpiFlagged": "بحاجة إلى مراجعة"
+    },
+    "reportsPage": {
+      "fileNotAvailable": "الملف غير متاح بعد"
     }
   }
 }

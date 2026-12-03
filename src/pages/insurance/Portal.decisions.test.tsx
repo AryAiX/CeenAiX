@@ -19,6 +19,7 @@ import {
   InsuranceNetworkProviders,
   InsurancePortal,
   InsurancePreAuthorizations,
+  InsuranceReports,
   InsuranceRiskAnalytics,
 } from './Portal';
 
@@ -2567,5 +2568,40 @@ describe('Network Providers: search and 50 at a time (QA-366)', () => {
     fireEvent.change(searchBox(), { target: { value: query } });
     expect(shown()).toBe(1);
     expect(screen.getByText(name)).toBeInTheDocument();
+  });
+});
+
+describe('Reports page makes no fake report file (QA-368)', () => {
+  beforeEach(() => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: {
+        ...data([]),
+        reportRuns: [{ id: 'r1', reportName: 'DHA monthly claims ledger', periodLabel: 'April 2026', status: 'ready', storageUrl: null }],
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+  });
+
+  it('offers no download that builds a file in the browser', () => {
+    const createObjectURL = vi.fn(() => 'blob:fake');
+    const original = URL.createObjectURL;
+    URL.createObjectURL = createObjectURL as never;
+    try {
+      render(
+        <MemoryRouter>
+          <InsuranceReports />
+        </MemoryRouter>
+      );
+      const row = within(screen.getByText('DHA monthly claims ledger').closest('div.flex.items-center') as HTMLElement);
+      expect(row.queryByRole('button', { name: /^Download$/ })).not.toBeInTheDocument();
+      const button = row.getByRole('button', { name: 'File not available yet' });
+      expect(button).toBeDisabled();
+      fireEvent.click(button);
+      expect(createObjectURL).not.toHaveBeenCalled();
+    } finally {
+      URL.createObjectURL = original;
+    }
   });
 });

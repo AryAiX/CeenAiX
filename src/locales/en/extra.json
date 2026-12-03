@@ -4441,6 +4441,9 @@
       "kpiClaims": "Total claims",
       "kpiApproval": "Average approval rate",
       "kpiFlagged": "Flagged for review"
+    },
+    "reportsPage": {
+      "fileNotAvailable": "File not available yet"
     }
   }
 }
