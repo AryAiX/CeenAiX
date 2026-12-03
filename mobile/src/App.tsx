@@ -43,6 +43,9 @@ true;
 `;
 
 /** iOS reports these when a navigation is cancelled on purpose; they are not connection failures. */
+/** Asks the portal to send both strip colours again (see src/lib/app-status-bar.ts), so a colour sent while the app was still starting is not lost. */
+const RESEND_BARS_SCRIPT = `try { window.dispatchEvent(new Event('ceenaix:resend-bars')); } catch (e) {} true;`;
+
 const IGNORED_ERROR_CODES = new Set([-999, 102]);
 
 function openOutside(url: string): void {
@@ -175,6 +178,7 @@ export function App(): React.ReactElement | null {
   const onNavigationStateChange = useCallback((state: WebViewNavigation) => {
     currentUrl.current = state.url;
     canGoBack.current = state.canGoBack;
+    if (!state.loading) webRef.current?.injectJavaScript(RESEND_BARS_SCRIPT);
   }, []);
 
   const retry = useCallback(() => {
@@ -213,7 +217,10 @@ export function App(): React.ReactElement | null {
                 openOutside(targetUrl);
               }
             }}
-            onLoadEnd={hideSplash}
+            onLoadEnd={() => {
+              hideSplash();
+              webRef.current?.injectJavaScript(RESEND_BARS_SCRIPT);
+            }}
             onError={({ nativeEvent }) => {
               hideSplash();
               if (!IGNORED_ERROR_CODES.has(nativeEvent.code)) setLoadFailed(true);

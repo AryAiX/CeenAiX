@@ -17,6 +17,8 @@ export const STATUS_BAR_MESSAGE_TYPE = 'ceenaix:status-bar';
  * colour actually showing at the bottom edge of the page, so the strip continues the page instead.
  */
 export const BOTTOM_BAR_MESSAGE_TYPE = 'ceenaix:bottom-bar';
+/** The app fires this on the page after each load, so both strip colours are sent again even if it missed them. */
+export const RESEND_BARS_EVENT = 'ceenaix:resend-bars';
 const OVERLAY_SELECTOR = '.sheet-backdrop, [data-dim-status-bar]';
 
 const toHex = (value: number) => Math.round(Math.min(255, Math.max(0, value))).toString(16).padStart(2, '0');
@@ -133,6 +135,13 @@ export function startAppStatusBarSync(): () => void {
     requestAnimationFrame(sync);
   };
 
+  const resend = () => {
+    lastSent = null;
+    lastBottom = null;
+    scheduled = false;
+    sync();
+  };
+
   const observer = new MutationObserver(schedule);
   observer.observe(document.body, {
     childList: true,
@@ -145,6 +154,8 @@ export function startAppStatusBarSync(): () => void {
   window.addEventListener('resize', schedule);
   document.addEventListener('transitionend', schedule, true);
   document.addEventListener('animationend', schedule, true);
+  window.addEventListener(RESEND_BARS_EVENT, resend);
+  window.addEventListener('pageshow', resend);
   schedule();
   return () => {
     observer.disconnect();
@@ -152,5 +163,7 @@ export function startAppStatusBarSync(): () => void {
     window.removeEventListener('resize', schedule);
     document.removeEventListener('transitionend', schedule, true);
     document.removeEventListener('animationend', schedule, true);
+    window.removeEventListener(RESEND_BARS_EVENT, resend);
+    window.removeEventListener('pageshow', resend);
   };
 }
