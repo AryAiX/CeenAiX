@@ -2638,3 +2638,29 @@ describe('Reports KPI captions say what the figures cover (QA-369)', () => {
     expect(screen.queryByText(/Current period|Open investigations/)).not.toBeInTheDocument();
   });
 });
+
+describe('Report rows say when they were updated (QA-370)', () => {
+  it('shows the update date (Dubai) next to the status and period', () => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: {
+        ...data([]),
+        reportRuns: [
+          // 21:30 UTC on 30 Nov is 1 Dec in Dubai.
+          { id: 'r1', reportName: 'Pre-authorization SLA report', periodLabel: 'November 2026', status: 'running', storageUrl: null, updatedAt: '2026-11-30T21:30:00.000Z' },
+        ],
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    render(
+      <MemoryRouter>
+        <InsuranceReports />
+      </MemoryRouter>
+    );
+    const row = within(screen.getByText('Pre-authorization SLA report').parentElement as HTMLElement);
+    expect(row.getByText('Running')).toBeInTheDocument();
+    expect(row.getByText('November 2026')).toBeInTheDocument();
+    expect(row.getByText('Updated Dec 1, 2026')).toBeInTheDocument();
+  });
+});

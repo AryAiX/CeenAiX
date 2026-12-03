@@ -89,13 +89,6 @@ const formatNumber = (value: number | null | undefined) =>
 const formatCurrency = (value: number | null | undefined) =>
   typeof value === 'number' ? formatLocaleCurrency(value, i18n.language) : '—';
 
-const titleCase = (value: string) =>
-  value
-    .split(/[_\s-]+/)
-    .filter(Boolean)
-    .map((part) => `${part.charAt(0).toUpperCase()}${part.slice(1)}`)
-    .join(' ');
-
 const routeTitles: Record<string, string> = {
   '/insurance/portal': 'Insurance Dashboard',
   '/insurance/dashboard': 'Insurance Dashboard',
@@ -2516,7 +2509,7 @@ export const InsuranceNetworkProviders = () => {
 };
 
 export const InsuranceReports = () => {
-  const { t } = useTranslation();
+  const { t, i18n: i18nInstance } = useTranslation();
   const { data, loading, error, claimTotal, openFraud, refetch } = useInsurancePageData();
   const reports = data?.reportRuns ?? [];
   const fraudExposure = openFraud.reduce((sum, alert) => sum + alert.exposureAmountAed, 0);
@@ -2559,9 +2552,19 @@ export const InsuranceReports = () => {
                 <div key={report.id} className="flex items-center justify-between gap-4 px-5 py-3">
                   <div>
                     <div className="text-sm font-semibold text-slate-900">{report.reportName}</div>
-                    <div className="text-xs text-slate-400">
-                      <StatusPill tone={statusTone(report.status)}>{titleCase(report.status)}</StatusPill>
-                      <span className="ml-2">{report.periodLabel}</span>
+                    {/* QA-370: when the run last changed, and the status in the page language. */}
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-400">
+                      <StatusPill tone={statusTone(report.status)}>
+                        {t(`insurance.reportsPage.status.${report.status}`, { defaultValue: report.status })}
+                      </StatusPill>
+                      <span>{report.periodLabel}</span>
+                      {report.updatedAt && Number.isFinite(Date.parse(report.updatedAt)) ? (
+                        <span>
+                          {t('insurance.reportsPage.updatedOn', {
+                            date: formatClinicDate(report.updatedAt, i18nInstance.language),
+                          })}
+                        </span>
+                      ) : null}
                     </div>
                   </div>
                   {/* QA-368: "Download" made a text file in the browser with only the name, status and period, labelled

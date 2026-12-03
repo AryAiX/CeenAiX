@@ -141,6 +141,8 @@ export interface InsuranceReportRun {
   periodLabel: string;
   status: 'ready' | 'running' | 'failed';
   storageUrl: string | null;
+  /** QA-370: when the report run last changed. */
+  updatedAt?: string | null;
 }
 
 export interface InsuranceSetting {
@@ -309,6 +311,7 @@ interface ReportRunRow {
   period_label: string;
   status: InsuranceReportRun['status'];
   storage_url: string | null;
+  updated_at: string | null;
 }
 
 interface SettingRow {
@@ -641,7 +644,7 @@ export function useInsurancePortal() {
         .order('utilization_percent', { ascending: false }),
       supabase
         .from('insurance_report_runs')
-        .select('id, report_name, period_label, status, storage_url')
+        .select('id, report_name, period_label, status, storage_url, updated_at')
         .eq('organization_id', org.id)
         .order('report_name', { ascending: true }),
       supabase
@@ -786,6 +789,7 @@ export function useInsurancePortal() {
         periodLabel: row.period_label,
         status: row.status,
         storageUrl: row.storage_url,
+        updatedAt: row.updated_at ?? null,
       })),
       settings: ((settingResult.data ?? []) as SettingRow[]).map((row) => ({
         id: row.id,

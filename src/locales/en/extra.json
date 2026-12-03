@@ -4445,7 +4445,13 @@
     "reportsPage": {
       "fileNotAvailable": "File not available yet",
       "claimsValueCaption": "All claims, any date",
-      "exposureCaption": "Open and investigating alerts"
+      "exposureCaption": "Open and investigating alerts",
+      "status": {
+        "ready": "Ready",
+        "running": "Running",
+        "failed": "Failed"
+      },
+      "updatedOn": "Updated {{date}}"
     }
   }
 }

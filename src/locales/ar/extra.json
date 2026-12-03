@@ -4727,7 +4727,13 @@
     "reportsPage": {
       "fileNotAvailable": "الملف غير متاح بعد",
       "claimsValueCaption": "كل المطالبات، أيًا كان تاريخها",
-      "exposureCaption": "التنبيهات المفتوحة وقيد التحقيق"
+      "exposureCaption": "التنبيهات المفتوحة وقيد التحقيق",
+      "status": {
+        "ready": "جاهز",
+        "running": "قيد الإعداد",
+        "failed": "فشل"
+      },
+      "updatedOn": "آخر تحديث {{date}}"
     }
   }
 }
