@@ -1021,6 +1021,13 @@ const PreAuthHostedTable = ({
   );
 };
 
+/** QA-355: each severity has its own label and colours (low alerts showed as "MEDIUM" in amber). */
+const FRAUD_SEVERITY_STYLE: Record<InsuranceFraudAlert['severity'], { labelKey: string; card: string; text: string }> = {
+  high: { labelKey: 'insurance.fraud.severityHigh', card: 'border-red-200 bg-red-50', text: 'text-red-700' },
+  medium: { labelKey: 'insurance.fraud.severityMedium', card: 'border-amber-200 bg-amber-50', text: 'text-amber-700' },
+  low: { labelKey: 'insurance.fraud.severityLow', card: 'border-sky-200 bg-sky-50', text: 'text-sky-700' },
+};
+
 const FraudAlertCard = ({
   alert,
   onChanged,
@@ -1029,7 +1036,7 @@ const FraudAlertCard = ({
   onChanged?: () => void;
 }) => {
   const { t } = useTranslation();
-  const isHigh = alert.severity === 'high';
+  const severity = FRAUD_SEVERITY_STYLE[alert.severity] ?? FRAUD_SEVERITY_STYLE.medium;
   const [busyStatus, setBusyStatus] = useState<InsuranceFraudAlert['status'] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [resolving, setResolving] = useState(false);
@@ -1049,10 +1056,10 @@ const FraudAlertCard = ({
   };
 
   return (
-    <div className={`rounded-xl border p-3 ${isHigh ? 'border-red-200 bg-red-50' : 'border-amber-200 bg-amber-50'}`}>
+    <div className={`rounded-xl border p-3 ${severity.card}`}>
       <div className="flex items-center justify-between">
-        <span className={`text-[11px] font-bold uppercase ${isHigh ? 'text-red-700' : 'text-amber-700'}`}>
-          {isHigh ? t('insurance.fraud.severityHigh') : t('insurance.fraud.severityMedium')} ·{' '}
+        <span className={`text-[11px] font-bold uppercase ${severity.text}`}>
+          {t(severity.labelKey)} ·{' '}
           {t('insurance.fraud.riskScore', { score: alert.score })}
         </span>
       </div>

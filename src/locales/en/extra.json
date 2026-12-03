@@ -4204,6 +4204,7 @@
     "fraud": {
       "severityHigh": "🔴 HIGH",
       "severityMedium": "🟡 MEDIUM",
+      "severityLow": "🔵 LOW",
       "riskScore": "Risk score {{score}}",
       "amountAtRisk": "Amount at risk: {{amount}}",
       "investigate": "Investigate",

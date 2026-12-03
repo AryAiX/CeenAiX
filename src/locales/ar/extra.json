@@ -4466,6 +4466,7 @@
     "fraud": {
       "severityHigh": "🔴 عالية",
       "severityMedium": "🟡 متوسطة",
+      "severityLow": "🔵 منخفضة",
       "riskScore": "درجة الخطورة {{score}}",
       "amountAtRisk": "المبلغ المعرّض للخطر: {{amount}}",
       "investigate": "تحقيق",

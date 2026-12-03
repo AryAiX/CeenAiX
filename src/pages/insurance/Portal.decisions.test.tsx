@@ -12,7 +12,7 @@ vi.mock('../../hooks', async (importOriginal) => {
 import { useInsurancePortal, type InsurancePortalData, type InsurancePreAuthorization } from '../../hooks';
 import i18n from '../../i18n';
 import { supabase } from '../../lib/supabase';
-import { InsuranceClaims, InsuranceMembers, InsurancePortal, InsurancePreAuthorizations } from './Portal';
+import { InsuranceClaims, InsuranceFraudDetection, InsuranceMembers, InsurancePortal, InsurancePreAuthorizations } from './Portal';
 
 const preAuth = (id: string, status: InsurancePreAuthorization['status']): InsurancePreAuthorization => ({
   id,
@@ -2076,5 +2076,39 @@ describe('A resolved fraud alert is final (QA-354)', () => {
       await screen.findByText("This fraud alert can't be changed this way. Refresh the page to see the latest."),
     ).toBeInTheDocument();
     expect(screen.queryByText(/cannot move from/)).not.toBeInTheDocument();
+  });
+});
+
+describe('Fraud alert cards show their real severity (QA-355)', () => {
+  const alert = (id: string, severity: 'high' | 'medium' | 'low', score: number) => ({
+    id, externalRef: `FRD-${id}`, subjectName: `Subject ${id}`, subjectType: 'provider', reason: 'r', score, exposureAmountAed: 1, severity, status: 'open' as const,
+  });
+
+  beforeEach(() => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: { ...data([]), fraudAlerts: [alert('H', 'high', 90), alert('M', 'medium', 60), alert('L', 'low', 30)] },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+  });
+
+  const cardFor = (subject: string) => screen.getByText(subject).closest('div.rounded-xl.border') as HTMLElement;
+
+  it('labels and colours a low alert as low, not medium', () => {
+    render(
+      <MemoryRouter>
+        <InsuranceFraudDetection />
+      </MemoryRouter>
+    );
+    const low = cardFor('Subject L');
+    expect(within(low).getByText(/LOW · Risk score 30/)).toBeInTheDocument();
+    expect(within(low).queryByText(/MEDIUM/)).not.toBeInTheDocument();
+    expect(low.className).toContain('bg-sky-50');
+    expect(low.className).not.toContain('amber');
+    expect(within(cardFor('Subject M')).getByText(/MEDIUM · Risk score 60/)).toBeInTheDocument();
+    expect(cardFor('Subject M').className).toContain('bg-amber-50');
+    expect(within(cardFor('Subject H')).getByText(/HIGH · Risk score 90/)).toBeInTheDocument();
+    expect(cardFor('Subject H').className).toContain('bg-red-50');
   });
 });
