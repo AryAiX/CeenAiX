@@ -4501,7 +4501,11 @@
       "colAvgValue": "متوسط القيمة",
       "colDenial": "نسبة الرفض",
       "colFraud": "مؤشر الاحتيال",
-      "percent": "{{value}}٪"
+      "percent": "{{value}}٪",
+      "colApproval": "نسبة الموافقة",
+      "note": "ملاحظة: {{note}}",
+      "empty": "لا يوجد مقدّمو خدمة في الشبكة بعد.",
+      "noMatch": "لا يوجد مقدّمو خدمة يطابقون البحث."
     },
     "claimsToday": {
       "title": "مطالبات اليوم",

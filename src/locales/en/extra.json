@@ -4239,7 +4239,11 @@
       "colAvgValue": "Avg Value",
       "colDenial": "Denial %",
       "colFraud": "Fraud Score",
-      "percent": "{{value}}%"
+      "percent": "{{value}}%",
+      "colApproval": "Approval %",
+      "note": "Note: {{note}}",
+      "empty": "No network providers yet.",
+      "noMatch": "No providers match your search."
     },
     "claimsToday": {
       "title": "Claims Today",

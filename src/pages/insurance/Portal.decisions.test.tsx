@@ -780,10 +780,11 @@ describe('Top Network Providers shows true figures (QA-327)', () => {
         <InsurancePortal />
       </MemoryRouter>
     );
-    const row = within(providerRow('Provider A'));
-    expect(row.getByText('—')).toBeInTheDocument();
-    expect(row.queryByText(/92%/)).not.toBeInTheDocument();
-    expect(within(providerRow('Provider C')).getByText('8%')).toBeInTheDocument();
+    // QA-365 added an Approval column (Provider, Claims, Avg Value, Approval, Denial, Fraud): check the Denial cell itself.
+    const denialCell = (name: string) => within(providerRow(name)).getAllByRole('cell')[4];
+    expect(denialCell('Provider A')).toHaveTextContent(/^—$/);
+    expect(within(providerRow('Provider A')).getAllByRole('cell')[3]).toHaveTextContent('92%');
+    expect(denialCell('Provider C')).toHaveTextContent(/^8%$/);
   });
 
   it('has no ✅ / ⚠ against a made-up line and no "this month"', () => {
@@ -2466,5 +2467,49 @@ describe('Network Providers KPIs say what the data holds (QA-364)', () => {
     });
     renderPage();
     expect(within(kpi('Avg Approval Rate')).getByText('—')).toBeInTheDocument();
+  });
+});
+
+describe('Network Providers table shows what search uses (QA-365)', () => {
+  const provider = (id: string, extra: Record<string, unknown> = {}) => ({
+    id, providerName: `Provider ${id}`, specialty: 'Cardiology', claimsCount: 100, approvalRatePercent: 87, averageCostAed: 500,
+    performanceFlag: 'Standard', denialRatePercent: 9, fraudScore: 'low' as const, networkNote: null, ...extra,
+  });
+  const mockProviders = (networkProviders: unknown[]) =>
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: { ...data([]), networkProviders } as never,
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+  const renderPage = () =>
+    render(
+      <MemoryRouter>
+        <InsuranceNetworkProviders />
+      </MemoryRouter>
+    );
+
+  it('shows the specialty, the approval rate and the note', () => {
+    mockProviders([provider('A', { networkNote: 'Contract renewal due in January' })]);
+    renderPage();
+    const row = within(screen.getByText('Provider A').closest('tr') as HTMLElement);
+    expect(screen.getByRole('columnheader', { name: 'Approval %' })).toBeInTheDocument();
+    expect(row.getByText('Cardiology · Standard')).toBeInTheDocument();
+    expect(row.getByText('87%')).toBeInTheDocument();
+    expect(row.getByText('9%')).toBeInTheDocument();
+    expect(row.getByText('Note: Contract renewal due in January')).toBeInTheDocument();
+  });
+
+  it('says so when no provider matches the search', () => {
+    mockProviders([provider('A')]);
+    renderPage();
+    fireEvent.change(screen.getByPlaceholderText(/Search provider/), { target: { value: 'zzz' } });
+    expect(screen.getByText('No providers match your search.')).toBeInTheDocument();
+  });
+
+  it('says so when there are no providers yet', () => {
+    mockProviders([]);
+    renderPage();
+    expect(screen.getByText('No network providers yet.')).toBeInTheDocument();
   });
 });

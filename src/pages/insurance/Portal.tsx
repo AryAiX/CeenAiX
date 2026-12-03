@@ -1153,32 +1153,48 @@ const fraudScoreBadge = (score: 'low' | 'medium' | 'high' | null, t: TFunction) 
 /** The dashboard card lists the top providers only; the Network page lists them all. */
 const TOP_PROVIDERS_ON_DASHBOARD = 5;
 
-const NetworkProvidersTable = ({ rows }: { rows: InsuranceNetworkProvider[] }) => {
+// QA-365: the specialty (which search matches), the approval rate (averaged in the KPI) and the note were not shown,
+// and an empty list showed an empty table.
+const NetworkProvidersTable = ({ rows, emptyText }: { rows: InsuranceNetworkProvider[]; emptyText?: string }) => {
   const { t } = useTranslation();
   return (
   <div className="overflow-hidden rounded-xl border border-slate-100">
     <div className="overflow-x-auto">
-      <table className="min-w-[640px] w-full text-sm">
+      <table className="min-w-[720px] w-full text-sm">
         <thead className="bg-slate-50 text-start text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400 rtl:tracking-normal">
           <tr>
             <th className="px-3 py-2.5 text-start">{t('insurance.providers.colProvider')}</th>
             <th className="px-3 py-2.5 text-end">{t('insurance.providers.colClaims')}</th>
             <th className="px-3 py-2.5 text-end">{t('insurance.providers.colAvgValue')}</th>
+            <th className="px-3 py-2.5 text-end">{t('insurance.providers.colApproval')}</th>
             <th className="px-3 py-2.5 text-end">{t('insurance.providers.colDenial')}</th>
             <th className="px-3 py-2.5 text-start">{t('insurance.providers.colFraud')}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100 bg-white">
+          {rows.length === 0 && emptyText ? (
+            <tr>
+              <td colSpan={6} className="px-3 py-6 text-center text-sm text-slate-500">
+                {emptyText}
+              </td>
+            </tr>
+          ) : null}
           {rows.map((row) => {
             const fraud = fraudScoreBadge(row.fraudScore, t);
             return (
               <tr key={row.id} className="align-top">
                 <td className="px-3 py-3">
                   <div className="text-sm font-semibold text-slate-900">{row.providerName}</div>
-                  <div className="text-xs text-slate-500">{row.performanceFlag}</div>
+                  <div className="text-xs text-slate-500">{[row.specialty, row.performanceFlag].filter(Boolean).join(' · ')}</div>
+                  {row.networkNote ? (
+                    <div className="mt-0.5 max-w-[280px] break-words text-[11px] text-slate-500">{t('insurance.providers.note', { note: row.networkNote })}</div>
+                  ) : null}
                 </td>
                 <td className="px-3 py-3 text-end font-mono text-sm text-slate-700">{formatNumber(row.claimsCount)}</td>
                 <td className="px-3 py-3 text-end font-mono text-sm font-bold text-slate-800">{formatCurrency(row.averageCostAed)}</td>
+                <td className="px-3 py-3 text-end font-mono text-sm font-bold text-slate-700">
+                  {t('insurance.providers.percent', { value: row.approvalRatePercent })}
+                </td>
                 {/* QA-327: showed the APPROVAL rate here when the denial rate was empty, with a ✅ / ⚠ against a made-up 5% line. */}
                 <td className="px-3 py-3 text-end font-mono text-sm font-bold text-slate-700">
                   {row.denialRatePercent == null ? '—' : t('insurance.providers.percent', { value: row.denialRatePercent })}
@@ -1531,7 +1547,10 @@ export const InsurancePortal = () => {
               </button>
             </div>
             <div className="p-5">
-              <NetworkProvidersTable rows={(data?.networkProviders ?? []).slice(0, TOP_PROVIDERS_ON_DASHBOARD)} />
+              <NetworkProvidersTable
+                rows={(data?.networkProviders ?? []).slice(0, TOP_PROVIDERS_ON_DASHBOARD)}
+                emptyText={loading ? undefined : t('insurance.providers.empty')}
+              />
             </div>
           </article>
         </div>
@@ -2434,7 +2453,10 @@ export const InsuranceNetworkProviders = () => {
           </div>
         </div>
         <div className="p-5">
-          <NetworkProvidersTable rows={filtered} />
+          <NetworkProvidersTable
+            rows={filtered}
+            emptyText={loading ? undefined : providers.length === 0 ? t('insurance.providers.empty') : t('insurance.providers.noMatch')}
+          />
         </div>
       </article>
     </InsuranceShell>
