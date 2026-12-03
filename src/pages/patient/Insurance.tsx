@@ -356,7 +356,7 @@ export const PatientInsurance = () => {
               {stat.label}
             </span>
             <span
-              className={`whitespace-nowrap text-lg font-extrabold leading-tight tracking-[-0.01em] md:text-[22px] ${
+              className={`whitespace-nowrap text-[22px] font-extrabold leading-tight tracking-[-0.01em] ${
                 stat.amber ? 'text-[#B45309]' : stat.muted ? 'text-slate-400' : 'text-slate-900'
               }`}
             >

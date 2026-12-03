@@ -242,7 +242,7 @@ export const PatientSettings = () => {
                 key={item.label}
                 className="flex items-baseline justify-between gap-3 border-t border-[#EEF2F6] py-2.5 first:border-t-0 first:pt-0.5 lg:block lg:border-t-0 lg:py-0"
               >
-                <dt className="text-sm text-slate-500 lg:text-[13px]">{item.label}</dt>
+                <dt className="text-[13px] text-slate-500">{item.label}</dt>
                 <dd
                   className={`m-0 text-end text-sm [overflow-wrap:anywhere] lg:mt-0.5 lg:text-start lg:[overflow-wrap:normal] ${
                     item.value ? 'font-semibold text-slate-900' : 'font-medium text-slate-400'
