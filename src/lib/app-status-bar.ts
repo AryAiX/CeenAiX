@@ -89,14 +89,31 @@ function layerColors(element: Element): string[] {
   return layers;
 }
 
-/** The colour showing along the bottom edge of the page right now, as #rrggbb. */
-function currentBottomColor(): string {
-  if (typeof document.elementsFromPoint !== 'function') return '#ffffff';
-  const y = Math.max(0, window.innerHeight - 1);
-  const x = Math.round(window.innerWidth / 2);
+function colorAt(x: number, y: number): string {
   const layers = document.elementsFromPoint(x, y).flatMap(layerColors);
   layers.push(getComputedStyle(document.documentElement).backgroundColor);
   return stackedColorOnWhite(layers);
+}
+
+/**
+ * The colour to paint under the page, as #rrggbb. It is read at the far left and right of the bottom
+ * edge, because that is the page background: cards that scroll under the bottom edge are inset from the
+ * sides, so reading the middle would give a white card on a grey page. When the two sides differ (a
+ * side menu over a dimmed page), the colour across most of the bottom edge wins.
+ */
+function currentBottomColor(): string {
+  if (typeof document.elementsFromPoint !== 'function') return '#ffffff';
+  const y = Math.max(0, window.innerHeight - 1);
+  const width = window.innerWidth;
+  const left = colorAt(1, y);
+  const right = colorAt(Math.max(1, width - 2), y);
+  if (left === right) return left;
+  const counts = new Map<string, number>();
+  for (let i = 0; i < 9; i += 1) {
+    const color = colorAt(Math.round(((i + 0.5) / 9) * width), y);
+    counts.set(color, (counts.get(color) ?? 0) + 1);
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0];
 }
 
 function currentOverlayColor(): string | null {
