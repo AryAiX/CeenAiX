@@ -19,6 +19,12 @@ export const ui = {
     'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[14px] px-3 text-sm font-semibold text-[#0A6A96] transition hover:bg-[#EAF5FB] disabled:cursor-not-allowed disabled:opacity-60 outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] focus-visible:ring-offset-1',
   btnDanger:
     'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[14px] px-3 text-sm font-semibold text-[#B42318] transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60 outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] focus-visible:ring-offset-1',
+  /** Solid red button for the final "Remove" / "Discard" in a confirm window. */
+  btnDangerSolid:
+    'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[14px] bg-[#D92D20] px-5 text-sm font-semibold text-white transition hover:bg-[#B42318] disabled:cursor-not-allowed disabled:opacity-60 outline-none focus-visible:ring-[3px] focus-visible:ring-red-200 focus-visible:ring-offset-1',
+  /** Small white button with red text (Remove on a row). */
+  btnSmallDanger:
+    'inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-[14px] border border-[#F3C6C2] bg-white px-3.5 text-sm font-semibold text-[#B42318] transition hover:bg-[#FEF3F2] disabled:cursor-not-allowed disabled:opacity-60 outline-none focus-visible:ring-[3px] focus-visible:ring-red-200 focus-visible:ring-offset-1',
   /** Small inline buttons (same size as "Add reading"): 40px tall, 14px text. */
   btnSmallPrimary:
     'inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-[14px] bg-gradient-to-b from-[#0E8FC2] to-[#0A6A96] px-3.5 text-sm font-semibold text-white transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-60 outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] focus-visible:ring-offset-1',

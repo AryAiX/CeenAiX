@@ -693,7 +693,17 @@
       "discardTitle": "Discard unsaved data?",
       "discardBody": "You have unsaved information in this form. Are you sure you want to switch? Your changes will be lost.",
       "saveChanges": "Save Changes",
-      "updateSuccess": "Record updated successfully."
+      "updateSuccess": "Record updated successfully.",
+      "atAGlance": "At a glance",
+      "moreCount": "+{{count}} more",
+      "noneAdded": "None added yet",
+      "addToRecord": "Add to your record",
+      "editCondition": "Edit condition",
+      "editAllergy": "Edit allergy",
+      "editVax": "Edit vaccination",
+      "editSub": "Change the details and save.",
+      "removeTitle": "Remove {{category}}?",
+      "removeBody": "{{title}} will be permanently removed from your records. This cannot be undone."
     },
     "aiChat": {
       "title": "AI Health Chat",
@@ -1617,7 +1627,9 @@
         "contents": "Document contents",
         "viewSource": "View live source",
         "status": "Status"
-      }
+      },
+      "pendingShowing": "Showing documents that need action",
+      "showAll": "Show all"
     },
     "appointmentDetail": {
       "notFoundTitle": "Appointment not found",

@@ -1,27 +1,34 @@
-import { useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
-  Calendar,
+  Check,
   CheckCircle,
+  ChevronRight,
+  ClipboardList,
   Download,
   Eye,
   FileText,
-  FolderOpen,
-  Grid3x3,
+  Files,
+  FlaskConical,
+  Info,
+  LayoutGrid,
+  Link2,
   List,
   Lock,
-  Search,
+  Mail,
+  MessageCircle,
   Share2,
-  ShieldCheck,
   Trash2,
   Upload,
   Users,
-  X,
 } from 'lucide-react';
 import { Skeleton } from '../../components/Skeleton';
+import { BottomSheet } from '../../components/patient-ui/BottomSheet';
+import { PathIcon } from '../../components/patient-ui/PathIcon';
+import { BOX, Note, SectionTabs, plain } from '../../components/patient-ui/SectionParts';
+import { ui } from '../../components/patient-ui/ui';
 import {
   getPatientDocumentSignedUrl,
   recordPatientDocumentShare,
@@ -53,13 +60,38 @@ const LAB_STATUS_KEY: Record<LabDisplayStatus, string> = {
   pending: 'patient.labResults.statusPending',
 };
 
-// Prefix icons for pharmacy statuses that have one; the rest show the label alone.
-const PHARMACY_STATUS_ICON: Partial<Record<PatientPharmacyWorkflowStatus, string>> = {
-  dispensed: '✅ ',
-  picked_up: '✅ ',
-  in_progress: '⏳ ',
-  not_sent: '📤 ',
+// Pharmacy statuses that are done show in green with a tick; the rest in amber (the emojis became status tags).
+const PHARMACY_DONE: Partial<Record<PatientPharmacyWorkflowStatus, true>> = { dispensed: true, picked_up: true };
+
+/**
+ * Category colours in the page (approved demo v16, the colour rule): lab reports violet, prescriptions amber (Medications),
+ * insurance navy, uploads and the rest ocean blue. The PDF keeps its own `categoryColor`, so downloads look the same as before.
+ */
+const CATEGORY_LOOK: Record<string, { color: string; tint: string }> = {
+  'lab-report': { color: '#6E3FD8', tint: '#F3EEFE' },
+  prescription: { color: '#C2650C', tint: '#FFF4E5' },
+  insurance: { color: '#1E3A8A', tint: '#EEF3FA' },
 };
+const OCEAN_LOOK = { color: '#0A6A96', tint: '#E8F4FA' };
+const lookOf = (category: string) => CATEGORY_LOOK[category] ?? OCEAN_LOOK;
+
+/** Small status tag with an optional icon (13px, the same size as every other pill). */
+const Tag = ({ tone, icon, children }: { tone: 'green' | 'amber' | 'grey' | 'blue'; icon?: ReactNode; children: ReactNode }) => (
+  <span
+    className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-[3px] text-[13px] font-semibold ${
+      tone === 'green'
+        ? 'bg-[#ECFDF5] text-[#047857]'
+        : tone === 'amber'
+          ? 'bg-amber-50 text-amber-800'
+          : tone === 'blue'
+            ? 'bg-[#E6F3FA] text-[#0A6A96]'
+            : 'bg-slate-100 text-slate-700'
+    }`}
+  >
+    {icon}
+    {children}
+  </span>
+);
 
 export const PatientDocuments = () => {
   const { t, i18n } = useTranslation('common');
@@ -87,6 +119,8 @@ export const PatientDocuments = () => {
   const [uploadBusy, setUploadBusy] = useState(false);
   const [vaultActionBusyId, setVaultActionBusyId] = useState<string | null>(null);
   const [vaultActionError, setVaultActionError] = useState<string | null>(null);
+  // "Remove this document from your vault?" now asks in an app window instead of the browser's own confirm box.
+  const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
 
   const uiLang = i18n.language ?? 'en';
   const locale = resolveLocale(uiLang);
@@ -370,12 +404,11 @@ export const PatientDocuments = () => {
 
   const deleteVaultDocument = async (doc: PatientDocument) => {
     if (!doc.vaultDocumentId) return;
-    const confirmed = window.confirm(t('patient.documents.deleteConfirm'));
-    if (!confirmed) return;
     setVaultActionBusyId(doc.id);
     setVaultActionError(null);
     try {
       await softDeletePatientDocument(doc.vaultDocumentId);
+      setConfirmRemoveId(null);
       setSelectedId(null);
       setContentModalId(null);
       await refetchVault();
@@ -485,452 +518,598 @@ export const PatientDocuments = () => {
     await savePdf(pdf, doc.fileName);
   };
 
+  const digits = (value: number) => formatLocaleDigits(value, uiLang);
+  const pendingCount = documents.filter((doc) => doc.status === 'pending').length;
+
+  const statusTag = (doc: PatientDocument) => {
+    const label = t(`patient.documents.status.${doc.status}`);
+    if (doc.status === 'pending') {
+      return (
+        <Tag tone="amber" icon={<AlertTriangle aria-hidden="true" className="h-3.5 w-3.5" />}>
+          {label}
+        </Tag>
+      );
+    }
+    if (doc.status === 'private') {
+      return (
+        <Tag tone="grey" icon={<Lock aria-hidden="true" className="h-3.5 w-3.5" />}>
+          {label}
+        </Tag>
+      );
+    }
+    if (doc.status === 'shared') {
+      return (
+        <Tag tone="blue" icon={<Users aria-hidden="true" className="h-3.5 w-3.5" />}>
+          {label}
+        </Tag>
+      );
+    }
+    return (
+      <Tag tone="green" icon={<CheckCircle aria-hidden="true" className="h-3.5 w-3.5" />}>
+        {label}
+      </Tag>
+    );
+  };
+
+  const docIcon = (doc: PatientDocument, size: 36 | 40 = 40) => {
+    const look = lookOf(doc.category);
+    return (
+      <span
+        aria-hidden="true"
+        className={`grid shrink-0 place-items-center rounded-xl ${size === 40 ? 'h-10 w-10' : 'h-9 w-9'}`}
+        style={{ backgroundColor: look.tint, color: look.color }}
+      >
+        <FileText className={size === 40 ? 'h-5 w-5' : 'h-[18px] w-[18px]'} />
+      </span>
+    );
+  };
+
+  const categoryTag = (doc: PatientDocument) => {
+    const look = lookOf(doc.category);
+    return (
+      <span
+        className="inline-flex rounded-full px-2.5 py-[3px] text-[13px] font-semibold"
+        style={{ backgroundColor: look.tint, color: look.color }}
+      >
+        {doc.categoryLabel}
+      </span>
+    );
+  };
+
+  const viewDocument = (doc: PatientDocument) => {
+    if (doc.source === 'patient_document_files') {
+      void openVaultDocument(doc);
+    } else {
+      setContentModalId(doc.id);
+    }
+  };
+
+  const downloadDocument = (doc: PatientDocument) => {
+    if (doc.source === 'patient_document_files') {
+      void openVaultDocument(doc);
+    } else {
+      void generateDocumentPdf(doc).catch(() => undefined);
+    }
+  };
+
+  const openShare = (doc: PatientDocument) => {
+    setShareModalId(doc.id);
+    setShareMethod('link');
+    setShareSuccess(false);
+  };
+
+  const closeShare = () => {
+    setShareModalId(null);
+    setShareSuccess(false);
+  };
+
+  // The four number buttons ("Mix 1", her pick): name, then the number in a pill; the one you tapped stays highlighted.
+  const numberButtons: Array<{
+    id: 'all' | 'lab-report' | 'prescription' | 'pending';
+    label: string;
+    value: number;
+    icon: ReactNode;
+    on: boolean;
+    onClick: () => void;
+  }> = [
+    {
+      id: 'all',
+      label: t('patient.documents.totalDocs'),
+      value: documents.length,
+      icon: <Files aria-hidden="true" className="h-[15px] w-[15px] text-[#0A6A96]" />,
+      on: !showPendingOnly && category === 'all' && documents.length > 0,
+      onClick: () => {
+        setCategory('all');
+        setShowPendingOnly(false);
+      },
+    },
+    {
+      id: 'lab-report',
+      label: t('patient.documents.labReports'),
+      value: categories.find((item) => item.id === 'lab-report')?.count ?? 0,
+      icon: <FlaskConical aria-hidden="true" className="h-[15px] w-[15px] text-[#6E3FD8]" />,
+      on: !showPendingOnly && category === 'lab-report',
+      onClick: () => {
+        setCategory('lab-report');
+        setShowPendingOnly(false);
+      },
+    },
+    {
+      id: 'prescription',
+      label: t('patient.documents.prescriptions'),
+      value: categories.find((item) => item.id === 'prescription')?.count ?? 0,
+      icon: <ClipboardList aria-hidden="true" className="h-[15px] w-[15px] text-[#C2650C]" />,
+      on: !showPendingOnly && category === 'prescription',
+      onClick: () => {
+        setCategory('prescription');
+        setShowPendingOnly(false);
+      },
+    },
+    {
+      id: 'pending',
+      label: t('patient.documents.needsAction'),
+      value: pendingCount,
+      icon: (
+        <AlertTriangle
+          aria-hidden="true"
+          className={`h-[15px] w-[15px] ${pendingCount > 0 ? 'text-[#92400E]' : 'text-[#0A6A96]'}`}
+        />
+      ),
+      on: showPendingOnly,
+      onClick: () => {
+        setCategory('all');
+        setSearch('');
+        setShowPendingOnly(true);
+      },
+    },
+  ];
+
+  const sortSelect = (
+    <span className="relative flex min-w-0 items-center">
+      <select
+        value={sortOrder}
+        onChange={(e) => setSortOrder(e.target.value as 'newest' | 'oldest' | 'alphabetical')}
+        aria-label={t('patient.records.sortNewest', { defaultValue: 'Newest first' })}
+        className="min-h-[44px] w-full min-w-[160px] cursor-pointer appearance-none rounded-xl border border-slate-300 bg-white pe-9 ps-3.5 text-sm font-semibold text-slate-800 outline-none transition focus:border-[#0A6A96] focus:ring-[3px] focus:ring-[#D3ECF7]"
+      >
+        <option value="newest">{t('patient.records.sortNewest', { defaultValue: 'Newest first' })}</option>
+        <option value="oldest">{t('patient.records.sortOldest', { defaultValue: 'Oldest first' })}</option>
+        <option value="alphabetical">{t('patient.records.sortAlpha', { defaultValue: 'A → Z' })}</option>
+      </select>
+      <PathIcon name="chevronDown" size={16} className="pointer-events-none absolute end-3 text-slate-500" />
+    </span>
+  );
+
+  const viewToggle = (
+    <span role="group" className="inline-flex shrink-0 gap-0.5 rounded-xl bg-slate-100 p-[3px]">
+      {(
+        [
+          ['grid', t('patient.documents.gridView'), <LayoutGrid key="g" aria-hidden="true" className="h-[18px] w-[18px]" />],
+          ['list', t('patient.documents.listView'), <List key="l" aria-hidden="true" className="h-[18px] w-[18px]" />],
+        ] as const
+      ).map(([mode, label, icon]) => (
+        <button
+          key={mode}
+          type="button"
+          onClick={() => setViewMode(mode)}
+          aria-label={label}
+          aria-pressed={viewMode === mode}
+          title={label}
+          className={`grid h-[38px] w-[38px] place-items-center rounded-[9px] transition focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] ${
+            viewMode === mode ? 'bg-white text-[#0A6A96] shadow-[0_1px_3px_rgba(15,23,42,0.15)]' : 'text-slate-500 hover:text-slate-700'
+          }`}
+        >
+          {icon}
+        </button>
+      ))}
+    </span>
+  );
+
+  // A row of "label ... value" inside the grey details box of the View window.
+  const kvRow = (label: string, value: ReactNode, key?: string) => (
+    <div key={key ?? label} className="flex items-start justify-between gap-3 border-t border-[#EEF2F6] py-2 text-sm first:border-t-0">
+      <dt className="shrink-0 text-slate-500">{label}</dt>
+      <dd className="min-w-0 text-end font-semibold text-slate-900">{value}</dd>
+    </div>
+  );
+  const kvBox = (rows: ReactNode) => (
+    <dl className="my-3 rounded-[14px] border border-[#EEF2F6] bg-slate-50 px-3.5 py-1">{rows}</dl>
+  );
+  const smallLabel = (text: string) => <p className="mx-0.5 mb-1.5 mt-3.5 text-[13px] font-bold text-slate-500">{text}</p>;
+
+  const removeDoc = documents.find((doc) => doc.id === confirmRemoveId) ?? null;
+
   return (
-    <div className="animate-fadeIn space-y-6">
+    <div className="animate-fadeIn space-y-3 md:space-y-4">
       {loadError ? (
-        <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        <div role="alert" className="rounded-[14px] border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-800">
           {loadError}
-          <button type="button" onClick={handleRetry} className="ml-2 font-semibold underline">
+          <button type="button" onClick={handleRetry} className="ms-2 font-semibold underline">
             {t('shared.retry', { defaultValue: 'Retry' })}
           </button>
         </div>
       ) : null}
-      <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-slate-200 bg-white px-6 py-5 shadow-sm">
-        <div className="flex flex-1 items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-cyan-100">
-            <FolderOpen className="h-6 w-6 text-cyan-700" />
-          </div>
-          <div>
-            <h1 className="font-playfair text-3xl md:text-4xl font-bold text-slate-900 tracking-tight">{t('patient.documents.title')}</h1>
-            <p className="text-sm text-slate-500">{t('patient.documents.subtitle')}</p>
-          </div>
+
+      {/* Title, then Security (small, lock) and Upload Document (main). On iPhone the two buttons share a row under the title. */}
+      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between md:gap-4">
+        <div className="min-w-0">
+          <h1 className={ui.pageTitle}>{t('patient.documents.title')}</h1>
+          <p className="mt-0.5 text-sm text-slate-500 md:mt-1 md:text-[15px]">{t('patient.documents.subtitle')}</p>
         </div>
-        <Link
-          to="/patient/settings"
-          className="inline-flex items-center gap-2 rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-200"
-        >
-          <ShieldCheck className="h-4 w-4" />
-          {t('patient.documents.security')}
-        </Link>
-        <button
-          type="button"
-          onClick={() => {
-            setShowUploadModal(true);
-            setVaultActionError(null);
+        <div className="grid shrink-0 grid-cols-[auto_1fr] gap-2 md:flex md:items-center md:gap-2.5">
+          <Link to="/patient/settings?section=security" className={`${ui.btnSmallSecondary} max-md:min-h-[44px]`}>
+            <Lock aria-hidden="true" className="h-4 w-4 text-[#0A6A96]" />
+            {t('patient.documents.security')}
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              setShowUploadModal(true);
+              setVaultActionError(null);
+            }}
+            className={ui.btnPrimary}
+            title={t('patient.documents.uploadHint')}
+          >
+            <Upload aria-hidden="true" className="h-4 w-4" />
+            {t('patient.documents.uploadDocument')}
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 xl:grid-cols-4 xl:gap-2.5">
+        {numberButtons.map((item) => {
+          const amber = item.id === 'pending' && item.value > 0;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={item.onClick}
+              aria-pressed={item.on}
+              className={`group relative flex min-w-0 flex-col items-start gap-2 rounded-2xl border px-3 py-2.5 text-start shadow-[0_1px_2px_rgba(15,23,42,0.05),0_4px_12px_-6px_rgba(15,23,42,0.16)] transition focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] xl:gap-3 xl:px-4 xl:py-3.5 ${
+                item.on
+                  ? 'border-[#0A6A96] bg-[#E8F4FA] shadow-[0_0_0_1px_#0A6A96]'
+                  : 'border-[#D3DCE8] bg-white hover:border-[#A9CCDF]'
+              }`}
+            >
+              <span className="flex w-full min-w-0 items-center gap-1.5 text-sm font-semibold text-slate-900 xl:pe-5">
+                {item.icon}
+                <span className="truncate">{item.label}</span>
+              </span>
+              <span
+                className={`inline-flex h-[26px] min-w-[30px] items-center justify-center rounded-full px-[9px] text-base font-extrabold leading-none xl:h-[30px] xl:min-w-[34px] xl:px-2.5 xl:text-lg ${
+                  item.on
+                    ? 'bg-white text-[#0A3558]'
+                    : amber
+                      ? 'bg-[#FEF3C7] text-[#92400E]'
+                      : item.value === 0
+                        ? 'bg-slate-100 text-slate-400'
+                        : 'bg-slate-100 text-slate-900'
+                }`}
+              >
+                {digits(item.value)}
+              </span>
+              <ChevronRight
+                aria-hidden="true"
+                className="absolute end-3 top-[15px] hidden h-3.5 w-3.5 text-slate-300 transition group-hover:text-[#0A6A96] rtl:rotate-180 xl:block"
+              />
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Find box: category tabs (the grey bar), then search, sort and grid/list. */}
+      <div className={`${BOX} p-3.5 md:p-4`}>
+        <SectionTabs
+          tabs={categories.map((item) => ({ id: item.id, label: item.label, count: item.count }))}
+          active={showPendingOnly ? ('' as typeof category) : category}
+          onChange={(id) => {
+            setCategory(id);
+            setShowPendingOnly(false);
           }}
-          className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:shadow-md"
-          title={t('patient.documents.uploadHint')}
-        >
-          <Upload className="h-4 w-4" />
-          {t('patient.documents.uploadDocument')}
-        </button>
-      </div>
-
-      {/* On a phone two cards per row instead of four full-width rows; from md up four across, as before. */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
-        <div
-          className="cursor-pointer rounded-2xl bg-white p-4 shadow-sm transition-all hover:scale-[1.02] hover:shadow-md sm:p-5"
-          onClick={() => { setCategory('all'); setShowPendingOnly(false); }}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setCategory('all'); setShowPendingOnly(false); } }}
-        >
-          <div className="text-xs uppercase tracking-wide text-slate-400">{t('patient.documents.totalDocs')}</div>
-          <div className="mt-2 text-3xl font-bold text-slate-900">{formatLocaleDigits(documents.length, uiLang)}</div>
-        </div>
-        <div
-          className="cursor-pointer rounded-2xl bg-white p-4 shadow-sm transition-all hover:scale-[1.02] hover:shadow-md sm:p-5"
-          onClick={() => { setCategory('lab-report'); setShowPendingOnly(false); }}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setCategory('lab-report'); setShowPendingOnly(false); } }}
-        >
-          <div className="text-xs uppercase tracking-wide text-violet-500">{t('patient.documents.labReports')}</div>
-          <div className="mt-2 text-3xl font-bold text-violet-600">
-            {formatLocaleDigits(categories.find((item) => item.id === 'lab-report')?.count ?? 0, uiLang)}
-          </div>
-        </div>
-        <div
-          className="cursor-pointer rounded-2xl bg-white p-4 shadow-sm transition-all hover:scale-[1.02] hover:shadow-md sm:p-5"
-          onClick={() => { setCategory('prescription'); setShowPendingOnly(false); }}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setCategory('prescription'); setShowPendingOnly(false); } }}
-        >
-          <div className="text-xs uppercase tracking-wide text-teal-500">{t('patient.documents.prescriptions')}</div>
-          <div className="mt-2 text-3xl font-bold text-teal-600">
-            {formatLocaleDigits(categories.find((item) => item.id === 'prescription')?.count ?? 0, uiLang)}
-          </div>
-        </div>
-        <div
-          className="cursor-pointer rounded-2xl bg-white p-4 shadow-sm transition-all hover:scale-[1.02] hover:shadow-md sm:p-5"
-          onClick={() => { setCategory('all'); setSearch(''); setShowPendingOnly(true); }}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setCategory('all'); setSearch(''); setShowPendingOnly(true); } }}
-        >
-          <div className="text-xs uppercase tracking-wide text-amber-500">{t('patient.documents.needsAction')}</div>
-          <div className="mt-2 text-3xl font-bold text-amber-600">
-            {formatLocaleDigits(documents.filter((doc) => doc.status === 'pending').length, uiLang)}
-          </div>
-        </div>
-      </div>
-
-      <div className="rounded-2xl bg-white p-5 shadow-sm">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 rtl:left-auto rtl:right-3" />
+          label={t('patient.documents.categoryLabel')}
+          formatCount={digits}
+          moreLabel={t('patientUi.sections.moreTabs')}
+          earlierLabel={t('patientUi.sections.earlierTabs')}
+        />
+        <div className="flex flex-col gap-2 md:flex-row md:items-center">
+          <label className="relative flex min-w-0 flex-1 items-center">
+            <PathIcon name="search" size={16} className="pointer-events-none absolute start-3 text-slate-400" />
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               maxLength={FORM_FIELD_LIMITS.searchQuery}
               placeholder={t('patient.documents.searchPlaceholder')}
-              className="w-full rounded-xl border border-slate-200 py-3 pl-10 pr-4 text-sm outline-none transition focus:border-cyan-400 focus:ring-2 focus:ring-cyan-100"
+              aria-label={t('patient.documents.searchPlaceholder')}
+              className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white pe-3 ps-9 text-sm text-slate-900 outline-none transition focus:border-[#0A6A96] focus:ring-[3px] focus:ring-[#D3ECF7]"
             />
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {categories.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => { setCategory(item.id); setShowPendingOnly(false); }}
-                className={`rounded-xl px-3 py-2 text-sm font-medium transition ${
-                  category === item.id ? 'bg-cyan-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                {item.label} ({formatLocaleDigits(item.count, uiLang)})
-              </button>
-            ))}
-          </div>
-          <select
-            value={sortOrder}
-            onChange={(e) => setSortOrder(e.target.value as 'newest' | 'oldest' | 'alphabetical')}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 outline-none transition focus:border-cyan-400 focus:ring-2 focus:ring-cyan-100"
-          >
-            <option value="newest">{t('patient.records.sortNewest', { defaultValue: 'Newest First' })}</option>
-            <option value="oldest">{t('patient.records.sortOldest', { defaultValue: 'Oldest First' })}</option>
-            <option value="alphabetical">{t('patient.records.sortAlpha', { defaultValue: 'A → Z' })}</option>
-          </select>
-          <div className="flex rounded-xl bg-slate-100 p-1">
-            <button
-              type="button"
-              onClick={() => setViewMode('grid')}
-              className={`rounded-lg p-2 ${viewMode === 'grid' ? 'bg-white text-cyan-700 shadow-sm' : 'text-slate-500'}`}
-              aria-label={t('patient.documents.gridView')}
-            >
-              <Grid3x3 className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('list')}
-              className={`rounded-lg p-2 ${viewMode === 'list' ? 'bg-white text-cyan-700 shadow-sm' : 'text-slate-500'}`}
-              aria-label={t('patient.documents.listView')}
-            >
-              <List className="h-4 w-4" />
-            </button>
+          </label>
+          <div className="flex items-center justify-between gap-2">
+            {sortSelect}
+            {viewToggle}
           </div>
         </div>
+        {showPendingOnly ? (
+          <div className="mt-2.5 flex items-center gap-2">
+            <span className="inline-flex min-w-0 items-start gap-1.5 rounded-xl bg-amber-50 px-3 py-1.5 text-[13px] font-semibold leading-snug text-amber-800 md:rounded-full md:py-[3px]">
+              <AlertTriangle aria-hidden="true" className="mt-px h-3.5 w-3.5 shrink-0" />
+              {t('patient.documents.pendingShowing')}
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowPendingOnly(false)}
+              className={`${ui.btnSmallSecondary} ms-auto`}
+            >
+              {t('patient.documents.showAll')}
+            </button>
+          </div>
+        ) : null}
       </div>
 
       {filtered.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-10 text-center">
-          <FolderOpen className="mx-auto mb-4 h-12 w-12 text-slate-300" />
-          <h3 className="text-lg font-bold text-slate-900">{t('patient.documents.noDocsTitle')}</h3>
-          <p className="mt-2 text-sm text-slate-500">{t('patient.documents.noDocsBody')}</p>
+        <div className={`${BOX} flex min-h-[220px] flex-col items-center justify-center gap-1.5 px-4 py-7 text-center`}>
+          <span className="mb-1 grid h-12 w-12 place-items-center rounded-[14px] bg-[#E8F4FA] text-[#0A6A96]">
+            <FileText aria-hidden="true" className="h-6 w-6" />
+          </span>
+          <b className={ui.itemTitle}>{t('patient.documents.noDocsTitle')}</b>
+          <p className="max-w-[380px] text-sm leading-normal text-slate-500 [text-wrap:balance]">
+            {t('patient.documents.noDocsBody')}
+          </p>
         </div>
       ) : viewMode === 'grid' ? (
-        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((doc, idx) => (
-            <button
-              key={doc.id}
-              type="button"
-              onClick={() => setSelectedId(doc.id)}
-              className="animate-slideUp rounded-2xl border border-slate-100 bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
-              style={{ animationDelay: `${idx * 40}ms` }}
-            >
-              <div className="mb-4 flex items-start justify-between gap-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl" style={{ backgroundColor: `${doc.categoryColor}18` }}>
-                  <FileText className="h-6 w-6" style={{ color: doc.categoryColor }} />
-                </div>
-                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600">
-                  {doc.status === 'pending' ? (
-                    <AlertTriangle className="me-1 inline h-3 w-3 text-amber-500" />
-                  ) : doc.status === 'private' ? (
-                    <Lock className="me-1 inline h-3 w-3 text-slate-500" />
-                  ) : doc.status === 'shared' ? (
-                    <Users className="me-1 inline h-3 w-3 text-teal-600" />
-                  ) : (
-                    <CheckCircle className="me-1 inline h-3 w-3 text-emerald-500" />
-                  )}
-                  {t(`patient.documents.status.${doc.status}`)}
-                </span>
-              </div>
-              <h3 className="mb-2 line-clamp-2 font-bold text-slate-900">{doc.name}</h3>
-              <p className="mb-3 line-clamp-2 text-sm text-slate-500">{doc.contains}</p>
-              <div className="space-y-1 text-xs text-slate-400">
-                <div className="flex items-center gap-1">
-                  <Calendar className="h-3.5 w-3.5" /> {formatDate(doc.date)}
-                </div>
-                <div>{doc.issuedBy}</div>
-                {doc.source === 'patient_document_files' ? (
-                  <div className="font-mono">{doc.fileName}</div>
-                ) : null}
-              </div>
-              <div className="mt-4 flex items-center gap-2">
-                <span className="rounded-full px-3 py-1 text-xs font-bold text-white" style={{ backgroundColor: doc.categoryColor }}>
-                  {doc.categoryLabel}
-                </span>
-              </div>
-            </button>
-          ))}
-        </div>
-      ) : (
-        <div className="overflow-hidden rounded-2xl bg-white shadow-sm">
+        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 md:gap-3 xl:grid-cols-3">
           {filtered.map((doc) => (
             <button
               key={doc.id}
               type="button"
               onClick={() => setSelectedId(doc.id)}
-              className="flex w-full flex-wrap items-center justify-between gap-4 border-b border-slate-100 p-5 text-left transition hover:bg-slate-50 last:border-b-0"
+              className={`${BOX} flex min-w-0 flex-row flex-wrap gap-x-3 px-3.5 py-3 text-start transition hover:shadow-[0_1px_2px_rgba(15,23,42,0.06),0_10px_20px_-8px_rgba(15,23,42,0.18)] md:flex-col md:flex-nowrap md:p-3.5`}
             >
-              <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl" style={{ backgroundColor: `${doc.categoryColor}18` }}>
-                  <FileText className="h-5 w-5" style={{ color: doc.categoryColor }} />
-                </div>
-                <div className="min-w-0">
-                  <div className="truncate font-bold text-slate-900">{doc.name}</div>
-                  <div className="truncate text-sm text-slate-500">{doc.contains}</div>
-                </div>
-              </div>
-              <div className="text-sm text-slate-500">{formatDate(doc.date)}</div>
-              <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (doc.source === 'patient_document_files') {
-                      void openVaultDocument(doc);
-                    } else {
-                      setContentModalId(doc.id);
-                    }
-                  }}
-                  title={t('patient.documents.view')}
-                  className="rounded-lg p-1.5 text-cyan-600 transition hover:bg-cyan-50"
-                >
-                  <Eye className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (doc.source === 'patient_document_files') {
-                      void openVaultDocument(doc);
-                    } else {
-                      void generateDocumentPdf(doc).catch(() => undefined);
-                    }
-                  }}
-                  title={t('patient.documents.download')}
-                  className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
-                >
-                  <Download className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setShareModalId(doc.id);
-                    setShareMethod('link');
-                    setShareSuccess(false);
-                  }}
-                  title={t('patient.documents.share')}
-                  className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
-                >
-                  <Share2 className="h-4 w-4" />
-                </button>
-              </div>
+              <span className="flex items-start justify-between gap-2 md:mb-2.5">
+                {docIcon(doc)}
+                <span className="hidden md:inline-flex">{statusTag(doc)}</span>
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <b className={`${ui.itemTitle} line-clamp-2`}>{doc.name}</b>
+                <span className="mt-0.5 line-clamp-2 text-sm text-slate-600">{doc.contains}</span>
+                <span className="mt-2 text-[13px] leading-snug text-slate-500">
+                  {formatDate(doc.date)} · {doc.issuedBy}
+                </span>
+                {doc.source === 'patient_document_files' ? (
+                  <span className="mt-0.5 truncate font-mono text-[13px] text-slate-500">{doc.fileName}</span>
+                ) : null}
+              </span>
+              <span className="flex w-full items-center justify-between gap-2 pt-2.5 md:mt-auto md:pt-3">
+                {categoryTag(doc)}
+                <span className="md:hidden">{statusTag(doc)}</span>
+              </span>
             </button>
+          ))}
+        </div>
+      ) : (
+        <div className={`${BOX} px-4 py-1 md:px-5`}>
+          {filtered.map((doc) => (
+            <div
+              key={doc.id}
+              role="button"
+              tabIndex={0}
+              onClick={() => setSelectedId(doc.id)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  setSelectedId(doc.id);
+                }
+              }}
+              className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-2 border-t border-[#EEF2F6] py-3 first:border-t-0 md:flex-nowrap"
+            >
+              {docIcon(doc)}
+              <span className="min-w-0 flex-1">
+                <b className={`${ui.itemTitle} block truncate`}>{doc.name}</b>
+                <small className="block truncate text-[13px] text-slate-500">{doc.contains}</small>
+              </span>
+              <span className="hidden w-[100px] shrink-0 text-[13px] text-slate-500 md:block">{formatDate(doc.date)}</span>
+              <span className="flex w-full gap-1.5 md:w-auto md:gap-1" onClick={(e) => e.stopPropagation()}>
+                {(
+                  [
+                    ['view', t('patient.documents.view'), <Eye key="v" aria-hidden="true" className="h-[17px] w-[17px] text-[#0A6A96]" />, () => viewDocument(doc)],
+                    ['download', t('patient.documents.download'), <Download key="d" aria-hidden="true" className="h-[17px] w-[17px]" />, () => downloadDocument(doc)],
+                    ['share', t('patient.documents.share'), <Share2 key="s" aria-hidden="true" className="h-[17px] w-[17px]" />, () => openShare(doc)],
+                  ] as const
+                ).map(([key, label, icon, action]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      action();
+                    }}
+                    title={label}
+                    aria-label={label}
+                    className="flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[10px] border border-slate-200 bg-white px-1 text-[13px] font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] md:w-10 md:flex-none md:px-0"
+                  >
+                    {icon}
+                    <span aria-hidden="true" className="md:hidden">
+                      {label}
+                    </span>
+                  </button>
+                ))}
+              </span>
+            </div>
           ))}
         </div>
       )}
 
-      {selectedDocument ? createPortal(
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 sheet-backdrop"
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setSelectedId(null)}
+      <p className="flex items-start justify-center gap-1.5 px-2 pt-1 text-center text-[13px] leading-snug text-slate-500">
+        <Info aria-hidden="true" className="mt-px h-3.5 w-3.5 shrink-0" />
+        <span>{t('patient.documents.dataNote')}</span>
+      </p>
+
+      {selectedDocument ? (
+        <BottomSheet
+          size="lg"
+          title={selectedDocument.name}
+          subtitle={selectedDocument.source === 'patient_document_files' ? selectedDocument.fileName : undefined}
+          onClose={() => setSelectedId(null)}
+          closeLabel={t('shared.close')}
         >
-          <div
-            className="w-full max-w-xl rounded-2xl bg-white p-6 shadow-2xl max-h-[90vh] overflow-y-auto sheet-panel"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-4 flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-xl font-bold text-slate-900">{selectedDocument.name}</h2>
-                {selectedDocument.source === 'patient_document_files' ? (
-                  <p className="mt-1 text-sm text-slate-500">{selectedDocument.fileName}</p>
-                ) : null}
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedId(null)}
-                aria-label={t('shared.close')}
-                className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
-              >
-                <X className="h-5 w-5" />
-              </button>
+          <div className="my-3 rounded-2xl border border-[#EEF2F6] bg-slate-50 p-3.5">
+            <div className="mb-3 grid h-[110px] place-items-center rounded-[14px] border border-dashed border-slate-300 bg-white text-slate-400">
+              <FileText aria-hidden="true" className="h-9 w-9" />
             </div>
-            <div className="rounded-xl bg-slate-50 p-5">
-              <div className="mb-3 flex h-32 items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white">
-                <FileText className="h-12 w-12 text-slate-300" />
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5">
+              <div className="min-w-0">
+                <dt className="text-[13px] text-slate-500">{t('patient.documents.issuedBy')}</dt>
+                <dd className="mt-0.5 break-words text-sm font-semibold text-slate-900">{selectedDocument.issuedBy}</dd>
               </div>
-              <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                <div>
-                  <dt className="text-slate-400">{t('patient.documents.issuedBy')}</dt>
-                  <dd className="font-medium text-slate-900">{selectedDocument.issuedBy}</dd>
-                </div>
-                <div>
-                  <dt className="text-slate-400">{t('patient.documents.date')}</dt>
-                  <dd className="font-medium text-slate-900">{formatDate(selectedDocument.date)}</dd>
-                </div>
-                <div className="sm:col-span-2">
-                  <dt className="text-slate-400">{t('patient.documents.contains')}</dt>
-                  <dd className="font-medium text-slate-900">{selectedDocument.contains}</dd>
-                </div>
-              </dl>
-            </div>
-            <div className="mt-5 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedId(null);
-                  if (selectedDocument.source === 'patient_document_files') {
-                    void openVaultDocument(selectedDocument);
-                  } else {
-                    setContentModalId(selectedDocument.id);
-                  }
-                }}
-                className="inline-flex items-center gap-2 rounded-lg bg-cyan-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-cyan-700"
-              >
-                <Eye className="h-4 w-4" /> {t('patient.documents.view')}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (selectedDocument.source === 'patient_document_files') {
-                    void openVaultDocument(selectedDocument);
-                  } else {
-                    void generateDocumentPdf(selectedDocument).catch(() => undefined);
-                  }
-                }}
-                className="inline-flex items-center gap-2 rounded-lg bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200"
-              >
-                <Download className="h-4 w-4" /> {t('patient.documents.download')}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedId(null);
-                  setShareModalId(selectedDocument.id);
-                  setShareMethod('link');
-                  setShareSuccess(false);
-                }}
-                className="inline-flex items-center gap-2 rounded-lg bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200"
-              >
-                <Share2 className="h-4 w-4" /> {t('patient.documents.share')}
-              </button>
-              {selectedDocument.source === 'patient_document_files' ? (
-                <>
-                  <button
-                    type="button"
-                    disabled={vaultActionBusyId === selectedDocument.id}
-                    onClick={() => void toggleCareTeamAccess(selectedDocument)}
-                    className="inline-flex items-center gap-2 rounded-lg bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200 disabled:opacity-60"
-                  >
-                    <ShieldCheck className="h-4 w-4" />
+              <div className="min-w-0">
+                <dt className="text-[13px] text-slate-500">{t('patient.documents.date')}</dt>
+                <dd className="mt-0.5 text-sm font-semibold text-slate-900">{formatDate(selectedDocument.date)}</dd>
+              </div>
+              <div className="col-span-2 min-w-0">
+                <dt className="text-[13px] text-slate-500">{t('patient.documents.contains')}</dt>
+                <dd className="mt-0.5 break-words text-sm font-semibold text-slate-900">{selectedDocument.contains}</dd>
+              </div>
+            </dl>
+          </div>
+          <div className="grid grid-cols-2 gap-2 pb-3 sm:flex sm:flex-wrap">
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedId(null);
+                viewDocument(selectedDocument);
+              }}
+              className={`${ui.btnSmallPrimary} max-sm:col-span-2`}
+            >
+              <Eye aria-hidden="true" className="h-4 w-4" /> {t('patient.documents.view')}
+            </button>
+            <button type="button" onClick={() => downloadDocument(selectedDocument)} className={ui.btnSmallSecondary}>
+              <Download aria-hidden="true" className="h-4 w-4 text-[#0A6A96]" /> {t('patient.documents.download')}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedId(null);
+                openShare(selectedDocument);
+              }}
+              className={ui.btnSmallSecondary}
+            >
+              <Share2 aria-hidden="true" className="h-4 w-4 text-[#0A6A96]" /> {t('patient.documents.share')}
+            </button>
+            {selectedDocument.source === 'patient_document_files' ? (
+              <>
+                <button
+                  type="button"
+                  disabled={vaultActionBusyId === selectedDocument.id}
+                  onClick={() => void toggleCareTeamAccess(selectedDocument)}
+                  className={`${ui.btnSmallSecondary} min-w-0`}
+                >
+                  <Users aria-hidden="true" className="h-4 w-4 shrink-0 text-[#0A6A96]" />
+                  <span className="line-clamp-2 min-w-0 text-center leading-tight">
                     {selectedDocument.allowCareTeamAccess
                       ? t('patient.documents.revokeCareTeam')
                       : t('patient.documents.allowCareTeam')}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={vaultActionBusyId === selectedDocument.id}
-                    onClick={() => void deleteVaultDocument(selectedDocument)}
-                    className="inline-flex items-center gap-2 rounded-lg bg-red-50 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-100 disabled:opacity-60"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                    {t('patient.documents.remove')}
-                  </button>
-                </>
-              ) : null}
-            </div>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  disabled={vaultActionBusyId === selectedDocument.id}
+                  onClick={() => setConfirmRemoveId(selectedDocument.id)}
+                  className={ui.btnSmallDanger}
+                >
+                  <Trash2 aria-hidden="true" className="h-4 w-4" />
+                  {t('patient.documents.remove')}
+                </button>
+              </>
+            ) : null}
           </div>
-        </div>
-      , document.body) : null}
+        </BottomSheet>
+      ) : null}
 
-      <div className="rounded-xl border border-cyan-100 bg-cyan-50 px-4 py-3 text-sm text-cyan-700">
-        {t('patient.documents.dataNote')}
-      </div>
-
-      {showUploadModal ? createPortal(
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 sheet-backdrop"
-          onClick={resetUploadModal}
-        >
-          <div
-            className="w-full max-w-lg rounded-2xl bg-white shadow-2xl sheet-panel"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-5">
-              <div>
-                <h2 className="text-lg font-bold text-slate-900">{t('patient.documents.uploadDocument')}</h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  {t('patient.documents.uploadVaultBody')}
-                </p>
-              </div>
+      {removeDoc ? (
+        <BottomSheet
+          title={t('patient.documents.deleteConfirm')}
+          onClose={() => setConfirmRemoveId(null)}
+          footer={
+            <div className="flex gap-2.5 [&>*]:min-w-0 [&>*]:flex-1 [&>*]:whitespace-nowrap max-sm:[&>*]:!px-2.5">
+              <button type="button" onClick={() => setConfirmRemoveId(null)} className={ui.btnSecondary}>
+                {t('shared.cancel', { defaultValue: 'Cancel' })}
+              </button>
               <button
                 type="button"
-                onClick={resetUploadModal}
-                className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+                disabled={vaultActionBusyId === removeDoc.id}
+                onClick={async () => {
+                  await deleteVaultDocument(removeDoc);
+                  setConfirmRemoveId(null);
+                }}
+                className={ui.btnDangerSolid}
               >
-                <X className="h-5 w-5" />
+                {t('patient.documents.remove')}
               </button>
             </div>
+          }
+        >
+          <p className="pb-3 text-sm font-semibold text-slate-800">{removeDoc.name}</p>
+        </BottomSheet>
+      ) : null}
 
-            <div className="space-y-4 p-6">
-              <label className="block">
-                <span className="mb-2 block text-sm font-semibold text-slate-700">{t('patient.documents.file')}</span>
-                <input
-                  type="file"
-                  accept="application/pdf,image/jpeg,image/png,image/webp"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0] ?? null;
-                    setUploadFile(file);
-                    if (file && !uploadTitle) {
-                      setUploadTitle(file.name.replace(/\.[^.]+$/, ''));
-                    }
-                  }}
-                  className="block w-full rounded-xl border border-slate-200 px-3 py-2 text-sm file:mr-4 file:rounded-lg file:border-0 file:bg-cyan-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-cyan-700"
-                />
-              </label>
+      {showUploadModal ? (
+        <BottomSheet
+          size="xl"
+          title={t('patient.documents.uploadDocument')}
+          subtitle={t('patient.documents.uploadVaultBody')}
+          onClose={resetUploadModal}
+          closeLabel={t('shared.close')}
+          footer={
+            <div className="flex gap-2.5 [&>*]:min-w-0 [&>*]:flex-1 [&>*]:whitespace-nowrap max-sm:[&>*]:!px-2.5">
+              <button type="button" onClick={resetUploadModal} className={ui.btnSecondary}>
+                {t('shared.cancel', { defaultValue: 'Cancel' })}
+              </button>
+              <button
+                type="button"
+                disabled={!uploadFile || uploadBusy}
+                onClick={() => void handleUploadDocument()}
+                className={ui.btnPrimary}
+              >
+                <Upload aria-hidden="true" className="h-4 w-4" />
+                {uploadBusy ? t('patient.documents.uploading') : t('patient.documents.uploadDocument')}
+              </button>
+            </div>
+          }
+        >
+          <div className="space-y-3 pb-3">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-sm font-semibold text-slate-700">{t('patient.documents.file')}</span>
+              <input
+                type="file"
+                accept="application/pdf,image/jpeg,image/png,image/webp"
+                onChange={(event) => {
+                  const file = event.target.files?.[0] ?? null;
+                  setUploadFile(file);
+                  if (file && !uploadTitle) {
+                    setUploadTitle(file.name.replace(/\.[^.]+$/, ''));
+                  }
+                }}
+                className="block min-h-[44px] w-full min-w-0 rounded-xl border border-slate-300 p-1 text-sm text-slate-600 file:me-3 file:min-h-[36px] file:rounded-[10px] file:border-0 file:bg-[#E8F4FA] file:px-3 file:text-sm file:font-semibold file:text-[#0A3558]"
+              />
+            </label>
 
-              <label className="block">
-                <span className="mb-2 block text-sm font-semibold text-slate-700">{t('patient.documents.titleLabel')}</span>
-                <input
-                  value={uploadTitle}
-                  onChange={(event) => setUploadTitle(event.target.value)}
-                  maxLength={FORM_FIELD_LIMITS.shortText}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-100"
-                  placeholder={t('patient.documents.titlePlaceholder')}
-                />
-              </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-sm font-semibold text-slate-700">{t('patient.documents.titleLabel')}</span>
+              <input
+                value={uploadTitle}
+                onChange={(event) => setUploadTitle(event.target.value)}
+                maxLength={FORM_FIELD_LIMITS.shortText}
+                className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900 outline-none focus:border-[#0A6A96] focus:ring-[3px] focus:ring-[#D3ECF7]"
+                placeholder={t('patient.documents.titlePlaceholder')}
+              />
+            </label>
 
-              <label className="block">
-                <span className="mb-2 block text-sm font-semibold text-slate-700">{t('patient.documents.categoryLabel')}</span>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-sm font-semibold text-slate-700">{t('patient.documents.categoryLabel')}</span>
+              <span className="relative flex items-center">
                 <select
                   value={uploadCategory}
                   onChange={(event) => setUploadCategory(event.target.value as PatientVaultDocumentCategory)}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-100"
+                  className="min-h-[44px] w-full cursor-pointer appearance-none rounded-xl border border-slate-300 bg-white pe-9 ps-3 text-base text-slate-900 outline-none focus:border-[#0A6A96] focus:ring-[3px] focus:ring-[#D3ECF7]"
                 >
                   <option value="upload">{t('patient.documents.categoryUploads')}</option>
                   <option value="lab-report">{t('patient.documents.categoryLab')}</option>
@@ -940,491 +1119,369 @@ export const PatientDocuments = () => {
                   <option value="visit-note">{t('patient.documents.category.visit-note')}</option>
                   <option value="other">{t('patient.documents.category.other')}</option>
                 </select>
-              </label>
+                <PathIcon name="chevronDown" size={16} className="pointer-events-none absolute end-3 text-slate-500" />
+              </span>
+            </label>
 
-              <label className="block">
-                <span className="mb-2 block text-sm font-semibold text-slate-700">{t('patient.documents.description')}</span>
-                <textarea
-                  value={uploadDescription}
-                  onChange={(event) => setUploadDescription(event.target.value)}
-                  rows={3}
-                  maxLength={FORM_FIELD_LIMITS.clinicalNotes}
-                  className="w-full resize-none rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-100"
-                  placeholder={t('patient.documents.descriptionPlaceholder')}
-                />
-              </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-sm font-semibold text-slate-700">{t('patient.documents.description')}</span>
+              <textarea
+                value={uploadDescription}
+                onChange={(event) => setUploadDescription(event.target.value)}
+                rows={3}
+                maxLength={FORM_FIELD_LIMITS.clinicalNotes}
+                className="w-full resize-none rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 outline-none focus:border-[#0A6A96] focus:ring-[3px] focus:ring-[#D3ECF7]"
+                placeholder={t('patient.documents.descriptionPlaceholder')}
+              />
+            </label>
 
-              <label className="flex items-start gap-3 rounded-xl border border-cyan-100 bg-cyan-50 p-4">
-                <input
-                  type="checkbox"
-                  checked={uploadCareTeamAccess}
-                  onChange={(event) => setUploadCareTeamAccess(event.target.checked)}
-                  className="mt-1 h-4 w-4 rounded border-cyan-300 text-cyan-600 focus:ring-cyan-500"
-                />
-                <span>
-                  <span className="block text-sm font-semibold text-cyan-900">
-                    {t('patient.documents.allowCareTeam')}
-                  </span>
-                  <span className="mt-1 block text-xs text-cyan-700">
-                    {t('patient.documents.allowCareTeamBody')}
-                  </span>
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-[14px] border border-[#D3ECF7] bg-[#F4FAFD] p-3">
+              <input
+                type="checkbox"
+                checked={uploadCareTeamAccess}
+                onChange={(event) => setUploadCareTeamAccess(event.target.checked)}
+                className="mt-0.5 h-[18px] w-[18px] shrink-0 accent-[#0A6A96]"
+              />
+              <span>
+                <span className="block text-sm font-bold text-slate-900">{t('patient.documents.allowCareTeam')}</span>
+                <span className="mt-0.5 block text-[13px] leading-snug text-slate-600">
+                  {t('patient.documents.allowCareTeamBody')}
                 </span>
-              </label>
-
-              <div className="flex gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={resetUploadModal}
-                  className="flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-                >
-                  {t('shared.cancel', { defaultValue: 'Cancel' })}
-                </button>
-                <button
-                  type="button"
-                  disabled={!uploadFile || uploadBusy}
-                  onClick={() => void handleUploadDocument()}
-                  className="flex-1 rounded-xl bg-cyan-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-cyan-700 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {uploadBusy
-                    ? t('patient.documents.uploading')
-                    : t('patient.documents.uploadDocument')}
-                </button>
-              </div>
-            </div>
+              </span>
+            </label>
           </div>
-        </div>,
-        document.body
+        </BottomSheet>
       ) : null}
 
-      {shareModalDocument ? createPortal(
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 sheet-backdrop"
-          onClick={() => { setShareModalId(null); setShareSuccess(false); }}
-        >
-          <div
-            className="w-full max-w-md rounded-2xl bg-white shadow-2xl sheet-panel"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-5">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100">
-                  <Share2 className="h-5 w-5 text-blue-600" />
-                </div>
-                <div>
-                  <h2 className="text-base font-bold text-slate-900">{t('patient.documents.shareTitle')}</h2>
-                  <p className="text-xs text-slate-500">{shareModalDocument.name}</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => { setShareModalId(null); setShareSuccess(false); }}
-                className="rounded-lg border border-slate-200 p-1.5 text-slate-400 transition hover:bg-slate-50"
-                aria-label={t('patient.documents.shareCloseAria')}
-              >
-                <X className="h-4 w-4" />
+      {shareModalDocument ? (
+        <BottomSheet
+          title={t('patient.documents.shareTitle')}
+          subtitle={shareSuccess ? undefined : shareModalDocument.name}
+          onClose={closeShare}
+          closeLabel={t('patient.documents.shareCloseAria')}
+          footer={
+            shareSuccess ? (
+              <button type="button" onClick={closeShare} className={`${ui.btnPrimary} w-full`}>
+                {t('patient.documents.shareDone')}
               </button>
+            ) : (
+              <div className="flex gap-2.5 [&>*]:min-w-0 [&>*]:flex-1 [&>*]:whitespace-nowrap max-sm:[&>*]:!px-2.5">
+                <button type="button" onClick={closeShare} className={ui.btnSecondary}>
+                  {t('patient.documents.shareCancel')}
+                </button>
+                <button type="button" onClick={() => void handleShare()} className={ui.btnPrimary}>
+                  <Share2 aria-hidden="true" className="h-4 w-4" />
+                  {t('patient.documents.shareConfirm')}
+                </button>
+              </div>
+            )
+          }
+        >
+          {shareSuccess ? (
+            <div className="flex flex-col items-center gap-1.5 px-1 pb-3 pt-4 text-center">
+              <span className="mb-1 grid h-[52px] w-[52px] place-items-center rounded-full bg-[#ECFDF5] text-[#047857]">
+                <Check aria-hidden="true" className="h-[26px] w-[26px]" />
+              </span>
+              <b className="text-[17px] font-bold text-slate-900">{t('patient.documents.shareSuccessTitle')}</b>
+              <p className="max-w-[300px] text-sm leading-normal text-slate-500">
+                {shareMethod === 'link'
+                  ? t('patient.documents.shareSuccessLink')
+                  : shareMethod === 'email'
+                    ? t('patient.documents.shareSuccessEmail')
+                    : t('patient.documents.shareSuccessWhatsapp')}
+              </p>
             </div>
-
-            <div className="p-6">
-              {shareSuccess ? (
-                <div className="py-4 text-center">
-                  <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100">
-                    <CheckCircle className="h-9 w-9 text-emerald-600" />
-                  </div>
-                  <h3 className="text-lg font-bold text-slate-900">{t('patient.documents.shareSuccessTitle')}</h3>
-                  <p className="mx-auto mt-2 max-w-xs text-sm text-slate-500">
-                    {shareMethod === 'link'
-                      ? t('patient.documents.shareSuccessLink')
-                      : shareMethod === 'email'
-                        ? t('patient.documents.shareSuccessEmail')
-                        : t('patient.documents.shareSuccessWhatsapp')}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => { setShareModalId(null); setShareSuccess(false); }}
-                    className="mt-6 w-full rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700"
-                  >
-                    {t('patient.documents.shareDone')}
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <div className="mb-5 flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50 p-4">
-                    <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg" style={{ backgroundColor: `${shareModalDocument.categoryColor}18` }}>
-                      <FileText className="h-5 w-5" style={{ color: shareModalDocument.categoryColor }} />
-                    </div>
-                    <div>
-                      <div className="text-sm font-bold text-slate-900">{shareModalDocument.name}</div>
-                      <div className="text-xs text-slate-500">{shareModalDocument.issuedBy} · {formatDate(shareModalDocument.date)}</div>
-                    </div>
-                  </div>
-
-                  <div className="mb-5 grid grid-cols-3 gap-3">
-                    {[
-                      { id: 'link' as const, label: t('patient.documents.shareMethodLink'), icon: '🔗' },
-                      { id: 'email' as const, label: t('patient.documents.shareMethodEmail'), icon: '✉️' },
-                      { id: 'whatsapp' as const, label: t('patient.documents.shareMethodWhatsapp'), icon: '💬' },
-                    ].map((m) => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => setShareMethod(m.id)}
-                        className={`flex flex-col items-center gap-2 rounded-xl border-2 px-3 py-4 text-xs font-semibold transition ${
-                          shareMethod === m.id
-                            ? 'border-teal-500 bg-teal-50 text-teal-700'
-                            : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50'
-                        }`}
-                      >
-                        <span className="text-xl">{m.icon}</span>
-                        {m.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
-                    ⚠️ {t('patient.documents.shareDisclaimer')}
-                  </div>
-
-                  <div className="flex gap-3">
+          ) : (
+            <div className="pb-3">
+              <div className="mt-1 flex items-center gap-3 rounded-[14px] border border-[#EEF2F6] bg-slate-50 p-3">
+                {docIcon(shareModalDocument, 36)}
+                <span className="min-w-0">
+                  <b className="block text-sm font-bold text-slate-900">{shareModalDocument.name}</b>
+                  <small className="block text-[13px] text-slate-500">
+                    {shareModalDocument.issuedBy} · {formatDate(shareModalDocument.date)}
+                  </small>
+                </span>
+              </div>
+              <div role="radiogroup" aria-label={t('patient.documents.shareTitle')} className="my-3 grid grid-cols-3 gap-2">
+                {[
+                  { id: 'link' as const, label: t('patient.documents.shareMethodLink'), icon: Link2 },
+                  { id: 'email' as const, label: t('patient.documents.shareMethodEmail'), icon: Mail },
+                  { id: 'whatsapp' as const, label: t('patient.documents.shareMethodWhatsapp'), icon: MessageCircle },
+                ].map((m) => {
+                  const on = shareMethod === m.id;
+                  const Icon = m.icon;
+                  return (
                     <button
+                      key={m.id}
                       type="button"
-                      onClick={() => { setShareModalId(null); setShareSuccess(false); }}
-                      className="flex-1 rounded-xl border-2 border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => setShareMethod(m.id)}
+                      className={`flex min-h-[72px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-[14px] border px-1.5 text-center text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] ${
+                        on
+                          ? 'border-[#0A6A96] bg-[#E8F4FA] text-[#0A3558] shadow-[0_0_0_1px_#0A6A96]'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
                     >
-                      {t('patient.documents.shareCancel')}
+                      <Icon aria-hidden="true" className={`h-5 w-5 ${on ? 'text-[#0A6A96]' : 'text-slate-500'}`} />
+                      <span className="leading-tight">{m.label}</span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleShare()}
-                      className="flex-1 rounded-xl bg-gradient-to-r from-blue-600 to-teal-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:shadow-md"
-                    >
-                      {t('patient.documents.shareConfirm')}
-                    </button>
-                  </div>
-                </>
-              )}
+                  );
+                })}
+              </div>
+              <Note tone="amber" icon={<AlertTriangle aria-hidden="true" className="mt-px h-4 w-4 shrink-0" />}>
+                {t('patient.documents.shareDisclaimer')}
+              </Note>
             </div>
-          </div>
-        </div>,
-        document.body
+          )}
+        </BottomSheet>
       ) : null}
 
-      {contentModalDocument ? createPortal(
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 sheet-backdrop"
-          onClick={() => setContentModalId(null)}
-        >
-          <div
-            className="w-full max-w-xl rounded-2xl bg-white shadow-2xl max-h-[90vh] overflow-y-auto sheet-panel"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="sticky top-0 flex items-start justify-between gap-3 rounded-t-2xl border-b border-slate-100 bg-white px-6 py-5">
-              <div>
-                <h2 className="text-lg font-bold text-slate-900">{contentModalDocument.name}</h2>
-                <p className="mt-0.5 text-sm text-slate-500">{contentModalDocument.issuedBy} · {formatDate(contentModalDocument.date)}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setContentModalId(null)}
-                className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
-                aria-label={t('patient.documents.viewCloseAria')}
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="p-6 space-y-4">
-              {contentModalDocument.category === 'lab-report' ? (
-                <>
-                  {(() => {
-                    const orderId = contentModalDocument.id.replace('lab-', '');
-                    const order = (labOrders ?? []).find((o) => o.id === orderId);
-                    if (!order) return (
-                      <div className="text-center py-8 text-sm text-slate-400">{t('patient.documents.viewNoLabResults')}</div>
-                    );
-                    return (
-                      <div className="space-y-3">
-                        {/* Lab info header */}
-                        <div className="rounded-xl border border-violet-100 bg-violet-50 p-4 space-y-2">
-                          <div className="flex justify-between text-sm">
-                            <span className="text-slate-500">{t('patient.documents.viewLab')}</span>
-                            <span className="font-bold text-slate-900">{order.labName ?? t('patient.documents.labNotRecorded')}</span>
-                          </div>
-                          {order.labCity ? (
-                            <div className="flex justify-between text-sm">
-                              <span className="text-slate-500">{t('patient.documents.viewLocation')}</span>
-                              <span className="font-bold text-slate-900">📍 {order.labCity}</span>
-                            </div>
-                          ) : null}
-                          <div className="flex justify-between text-sm">
-                            <span className="text-slate-500">{t('patient.documents.viewOrderedBy')}</span>
-                            <span className="font-bold text-slate-900">{order.doctorName ?? '—'}</span>
-                          </div>
-                          {order.doctorSpecialty ? (
-                            <div className="flex justify-between text-sm">
-                              <span className="text-slate-500">{t('patient.documents.viewSpecialty')}</span>
-                              <span className="font-bold text-slate-900">{order.doctorSpecialty}</span>
-                            </div>
-                          ) : null}
-                          <div className="flex justify-between text-sm">
-                            <span className="text-slate-500">{t('patient.documents.viewOrderDate')}</span>
-                            <span className="font-bold text-slate-900">{formatDate(order.ordered_at)}</span>
-                          </div>
-                          {order.results_released_at ? (
-                            <div className="flex justify-between text-sm">
-                              <span className="text-slate-500">{t('patient.documents.viewResultsReleased')}</span>
-                              <span className="font-bold text-slate-900">{formatDate(order.results_released_at)}</span>
-                            </div>
-                          ) : null}
-                          <div className="flex justify-between text-sm">
-                            <span className="text-slate-500">{t('patient.documents.viewReviewStatus')}</span>
-                            <span className={`font-bold ${order.reviewStatus === 'reviewed' ? 'text-emerald-600' : 'text-amber-600'}`}>
-                              {order.reviewStatus === 'reviewed'
-                                ? `✅ ${t('patient.documents.viewReviewedByDoctor')}`
-                                : `⏳ ${t('patient.documents.viewPendingReview')}`}
-                            </span>
-                          </div>
-                          {order.lab_order_code ? (
-                            <div className="flex justify-between text-sm">
-                              <span className="text-slate-500">{t('patient.documents.viewOrderCode')}</span>
-                              <span className="font-mono font-bold text-slate-900">{order.lab_order_code}</span>
-                            </div>
-                          ) : null}
-                          <div className="flex justify-between text-sm">
-                            <span className="text-slate-500">{t('patient.documents.viewTotalTests')}</span>
-                            <span className="font-bold text-slate-900">{t('patient.documents.viewTestsCount', { count: order.parentItems.length })}</span>
-                          </div>
-                          <div className="flex justify-between text-sm">
-                            <span className="text-slate-500">{t('patient.documents.viewNormal')}</span>
-                            <span className="font-bold text-emerald-600">{t('patient.labResults.normalCountBadge', { count: order.normalCount })}</span>
-                          </div>
-                          {order.monitorCount > 0 ? (
-                            <div className="flex justify-between text-sm">
-                              <span className="text-slate-500">{t('patient.documents.viewToMonitor')}</span>
-                              <span className="font-bold text-amber-600">{t('patient.labResults.monitorCountBadge', { count: order.monitorCount })}</span>
-                            </div>
-                          ) : null}
-                        </div>
-
-                        {/* Test results */}
-                        <div className="text-xs font-bold uppercase tracking-wide text-slate-400 px-1">{t('patient.documents.viewTestResults')}</div>
-                        {order.parentItems.map((item) => {
-                          const isAbnormal = item.is_abnormal === true;
-                          return (
-                            <div key={item.id} className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-3">
-                              <div className="flex items-start justify-between gap-3">
-                                <div className="flex-1">
-                                  <div className="text-sm font-bold text-slate-900">{item.test_name}</div>
-                                  {item.display_name_long ? (
-                                    <div className="text-xs text-slate-400">{item.display_name_long}</div>
-                                  ) : null}
-                                  {item.reference_text ? (
-                                    <div className="text-xs text-slate-400 mt-0.5">{t('patient.documents.viewRefLabel')} <span dir="ltr">{item.reference_text}</span></div>
-                                  ) : null}
-                                  {item.patient_explanation ? (
-                                    <div className="text-xs text-slate-500 mt-1 italic">{item.patient_explanation}</div>
-                                  ) : null}
-                                </div>
-                                <div className="flex flex-col items-end gap-1">
-                                  <span className="font-mono text-sm font-bold text-slate-900">
-                                    {item.numeric_value != null
-                                      ? `${item.numeric_value}${item.result_unit ? ` ${item.result_unit}` : ''}`
-                                      : item.result_value != null && item.result_value.trim() !== ''
-                                        ? `${item.result_value}${item.result_unit ? ` ${item.result_unit}` : ''}`
-                                        : t('patient.documents.viewPending')}
-                                  </span>
-                                  <span className={`rounded-full px-3 py-1 text-xs font-bold ${isAbnormal ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>
-                                    {t(LAB_STATUS_KEY[labItemDisplayStatus(item)])}
-                                  </span>
-                                </div>
-                              </div>
-                              {item.doctor_comment ? (
-                                <div className="mt-2 rounded-lg border border-blue-100 bg-blue-50 px-3 py-2">
-                                  <div className="text-xs font-bold text-blue-800">{t('patient.documents.viewDoctorNote')}</div>
-                                  <p className="text-xs italic text-blue-700">"{item.doctor_comment}"</p>
-                                </div>
-                              ) : null}
-                            </div>
-                          );
-                        })}
-
-                        {order.overall_comment ? (
-                          <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
-                            <div className="mb-1 text-xs font-bold text-blue-800">{t('patient.documents.viewDoctorComment')}</div>
-                            <p className="text-sm italic text-blue-700">"{order.overall_comment}"</p>
-                            {order.doctorName ? (
-                              <p className="mt-1 text-xs text-blue-500">— {order.doctorName}{order.doctorSpecialty ? `, ${order.doctorSpecialty}` : ''}</p>
-                            ) : null}
-                          </div>
-                        ) : null}
-                      </div>
-                    );
-                  })()}
-                </>
-              ) : contentModalDocument.category === 'prescription' ? (
-                <>
-                  {(() => {
-                    const rxId = contentModalDocument.id.replace('rx-', '');
-                    const rx = (prescriptions ?? []).find((p) => p.id === rxId);
-                    if (!rx) return (
-                      <div className="text-center py-8 text-sm text-slate-400">{t('patient.documents.viewNoPrescription')}</div>
-                    );
-                    return (
-                      <div className="space-y-3">
-                        {/* Prescription header */}
-                        <div className="rounded-xl border border-teal-100 bg-teal-50 p-4 space-y-2">
-                          <div className="flex justify-between text-sm">
-                            <span className="text-slate-500">{t('patient.documents.viewPrescribedBy')}</span>
-                            <span className="font-bold text-slate-900">{rx.doctorName}</span>
-                          </div>
-                          {rx.doctorSpecialty ? (
-                            <div className="flex justify-between text-sm">
-                              <span className="text-slate-500">{t('patient.documents.viewSpecialty')}</span>
-                              <span className="font-bold text-slate-900">{rx.doctorSpecialty}</span>
-                            </div>
-                          ) : null}
-                          <div className="flex justify-between text-sm">
-                            <span className="text-slate-500">{t('patient.documents.viewPrescribedOn')}</span>
-                            <span className="font-bold text-slate-900">{formatDate(rx.prescribed_at)}</span>
-                          </div>
-                          <div className="flex justify-between text-sm">
-                            <span className="text-slate-500">{t('patient.documents.viewStatus')}</span>
-                            <span className={`font-bold ${rx.status === 'active' ? 'text-emerald-600' : 'text-slate-500'}`}>
-                              {rx.status === 'active' ? '✅ ' : '⏹ '}
-                              {t(`patient.documents.rxStatus.${rx.status}`)}
-                            </span>
-                          </div>
-                          <div className="flex justify-between text-sm">
-                            <span className="text-slate-500">{t('patient.documents.viewTotalMedications')}</span>
-                            <span className="font-bold text-slate-900">{t('patient.documents.viewMedicationsCount', { count: rx.items.length })}</span>
-                          </div>
-                          {rx.pharmacyName ? (
-                            <div className="flex justify-between text-sm">
-                              <span className="text-slate-500">{t('patient.documents.viewPharmacy')}</span>
-                              <span className="font-bold text-slate-900">{rx.pharmacyName}</span>
-                            </div>
-                          ) : null}
-                          <div className="flex justify-between text-sm">
-                            <span className="text-slate-500">{t('patient.documents.viewPharmacyStatus')}</span>
-                            <span className={`font-bold ${rx.pharmacyStatus === 'dispensed' || rx.pharmacyStatus === 'picked_up' ? 'text-emerald-600' : 'text-amber-600'}`}>
-                              {rx.pharmacyStatus
-                                ? `${PHARMACY_STATUS_ICON[rx.pharmacyStatus] ?? ''}${t(`patient.documents.pharmacyStatus.${rx.pharmacyStatus}`)}`
-                                : '—'}
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Medications list */}
-                        <div className="text-xs font-bold uppercase tracking-wide text-slate-400 px-1">{t('patient.documents.viewMedications')}</div>
-                        {rx.items.map((item) => (
-                          <div key={item.id} className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-3">
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="flex-1">
-                                <div className="text-sm font-bold text-slate-900">{item.medication_name} {item.dosage ?? ''}</div>
-                                <div className="mt-1 flex flex-wrap gap-2 text-xs text-slate-500">
-                                  {item.frequency ? <span className="rounded-full bg-slate-200 px-2 py-0.5">{item.frequency}</span> : null}
-                                  {item.duration ? <span className="rounded-full bg-slate-200 px-2 py-0.5">{item.duration}</span> : null}
-                                </div>
-                                {item.instructions ? (
-                                  <div className="mt-1 text-xs text-slate-400">📋 {item.instructions}</div>
-                                ) : null}
-                                {item.quantity != null ? (
-                                  <div className="mt-1 text-xs text-slate-400">{t('patient.documents.viewQty', { quantity: item.quantity })}</div>
-                                ) : null}
-                              </div>
-                              <span className={`rounded-full px-3 py-1 text-xs font-bold whitespace-nowrap ${item.is_dispensed ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
-                                {item.is_dispensed ? `✅ ${t('patient.documents.viewDispensed')}` : `⏳ ${t('patient.documents.viewPending')}`}
-                              </span>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    );
-                  })()}
-                </>
-              ) : (
-                <>
-                  {(() => {
-                    const planId = contentModalDocument.id.replace('insurance-', '');
-                    const plan = (insurance?.plans ?? []).find((p) => p.id === planId);
-                    if (!plan) return (
-                      <div className="text-center py-8 text-sm text-slate-400">{t('patient.documents.viewNoInsurance')}</div>
-                    );
-                    return (
-                      <div className="space-y-3">
-                        <div className="rounded-xl border border-blue-100 bg-blue-50 p-4 space-y-2">
-                          <div className="flex justify-between text-sm">
-                            <span className="text-slate-500">{t('patient.documents.viewPlanName')}</span>
-                            <span className="font-bold text-slate-900">{plan.planName}</span>
-                          </div>
-                          <div className="flex justify-between text-sm">
-                            <span className="text-slate-500">{t('patient.documents.viewProvider')}</span>
-                            <span className="font-bold text-slate-900">{plan.providerCompany}</span>
-                          </div>
-                          {plan.policyNumber ? (
-                            <div className="flex justify-between text-sm">
-                              <span className="text-slate-500">{t('patient.documents.viewPolicyNumber')}</span>
-                              <span className="font-mono font-bold text-slate-900">{plan.policyNumber}</span>
-                            </div>
-                          ) : null}
-                          {plan.memberId ? (
-                            <div className="flex justify-between text-sm">
-                              <span className="text-slate-500">{t('patient.documents.viewMemberId')}</span>
-                              <span className="font-mono font-bold text-slate-900">{plan.memberId}</span>
-                            </div>
-                          ) : null}
-                          {plan.coPayPercent != null ? (
-                            <div className="flex justify-between text-sm">
-                              <span className="text-slate-500">{t('patient.documents.viewCoPay')}</span>
-                              <span className="font-bold text-slate-900">{plan.coPayPercent}%</span>
-                            </div>
-                          ) : null}
-                          {plan.validFrom ? (
-                            <div className="flex justify-between text-sm">
-                              <span className="text-slate-500">{t('patient.documents.viewValidFrom')}</span>
-                              <span className="font-bold text-slate-900">{formatDate(plan.validFrom)}</span>
-                            </div>
-                          ) : null}
-                          {plan.validUntil ? (
-                            <div className="flex justify-between text-sm">
-                              <span className="text-slate-500">{t('patient.documents.viewValidUntil')}</span>
-                              <span className="font-bold text-slate-900">{formatDate(plan.validUntil)}</span>
-                            </div>
-                          ) : null}
-                          <div className="flex justify-between text-sm">
-                            <span className="text-slate-500">{t('patient.documents.viewStatus')}</span>
-                            <span className={`font-bold ${plan.isActive ? 'text-emerald-600' : 'text-amber-600'}`}>
-                              {plan.isActive ? `✅ ${t('patient.documents.viewActive')}` : `⏳ ${t('patient.documents.viewInactive')}`}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })()}
-                </>
-              )}
-            </div>
-
-            <div className="sticky bottom-0 flex justify-end gap-2 rounded-b-2xl border-t border-slate-100 bg-white px-6 py-4">
+      {contentModalDocument ? (
+        <BottomSheet
+          size="lg"
+          title={contentModalDocument.name}
+          subtitle={`${contentModalDocument.issuedBy} · ${formatDate(contentModalDocument.date)}`}
+          onClose={() => setContentModalId(null)}
+          closeLabel={t('patient.documents.viewCloseAria')}
+          footer={
+            <div className="flex gap-2.5 [&>*]:flex-1 sm:justify-end sm:[&>*]:flex-none">
               <button
                 type="button"
                 onClick={() => void generateDocumentPdf(contentModalDocument).catch(() => undefined)}
-                className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-700"
+                className={ui.btnSecondary}
               >
-                <Download className="h-4 w-4" />
+                <Download aria-hidden="true" className="h-4 w-4 text-[#0A6A96]" />
                 {t('patient.documents.download')}
               </button>
-              <button
-                type="button"
-                onClick={() => setContentModalId(null)}
-                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-              >
+              <button type="button" onClick={() => setContentModalId(null)} className={ui.btnPrimary}>
                 {t('patient.documents.viewClose')}
               </button>
             </div>
+          }
+        >
+          <div className="pb-3">
+            {contentModalDocument.category === 'lab-report'
+              ? (() => {
+                  const orderId = contentModalDocument.id.replace('lab-', '');
+                  const order = (labOrders ?? []).find((o) => o.id === orderId);
+                  if (!order) {
+                    return <p className="py-8 text-center text-sm text-slate-500">{t('patient.documents.viewNoLabResults')}</p>;
+                  }
+                  return (
+                    <>
+                      {kvBox(
+                        <>
+                          {kvRow(t('patient.documents.viewLab'), order.labName ?? t('patient.documents.labNotRecorded'))}
+                          {order.labCity ? kvRow(t('patient.documents.viewLocation'), order.labCity) : null}
+                          {kvRow(t('patient.documents.viewOrderedBy'), order.doctorName ?? '—')}
+                          {order.doctorSpecialty ? kvRow(t('patient.documents.viewSpecialty'), order.doctorSpecialty) : null}
+                          {kvRow(t('patient.documents.viewOrderDate'), formatDate(order.ordered_at))}
+                          {order.results_released_at
+                            ? kvRow(t('patient.documents.viewResultsReleased'), formatDate(order.results_released_at))
+                            : null}
+                          {kvRow(
+                            t('patient.documents.viewReviewStatus'),
+                            order.reviewStatus === 'reviewed' ? (
+                              <Tag tone="green" icon={<CheckCircle aria-hidden="true" className="h-3.5 w-3.5" />}>
+                                {t('patient.documents.viewReviewedByDoctor')}
+                              </Tag>
+                            ) : (
+                              <Tag tone="amber" icon={<AlertTriangle aria-hidden="true" className="h-3.5 w-3.5" />}>
+                                {t('patient.documents.viewPendingReview')}
+                              </Tag>
+                            )
+                          )}
+                          {order.lab_order_code
+                            ? kvRow(t('patient.documents.viewOrderCode'), <span className="font-mono">{order.lab_order_code}</span>)
+                            : null}
+                          {kvRow(
+                            t('patient.documents.viewTotalTests'),
+                            t('patient.documents.viewTestsCount', { count: order.parentItems.length })
+                          )}
+                          {kvRow(
+                            t('patient.documents.viewNormal'),
+                            <span className="text-[#047857]">
+                              {t('patient.labResults.normalCountBadge', { count: order.normalCount })}
+                            </span>
+                          )}
+                          {order.monitorCount > 0
+                            ? kvRow(
+                                t('patient.documents.viewToMonitor'),
+                                <span className="text-[#B45309]">
+                                  {t('patient.labResults.monitorCountBadge', { count: order.monitorCount })}
+                                </span>
+                              )
+                            : null}
+                        </>
+                      )}
+
+                      {smallLabel(t('patient.documents.viewTestResults'))}
+                      {order.parentItems.map((item) => {
+                        const isAbnormal = item.is_abnormal === true;
+                        return (
+                          <div key={item.id} className="mb-2 rounded-[14px] border border-[#EEF2F6] px-3 py-2.5">
+                            <div className="flex items-start justify-between gap-2.5">
+                              <div className="min-w-0 flex-1">
+                                <b className={`${ui.itemTitle} block`}>{item.test_name}</b>
+                                {item.display_name_long ? (
+                                  <small className="mt-0.5 block text-[13px] text-slate-500">{item.display_name_long}</small>
+                                ) : null}
+                                {item.reference_text ? (
+                                  <small className="mt-0.5 block text-[13px] text-slate-500">
+                                    {t('patient.documents.viewRefLabel')} <span dir="ltr">{item.reference_text}</span>
+                                  </small>
+                                ) : null}
+                                {item.patient_explanation ? (
+                                  <small className="mt-0.5 block text-[13px] text-slate-600">{item.patient_explanation}</small>
+                                ) : null}
+                              </div>
+                              <div className="flex shrink-0 flex-col items-end gap-1">
+                                <span className="whitespace-nowrap font-mono text-sm font-bold text-slate-900">
+                                  {item.numeric_value != null
+                                    ? `${item.numeric_value}${item.result_unit ? ` ${item.result_unit}` : ''}`
+                                    : item.result_value != null && item.result_value.trim() !== ''
+                                      ? `${item.result_value}${item.result_unit ? ` ${item.result_unit}` : ''}`
+                                      : t('patient.documents.viewPending')}
+                                </span>
+                                <Tag tone={isAbnormal ? 'amber' : 'green'}>{plain(t(LAB_STATUS_KEY[labItemDisplayStatus(item)]))}</Tag>
+                              </div>
+                            </div>
+                            {item.doctor_comment ? (
+                              <div className="mt-2 rounded-xl border border-[#D3ECF7] bg-[#F4FAFD] px-3 py-2 text-sm text-slate-700">
+                                <b className="block text-[13px] text-[#0A3558]">{t('patient.documents.viewDoctorNote')}</b>
+                                "{item.doctor_comment}"
+                              </div>
+                            ) : null}
+                          </div>
+                        );
+                      })}
+
+                      {order.overall_comment ? (
+                        <div className="mt-2 rounded-xl border border-[#D3ECF7] bg-[#F4FAFD] px-3 py-2 text-sm text-slate-700">
+                          <b className="block text-[13px] text-[#0A3558]">{t('patient.documents.viewDoctorComment')}</b>
+                          "{order.overall_comment}"
+                          {order.doctorName ? (
+                            <span className="mt-0.5 block text-[13px] text-slate-500">
+                              — {order.doctorName}
+                              {order.doctorSpecialty ? `, ${order.doctorSpecialty}` : ''}
+                            </span>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </>
+                  );
+                })()
+              : contentModalDocument.category === 'prescription'
+                ? (() => {
+                    const rxId = contentModalDocument.id.replace('rx-', '');
+                    const rx = (prescriptions ?? []).find((p) => p.id === rxId);
+                    if (!rx) {
+                      return <p className="py-8 text-center text-sm text-slate-500">{t('patient.documents.viewNoPrescription')}</p>;
+                    }
+                    return (
+                      <>
+                        {kvBox(
+                          <>
+                            {kvRow(t('patient.documents.viewPrescribedBy'), rx.doctorName)}
+                            {rx.doctorSpecialty ? kvRow(t('patient.documents.viewSpecialty'), rx.doctorSpecialty) : null}
+                            {kvRow(t('patient.documents.viewPrescribedOn'), formatDate(rx.prescribed_at))}
+                            {kvRow(
+                              t('patient.documents.viewStatus'),
+                              <Tag tone={rx.status === 'active' ? 'green' : 'grey'}>{t(`patient.documents.rxStatus.${rx.status}`)}</Tag>
+                            )}
+                            {kvRow(
+                              t('patient.documents.viewTotalMedications'),
+                              t('patient.documents.viewMedicationsCount', { count: rx.items.length })
+                            )}
+                            {rx.pharmacyName ? kvRow(t('patient.documents.viewPharmacy'), rx.pharmacyName) : null}
+                            {kvRow(
+                              t('patient.documents.viewPharmacyStatus'),
+                              rx.pharmacyStatus ? (
+                                PHARMACY_DONE[rx.pharmacyStatus] ? (
+                                  <Tag tone="green" icon={<CheckCircle aria-hidden="true" className="h-3.5 w-3.5" />}>
+                                    {t(`patient.documents.pharmacyStatus.${rx.pharmacyStatus}`)}
+                                  </Tag>
+                                ) : (
+                                  <Tag tone="amber">{t(`patient.documents.pharmacyStatus.${rx.pharmacyStatus}`)}</Tag>
+                                )
+                              ) : (
+                                '—'
+                              )
+                            )}
+                          </>
+                        )}
+
+                        {smallLabel(t('patient.documents.viewMedications'))}
+                        {rx.items.map((item) => (
+                          <div key={item.id} className="mb-2 rounded-[14px] border border-[#EEF2F6] px-3 py-2.5">
+                            <div className="flex items-start justify-between gap-2.5">
+                              <div className="min-w-0 flex-1">
+                                <b className={`${ui.itemTitle} block`}>
+                                  {item.medication_name} {item.dosage ?? ''}
+                                </b>
+                                {item.frequency || item.duration ? (
+                                  <span className="mt-1 flex flex-wrap gap-1">
+                                    {item.frequency ? <Tag tone="grey">{item.frequency}</Tag> : null}
+                                    {item.duration ? <Tag tone="grey">{item.duration}</Tag> : null}
+                                  </span>
+                                ) : null}
+                                {item.instructions ? (
+                                  <small className="mt-1 block text-[13px] text-slate-500">{item.instructions}</small>
+                                ) : null}
+                                {item.quantity != null ? (
+                                  <small className="mt-0.5 block text-[13px] text-slate-500">
+                                    {t('patient.documents.viewQty', { quantity: item.quantity })}
+                                  </small>
+                                ) : null}
+                              </div>
+                              {item.is_dispensed ? (
+                                <Tag tone="green" icon={<CheckCircle aria-hidden="true" className="h-3.5 w-3.5" />}>
+                                  {t('patient.documents.viewDispensed')}
+                                </Tag>
+                              ) : (
+                                <Tag tone="amber">{t('patient.documents.viewPending')}</Tag>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </>
+                    );
+                  })()
+                : (() => {
+                    const planId = contentModalDocument.id.replace('insurance-', '');
+                    const plan = (insurance?.plans ?? []).find((p) => p.id === planId);
+                    if (!plan) {
+                      return <p className="py-8 text-center text-sm text-slate-500">{t('patient.documents.viewNoInsurance')}</p>;
+                    }
+                    return kvBox(
+                      <>
+                        {kvRow(t('patient.documents.viewPlanName'), plan.planName)}
+                        {kvRow(t('patient.documents.viewProvider'), plan.providerCompany)}
+                        {plan.policyNumber
+                          ? kvRow(t('patient.documents.viewPolicyNumber'), <span className="font-mono">{plan.policyNumber}</span>)
+                          : null}
+                        {plan.memberId
+                          ? kvRow(t('patient.documents.viewMemberId'), <span className="font-mono">{plan.memberId}</span>)
+                          : null}
+                        {plan.coPayPercent != null ? kvRow(t('patient.documents.viewCoPay'), `${plan.coPayPercent}%`) : null}
+                        {plan.validFrom ? kvRow(t('patient.documents.viewValidFrom'), formatDate(plan.validFrom)) : null}
+                        {plan.validUntil ? kvRow(t('patient.documents.viewValidUntil'), formatDate(plan.validUntil)) : null}
+                        {kvRow(
+                          t('patient.documents.viewStatus'),
+                          plan.isActive ? (
+                            <Tag tone="green" icon={<CheckCircle aria-hidden="true" className="h-3.5 w-3.5" />}>
+                              {t('patient.documents.viewActive')}
+                            </Tag>
+                          ) : (
+                            <Tag tone="amber">{t('patient.documents.viewInactive')}</Tag>
+                          )
+                        )}
+                      </>
+                    );
+                  })()}
           </div>
-        </div>,
-        document.body
+        </BottomSheet>
       ) : null}
     </div>
   );

@@ -719,7 +719,17 @@
       "discardTitle": "تجاهل البيانات غير المحفوظة؟",
       "discardBody": "لديك معلومات غير محفوظة في هذا النموذج. هل أنت متأكد من التبديل؟ ستفقد تغييراتك.",
       "saveChanges": "حفظ التغييرات",
-      "updateSuccess": "تم تحديث السجل بنجاح."
+      "updateSuccess": "تم تحديث السجل بنجاح.",
+      "atAGlance": "نظرة سريعة",
+      "moreCount": "+{{count}} أخرى",
+      "noneAdded": "لم تتم إضافة شيء بعد",
+      "addToRecord": "أضف إلى سجلك",
+      "editCondition": "تعديل الحالة",
+      "editAllergy": "تعديل الحساسية",
+      "editVax": "تعديل التطعيم",
+      "editSub": "غيّر التفاصيل ثم احفظ.",
+      "removeTitle": "إزالة {{category}}؟",
+      "removeBody": "ستتم إزالة {{title}} من سجلاتك نهائياً. لا يمكن التراجع عن ذلك."
     },
     "aiChat": {
       "title": "محادثة صحية بالذكاء الاصطناعي",
@@ -1687,7 +1697,9 @@
         "contents": "محتوى المستند",
         "viewSource": "عرض المصدر المباشر",
         "status": "الحالة"
-      }
+      },
+      "pendingShowing": "عرض المستندات التي تحتاج إجراء",
+      "showAll": "عرض الكل"
     },
     "appointmentDetail": {
       "notFoundTitle": "الموعد غير موجود",

@@ -15,6 +15,7 @@ export const BottomSheet = ({
   children,
   footer,
   closeLabel,
+  size = 'md',
 }: {
   title: string;
   /** Optional grey line under the title. */
@@ -23,6 +24,8 @@ export const BottomSheet = ({
   children: ReactNode;
   footer?: ReactNode;
   closeLabel?: string;
+  /** Width on a wider screen: md 448px (default), lg 540px (details), xl 600px (two-column forms). A phone always gets the full-width sheet. */
+  size?: 'md' | 'lg' | 'xl';
 }) => {
   const { t } = useTranslation('common');
   return createPortal(
@@ -34,7 +37,7 @@ export const BottomSheet = ({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="sheet-panel flex max-h-[88vh] w-full max-w-md flex-col overflow-hidden rounded-3xl bg-white shadow-[0_-12px_30px_-10px_rgba(0,0,0,0.3)]"
+        className={`sheet-panel flex max-h-[88vh] w-full flex-col ${size === 'xl' ? 'max-w-[600px]' : size === 'lg' ? 'max-w-[540px]' : 'max-w-md'} overflow-hidden rounded-3xl bg-white shadow-[0_-12px_30px_-10px_rgba(0,0,0,0.3)]`}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex shrink-0 items-center justify-between border-b border-slate-100 py-2 pe-3 ps-5 pt-4">

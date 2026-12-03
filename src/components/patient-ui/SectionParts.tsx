@@ -52,16 +52,23 @@ const STRIP_TONE = {
     'bg-[linear-gradient(180deg,#F9F6FF_0%,#fff_100%)] before:bg-[linear-gradient(90deg,rgba(109,63,216,0)_4px,#6D3FD8_24px,#6D3FD8_calc(100%-24px),rgba(109,63,216,0)_calc(100%-4px))]',
   amber:
     'bg-[linear-gradient(180deg,#FFFAF3_0%,#fff_100%)] before:bg-[linear-gradient(90deg,rgba(194,101,12,0)_4px,#C2650C_24px,#C2650C_calc(100%-24px),rgba(194,101,12,0)_calc(100%-4px))]',
+  /** CeenAiX ocean blue, for pages with no section colour of their own (My Health, approved demo v16). */
+  ocean:
+    'bg-[linear-gradient(180deg,#F4FAFD_0%,#fff_100%)] before:bg-[linear-gradient(90deg,rgba(10,106,150,0)_4px,#0A6A96_24px,#0A6A96_calc(100%-24px),rgba(10,106,150,0)_calc(100%-4px))]',
 } as const;
+
+export type StripTone = keyof typeof STRIP_TONE;
+
+/** The tappable-box surface on its own (3px top line that fades at the corners + faint wash), for boxes laid out differently from StatStrip. */
+export const stripSurface = (tone: StripTone) =>
+  `relative overflow-hidden before:pointer-events-none before:absolute before:z-[1] before:inset-x-0 before:top-0 before:h-[3px] before:content-[''] ${STRIP_TONE[tone]}`;
 
 /**
  * Five stat boxes as one strip ("Wash + line", approved 2026-12-02): a thin page-colour line on top, a faint
  * page-colour wash and clear slate-300 lines between the boxes. On a phone two per row and the last one full width.
  */
-export const StatStrip = ({ tone, children }: { tone: keyof typeof STRIP_TONE; children: ReactNode }) => (
-  <div
-    className={`${BOX} relative mb-3 grid grid-cols-2 overflow-hidden before:pointer-events-none before:absolute before:z-[1] before:inset-x-0 before:top-0 before:h-[3px] before:content-[''] md:mb-4 md:grid-cols-5 ${STRIP_TONE[tone]}`}
-  >
+export const StatStrip = ({ tone, children }: { tone: StripTone; children: ReactNode }) => (
+  <div className={`${BOX} mb-3 grid grid-cols-2 md:mb-4 md:grid-cols-5 ${stripSurface(tone)}`}>
     {children}
   </div>
 );

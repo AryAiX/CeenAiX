@@ -1,21 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import {
-  AlertTriangle,
-  ChevronDown,
-  FileText,
-  Filter,
-  Plus,
-  Save,
-  Search,
-  ShieldAlert,
-  Stethoscope,
-  Syringe,
-  Trash2,
-  X,
-} from 'lucide-react';
+import { AlertCircle, Check, ChevronRight, FileText, Info, Plus, Stethoscope, Syringe, Trash2 } from 'lucide-react';
 import { Skeleton } from '../../components/Skeleton';
+import { BottomSheet } from '../../components/patient-ui/BottomSheet';
+import { PathIcon } from '../../components/patient-ui/PathIcon';
+import { BOX, stripSurface } from '../../components/patient-ui/SectionParts';
+import { StatusPill, ui, type StatusTone } from '../../components/patient-ui/ui';
 import { usePatientRecords } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
 import { dateTimeFormatWithNumerals, formatLocaleDigits, resolveLocale } from '../../lib/i18n-ui';
@@ -108,45 +98,47 @@ const formatDate = (value: string | null | undefined, language: string) => {
   );
 };
 
-const getStatusClasses = (category: RecordCategory, statusLabel: string) => {
+/** Status colours are for status only (approved demo v16): green = fine, amber = needs attention, red = severe, soft blue = active / dose. */
+const statusTone = (category: RecordCategory, statusLabel: string): StatusTone => {
   if (category === 'allergy') {
-    if (statusLabel === 'severe') {
-      return 'bg-red-100 text-red-700';
-    }
-
-    if (statusLabel === 'moderate') {
-      return 'bg-amber-100 text-amber-700';
-    }
-
-    return 'bg-emerald-100 text-emerald-700';
+    if (statusLabel === 'severe') return 'red';
+    if (statusLabel === 'moderate') return 'amber';
+    return 'green';
   }
-
-  if (category === 'vaccination') {
-    return 'bg-violet-100 text-violet-700';
-  }
-
-  if (statusLabel === 'chronic') {
-    return 'bg-red-100 text-red-700';
-  }
-
-  if (statusLabel === 'resolved') {
-    return 'bg-emerald-100 text-emerald-700';
-  }
-
-  return 'bg-cyan-100 text-cyan-700';
+  if (category === 'vaccination') return 'blue';
+  if (statusLabel === 'chronic') return 'amber';
+  if (statusLabel === 'resolved') return 'green';
+  return 'blue';
 };
 
-const getCategoryIcon = (category: RecordCategory) => {
-  if (category === 'condition') {
-    return <Stethoscope className="h-5 w-5 text-cyan-600" />;
-  }
-
-  if (category === 'allergy') {
-    return <ShieldAlert className="h-5 w-5 text-amber-600" />;
-  }
-
-  return <Syringe className="h-5 w-5 text-violet-600" />;
+/**
+ * Type colours "by meaning" (rezhina, round 12 pick A): only the small icons are coloured.
+ * Conditions ocean blue, allergies rose, vaccinations green. None repeats a side-menu icon.
+ */
+const TYPE_LOOK: Record<RecordCategory, { icon: string; tile: string }> = {
+  condition: { icon: 'text-[#0A6A96]', tile: 'bg-[#E8F4FA]' },
+  allergy: { icon: 'text-[#E11D48]', tile: 'bg-[#FFF1F3]' },
+  vaccination: { icon: 'text-[#059669]', tile: 'bg-[#ECFDF5]' },
 };
+
+const TypeIcon = ({ category, className = '' }: { category: RecordCategory; className?: string }) => {
+  const cls = `shrink-0 ${TYPE_LOOK[category].icon} ${className}`;
+  if (category === 'condition') return <Stethoscope aria-hidden="true" className={cls} />;
+  if (category === 'allergy') return <AlertCircle aria-hidden="true" className={cls} />;
+  return <Syringe aria-hidden="true" className={cls} />;
+};
+
+/** Form fields: same height and edge everywhere; 16px text so iPhone does not zoom in. */
+const FIELD =
+  'min-h-[44px] w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900 outline-none transition focus:border-[#0A6A96] focus:ring-[3px] focus:ring-[#D3ECF7]';
+const FIELD_LABEL = 'text-sm font-semibold text-slate-700';
+const OPTIONAL = 'text-[13px] font-normal text-slate-400';
+
+/**
+ * Text of the type names (Conditions, Allergies, Vaccinations) and of "Total entries" in the At a glance box.
+ * Kept in one place: rezhina is still choosing this size (demo thread, 4 Dec).
+ */
+const GLANCE_LABEL = 'text-sm font-semibold text-slate-900';
 
 export const PatientRecords: React.FC = () => {
   const { t, i18n } = useTranslation();
@@ -174,11 +166,9 @@ export const PatientRecords: React.FC = () => {
   const [submittingForm, setSubmittingForm] = useState<RecordCategory | null>(null);
   const [busyDeleteId, setBusyDeleteId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  // Edit opens the same window and form as Add, filled in (approved new item 5).
   const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
-  const [editConditionForm, setEditConditionForm] = useState<ConditionFormState>(initialConditionForm);
-  const [editAllergyForm, setEditAllergyForm] = useState<AllergyFormState>(initialAllergyForm);
-  const [editVaccinationForm, setEditVaccinationForm] = useState<VaccinationFormState>(initialVaccinationForm);
-  const [submittingEdit, setSubmittingEdit] = useState(false);
+  const [editSnapshot, setEditSnapshot] = useState<string | null>(null);
   const [confirmDeleteRecord, setConfirmDeleteRecord] = useState<RecordEntry | null>(null);
   const [showFormSwitchWarning, setShowFormSwitchWarning] = useState(false);
   const [pendingForm, setPendingForm] = useState<RecordCategory | null>(null);
@@ -357,9 +347,23 @@ export const PatientRecords: React.FC = () => {
     setAllergyForm(initialAllergyForm);
     setVaccinationForm(initialVaccinationForm);
     setActiveForm(null);
+    setEditingRecordId(null);
+    setEditSnapshot(null);
   };
 
+  const currentFormJson = (form: RecordCategory | null) =>
+    form === 'condition'
+      ? JSON.stringify(conditionForm)
+      : form === 'allergy'
+        ? JSON.stringify(allergyForm)
+        : form === 'vaccination'
+          ? JSON.stringify(vaccinationForm)
+          : '';
+
   const hasUnsavedFormData = () => {
+    if (editingRecordId) {
+      return editSnapshot !== null && currentFormJson(activeForm) !== editSnapshot;
+    }
     if (activeForm === 'condition') {
       return (
         conditionForm.conditionName.trim() !== '' ||
@@ -386,7 +390,7 @@ export const PatientRecords: React.FC = () => {
   };
 
   const handleSwitchForm = (form: RecordCategory) => {
-    if (activeForm && activeForm !== form && hasUnsavedFormData()) {
+    if (activeForm && (activeForm !== form || editingRecordId) && hasUnsavedFormData()) {
       setPendingForm(form);
       setShowFormSwitchWarning(true);
     } else {
@@ -395,9 +399,7 @@ export const PatientRecords: React.FC = () => {
     }
   };
 
-  const handleCreateCondition = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-
+  const handleCreateCondition = async () => {
     if (!user?.id) {
       return;
     }
@@ -426,9 +428,7 @@ export const PatientRecords: React.FC = () => {
     refetch();
   };
 
-  const handleCreateAllergy = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-
+  const handleCreateAllergy = async () => {
     if (!user?.id) {
       return;
     }
@@ -456,9 +456,22 @@ export const PatientRecords: React.FC = () => {
     refetch();
   };
 
-  const handleCreateVaccination = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  /** Empty is fine; anything else must be a positive whole number (the same check for Add and Edit). */
+  const parseDoseNumber = (raw: string): { ok: boolean; value: number | null } => {
+    const value = raw.trim() ? Number(raw) : null;
+    if (value !== null && (!Number.isFinite(value) || value <= 0)) {
+      return { ok: false, value: null };
+    }
+    return { ok: true, value };
+  };
 
+  const doseError = () =>
+    setFeedback({
+      type: 'error',
+      message: t('patient.records.errDoseNumber', { defaultValue: 'Dose number must be a positive whole number.' }),
+    });
+
+  const handleCreateVaccination = async () => {
     if (!user?.id) {
       return;
     }
@@ -466,23 +479,17 @@ export const PatientRecords: React.FC = () => {
     setFeedback(null);
     setSubmittingForm('vaccination');
 
-    const parsedDoseNumber = vaccinationForm.doseNumber.trim()
-      ? Number(vaccinationForm.doseNumber)
-      : null;
-
-    if (parsedDoseNumber !== null && (!Number.isFinite(parsedDoseNumber) || parsedDoseNumber <= 0)) {
+    const dose = parseDoseNumber(vaccinationForm.doseNumber);
+    if (!dose.ok) {
       setSubmittingForm(null);
-      setFeedback({
-        type: 'error',
-        message: t('patient.records.errDoseNumber', { defaultValue: 'Dose number must be a positive whole number.' }),
-      });
+      doseError();
       return;
     }
 
     const { error: insertError } = await supabase.from('vaccinations').insert({
       patient_id: user.id,
       vaccine_name: vaccinationForm.vaccineName.trim(),
-      dose_number: parsedDoseNumber !== null && Number.isFinite(parsedDoseNumber) ? parsedDoseNumber : null,
+      dose_number: dose.value,
       administered_date: vaccinationForm.administeredDate || null,
       administered_by: vaccinationForm.administeredBy.trim() || null,
       next_dose_due: vaccinationForm.nextDoseDue || null,
@@ -539,852 +546,710 @@ export const PatientRecords: React.FC = () => {
   };
 
   const handleStartEdit = (record: RecordEntry) => {
-    setEditingRecordId(record.id);
+    let snapshot: string | null = null;
     if (record.category === 'condition') {
       const condition = conditions.find((c) => c.id === record.id);
-      if (condition) {
-        setEditConditionForm({
-          conditionName: condition.condition_name,
-          icdCode: condition.icd_code ?? '',
-          diagnosedDate: condition.diagnosed_date ?? '',
-          status: condition.status,
-          notes: condition.notes ?? '',
-        });
-      }
+      if (!condition) return;
+      const next: ConditionFormState = {
+        conditionName: condition.condition_name,
+        icdCode: condition.icd_code ?? '',
+        diagnosedDate: condition.diagnosed_date ?? '',
+        status: condition.status,
+        notes: condition.notes ?? '',
+      };
+      setConditionForm(next);
+      snapshot = JSON.stringify(next);
     } else if (record.category === 'allergy') {
       const allergy = allergies.find((a) => a.id === record.id);
-      if (allergy) {
-        setEditAllergyForm({
-          allergen: allergy.allergen,
-          severity: allergy.severity,
-          reaction: allergy.reaction ?? '',
-          confirmedByDoctor: allergy.confirmed_by_doctor,
-        });
-      }
-    } else if (record.category === 'vaccination') {
+      if (!allergy) return;
+      const next: AllergyFormState = {
+        allergen: allergy.allergen,
+        severity: allergy.severity,
+        reaction: allergy.reaction ?? '',
+        confirmedByDoctor: allergy.confirmed_by_doctor,
+      };
+      setAllergyForm(next);
+      snapshot = JSON.stringify(next);
+    } else {
       const vaccination = vaccinations.find((v) => v.id === record.id);
-      if (vaccination) {
-        setEditVaccinationForm({
-          vaccineName: vaccination.vaccine_name,
-          doseNumber: vaccination.dose_number?.toString() ?? '',
-          administeredDate: vaccination.administered_date ?? '',
-          administeredBy: vaccination.administered_by ?? '',
-          nextDoseDue: vaccination.next_dose_due ?? '',
-        });
-      }
+      if (!vaccination) return;
+      const next: VaccinationFormState = {
+        vaccineName: vaccination.vaccine_name,
+        doseNumber: vaccination.dose_number?.toString() ?? '',
+        administeredDate: vaccination.administered_date ?? '',
+        administeredBy: vaccination.administered_by ?? '',
+        nextDoseDue: vaccination.next_dose_due ?? '',
+      };
+      setVaccinationForm(next);
+      snapshot = JSON.stringify(next);
     }
+    setFeedback(null);
+    setEditingRecordId(record.id);
+    setEditSnapshot(snapshot);
+    setActiveForm(record.category);
   };
 
-  const handleSaveEdit = async (record: RecordEntry) => {
+  const handleSaveEdit = async (category: RecordCategory, recordId: string) => {
     if (!user?.id) return;
     setFeedback(null);
-    setSubmittingEdit(true);
+    setSubmittingForm(category);
 
-    if (record.category === 'condition') {
-      const { error: updateError } = await supabase
+    let updateError: { message: string } | null = null;
+    if (category === 'condition') {
+      ({ error: updateError } = await supabase
         .from('medical_conditions')
         .update({
-          condition_name: editConditionForm.conditionName.trim(),
-          icd_code: editConditionForm.icdCode.trim() || null,
-          diagnosed_date: editConditionForm.diagnosedDate || null,
-          status: editConditionForm.status,
-          notes: editConditionForm.notes.trim() || null,
+          condition_name: conditionForm.conditionName.trim(),
+          icd_code: conditionForm.icdCode.trim() || null,
+          diagnosed_date: conditionForm.diagnosedDate || null,
+          status: conditionForm.status,
+          notes: conditionForm.notes.trim() || null,
         })
-        .eq('id', record.id)
-        .eq('patient_id', user.id);
-      if (updateError) {
-        setFeedback({ type: 'error', message: updateError.message });
-        setSubmittingEdit(false);
-        return;
-      }
-    } else if (record.category === 'allergy') {
-      const { error: updateError } = await supabase
+        .eq('id', recordId)
+        .eq('patient_id', user.id));
+    } else if (category === 'allergy') {
+      ({ error: updateError } = await supabase
         .from('allergies')
         .update({
-          allergen: editAllergyForm.allergen.trim(),
-          severity: editAllergyForm.severity,
-          reaction: editAllergyForm.reaction.trim() || null,
-          confirmed_by_doctor: editAllergyForm.confirmedByDoctor,
+          allergen: allergyForm.allergen.trim(),
+          severity: allergyForm.severity,
+          reaction: allergyForm.reaction.trim() || null,
+          confirmed_by_doctor: allergyForm.confirmedByDoctor,
         })
-        .eq('id', record.id)
-        .eq('patient_id', user.id);
-      if (updateError) {
-        setFeedback({ type: 'error', message: updateError.message });
-        setSubmittingEdit(false);
+        .eq('id', recordId)
+        .eq('patient_id', user.id));
+    } else {
+      const dose = parseDoseNumber(vaccinationForm.doseNumber);
+      if (!dose.ok) {
+        setSubmittingForm(null);
+        doseError();
         return;
       }
-    } else if (record.category === 'vaccination') {
-      const parsedDose = editVaccinationForm.doseNumber.trim()
-        ? Number(editVaccinationForm.doseNumber)
-        : null;
-      const { error: updateError } = await supabase
+      ({ error: updateError } = await supabase
         .from('vaccinations')
         .update({
-          vaccine_name: editVaccinationForm.vaccineName.trim(),
-          dose_number: parsedDose && Number.isFinite(parsedDose) ? parsedDose : null,
-          administered_date: editVaccinationForm.administeredDate || null,
-          administered_by: editVaccinationForm.administeredBy.trim() || null,
-          next_dose_due: editVaccinationForm.nextDoseDue || null,
+          vaccine_name: vaccinationForm.vaccineName.trim(),
+          dose_number: dose.value,
+          administered_date: vaccinationForm.administeredDate || null,
+          administered_by: vaccinationForm.administeredBy.trim() || null,
+          next_dose_due: vaccinationForm.nextDoseDue || null,
         })
-        .eq('id', record.id)
-        .eq('patient_id', user.id);
-      if (updateError) {
-        setFeedback({ type: 'error', message: updateError.message });
-        setSubmittingEdit(false);
-        return;
-      }
+        .eq('id', recordId)
+        .eq('patient_id', user.id));
     }
 
-    setSubmittingEdit(false);
-    setEditingRecordId(null);
+    setSubmittingForm(null);
+    if (updateError) {
+      setFeedback({ type: 'error', message: updateError.message });
+      return;
+    }
+
+    resetForms();
     setFeedback({ type: 'success', message: t('patient.records.updateSuccess') });
     refetch();
   };
 
+  const handleSubmitForm = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!activeForm) return;
+    if (editingRecordId) {
+      void handleSaveEdit(activeForm, editingRecordId);
+      return;
+    }
+    if (activeForm === 'condition') void handleCreateCondition();
+    else if (activeForm === 'allergy') void handleCreateAllergy();
+    else void handleCreateVaccination();
+  };
+
+  /** Closing the window (X, Cancel or the dark area) asks first when something was typed. */
+  const tryCloseForm = () => {
+    if (hasUnsavedFormData()) {
+      setShowFormSwitchWarning(true);
+      setPendingForm(null);
+    } else {
+      resetForms();
+    }
+  };
+
+  const digits = (value: number) => formatLocaleDigits(value, i18n.language);
+
+  const glanceTypes: Array<{ id: RecordCategory; label: string; names: string[] }> = [
+    { id: 'condition', label: t('patient.records.conditions'), names: conditions.map((c) => c.condition_name) },
+    { id: 'allergy', label: t('patient.records.allergies'), names: allergies.map((a) => a.allergen) },
+    { id: 'vaccination', label: t('patient.records.vaccinations'), names: vaccinations.map((v) => v.vaccine_name) },
+  ];
+
+  const countPill = (value: number, on: boolean) => (
+    <em
+      className={`inline-flex h-[22px] min-w-[24px] items-center justify-center rounded-full px-[7px] text-[13px] font-bold not-italic ${
+        on ? 'bg-white text-[#0A3558]' : 'bg-slate-100 text-slate-600'
+      }`}
+    >
+      {digits(value)}
+    </em>
+  );
+
+  const addButtons: Array<{ id: RecordCategory; full: string; short: string }> = [
+    { id: 'condition', full: t('patient.records.addCondition'), short: t('patient.records.categoryCondition') },
+    { id: 'allergy', full: t('patient.records.addAllergy'), short: t('patient.records.categoryAllergy') },
+    { id: 'vaccination', full: t('patient.records.addVax'), short: t('patient.records.categoryVax') },
+  ];
+
+  const formTitles: Record<RecordCategory, { add: string; addSub: string; save: string; edit: string }> = {
+    condition: {
+      add: t('patient.records.addCondition'),
+      addSub: t('patient.records.addConditionSub'),
+      save: t('patient.records.saveCondition'),
+      edit: t('patient.records.editCondition'),
+    },
+    allergy: {
+      add: t('patient.records.addAllergy'),
+      addSub: t('patient.records.addAllergySub'),
+      save: t('patient.records.saveAllergy'),
+      edit: t('patient.records.editAllergy'),
+    },
+    vaccination: {
+      add: t('patient.records.addVax'),
+      addSub: t('patient.records.addVaxSub'),
+      save: t('patient.records.saveVax'),
+      edit: t('patient.records.editVax'),
+    },
+  };
+
+  const optional = <span aria-hidden className={OPTIONAL}>({t('shared.optional')})</span>;
+  const required = <span aria-hidden className="text-[#D92D20]">*</span>;
+
+  const selectWrap = (select: React.ReactNode) => (
+    <span className="relative flex items-center">
+      {select}
+      <PathIcon name="chevronDown" size={16} className="pointer-events-none absolute end-3 text-slate-500" />
+    </span>
+  );
+
+  const renderFormFields = () => {
+    if (activeForm === 'condition') {
+      return (
+        <>
+          <label className="flex min-w-0 flex-col gap-1.5">
+            <span className={FIELD_LABEL}>{t('patient.records.conditionName')} {required}</span>
+            <input
+              required
+              type="text"
+              maxLength={PATIENT_RECORD_FIELD_LIMITS.conditionName}
+              value={conditionForm.conditionName}
+              onChange={(event) => setConditionForm((current) => ({ ...current, conditionName: event.target.value }))}
+              className={FIELD}
+            />
+          </label>
+          <label className="flex min-w-0 flex-col gap-1.5">
+            <span className={FIELD_LABEL}>{t('patient.records.icdCode')} {optional}</span>
+            <input
+              type="text"
+              maxLength={PATIENT_RECORD_FIELD_LIMITS.icdCode}
+              value={conditionForm.icdCode}
+              onChange={(event) => setConditionForm((current) => ({ ...current, icdCode: event.target.value }))}
+              className={FIELD}
+            />
+          </label>
+          <label className="flex min-w-0 flex-col gap-1.5">
+            <span className={FIELD_LABEL}>{t('patient.records.diagnosedDate')} {optional}</span>
+            <input
+              type="date"
+              value={conditionForm.diagnosedDate}
+              onChange={(event) => setConditionForm((current) => ({ ...current, diagnosedDate: event.target.value }))}
+              className={`${FIELD} appearance-none`}
+            />
+          </label>
+          <label className="flex min-w-0 flex-col gap-1.5">
+            <span className={FIELD_LABEL}>{t('patient.records.status')} {required}</span>
+            {selectWrap(
+              <select
+                value={conditionForm.status}
+                onChange={(event) =>
+                  setConditionForm((current) => ({ ...current, status: event.target.value as ConditionStatus }))
+                }
+                className={`${FIELD} cursor-pointer appearance-none pe-9`}
+              >
+                <option value="active">{t('patient.records.statusActive')}</option>
+                <option value="chronic">{t('patient.records.statusChronic')}</option>
+                <option value="resolved">{t('patient.records.statusResolved')}</option>
+              </select>
+            )}
+          </label>
+          <label className="flex min-w-0 flex-col gap-1.5 md:col-span-2">
+            <span className={FIELD_LABEL}>{t('patient.records.notes')} {optional}</span>
+            <textarea
+              rows={3}
+              maxLength={PATIENT_RECORD_FIELD_LIMITS.notes}
+              value={conditionForm.notes}
+              onChange={(event) => setConditionForm((current) => ({ ...current, notes: event.target.value }))}
+              className={`${FIELD} py-2.5`}
+            />
+          </label>
+        </>
+      );
+    }
+    if (activeForm === 'allergy') {
+      return (
+        <>
+          <label className="flex min-w-0 flex-col gap-1.5">
+            <span className={FIELD_LABEL}>{t('patient.records.allergen')} {required}</span>
+            <input
+              required
+              type="text"
+              maxLength={PATIENT_RECORD_FIELD_LIMITS.allergen}
+              value={allergyForm.allergen}
+              onChange={(event) => setAllergyForm((current) => ({ ...current, allergen: event.target.value }))}
+              className={FIELD}
+            />
+          </label>
+          <label className="flex min-w-0 flex-col gap-1.5">
+            <span className={FIELD_LABEL}>{t('patient.records.severity')} {required}</span>
+            {selectWrap(
+              <select
+                value={allergyForm.severity}
+                onChange={(event) =>
+                  setAllergyForm((current) => ({ ...current, severity: event.target.value as AllergySeverity }))
+                }
+                className={`${FIELD} cursor-pointer appearance-none pe-9`}
+              >
+                <option value="mild">{t('patient.records.severityMild')}</option>
+                <option value="moderate">{t('patient.records.severityModerate')}</option>
+                <option value="severe">{t('patient.records.severitySevere')}</option>
+              </select>
+            )}
+          </label>
+          <label className="flex min-w-0 flex-col gap-1.5 md:col-span-2">
+            <span className={FIELD_LABEL}>{t('patient.records.reaction')} {optional}</span>
+            <textarea
+              rows={3}
+              maxLength={PATIENT_RECORD_FIELD_LIMITS.reaction}
+              value={allergyForm.reaction}
+              onChange={(event) => setAllergyForm((current) => ({ ...current, reaction: event.target.value }))}
+              className={`${FIELD} py-2.5`}
+            />
+          </label>
+          <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-700 md:col-span-2">
+            <input
+              type="checkbox"
+              checked={allergyForm.confirmedByDoctor}
+              onChange={(event) => setAllergyForm((current) => ({ ...current, confirmedByDoctor: event.target.checked }))}
+              className="h-[18px] w-[18px] shrink-0 accent-[#0A6A96]"
+            />
+            {t('patient.records.confirmAllergyDoctor')}
+          </label>
+        </>
+      );
+    }
+    return (
+      <>
+        <label className="flex min-w-0 flex-col gap-1.5">
+          <span className={FIELD_LABEL}>{t('patient.records.vaccineName')} {required}</span>
+          <input
+            required
+            type="text"
+            maxLength={PATIENT_RECORD_FIELD_LIMITS.vaccineName}
+            value={vaccinationForm.vaccineName}
+            onChange={(event) => setVaccinationForm((current) => ({ ...current, vaccineName: event.target.value }))}
+            className={FIELD}
+          />
+        </label>
+        <label className="flex min-w-0 flex-col gap-1.5">
+          <span className={FIELD_LABEL}>{t('patient.records.doseNumber')} {optional}</span>
+          <input
+            type="number"
+            min={1}
+            max={PATIENT_RECORD_FIELD_LIMITS.doseNumberMax}
+            inputMode="numeric"
+            value={vaccinationForm.doseNumber}
+            onChange={(event) => setVaccinationForm((current) => ({ ...current, doseNumber: event.target.value }))}
+            className={FIELD}
+          />
+        </label>
+        <label className="flex min-w-0 flex-col gap-1.5">
+          <span className={FIELD_LABEL}>{t('patient.records.administeredDate')} {optional}</span>
+          <input
+            type="date"
+            value={vaccinationForm.administeredDate}
+            onChange={(event) =>
+              setVaccinationForm((current) => ({ ...current, administeredDate: event.target.value }))
+            }
+            className={`${FIELD} appearance-none`}
+          />
+        </label>
+        <label className="flex min-w-0 flex-col gap-1.5">
+          <span className={FIELD_LABEL}>{t('patient.records.administeredBy')} {optional}</span>
+          <input
+            type="text"
+            maxLength={PATIENT_RECORD_FIELD_LIMITS.administeredBy}
+            value={vaccinationForm.administeredBy}
+            onChange={(event) =>
+              setVaccinationForm((current) => ({ ...current, administeredBy: event.target.value }))
+            }
+            className={FIELD}
+          />
+        </label>
+        <label className="flex min-w-0 flex-col gap-1.5 md:col-span-2">
+          <span className={FIELD_LABEL}>{t('patient.records.nextDose')} {optional}</span>
+          <input
+            type="date"
+            value={vaccinationForm.nextDoseDue}
+            onChange={(event) => setVaccinationForm((current) => ({ ...current, nextDoseDue: event.target.value }))}
+            className={`${FIELD} appearance-none`}
+          />
+        </label>
+      </>
+    );
+  };
+
+  /** One line of quiet details under a record name: who confirmed it / follow-up, then the recorded date. */
+  const metaParts = (record: RecordEntry): React.ReactNode[] => {
+    const parts: React.ReactNode[] = [];
+    if (record.category === 'allergy') {
+      const allergy = allergies.find((a) => a.id === record.id);
+      parts.push(allergy?.confirmed_by_doctor ? t('patient.records.doctorConfirmed') : t('patient.records.selfReported'));
+    }
+    if (record.category === 'vaccination') {
+      const vaccination = vaccinations.find((v) => v.id === record.id);
+      parts.push(
+        vaccination?.next_dose_due ? (
+          <span key="due" className="font-semibold text-[#B45309]">
+            {t('patient.records.followUpDue')}
+          </span>
+        ) : (
+          t('patient.records.courseLogged')
+        )
+      );
+    }
+    if (record.dateLabel) parts.push(t('patient.records.recordedOn', { date: record.dateLabel }));
+    return parts;
+  };
+
+  const removeBodyParts = confirmDeleteRecord
+    ? t('patient.records.removeBody', { title: '\u0000' }).split('\u0000')
+    : [];
+
   return (
     <>
       <div>
-        <h1 className="font-playfair text-3xl md:text-4xl font-bold text-slate-900 tracking-tight">{t('patient.records.title')}</h1>
-        <p className="mt-1 text-sm text-slate-500">{t('patient.records.subtitle')}</p>
+        <h1 className={ui.pageTitle}>{t('patient.records.title')}</h1>
+        <p className="mt-0.5 text-sm text-slate-500 md:mt-1 md:text-[15px]">{t('patient.records.subtitle')}</p>
       </div>
 
-      <div>
-        {/* The missing base column count stacked them one per row on a phone. Two across matches the dashboard's stat row, which uses grid-cols-2 with a four-column breakpoint. */}
-        <div className="grid grid-cols-2 gap-4 mb-6 md:grid-cols-4">
-          <div
-            className="cursor-pointer rounded-2xl border border-slate-100 bg-white p-5 shadow-sm transition-all hover:scale-[1.02] hover:shadow-md"
-            onClick={() => setFilterType('condition')}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setFilterType('condition'); } }}
-          >
-            <p className="text-sm font-medium text-slate-500">{t('patient.records.conditions')}</p>
-            <p className="mt-2 text-2xl font-bold text-slate-900">
-              {formatLocaleDigits(conditions.length, i18n.language)}
-            </p>
-            <p className="mt-1 text-xs font-medium text-teal-600">{t('patient.records.conditionsSub')}</p>
+      <div className="space-y-3 md:space-y-4">
+        {/* "At a glance" (layout B): Total entries on the right of the title, then one column per type with its first names. Every tap filters, as the four number cards did. */}
+        <section
+          data-testid="records-glance"
+          className={`rounded-[20px] border border-[#DCE3EC] shadow-[0_1px_2px_rgba(15,23,42,0.05),0_8px_18px_-10px_rgba(15,23,42,0.22)] ${stripSurface('ocean')}`}
+        >
+          <div className="flex min-h-[52px] items-center justify-between gap-2 border-b border-[#CBD5E1] px-4 py-1.5 md:px-5">
+            <h2 className={ui.sectionTitle}>{t('patient.records.atAGlance')}</h2>
+            <button
+              type="button"
+              onClick={() => setFilterType('all')}
+              aria-pressed={filterType === 'all'}
+              className={`group -me-2 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border pe-2 ps-2.5 ${GLANCE_LABEL} transition focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] ${
+                filterType === 'all'
+                  ? 'border-[#0A6A96] bg-[#E8F4FA] shadow-[0_0_0_1px_#0A6A96]'
+                  : 'border-transparent hover:bg-white/70'
+              }`}
+            >
+              {t('patient.records.totalEntries')}
+              {countPill(totalRecords, filterType === 'all')}
+              <ChevronRight
+                aria-hidden="true"
+                className="h-3.5 w-3.5 text-slate-300 transition group-hover:text-[#0A6A96] rtl:rotate-180"
+              />
+            </button>
           </div>
-          <div
-            className="cursor-pointer rounded-2xl border border-slate-100 bg-white p-5 shadow-sm transition-all hover:scale-[1.02] hover:shadow-md"
-            onClick={() => setFilterType('allergy')}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setFilterType('allergy'); } }}
-          >
-            <p className="text-sm font-medium text-slate-500">{t('patient.records.allergies')}</p>
-            <p className="mt-2 text-2xl font-bold text-slate-900">
-              {formatLocaleDigits(allergies.length, i18n.language)}
-            </p>
-            <p className="mt-1 text-xs font-medium text-amber-600">{t('patient.records.allergiesSub')}</p>
+          <div className="grid grid-cols-1 md:grid-cols-3">
+            {glanceTypes.map((type, index) => {
+              const on = filterType === type.id;
+              const shown = type.names.slice(0, 3);
+              const more = type.names.length - shown.length;
+              return (
+                <button
+                  key={type.id}
+                  type="button"
+                  onClick={() => setFilterType(type.id)}
+                  aria-pressed={on}
+                  className={`group flex min-w-0 flex-col gap-1 px-4 py-2.5 text-start transition focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-[#D3ECF7] md:gap-2 md:px-5 md:pb-3.5 md:pt-3 ${
+                    index > 0 ? 'border-t border-[#CBD5E1] md:border-s md:border-t-0' : ''
+                  } ${on ? 'bg-[#E8F4FA]' : 'hover:bg-white/60'}`}
+                >
+                  <span className={`flex w-full items-center gap-1.5 ${GLANCE_LABEL}`}>
+                    <TypeIcon category={type.id} className="h-4 w-4" />
+                    <span className="min-w-0 truncate">{type.label}</span>
+                    {countPill(type.names.length, on)}
+                    <ChevronRight
+                      aria-hidden="true"
+                      className="ms-auto h-3.5 w-3.5 shrink-0 text-slate-300 transition group-hover:text-[#0A6A96] rtl:rotate-180"
+                    />
+                  </span>
+                  {shown.length === 0 ? (
+                    <span className="text-[13px] text-slate-400 md:text-sm">{t('patient.records.noneAdded')}</span>
+                  ) : (
+                    <>
+                      {/* Phone: one line, names joined by a dot. */}
+                      <span className="flex w-full min-w-0 text-[13px] md:hidden">
+                        <span className="min-w-0 truncate text-slate-600">{shown.join(' · ')}</span>
+                        {more > 0 ? (
+                          <span className="ms-1.5 shrink-0 text-slate-500">{t('patient.records.moreCount', { count: digits(more) })}</span>
+                        ) : null}
+                      </span>
+                      {/* Website: one name per line. */}
+                      <span className="hidden min-w-0 flex-col gap-[3px] text-sm leading-snug text-slate-700 md:flex">
+                        {shown.map((name, nameIndex) => (
+                          <span key={`${type.id}-${nameIndex}`} className="truncate">
+                            {name}
+                          </span>
+                        ))}
+                        {more > 0 ? (
+                          <span className="text-[13px] text-slate-500">{t('patient.records.moreCount', { count: digits(more) })}</span>
+                        ) : null}
+                      </span>
+                    </>
+                  )}
+                </button>
+              );
+            })}
           </div>
-          <div
-            className="cursor-pointer rounded-2xl border border-slate-100 bg-white p-5 shadow-sm transition-all hover:scale-[1.02] hover:shadow-md"
-            onClick={() => setFilterType('vaccination')}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setFilterType('vaccination'); } }}
-          >
-            <p className="text-sm font-medium text-slate-500">{t('patient.records.vaccinations')}</p>
-            <p className="mt-2 text-2xl font-bold text-slate-900">
-              {formatLocaleDigits(vaccinations.length, i18n.language)}
-            </p>
-            <p className="mt-1 text-xs font-medium text-violet-600">{t('patient.records.vaccinationsSub')}</p>
-          </div>
-          <div
-            className="cursor-pointer rounded-2xl border border-slate-100 bg-white p-5 shadow-sm transition-all hover:scale-[1.02] hover:shadow-md"
-            onClick={() => setFilterType('all')}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setFilterType('all'); } }}
-          >
-            <p className="text-sm font-medium text-slate-500">{t('patient.records.totalEntries')}</p>
-            <p className="mt-2 text-2xl font-bold text-slate-900">
-              {formatLocaleDigits(totalRecords, i18n.language)}
-            </p>
-            <p className="mt-1 text-xs font-medium text-emerald-600">{t('patient.records.totalSub')}</p>
-          </div>
-        </div>
+        </section>
 
-        <div className="bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-8">
-          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between space-y-4 lg:space-y-0 lg:space-x-4">
-            <div className="flex-1 relative">
-              <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400 rtl:left-auto rtl:right-4" />
+        {/* Toolbar: search, type filter, sort, count and the three Add buttons in one white box. */}
+        <div className={`${BOX} p-3.5 md:p-4`}>
+          <div className="flex flex-col gap-2 md:flex-row md:items-center">
+            <label className="relative flex min-w-0 flex-1 items-center">
+              <PathIcon name="search" size={16} className="pointer-events-none absolute start-3 text-slate-400" />
               <input
                 type="text"
                 placeholder={t('patient.records.searchPh')}
+                aria-label={t('patient.records.searchPh')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 maxLength={FORM_FIELD_LIMITS.searchQuery}
-                className="w-full pl-12 pr-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
+                className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white pe-3 ps-9 text-sm text-slate-900 outline-none transition focus:border-[#0A6A96] focus:ring-[3px] focus:ring-[#D3ECF7]"
               />
-            </div>
-
-            {/* Two selects took a row each on a phone. appearance-none also removed the native arrow, so a chevron marks each one as a dropdown. */}
-            <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-row sm:space-x-3">
-              <div className="relative">
-                {/* Hidden on a phone so the option text has room. The chevron already marks this as a dropdown. */}
-                <Filter className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-500 rtl:left-auto rtl:right-3 hidden sm:block" />
-                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500 rtl:right-auto rtl:left-3" />
+            </label>
+            <div className="grid grid-cols-2 gap-2 md:flex">
+              {selectWrap(
                 <select
                   value={filterType}
                   onChange={(e) => setFilterType(e.target.value as RecordCategoryFilter)}
-                  className="w-full pl-4 sm:pl-10 pr-9 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent font-medium appearance-none bg-white cursor-pointer"
+                  aria-label={t('patient.records.filterAllRecords')}
+                  className="min-h-[44px] w-full min-w-0 cursor-pointer appearance-none rounded-xl border border-slate-300 bg-white pe-9 ps-3.5 text-sm font-semibold text-slate-800 outline-none transition focus:border-[#0A6A96] focus:ring-[3px] focus:ring-[#D3ECF7] md:min-w-[160px]"
                 >
                   <option value="all">{t('patient.records.filterAllRecords')}</option>
                   <option value="condition">{t('patient.records.filterCondition')}</option>
                   <option value="allergy">{t('patient.records.filterAllergy')}</option>
                   <option value="vaccination">{t('patient.records.filterVax')}</option>
                 </select>
-              </div>
-
-              <div className="relative">
-                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500 rtl:right-auto rtl:left-3" />
+              )}
+              {selectWrap(
                 <select
                   value={sortOrder}
                   onChange={(e) => setSortOrder(e.target.value as 'newest' | 'oldest' | 'alphabetical')}
-                  className="w-full pl-4 pr-9 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent font-medium appearance-none bg-white cursor-pointer"
+                  aria-label={t('patient.records.sortNewest')}
+                  className="min-h-[44px] w-full min-w-0 cursor-pointer appearance-none rounded-xl border border-slate-300 bg-white pe-9 ps-3.5 text-sm font-semibold text-slate-800 outline-none transition focus:border-[#0A6A96] focus:ring-[3px] focus:ring-[#D3ECF7] md:min-w-[160px]"
                 >
                   <option value="newest">{t('patient.records.sortNewest')}</option>
                   <option value="oldest">{t('patient.records.sortOldest')}</option>
                   <option value="alphabetical">{t('patient.records.sortAlpha')}</option>
                 </select>
-              </div>
+              )}
             </div>
           </div>
 
-          {/* The count and buttons were competing for one row. */}
-          <div className="mt-4 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-gray-600">
+          <div className="mt-2.5 flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
+            <p className="min-w-0 text-[13px] text-slate-500">
               {t('patient.records.showing', { shown: sortedRecords.length, total: totalRecords })}
             </p>
-            <div className="grid w-full grid-cols-1 gap-2 sm:flex sm:w-auto sm:flex-wrap">
-              <button
-                type="button"
-                onClick={() => handleSwitchForm('condition')}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-cyan-200 px-3 py-2 text-sm font-semibold text-cyan-700 transition hover:bg-cyan-50"
-              >
-                <Plus className="h-4 w-4" />
-                {t('patient.records.addCondition')}
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSwitchForm('allergy')}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-amber-200 px-3 py-2 text-sm font-semibold text-amber-700 transition hover:bg-amber-50"
-              >
-                <Plus className="h-4 w-4" />
-                {t('patient.records.addAllergy')}
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSwitchForm('vaccination')}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-violet-200 px-3 py-2 text-sm font-semibold text-violet-700 transition hover:bg-violet-50"
-              >
-                <Plus className="h-4 w-4" />
-                {t('patient.records.addVax')}
-              </button>
+            <div>
+              <p className="mb-1.5 text-[13px] font-semibold text-slate-500 md:hidden">{t('patient.records.addToRecord')}</p>
+              <div className="grid grid-cols-3 gap-1.5 md:flex md:gap-2">
+                {addButtons.map((button) => (
+                  <button
+                    key={button.id}
+                    type="button"
+                    onClick={() => handleSwitchForm(button.id)}
+                    aria-label={button.full}
+                    className={`${ui.btnSmallSecondary} min-w-0 !px-1 md:!px-3.5`}
+                  >
+                    <Plus aria-hidden="true" className="hidden h-4 w-4 text-[#0A6A96] md:block" />
+                    <span className="truncate md:hidden">{button.short}</span>
+                    <span className="hidden md:inline">{button.full}</span>
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         </div>
 
         {feedback ? (
           <div
-            className={`mb-6 rounded-2xl border px-4 py-3 text-sm ${
+            className={`flex items-start gap-2.5 rounded-[14px] border px-3.5 py-2.5 text-sm ${
               feedback.type === 'success'
                 ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
                 : 'border-red-200 bg-red-50 text-red-800'
             }`}
             role="alert"
           >
-            {feedback.message}
+            {feedback.type === 'success' ? <Check aria-hidden="true" className="mt-px h-4 w-4 shrink-0" /> : null}
+            <span className="min-w-0">{feedback.message}</span>
           </div>
         ) : null}
 
         {error ? (
-          <div
-            role="alert"
-            className="mb-6 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
-          >
+          <div role="alert" className="rounded-[14px] border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-800">
             {error}
-            <button
-              type="button"
-              onClick={() => void refetch()}
-              className="ml-2 font-semibold underline"
-            >
+            <button type="button" onClick={() => void refetch()} className="ms-2 font-semibold underline">
               {t('shared.retry')}
             </button>
           </div>
         ) : null}
 
-        {activeForm === 'condition' ? (
-          <form onSubmit={handleCreateCondition} className="mb-8 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2 className="text-xl font-bold text-gray-900">{t('patient.records.addCondition')}</h2>
-                <p className="mt-1 text-sm text-gray-600">{t('patient.records.addConditionSub')}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  if (hasUnsavedFormData()) {
-                    setShowFormSwitchWarning(true);
-                    setPendingForm(null);
-                  } else {
-                    resetForms();
-                  }
-                }}
-                className="rounded-xl border border-gray-200 p-2 text-gray-500 transition hover:bg-gray-50 hover:text-gray-700"
-                aria-label={t('patient.records.closeForm')}
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="mt-6 grid gap-4 md:grid-cols-2">
-              <label className="block space-y-2">
-                <span className="text-sm font-semibold text-gray-700">{t('patient.records.conditionName')} <span aria-hidden className="text-red-500">*</span></span>
-                <input
-                  required
-                  type="text"
-                  maxLength={PATIENT_RECORD_FIELD_LIMITS.conditionName}
-                  value={conditionForm.conditionName}
-                  onChange={(event) =>
-                    setConditionForm((current) => ({ ...current, conditionName: event.target.value }))
-                  }
-                  className="w-full rounded-xl border border-gray-200 px-4 py-3 outline-none transition focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10"
-                />
-              </label>
-              <label className="block space-y-2">
-                <span className="text-sm font-semibold text-gray-700">{t('patient.records.icdCode')} <span aria-hidden className="text-slate-400 font-normal text-xs">({t('shared.optional')})</span></span>
-                <input
-                  type="text"
-                  maxLength={PATIENT_RECORD_FIELD_LIMITS.icdCode}
-                  value={conditionForm.icdCode}
-                  onChange={(event) =>
-                    setConditionForm((current) => ({ ...current, icdCode: event.target.value }))
-                  }
-                  className="w-full rounded-xl border border-gray-200 px-4 py-3 outline-none transition focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10"
-                />
-              </label>
-              <label className="block space-y-2">
-                <span className="text-sm font-semibold text-gray-700">{t('patient.records.diagnosedDate')} <span aria-hidden className="text-slate-400 font-normal text-xs">({t('shared.optional')})</span></span>
-                <input
-                  type="date"
-                  value={conditionForm.diagnosedDate}
-                  onChange={(event) =>
-                    setConditionForm((current) => ({ ...current, diagnosedDate: event.target.value }))
-                  }
-                  className="w-full rounded-xl border border-gray-200 px-4 py-3 outline-none transition focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10"
-                />
-              </label>
-              <label className="block space-y-2">
-                <span className="text-sm font-semibold text-gray-700">{t('patient.records.status')} <span aria-hidden className="text-red-500">*</span></span>
-                <select
-                  value={conditionForm.status}
-                  onChange={(event) =>
-                    setConditionForm((current) => ({
-                      ...current,
-                      status: event.target.value as ConditionStatus,
-                    }))
-                  }
-                  className="w-full rounded-xl border border-gray-200 px-4 py-3 outline-none transition focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10"
-                >
-                  <option value="active">{t('patient.records.statusActive')}</option>
-                  <option value="chronic">{t('patient.records.statusChronic')}</option>
-                  <option value="resolved">{t('patient.records.statusResolved')}</option>
-                </select>
-              </label>
-              <label className="block space-y-2 md:col-span-2">
-                <span className="text-sm font-semibold text-gray-700">{t('patient.records.notes')} <span aria-hidden className="text-slate-400 font-normal text-xs">({t('shared.optional')})</span></span>
-                <textarea
-                  rows={4}
-                  maxLength={PATIENT_RECORD_FIELD_LIMITS.notes}
-                  value={conditionForm.notes}
-                  onChange={(event) =>
-                    setConditionForm((current) => ({ ...current, notes: event.target.value }))
-                  }
-                  className="w-full rounded-xl border border-gray-200 px-4 py-3 outline-none transition focus:border-cyan-500 focus:ring-4 focus:ring-cyan-500/10"
-                />
-              </label>
-            </div>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <button
-                type="submit"
-                disabled={submittingForm === 'condition'}
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-ceenai-navy via-ceenai-blue to-ceenai-cyan px-5 py-3 text-sm font-semibold text-white transition hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <Save className="h-4 w-4" />
-                {submittingForm === 'condition' ? t('patient.records.saving') : t('patient.records.saveCondition')}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (hasUnsavedFormData()) {
-                    setShowFormSwitchWarning(true);
-                    setPendingForm(null);
-                  } else {
-                    resetForms();
-                  }
-                }}
-                className="rounded-xl border border-gray-200 px-5 py-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
-              >
-                {t('patient.records.cancel')}
-              </button>
-            </div>
-          </form>
-        ) : null}
-
-        {activeForm === 'allergy' ? (
-          <form onSubmit={handleCreateAllergy} className="mb-8 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2 className="text-xl font-bold text-gray-900">{t('patient.records.addAllergy')}</h2>
-                <p className="mt-1 text-sm text-gray-600">{t('patient.records.addAllergySub')}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  if (hasUnsavedFormData()) {
-                    setShowFormSwitchWarning(true);
-                    setPendingForm(null);
-                  } else {
-                    resetForms();
-                  }
-                }}
-                className="rounded-xl border border-gray-200 p-2 text-gray-500 transition hover:bg-gray-50 hover:text-gray-700"
-                aria-label={t('patient.records.closeForm')}
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="mt-6 grid gap-4 md:grid-cols-2">
-              <label className="block space-y-2">
-                <span className="text-sm font-semibold text-gray-700">{t('patient.records.allergen')} <span aria-hidden className="text-red-500">*</span></span>
-                <input
-                  required
-                  type="text"
-                  maxLength={PATIENT_RECORD_FIELD_LIMITS.allergen}
-                  value={allergyForm.allergen}
-                  onChange={(event) =>
-                    setAllergyForm((current) => ({ ...current, allergen: event.target.value }))
-                  }
-                  className="w-full rounded-xl border border-gray-200 px-4 py-3 outline-none transition focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10"
-                />
-              </label>
-              <label className="block space-y-2">
-                <span className="text-sm font-semibold text-gray-700">{t('patient.records.severity')} <span aria-hidden className="text-red-500">*</span></span>
-                <select
-                  value={allergyForm.severity}
-                  onChange={(event) =>
-                    setAllergyForm((current) => ({
-                      ...current,
-                      severity: event.target.value as AllergySeverity,
-                    }))
-                  }
-                  className="w-full rounded-xl border border-gray-200 px-4 py-3 outline-none transition focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10"
-                >
-                  <option value="mild">{t('patient.records.severityMild')}</option>
-                  <option value="moderate">{t('patient.records.severityModerate')}</option>
-                  <option value="severe">{t('patient.records.severitySevere')}</option>
-                </select>
-              </label>
-              <label className="block space-y-2 md:col-span-2">
-                <span className="text-sm font-semibold text-gray-700">{t('patient.records.reaction')} <span aria-hidden className="text-slate-400 font-normal text-xs">({t('shared.optional')})</span></span>
-                <textarea
-                  rows={4}
-                  maxLength={PATIENT_RECORD_FIELD_LIMITS.reaction}
-                  value={allergyForm.reaction}
-                  onChange={(event) =>
-                    setAllergyForm((current) => ({ ...current, reaction: event.target.value }))
-                  }
-                  className="w-full rounded-xl border border-gray-200 px-4 py-3 outline-none transition focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10"
-                />
-              </label>
-              <label className="inline-flex items-center gap-3 rounded-xl border border-gray-200 px-4 py-3 text-sm font-medium text-gray-700 md:col-span-2">
-                <input
-                  type="checkbox"
-                  checked={allergyForm.confirmedByDoctor}
-                  onChange={(event) =>
-                    setAllergyForm((current) => ({
-                      ...current,
-                      confirmedByDoctor: event.target.checked,
-                    }))
-                  }
-                  className="h-4 w-4 rounded border-gray-300 text-amber-600 focus:ring-amber-500"
-                />
-                {t('patient.records.confirmAllergyDoctor')}
-              </label>
-            </div>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <button
-                type="submit"
-                disabled={submittingForm === 'allergy'}
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-5 py-3 text-sm font-semibold text-white transition hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <Save className="h-4 w-4" />
-                {submittingForm === 'allergy' ? t('patient.records.saving') : t('patient.records.saveAllergy')}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (hasUnsavedFormData()) {
-                    setShowFormSwitchWarning(true);
-                    setPendingForm(null);
-                  } else {
-                    resetForms();
-                  }
-                }}
-                className="rounded-xl border border-gray-200 px-5 py-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
-              >
-                {t('patient.records.cancel')}
-              </button>
-            </div>
-          </form>
-        ) : null}
-
-        {activeForm === 'vaccination' ? (
-          <form onSubmit={handleCreateVaccination} className="mb-8 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2 className="text-xl font-bold text-gray-900">{t('patient.records.addVax')}</h2>
-                <p className="mt-1 text-sm text-gray-600">{t('patient.records.addVaxSub')}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  if (hasUnsavedFormData()) {
-                    setShowFormSwitchWarning(true);
-                    setPendingForm(null);
-                  } else {
-                    resetForms();
-                  }
-                }}
-                className="rounded-xl border border-gray-200 p-2 text-gray-500 transition hover:bg-gray-50 hover:text-gray-700"
-                aria-label={t('patient.records.closeForm')}
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="mt-6 grid gap-4 md:grid-cols-2">
-              <label className="block space-y-2">
-                <span className="text-sm font-semibold text-gray-700">{t('patient.records.vaccineName')} <span aria-hidden className="text-red-500">*</span></span>
-                <input
-                  required
-                  type="text"
-                  maxLength={PATIENT_RECORD_FIELD_LIMITS.vaccineName}
-                  value={vaccinationForm.vaccineName}
-                  onChange={(event) =>
-                    setVaccinationForm((current) => ({ ...current, vaccineName: event.target.value }))
-                  }
-                  className="w-full rounded-xl border border-gray-200 px-4 py-3 outline-none transition focus:border-violet-500 focus:ring-4 focus:ring-violet-500/10"
-                />
-              </label>
-              <label className="block space-y-2">
-                <span className="text-sm font-semibold text-gray-700">{t('patient.records.doseNumber')} <span aria-hidden className="text-slate-400 font-normal text-xs">({t('shared.optional')})</span></span>
-                <input
-                  type="number"
-                  min={1}
-                  max={PATIENT_RECORD_FIELD_LIMITS.doseNumberMax}
-                  value={vaccinationForm.doseNumber}
-                  onChange={(event) =>
-                    setVaccinationForm((current) => ({ ...current, doseNumber: event.target.value }))
-                  }
-                  className="w-full rounded-xl border border-gray-200 px-4 py-3 outline-none transition focus:border-violet-500 focus:ring-4 focus:ring-violet-500/10"
-                />
-              </label>
-              <label className="block space-y-2">
-                <span className="text-sm font-semibold text-gray-700">{t('patient.records.administeredDate')} <span aria-hidden className="text-slate-400 font-normal text-xs">({t('shared.optional')})</span></span>
-                <input
-                  type="date"
-                  value={vaccinationForm.administeredDate}
-                  onChange={(event) =>
-                    setVaccinationForm((current) => ({
-                      ...current,
-                      administeredDate: event.target.value,
-                    }))
-                  }
-                  className="w-full rounded-xl border border-gray-200 px-4 py-3 outline-none transition focus:border-violet-500 focus:ring-4 focus:ring-violet-500/10"
-                />
-              </label>
-              <label className="block space-y-2">
-                <span className="text-sm font-semibold text-gray-700">{t('patient.records.administeredBy')} <span aria-hidden className="text-slate-400 font-normal text-xs">({t('shared.optional')})</span></span>
-                <input
-                  type="text"
-                  maxLength={PATIENT_RECORD_FIELD_LIMITS.administeredBy}
-                  value={vaccinationForm.administeredBy}
-                  onChange={(event) =>
-                    setVaccinationForm((current) => ({
-                      ...current,
-                      administeredBy: event.target.value,
-                    }))
-                  }
-                  className="w-full rounded-xl border border-gray-200 px-4 py-3 outline-none transition focus:border-violet-500 focus:ring-4 focus:ring-violet-500/10"
-                />
-              </label>
-              <label className="block space-y-2 md:col-span-2">
-                <span className="text-sm font-semibold text-gray-700">{t('patient.records.nextDose')} <span aria-hidden className="text-slate-400 font-normal text-xs">({t('shared.optional')})</span></span>
-                <input
-                  type="date"
-                  value={vaccinationForm.nextDoseDue}
-                  onChange={(event) =>
-                    setVaccinationForm((current) => ({ ...current, nextDoseDue: event.target.value }))
-                  }
-                  className="w-full rounded-xl border border-gray-200 px-4 py-3 outline-none transition focus:border-violet-500 focus:ring-4 focus:ring-violet-500/10"
-                />
-              </label>
-            </div>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <button
-                type="submit"
-                disabled={submittingForm === 'vaccination'}
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-500 to-indigo-500 px-5 py-3 text-sm font-semibold text-white transition hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <Save className="h-4 w-4" />
-                {submittingForm === 'vaccination' ? t('patient.records.saving') : t('patient.records.saveVax')}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (hasUnsavedFormData()) {
-                    setShowFormSwitchWarning(true);
-                    setPendingForm(null);
-                  } else {
-                    resetForms();
-                  }
-                }}
-                className="rounded-xl border border-gray-200 px-5 py-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
-              >
-                {t('patient.records.cancel')}
-              </button>
-            </div>
-          </form>
-        ) : null}
-
         {loading ? (
-          <div className="space-y-4">
-            <Skeleton className="h-36 w-full rounded-2xl" />
-            <Skeleton className="h-36 w-full rounded-2xl" />
-            <Skeleton className="h-36 w-full rounded-2xl" />
+          <div className="space-y-3">
+            <Skeleton className="h-24 w-full rounded-[20px]" />
+            <Skeleton className="h-24 w-full rounded-[20px]" />
+            <Skeleton className="h-24 w-full rounded-[20px]" />
           </div>
         ) : sortedRecords.length === 0 ? (
-          <div className="relative bg-white rounded-2xl shadow-md border border-gray-200 overflow-hidden">
-            <div className="absolute top-0 right-0 w-64 h-64 opacity-5">
-              <img
-                src="https://images.pexels.com/photos/4386466/pexels-photo-4386466.jpeg?auto=compress&cs=tinysrgb&w=400"
-                alt={t('patient.records.title')}
-                className="w-full h-full object-cover"
-              />
-            </div>
-            <div className="relative p-12 text-center">
-              <div className="w-20 h-20 bg-gradient-to-br from-ceenai-cyan to-ceenai-blue rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-lg">
-                <FileText className="w-10 h-10 text-white" />
-              </div>
-              <h3 className="text-2xl font-bold text-gray-900 mb-2">{t('patient.records.noMatchTitle')}</h3>
-              <p className="text-gray-600">{t('patient.records.emptyStateBody')}</p>
-              <button
-                type="button"
-                onClick={() => setActiveForm('condition')}
-                className="mt-6 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-ceenai-navy via-ceenai-blue to-ceenai-cyan px-5 py-3 text-sm font-semibold text-white transition hover:shadow-lg"
-              >
-                <Plus className="h-4 w-4" />
-                {t('patient.records.emptyStateCta')}
-              </button>
-            </div>
+          <div
+            className={`${BOX} flex min-h-[220px] flex-col items-center justify-center gap-1.5 px-4 py-7 text-center md:px-5`}
+          >
+            <span className="mb-1 grid h-12 w-12 place-items-center rounded-[14px] bg-[#E8F4FA] text-[#0A6A96]">
+              <FileText aria-hidden="true" className="h-6 w-6" />
+            </span>
+            <b className={ui.itemTitle}>{t('patient.records.noMatchTitle')}</b>
+            <p className="max-w-[380px] text-sm leading-normal text-slate-500 [text-wrap:balance]">
+              {t('patient.records.emptyStateBody')}
+            </p>
+            <button type="button" onClick={() => handleSwitchForm('condition')} className={`${ui.btnPrimary} mt-2.5`}>
+              <Plus aria-hidden="true" className="h-4 w-4" />
+              {t('patient.records.emptyStateCta')}
+            </button>
           </div>
         ) : (
-          <div className="space-y-6">
-            {sortedRecords.map((record) => (
-              <div key={record.id} className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-                <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-                  <div className="flex items-start gap-4">
-                    <div className="rounded-xl bg-gray-50 p-3">{getCategoryIcon(record.category)}</div>
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-xl font-bold text-gray-900">{record.title}</h3>
-                        <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold uppercase text-gray-600">
-                          {recordCategoryLabel(record.category)}
-                        </span>
-                      </div>
-                      {record.subtitle ? (
-                        <p className="mt-1 text-sm font-medium text-gray-600">{record.subtitle}</p>
-                      ) : null}
-                    </div>
-                  </div>
-                  <span
-                    className={`w-fit rounded-full px-3 py-1 text-xs font-semibold uppercase ${getStatusClasses(
-                      record.category,
-                      record.category === 'vaccination' ? 'recorded' : record.statusLabel
-                    )}`}
-                  >
-                    {record.displayStatus}
-                  </span>
-                </div>
-
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {record.metadata.map((item) => (
-                    <span
-                      key={`${record.id}-${item}`}
-                      className="rounded-full border border-gray-200 px-3 py-1 text-xs font-medium text-gray-600"
-                    >
-                      {item}
-                    </span>
-                  ))}
-                  {record.dateLabel ? (
-                    <span className="rounded-full border border-gray-200 px-3 py-1 text-xs font-medium text-gray-600">
-                      {t('patient.records.recordedOn', { date: record.dateLabel })}
-                    </span>
-                  ) : null}
-                </div>
-
-                {record.description ? (
-                  <div className="mt-4 rounded-xl bg-gray-50 p-4 text-sm text-gray-700">
-                    {record.description}
-                  </div>
-                ) : null}
-
-                <div className="mt-4 flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => editingRecordId === record.id ? setEditingRecordId(null) : handleStartEdit(record)}
-                    className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-                  >
-                    ✏️ {editingRecordId === record.id ? t('patient.records.cancelEdit') : t('patient.records.edit')}
+          <div data-testid="records-list" className={`${BOX} px-4 py-1 md:px-5`}>
+            {sortedRecords.map((record) => {
+              const tone = statusTone(record.category, record.statusLabel);
+              const status = (
+                <StatusPill tone={tone} dot={false}>
+                  {record.displayStatus}
+                </StatusPill>
+              );
+              const meta = metaParts(record);
+              const actions = (
+                <span className="flex gap-2 max-md:mt-2.5 max-md:[&>*]:flex-1">
+                  <button type="button" onClick={() => handleStartEdit(record)} className={ui.btnSmallSecondary}>
+                    <PathIcon name="pen" size={15} className="text-[#0A6A96]" />
+                    {t('patient.records.edit')}
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmDeleteRecord(record)}
                     disabled={busyDeleteId === record.id}
-                    className="inline-flex items-center gap-2 rounded-xl border border-red-200 px-4 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
+                    className={ui.btnSmallDanger}
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 aria-hidden="true" className="h-[15px] w-[15px]" />
                     {busyDeleteId === record.id ? t('patient.records.removing') : t('patient.records.remove')}
                   </button>
-                </div>
-                {editingRecordId === record.id ? (
-                  <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-4">
-                    {record.category === 'condition' ? (
-                      <div className="grid gap-4 md:grid-cols-2">
-                        <label className="block space-y-1">
-                          <span className="text-xs font-semibold text-slate-700">Condition Name *</span>
-                          <input type="text" value={editConditionForm.conditionName} onChange={(e) => setEditConditionForm(prev => ({ ...prev, conditionName: e.target.value }))} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20" />
-                        </label>
-                        <label className="block space-y-1">
-                          <span className="text-xs font-semibold text-slate-700">{t('patient.records.icdCode')}</span>
-                          <input type="text" value={editConditionForm.icdCode} onChange={(e) => setEditConditionForm(prev => ({ ...prev, icdCode: e.target.value }))} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20" />
-                        </label>
-                        <label className="block space-y-1">
-                          <span className="text-xs font-semibold text-slate-700">{t('patient.records.diagnosedDate')}</span>
-                          <input type="date" value={editConditionForm.diagnosedDate} onChange={(e) => setEditConditionForm(prev => ({ ...prev, diagnosedDate: e.target.value }))} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20" />
-                        </label>
-                        <label className="block space-y-1">
-                          <span className="text-xs font-semibold text-slate-700">Status *</span>
-                          <select value={editConditionForm.status} onChange={(e) => setEditConditionForm(prev => ({ ...prev, status: e.target.value as ConditionStatus }))} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20">
-                            <option value="active">{t('patient.records.statusActive')}</option>
-                            <option value="chronic">{t('patient.records.statusChronic')}</option>
-                            <option value="resolved">{t('patient.records.statusResolved')}</option>
-                          </select>
-                        </label>
-                        <label className="block space-y-1 md:col-span-2">
-                          <span className="text-xs font-semibold text-slate-700">{t('patient.records.notes')}</span>
-                          <textarea rows={3} value={editConditionForm.notes} onChange={(e) => setEditConditionForm(prev => ({ ...prev, notes: e.target.value }))} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20" />
-                        </label>
+                </span>
+              );
+              return (
+                <div key={record.id} className="border-t border-[#EEF2F6] py-3.5 first:border-t-0">
+                  <div className="flex items-start gap-3">
+                    <span
+                      className={`grid h-9 w-9 shrink-0 place-items-center rounded-[11px] ${TYPE_LOOK[record.category].tile}`}
+                    >
+                      <TypeIcon category={record.category} className="h-[18px] w-[18px]" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <h3 className={`${ui.itemTitle} min-w-0 break-words`}>{record.title}</h3>
+                        <StatusPill tone="grey" dot={false}>
+                          {recordCategoryLabel(record.category)}
+                        </StatusPill>
+                        <span className="md:hidden">{status}</span>
                       </div>
-                    ) : record.category === 'allergy' ? (
-                      <div className="grid gap-4 md:grid-cols-2">
-                        <label className="block space-y-1">
-                          <span className="text-xs font-semibold text-slate-700">Allergen *</span>
-                          <input type="text" value={editAllergyForm.allergen} onChange={(e) => setEditAllergyForm(prev => ({ ...prev, allergen: e.target.value }))} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20" />
-                        </label>
-                        <label className="block space-y-1">
-                          <span className="text-xs font-semibold text-slate-700">Severity *</span>
-                          <select value={editAllergyForm.severity} onChange={(e) => setEditAllergyForm(prev => ({ ...prev, severity: e.target.value as AllergySeverity }))} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20">
-                            <option value="mild">{t('patient.records.severityMild')}</option>
-                            <option value="moderate">{t('patient.records.severityModerate')}</option>
-                            <option value="severe">{t('patient.records.severitySevere')}</option>
-                          </select>
-                        </label>
-                        <label className="block space-y-1 md:col-span-2">
-                          <span className="text-xs font-semibold text-slate-700">{t('patient.records.reaction')}</span>
-                          <textarea rows={3} value={editAllergyForm.reaction} onChange={(e) => setEditAllergyForm(prev => ({ ...prev, reaction: e.target.value }))} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20" />
-                        </label>
-                        <label className="inline-flex items-center gap-2 md:col-span-2">
-                          <input type="checkbox" checked={editAllergyForm.confirmedByDoctor} onChange={(e) => setEditAllergyForm(prev => ({ ...prev, confirmedByDoctor: e.target.checked }))} className="h-4 w-4 rounded border-slate-300 text-amber-600" />
-                          <span className="text-sm text-slate-700">{t('patient.records.confirmedByDoctor')}</span>
-                        </label>
-                      </div>
-                    ) : (
-                      <div className="grid gap-4 md:grid-cols-2">
-                        <label className="block space-y-1">
-                          <span className="text-xs font-semibold text-slate-700">Vaccine Name *</span>
-                          <input type="text" value={editVaccinationForm.vaccineName} onChange={(e) => setEditVaccinationForm(prev => ({ ...prev, vaccineName: e.target.value }))} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20" />
-                        </label>
-                        <label className="block space-y-1">
-                          <span className="text-xs font-semibold text-slate-700">{t('patient.records.doseNumber')}</span>
-                          <input type="number" min={1} value={editVaccinationForm.doseNumber} onChange={(e) => setEditVaccinationForm(prev => ({ ...prev, doseNumber: e.target.value }))} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20" />
-                        </label>
-                        <label className="block space-y-1">
-                          <span className="text-xs font-semibold text-slate-700">{t('patient.records.administeredDate')}</span>
-                          <input type="date" value={editVaccinationForm.administeredDate} onChange={(e) => setEditVaccinationForm(prev => ({ ...prev, administeredDate: e.target.value }))} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20" />
-                        </label>
-                        <label className="block space-y-1">
-                          <span className="text-xs font-semibold text-slate-700">{t('patient.records.administeredBy')}</span>
-                          <input type="text" value={editVaccinationForm.administeredBy} onChange={(e) => setEditVaccinationForm(prev => ({ ...prev, administeredBy: e.target.value }))} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20" />
-                        </label>
-                        <label className="block space-y-1 md:col-span-2">
-                          <span className="text-xs font-semibold text-slate-700">{t('patient.records.nextDose')}</span>
-                          <input type="date" value={editVaccinationForm.nextDoseDue} onChange={(e) => setEditVaccinationForm(prev => ({ ...prev, nextDoseDue: e.target.value }))} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20" />
-                        </label>
-                      </div>
-                    )}
-                    <div className="flex gap-3 pt-2">
-                      <button type="button" onClick={() => handleSaveEdit(record)} disabled={submittingEdit} className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-700 disabled:opacity-60">
-                        {submittingEdit ? t('patient.records.saving') : t('patient.records.saveChanges')}
-                      </button>
-                      <button type="button" onClick={() => setEditingRecordId(null)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
-                        {t('shared.cancel')}
-                      </button>
+                      {record.subtitle ? <p className="mt-0.5 text-sm text-slate-700">{record.subtitle}</p> : null}
+                      {meta.length ? (
+                        <p className="mt-0.5 text-[13px] text-slate-500">
+                          {meta.map((part, index) => (
+                            <React.Fragment key={index}>
+                              {index > 0 ? ' · ' : null}
+                              <span className="whitespace-nowrap">{part}</span>
+                            </React.Fragment>
+                          ))}
+                        </p>
+                      ) : null}
                     </div>
+                    <span className="hidden shrink-0 flex-col items-end gap-2.5 md:flex">
+                      {status}
+                      {actions}
+                    </span>
                   </div>
-                ) : null}
-            </div>
-          ))}
+                  {record.description ? (
+                    <p className="mt-2 rounded-xl bg-slate-50 px-3 py-2 text-sm leading-snug text-slate-600 md:ms-12">
+                      {record.description}
+                    </p>
+                  ) : null}
+                  <div className="md:hidden">{actions}</div>
+                </div>
+              );
+            })}
           </div>
         )}
 
         {!loading && totalRecords > 0 ? (
-          <div className="mt-6 rounded-xl border border-teal-100 bg-teal-50 px-4 py-3 text-sm text-teal-700">
-            <div className="flex items-start gap-3">
-              <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0 text-teal-600" />
-              <p>{t('patient.records.footerDisclaimer')}</p>
-            </div>
-          </div>
+          <p className="flex items-start justify-center gap-1.5 px-2 pt-1 text-center text-[13px] leading-snug text-slate-500">
+            <Info aria-hidden="true" className="mt-px h-3.5 w-3.5 shrink-0" />
+            <span>{t('patient.records.footerDisclaimer')}</span>
+          </p>
         ) : null}
       </div>
 
-      {confirmDeleteRecord ? createPortal(
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 sheet-backdrop"
-          onClick={() => setConfirmDeleteRecord(null)}
-        >
-          <div
-            className="w-full max-w-sm overflow-hidden rounded-2xl bg-white shadow-2xl sheet-panel"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="px-6 py-5">
-              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-red-100">
-                <Trash2 className="h-6 w-6 text-red-600" />
-              </div>
-              <h2 className="text-base font-semibold text-slate-900">
-                Remove {recordCategoryLabel(confirmDeleteRecord.category)}?
-              </h2>
-              <p className="mt-1 text-sm text-slate-500">
-                <span className="font-semibold text-slate-700">{confirmDeleteRecord.title}</span> will be permanently removed from your records. This cannot be undone.
-              </p>
+      {activeForm ? (
+        <BottomSheet
+          size="xl"
+          title={editingRecordId ? formTitles[activeForm].edit : formTitles[activeForm].add}
+          subtitle={editingRecordId ? t('patient.records.editSub') : formTitles[activeForm].addSub}
+          onClose={tryCloseForm}
+          closeLabel={t('patient.records.closeForm')}
+          footer={
+            <div className="flex gap-2.5 max-sm:[&>*]:min-w-0 max-sm:[&>*]:flex-1 max-sm:[&>*]:whitespace-nowrap max-sm:[&>*]:!px-2.5">
+              <button type="submit" form="record-form" disabled={submittingForm !== null} className={ui.btnPrimary}>
+                <Check aria-hidden="true" className="h-4 w-4" />
+                {submittingForm !== null
+                  ? t('patient.records.saving')
+                  : editingRecordId
+                    ? t('patient.records.saveChanges')
+                    : formTitles[activeForm].save}
+              </button>
+              <button type="button" onClick={tryCloseForm} className={ui.btnSecondary}>
+                {t('patient.records.cancel')}
+              </button>
             </div>
-            <div className="flex gap-3 border-t border-slate-100 px-6 py-4">
-              <button
-                type="button"
-                onClick={() => setConfirmDeleteRecord(null)}
-                className="flex-1 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-              >
+          }
+        >
+          <form
+            id="record-form"
+            onSubmit={handleSubmitForm}
+            className="grid grid-cols-1 gap-x-3.5 gap-y-3 pb-3 md:grid-cols-2"
+          >
+            {renderFormFields()}
+          </form>
+        </BottomSheet>
+      ) : null}
+
+      {confirmDeleteRecord ? (
+        <BottomSheet
+          title={t('patient.records.removeTitle', { category: recordCategoryLabel(confirmDeleteRecord.category) })}
+          onClose={() => setConfirmDeleteRecord(null)}
+          footer={
+            <div className="flex gap-2.5 [&>*]:min-w-0 [&>*]:flex-1 [&>*]:whitespace-nowrap max-sm:[&>*]:!px-2.5">
+              <button type="button" onClick={() => setConfirmDeleteRecord(null)} className={ui.btnSecondary}>
                 {t('shared.cancel')}
               </button>
               <button
@@ -1394,41 +1259,37 @@ export const PatientRecords: React.FC = () => {
                   await handleDeleteRecord(confirmDeleteRecord);
                   setConfirmDeleteRecord(null);
                 }}
-                className="flex-1 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+                className={ui.btnDangerSolid}
               >
                 {busyDeleteId === confirmDeleteRecord.id ? t('patient.records.removing') : t('patient.records.remove')}
               </button>
             </div>
-          </div>
-        </div>,
-        document.body
+          }
+        >
+          <p className="pb-3 text-sm leading-normal text-slate-600">
+            {removeBodyParts[0]}
+            <b className="font-semibold text-slate-800">{confirmDeleteRecord.title}</b>
+            {removeBodyParts[1]}
+          </p>
+        </BottomSheet>
       ) : null}
 
-      {showFormSwitchWarning ? createPortal(
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 sheet-backdrop"
-          onClick={() => setShowFormSwitchWarning(false)}
-        >
-          <div
-            className="w-full max-w-sm overflow-hidden rounded-2xl bg-white shadow-2xl sheet-panel"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="px-6 py-5">
-              <h2 className="text-base font-semibold text-slate-900">
-                {t('patient.records.discardTitle')}
-              </h2>
-              <p className="mt-1 text-sm text-slate-500">
-                {t('patient.records.discardBody')}
-              </p>
-            </div>
-            <div className="flex gap-3 border-t border-slate-100 px-6 py-4">
+      {showFormSwitchWarning ? (
+        <BottomSheet
+          title={t('patient.records.discardTitle')}
+          onClose={() => {
+            setShowFormSwitchWarning(false);
+            setPendingForm(null);
+          }}
+          footer={
+            <div className="flex gap-2.5 [&>*]:min-w-0 [&>*]:flex-1 [&>*]:whitespace-nowrap max-sm:[&>*]:!px-2.5">
               <button
                 type="button"
                 onClick={() => {
                   setShowFormSwitchWarning(false);
                   setPendingForm(null);
                 }}
-                className="flex-1 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                className={ui.btnSecondary}
               >
                 {t('shared.keepEditing')}
               </button>
@@ -1440,14 +1301,15 @@ export const PatientRecords: React.FC = () => {
                   setShowFormSwitchWarning(false);
                   setPendingForm(null);
                 }}
-                className="flex-1 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700"
+                className={ui.btnDangerSolid}
               >
                 {t('shared.discard')}
               </button>
             </div>
-          </div>
-        </div>,
-        document.body
+          }
+        >
+          <p className="pb-3 text-sm leading-normal text-slate-600">{t('patient.records.discardBody')}</p>
+        </BottomSheet>
       ) : null}
     </>
   );

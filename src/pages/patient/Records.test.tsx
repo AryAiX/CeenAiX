@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePatientRecords } from '../../hooks';
@@ -93,16 +93,21 @@ describe('PatientRecords', () => {
     render(<PatientRecords />);
 
     expect(screen.getByText('Medical Records')).toBeInTheDocument();
-    expect(screen.getByText('Tracked diagnoses')).toBeInTheDocument();
-    expect(screen.getByText('Severity-aware alerts')).toBeInTheDocument();
-    expect(screen.getByText('Immunization history')).toBeInTheDocument();
+    // "At a glance" (approved redesign): one column per type with its count and record names; Total entries on top.
+    const glance = within(screen.getByTestId('records-glance'));
+    expect(glance.getByText('At a glance')).toBeInTheDocument();
+    expect(glance.getByRole('button', { name: /Total entries\s*3/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(glance.getByRole('button', { name: /Conditions\s*1/ })).toBeInTheDocument();
+    expect(glance.getByRole('button', { name: /Allergies\s*1/ })).toBeInTheDocument();
+    expect(glance.getByRole('button', { name: /Vaccinations\s*1/ })).toBeInTheDocument();
     expect(
       screen.getByText((_, element) => element?.textContent === 'Showing 3 of 3 records')
     ).toBeInTheDocument();
 
-    expect(screen.getByText('Hypertension')).toBeInTheDocument();
-    expect(screen.getByText('Shellfish')).toBeInTheDocument();
-    expect(screen.getByText('Influenza')).toBeInTheDocument();
+    const list = within(screen.getByTestId('records-list'));
+    expect(list.getByText('Hypertension')).toBeInTheDocument();
+    expect(list.getByText('Shellfish')).toBeInTheDocument();
+    expect(list.getByText('Influenza')).toBeInTheDocument();
 
     const user = userEvent.setup();
     await user.type(
@@ -110,8 +115,14 @@ describe('PatientRecords', () => {
       'shellfish'
     );
 
-    expect(screen.queryByText('Hypertension')).not.toBeInTheDocument();
-    expect(screen.getByText('Shellfish')).toBeInTheDocument();
+    expect(list.queryByText('Hypertension')).not.toBeInTheDocument();
+    expect(list.getByText('Shellfish')).toBeInTheDocument();
+
+    // Tapping a type in the glance box filters the list, as the number cards did.
+    await user.clear(screen.getByPlaceholderText('Search conditions, allergies, or vaccines...'));
+    await user.click(glance.getByRole('button', { name: /Vaccinations\s*1/ }));
+    expect(screen.getByText((_, element) => element?.textContent === 'Showing 1 of 3 records')).toBeInTheDocument();
+    expect(within(screen.getByTestId('records-list')).getByText('Influenza')).toBeInTheDocument();
   });
 
   it('submits a new condition and refetches the records', async () => {
@@ -168,5 +179,64 @@ describe('PatientRecords', () => {
     });
 
     expect(screen.getByText('Condition added to your medical record.')).toBeInTheDocument();
+  });
+
+  it('edits a record in the same window as Add, with the same field limits', async () => {
+    const refetch = vi.fn();
+    const updateBuilder = createSupabaseQueryBuilder({ data: null, error: null });
+    usePatientRecordsMock.mockReturnValue({
+      data: {
+        conditions: [],
+        allergies: [],
+        vaccinations: [
+          {
+            id: 'vaccination-1',
+            patient_id: 'patient-1',
+            vaccine_name: 'Influenza',
+            dose_number: 1,
+            administered_date: '2025-10-02',
+            administered_by: 'Clinic',
+            next_dose_due: null,
+            is_deleted: false,
+            deleted_at: null,
+            created_at: '2025-10-02T00:00:00Z',
+            updated_at: '2025-10-02T00:00:00Z',
+          },
+        ],
+      },
+      loading: false,
+      error: null,
+      refetch,
+    });
+    fromMock.mockImplementation(((table: string) => {
+      if (table === 'vaccinations') return updateBuilder;
+      throw new Error(`Unexpected table ${table}`);
+    }) as never);
+
+    render(<PatientRecords />);
+    const user = userEvent.setup();
+    // The row has one Edit for the website and one for iPhone (CSS shows one of them).
+    await user.click(screen.getAllByRole('button', { name: 'Edit' })[0]);
+
+    const dialog = within(screen.getByRole('dialog', { name: 'Edit vaccination' }));
+    expect(dialog.getByRole('textbox', { name: 'Vaccine name' })).toHaveValue('Influenza');
+    expect(dialog.getByRole('textbox', { name: 'Vaccine name' })).toHaveAttribute('maxLength');
+
+    const dose = dialog.getByRole('spinbutton', { name: 'Dose number' });
+    expect(dose).toHaveAttribute('min', '1');
+    await user.clear(dose);
+    await user.type(dose, '2');
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await waitFor(() => {
+      expect(updateBuilder.update).toHaveBeenCalledWith({
+        vaccine_name: 'Influenza',
+        dose_number: 2,
+        administered_date: '2025-10-02',
+        administered_by: 'Clinic',
+        next_dose_due: null,
+      });
+    });
+    expect(await screen.findByText('Record updated successfully.')).toBeInTheDocument();
+    expect(refetch).toHaveBeenCalled();
   });
 });
