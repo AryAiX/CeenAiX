@@ -12,7 +12,7 @@ import { RELOCK_AFTER_MS, START_PATH, USER_AGENT_SUFFIX, WEB_URL } from './confi
 import { IN_WEBVIEW_SCHEMES, SYSTEM_SCHEMES, deepLinkToWebUrl, isPortalUrl, isSignedInArea } from './links';
 import { saveAndShareFile } from './save-file';
 import { parseSaveFileMessage } from './save-file-message';
-import { parseStatusBarMessage } from './status-bar-message';
+import { parseBottomBarMessage, parseStatusBarMessage } from './status-bar-message';
 import { StatusScreen } from './StatusScreen';
 import { strings } from './strings';
 
@@ -75,6 +75,8 @@ export function App(): React.ReactElement | null {
   const [covered, setCovered] = useState(false);
   // Colour of the strip behind the clock; the portal dims it while a sheet or the menu is open (QA-102).
   const [topInsetColor, setTopInsetColor] = useState(BACKGROUND);
+  // Colour of the strip behind the home bar; the portal sends the colour at the bottom of the page.
+  const [bottomInsetColor, setBottomInsetColor] = useState(BACKGROUND);
   const currentUrl = useRef('');
   const canGoBack = useRef(false);
   const backgroundedAt = useRef<number | null>(null);
@@ -160,6 +162,11 @@ export function App(): React.ReactElement | null {
       setTopInsetColor(statusBarColor ?? BACKGROUND);
       return;
     }
+    const bottomBarColor = parseBottomBarMessage(data);
+    if (bottomBarColor !== undefined) {
+      setBottomInsetColor(bottomBarColor);
+      return;
+    }
     const request = parseSaveFileMessage(data);
     if (!request) return;
     saveAndShareFile(request).catch(() => Alert.alert(strings.saveFileFailedTitle, strings.saveFileFailedBody));
@@ -181,9 +188,9 @@ export function App(): React.ReactElement | null {
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
-      {/* The top strip (behind the clock) gets its own colour so it can dim with the page's sheets and menu (QA-102); the bottom stays white. */}
+      {/* The top strip (behind the clock) gets its own colour so it can dim with the page's sheets and menu (QA-102); the bottom strip (behind the home bar) takes the colour at the bottom of the page, so dark screens have no white band. */}
       <SafeAreaView style={[styles.root, { backgroundColor: topInsetColor }]} edges={['top']}>
-        <SafeAreaView style={styles.root} edges={['bottom']}>
+        <SafeAreaView style={[styles.root, { backgroundColor: bottomInsetColor }]} edges={['bottom']}>
           <WebView<object>
             key={webKey}
             ref={webRef}
@@ -193,7 +200,10 @@ export function App(): React.ReactElement | null {
             injectedJavaScriptBeforeContentLoaded={BOOTSTRAP_SCRIPT}
             onShouldStartLoadWithRequest={onShouldStartLoadWithRequest}
             onNavigationStateChange={onNavigationStateChange}
-            onLoadStart={() => setTopInsetColor(BACKGROUND)}
+            onLoadStart={() => {
+              setTopInsetColor(BACKGROUND);
+              setBottomInsetColor(BACKGROUND);
+            }}
             onMessage={onMessage}
             onOpenWindow={({ nativeEvent }) => {
               const { targetUrl } = nativeEvent;

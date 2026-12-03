@@ -11,6 +11,12 @@ import { isInsideMobileApp } from './save-file';
  */
 
 export const STATUS_BAR_MESSAGE_TYPE = 'ceenaix:status-bar';
+/**
+ * The strip under the page (behind the phone's home bar) is drawn by the app too, and was always white,
+ * so it showed as a white band under dark screens such as Ask CeenAI. This message tells the app the
+ * colour actually showing at the bottom edge of the page, so the strip continues the page instead.
+ */
+export const BOTTOM_BAR_MESSAGE_TYPE = 'ceenaix:bottom-bar';
 const OVERLAY_SELECTOR = '.sheet-backdrop, [data-dim-status-bar]';
 
 const toHex = (value: number) => Math.round(Math.min(255, Math.max(0, value))).toString(16).padStart(2, '0');
@@ -28,6 +34,69 @@ export function overlayColorOnWhite(cssColor: string): string | null {
   return `#${toHex(blend(r))}${toHex(blend(g))}${toHex(blend(b))}`;
 }
 
+type Rgba = [number, number, number, number];
+
+function parseCssColor(cssColor: string): Rgba | null {
+  const match = cssColor.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+%?))?\s*\)/i);
+  if (!match) return null;
+  const rawAlpha = match[4];
+  const alpha =
+    rawAlpha === undefined ? 1 : rawAlpha.endsWith('%') ? Number(rawAlpha.slice(0, -1)) / 100 : Number(rawAlpha);
+  if (!Number.isFinite(alpha)) return null;
+  return [Number(match[1]), Number(match[2]), Number(match[3]), alpha];
+}
+
+/**
+ * The colour you see when the given layers are stacked, top layer first (as document.elementsFromPoint
+ * lists them), over a white page. Gradients count as their last colour stop, which is the part nearest
+ * the bottom for the top-to-bottom gradients used here. Returns #rrggbb.
+ */
+export function stackedColorOnWhite(layers: string[]): string {
+  let [r, g, b] = [0, 0, 0];
+  let remaining = 1; // how much of what lies below still shows through
+  for (const layer of layers) {
+    const color = parseCssColor(layer);
+    if (!color || color[3] <= 0) continue;
+    const alpha = Math.min(1, color[3]);
+    r += color[0] * alpha * remaining;
+    g += color[1] * alpha * remaining;
+    b += color[2] * alpha * remaining;
+    remaining *= 1 - alpha;
+    if (remaining <= 0.001) break;
+  }
+  r += 255 * remaining;
+  g += 255 * remaining;
+  b += 255 * remaining;
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
+/** An element's paint at the bottom edge, top first: its gradient (last stop) over its background colour. */
+function layerColors(element: Element): string[] {
+  const style = getComputedStyle(element);
+  if (style.visibility === 'hidden' || Number(style.opacity) === 0) return [];
+  const layers: string[] = [];
+  const image = style.backgroundImage;
+  // Only a single top-to-bottom linear gradient tells us its bottom colour (its last stop); soft radial
+  // glows and sideways gradients are skipped, leaving the element's own background colour.
+  const singleGradient = image.startsWith('linear-gradient(') && image.split('gradient(').length === 2;
+  if (singleGradient && /^linear-gradient\((rgb|to bottom,|180deg,)/.test(image)) {
+    const stops = image.match(/rgba?\([^)]*\)/gi);
+    if (stops?.length) layers.push(stops[stops.length - 1]);
+  }
+  layers.push(style.backgroundColor);
+  return layers;
+}
+
+/** The colour showing along the bottom edge of the page right now, as #rrggbb. */
+function currentBottomColor(): string {
+  if (typeof document.elementsFromPoint !== 'function') return '#ffffff';
+  const y = Math.max(0, window.innerHeight - 1);
+  const x = Math.round(window.innerWidth / 2);
+  const layers = document.elementsFromPoint(x, y).flatMap(layerColors);
+  layers.push(getComputedStyle(document.documentElement).backgroundColor);
+  return stackedColorOnWhite(layers);
+}
+
 function currentOverlayColor(): string | null {
   const overlays = [...document.querySelectorAll<HTMLElement>(OVERLAY_SELECTOR)].filter(
     (element) => element.getClientRects().length > 0
@@ -41,14 +110,21 @@ export function startAppStatusBarSync(): () => void {
   if (!isInsideMobileApp() || typeof MutationObserver === 'undefined') return () => undefined;
 
   let lastSent: string | null = null;
+  let lastBottom: string | null = null;
   let scheduled = false;
 
   const sync = () => {
     scheduled = false;
     const color = currentOverlayColor();
-    if (color === lastSent) return;
-    lastSent = color;
-    window.ReactNativeWebView?.postMessage(JSON.stringify({ type: STATUS_BAR_MESSAGE_TYPE, color }));
+    if (color !== lastSent) {
+      lastSent = color;
+      window.ReactNativeWebView?.postMessage(JSON.stringify({ type: STATUS_BAR_MESSAGE_TYPE, color }));
+    }
+    const bottom = currentBottomColor();
+    if (bottom !== lastBottom) {
+      lastBottom = bottom;
+      window.ReactNativeWebView?.postMessage(JSON.stringify({ type: BOTTOM_BAR_MESSAGE_TYPE, color: bottom }));
+    }
   };
 
   const schedule = () => {
@@ -58,7 +134,23 @@ export function startAppStatusBarSync(): () => void {
   };
 
   const observer = new MutationObserver(schedule);
-  observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['class', 'style'],
+  });
+  // Scrolling and turning the phone change what sits at the bottom edge; animations settle after a moment.
+  window.addEventListener('scroll', schedule, { passive: true, capture: true });
+  window.addEventListener('resize', schedule);
+  document.addEventListener('transitionend', schedule, true);
+  document.addEventListener('animationend', schedule, true);
   schedule();
-  return () => observer.disconnect();
+  return () => {
+    observer.disconnect();
+    window.removeEventListener('scroll', schedule, { capture: true });
+    window.removeEventListener('resize', schedule);
+    document.removeEventListener('transitionend', schedule, true);
+    document.removeEventListener('animationend', schedule, true);
+  };
 }

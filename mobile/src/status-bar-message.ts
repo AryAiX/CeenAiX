@@ -21,3 +21,23 @@ export function parseStatusBarMessage(data: string): string | null | undefined {
   if (color === null) return null;
   return typeof color === 'string' && HEX_COLOR.test(color) ? color : undefined;
 }
+
+/**
+ * The portal also sends the colour showing at the bottom edge of the page ({ type: 'ceenaix:bottom-bar',
+ * color: '#rrggbb' }), so the strip behind the phone's home bar continues the page instead of staying white.
+ */
+export const BOTTOM_BAR_MESSAGE_TYPE = 'ceenaix:bottom-bar';
+
+/** undefined = not a bottom-bar message (or an unreadable colour); otherwise the colour to use. */
+export function parseBottomBarMessage(data: string): string | undefined {
+  let message: unknown;
+  try {
+    message = JSON.parse(data);
+  } catch {
+    return undefined;
+  }
+  if (typeof message !== 'object' || message === null) return undefined;
+  const { type, color } = message as Record<string, unknown>;
+  if (type !== BOTTOM_BAR_MESSAGE_TYPE) return undefined;
+  return typeof color === 'string' && HEX_COLOR.test(color) ? color : undefined;
+}
