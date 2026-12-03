@@ -2314,7 +2314,6 @@ export const InsuranceFraudDetection = () => {
 export const InsuranceRiskAnalytics = () => {
   const { data, error, refetch } = useInsurancePageData();
   const maxLossRatio = Math.max(...(data?.riskSegments.map((item) => item.lossRatioPercent) ?? [1]), 1);
-  const savingsFound = data?.fraudAlerts.reduce((sum, alert) => sum + alert.exposureAmountAed, 0) ?? 0;
   const averageLossRatio = data?.riskSegments.length
     ? Math.round(data.riskSegments.reduce((sum, item) => sum + item.lossRatioPercent, 0) / data.riskSegments.length)
     : 0;
@@ -2341,7 +2340,8 @@ export const InsuranceRiskAnalytics = () => {
         <SectionCard title="Loss Ratio Forecast" subtitle="Reporting window (live workspace)">
           <div className="grid grid-cols-2 gap-3">
             <KpiCard label="Medical loss" value={`${averageLossRatio}%`} helper="Average risk segment loss ratio" tone="amber" />
-            <KpiCard label="Savings found" value={formatCurrency(savingsFound)} helper="Open fraud alert exposure" tone="emerald" />
+            {/* QA-360: "Savings found" added up the amount at risk of every fraud alert (resolved ones too) and called it
+                savings. Removed; the open amount at risk is on the Fraud Detection page. */}
           </div>
         </SectionCard>
       </section>

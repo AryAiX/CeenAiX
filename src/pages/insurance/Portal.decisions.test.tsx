@@ -12,7 +12,14 @@ vi.mock('../../hooks', async (importOriginal) => {
 import { useInsurancePortal, type InsurancePortalData, type InsurancePreAuthorization } from '../../hooks';
 import i18n from '../../i18n';
 import { supabase } from '../../lib/supabase';
-import { InsuranceClaims, InsuranceFraudDetection, InsuranceMembers, InsurancePortal, InsurancePreAuthorizations } from './Portal';
+import {
+  InsuranceClaims,
+  InsuranceFraudDetection,
+  InsuranceMembers,
+  InsurancePortal,
+  InsurancePreAuthorizations,
+  InsuranceRiskAnalytics,
+} from './Portal';
 
 const preAuth = (id: string, status: InsurancePreAuthorization['status']): InsurancePreAuthorization => ({
   id,
@@ -2305,5 +2312,33 @@ describe('Fraud page in English (QA-359)', () => {
     fireEvent.click(group.getByRole('button', { name: 'High 1' }));
     expect(group.getByRole('button', { name: 'High 1' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Investigating' })).toHaveClass('disabled:opacity-60');
+  });
+});
+
+describe('Risk Analytics shows no made-up savings (QA-360)', () => {
+  beforeEach(() => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: {
+        ...data([]),
+        fraudAlerts: [
+          { id: 'F1', externalRef: 'FRD-1', subjectName: 'A', subjectType: 'provider', reason: 'r', score: 70, exposureAmountAed: 6400, severity: 'high', status: 'resolved' },
+          { id: 'F2', externalRef: 'FRD-2', subjectName: 'B', subjectType: 'provider', reason: 'r', score: 70, exposureAmountAed: 1000, severity: 'high', status: 'open' },
+        ],
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+  });
+
+  it('has no "Savings found" figure built from fraud alert amounts', () => {
+    render(
+      <MemoryRouter>
+        <InsuranceRiskAnalytics />
+      </MemoryRouter>
+    );
+    const main = within(screen.getByRole('main'));
+    expect(main.queryByText(/Savings found/i)).not.toBeInTheDocument();
+    expect(main.queryByText(/7,400/)).not.toBeInTheDocument();
   });
 });
