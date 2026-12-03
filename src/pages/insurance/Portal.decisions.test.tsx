@@ -2631,10 +2631,10 @@ describe('Reports KPI captions say what the figures cover (QA-369)', () => {
       </MemoryRouter>
     );
     const kpi = (label: string) => within(screen.getByText(label).closest('article') as HTMLElement);
-    expect(kpi('Claims Value').getByText(/1,500/)).toBeInTheDocument();
-    expect(kpi('Claims Value').getByText('All claims, any date')).toBeInTheDocument();
-    expect(kpi('Fraud Exposure').getByText(/500/)).toBeInTheDocument();
-    expect(kpi('Fraud Exposure').getByText('Open and investigating alerts')).toBeInTheDocument();
+    expect(kpi('Claims value').getByText(/1,500/)).toBeInTheDocument();
+    expect(kpi('Claims value').getByText('All claims, any date')).toBeInTheDocument();
+    expect(kpi('Fraud exposure').getByText(/500/)).toBeInTheDocument();
+    expect(kpi('Fraud exposure').getByText('Open and investigating alerts')).toBeInTheDocument();
     expect(screen.queryByText(/Current period|Open investigations/)).not.toBeInTheDocument();
   });
 });

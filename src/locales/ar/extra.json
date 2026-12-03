@@ -4733,7 +4733,27 @@
         "running": "قيد الإعداد",
         "failed": "فشل"
       },
-      "updatedOn": "آخر تحديث {{date}}"
+      "updatedOn": "آخر تحديث {{date}}",
+      "kpiTotal": "إجمالي التقارير",
+      "totalCaption": "في كل الفئات",
+      "kpiReady": "التقارير الجاهزة",
+      "readyCaption": "{{running}} قيد الإعداد · {{failed}} فشل",
+      "kpiClaimsValue": "قيمة المطالبات",
+      "kpiExposure": "المبلغ المعرّض لخطر الاحتيال",
+      "category": {
+        "regulatory": "التقارير التنظيمية",
+        "financial": "التقارير المالية",
+        "utilization": "تقارير الاستخدام",
+        "riskFraud": "تقارير المخاطر والاحتيال",
+        "operational": "التقارير التشغيلية"
+      },
+      "categoryCount_zero": "لا توجد تقارير في هذه الفئة",
+      "categoryCount_one": "تقرير واحد في هذه الفئة",
+      "categoryCount_two": "تقريران في هذه الفئة",
+      "categoryCount_few": "{{count}} تقارير في هذه الفئة",
+      "categoryCount_many": "{{count}} تقريرًا في هذه الفئة",
+      "categoryCount_other": "{{count}} تقرير في هذه الفئة",
+      "empty": "لا توجد تقارير بعد."
     }
   }
 }

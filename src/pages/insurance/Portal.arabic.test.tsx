@@ -18,6 +18,7 @@ import {
   InsuranceNetworkProviders,
   InsurancePortal,
   InsurancePreAuthorizations,
+  InsuranceReports,
   InsuranceRiskAnalytics,
 } from './Portal';
 
@@ -503,6 +504,69 @@ describe('Network Providers page in Arabic (QA-367)', () => {
 
   it('uses logical classes only (no left / right) in the page content', () => {
     renderNetwork();
+    const physical = /(^|\s)(rtl:)?(text-left|text-right|[mp][lr]-\S+|left-\S+|right-\S+|border-[lr](-\S+)?|rounded-[lr](-\S+)?)(?=\s|$)/;
+    const offenders = [...screen.getByRole('main').querySelectorAll<HTMLElement>('[class]')]
+      .map((element) => element.getAttribute('class') ?? '')
+      .filter((cls) => physical.test(cls));
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe('Reports page in Arabic (QA-371)', () => {
+  const mockReports = (reportRuns: unknown[]) =>
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: { ...data, reportRuns } as never,
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+  beforeEach(async () => {
+    mockReports([
+      { id: 'r1', reportName: 'DHA monthly claims ledger', periodLabel: 'April 2026', status: 'ready', storageUrl: null, updatedAt: '2026-11-30T21:30:00.000Z' },
+      { id: 'r2', reportName: 'Regulator compliance pack', periodLabel: 'April 2026', status: 'failed', storageUrl: null, updatedAt: null },
+      { id: 'r3', reportName: 'Pre-authorization SLA report', periodLabel: 'April 2026', status: 'running', storageUrl: null, updatedAt: null },
+    ]);
+    await i18n.changeLanguage('ar');
+  });
+
+  afterEach(async () => {
+    await i18n.changeLanguage('en');
+  });
+
+  const renderReports = () =>
+    render(
+      <MemoryRouter>
+        <InsuranceReports />
+      </MemoryRouter>
+    );
+
+  it('shows the KPIs, category headings, counts and rows in Arabic', () => {
+    renderReports();
+    const main = within(screen.getByRole('main'));
+    const kpi = (label: string) => within(main.getByText(label).closest('article') as HTMLElement);
+    expect(kpi('إجمالي التقارير').getByText('٣')).toBeInTheDocument();
+    expect(kpi('التقارير الجاهزة').getByText('١ قيد الإعداد · ١ فشل')).toBeInTheDocument();
+    expect(main.getByText('قيمة المطالبات')).toBeInTheDocument();
+    expect(main.getByText('المبلغ المعرّض لخطر الاحتيال')).toBeInTheDocument();
+    expect(main.getByRole('heading', { name: 'التقارير التنظيمية' })).toBeInTheDocument();
+    expect(main.getByText('تقريران في هذه الفئة')).toBeInTheDocument();
+    expect(main.getByRole('heading', { name: 'التقارير التشغيلية' })).toBeInTheDocument();
+    expect(main.getByText('تقرير واحد في هذه الفئة')).toBeInTheDocument();
+    expect(main.getByText('جاهز')).toBeInTheDocument();
+    expect(main.getByText(/^آخر تحديث .*ديسمبر/)).toBeInTheDocument();
+    expect(main.getAllByRole('button', { name: 'الملف غير متاح بعد' })).toHaveLength(3);
+    expect(main.queryByText(/Reports|reports in this category|Total|Ready|Claims value|Fraud exposure|running|failed|Download/)).not.toBeInTheDocument();
+  });
+
+  it('words the empty state in Arabic', () => {
+    mockReports([]);
+    renderReports();
+    expect(screen.getByText('لا توجد تقارير بعد.')).toBeInTheDocument();
+  });
+
+  it('uses logical classes only (no left / right) in the page content', () => {
+    renderReports();
     const physical = /(^|\s)(rtl:)?(text-left|text-right|[mp][lr]-\S+|left-\S+|right-\S+|border-[lr](-\S+)?|rounded-[lr](-\S+)?)(?=\s|$)/;
     const offenders = [...screen.getByRole('main').querySelectorAll<HTMLElement>('[class]')]
       .map((element) => element.getAttribute('class') ?? '')

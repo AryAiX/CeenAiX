@@ -2517,34 +2517,57 @@ export const InsuranceReports = () => {
   const running = reports.filter((r) => r.status === 'running').length;
   const failed = reports.filter((r) => r.status === 'failed').length;
 
+  // QA-371: categories are ids (headings translated); still guessed from the report name (see PR notes).
   const grouped: Record<string, typeof reports> = {};
   reports.forEach((r) => {
     const lower = r.reportName.toLowerCase();
-    let cat = 'Operational';
-    if (lower.includes('dha') || lower.includes('regulator') || lower.includes('compliance')) cat = 'Regulatory';
-    else if (lower.includes('finance') || lower.includes('claim') || lower.includes('budget')) cat = 'Financial';
-    else if (lower.includes('utiliz') || lower.includes('member') || lower.includes('cohort')) cat = 'Utilization';
-    else if (lower.includes('fraud') || lower.includes('risk')) cat = 'Risk & Fraud';
+    let cat = 'operational';
+    if (lower.includes('dha') || lower.includes('regulator') || lower.includes('compliance')) cat = 'regulatory';
+    else if (lower.includes('finance') || lower.includes('claim') || lower.includes('budget')) cat = 'financial';
+    else if (lower.includes('utiliz') || lower.includes('member') || lower.includes('cohort')) cat = 'utilization';
+    else if (lower.includes('fraud') || lower.includes('risk')) cat = 'riskFraud';
     grouped[cat] = grouped[cat] ?? [];
     grouped[cat].push(r);
   });
+  const loadingValue = t('insurance.dashboard.loadingValue');
 
   return (
     <InsuranceShell data={data} loadError={error ?? null} onRetry={() => void refetch()}>
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <KpiHostedCard label="Total Reports" value={loading ? '...' : formatNumber(reports.length)} caption="Across all categories" tone="blue" />
-        <KpiHostedCard label="Ready to Download" value={loading ? '...' : formatNumber(ready)} caption={`${running} running · ${failed} failed`} tone="emerald" />
+        <KpiHostedCard
+          label={t('insurance.reportsPage.kpiTotal')}
+          value={loading ? loadingValue : formatNumber(reports.length)}
+          caption={t('insurance.reportsPage.totalCaption')}
+          tone="blue"
+        />
+        {/* QA-371: "Ready to Download" — no file can be downloaded yet (QA-368). */}
+        <KpiHostedCard
+          label={t('insurance.reportsPage.kpiReady')}
+          value={loading ? loadingValue : formatNumber(ready)}
+          caption={t('insurance.reportsPage.readyCaption', { running, failed })}
+          tone="emerald"
+        />
         {/* QA-369: said "Current period" (it is every claim, any date) and "Open investigations" (open alerts are included too). */}
-        <KpiHostedCard label="Claims Value" value={loading ? '...' : formatCurrency(claimTotal)} caption={t('insurance.reportsPage.claimsValueCaption')} tone="violet" />
-        <KpiHostedCard label="Fraud Exposure" value={loading ? '...' : formatCurrency(fraudExposure)} caption={t('insurance.reportsPage.exposureCaption')} tone="red" />
+        <KpiHostedCard
+          label={t('insurance.reportsPage.kpiClaimsValue')}
+          value={loading ? loadingValue : formatCurrency(claimTotal)}
+          caption={t('insurance.reportsPage.claimsValueCaption')}
+          tone="violet"
+        />
+        <KpiHostedCard
+          label={t('insurance.reportsPage.kpiExposure')}
+          value={loading ? loadingValue : formatCurrency(fraudExposure)}
+          caption={t('insurance.reportsPage.exposureCaption')}
+          tone="red"
+        />
       </section>
       <div className="space-y-5">
         {Object.entries(grouped).map(([category, items]) => (
           <article key={category} className="rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
               <div>
-                <h2 className="text-[15px] font-bold text-slate-900">{category} Reports</h2>
-                <p className="mt-0.5 text-xs text-slate-400">{items.length} report{items.length === 1 ? '' : 's'} in this category</p>
+                <h2 className="text-[15px] font-bold text-slate-900">{t(`insurance.reportsPage.category.${category}`)}</h2>
+                <p className="mt-0.5 text-xs text-slate-400">{t('insurance.reportsPage.categoryCount', { count: items.length })}</p>
               </div>
             </div>
             <div className="divide-y divide-slate-100">
@@ -2585,7 +2608,7 @@ export const InsuranceReports = () => {
         ))}
         {reports.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-6 text-center text-sm text-slate-500">
-            No report runs available yet.
+            {t('insurance.reportsPage.empty')}
           </div>
         ) : null}
       </div>

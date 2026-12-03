@@ -4451,7 +4451,23 @@
         "running": "Running",
         "failed": "Failed"
       },
-      "updatedOn": "Updated {{date}}"
+      "updatedOn": "Updated {{date}}",
+      "kpiTotal": "Total reports",
+      "totalCaption": "Across all categories",
+      "kpiReady": "Ready reports",
+      "readyCaption": "{{running}} running · {{failed}} failed",
+      "kpiClaimsValue": "Claims value",
+      "kpiExposure": "Fraud exposure",
+      "category": {
+        "regulatory": "Regulatory reports",
+        "financial": "Financial reports",
+        "utilization": "Utilization reports",
+        "riskFraud": "Risk & fraud reports",
+        "operational": "Operational reports"
+      },
+      "categoryCount_one": "{{count}} report in this category",
+      "categoryCount_other": "{{count}} reports in this category",
+      "empty": "No reports yet."
     }
   }
 }
