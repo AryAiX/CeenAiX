@@ -2246,7 +2246,11 @@
       "firstBookingBody": "يستغرق الأمر دقيقة تقريباً. إليك الخطوات.",
       "startFirstBooking": "ابدأ الحجز",
       "noVisitNoteShort": "تظهر بعد أن يُكمل طبيبك الاستشارة.",
-      "noneLinkedYet": "لا يوجد شيء مرتبط بهذا الموعد بعد."
+      "noneLinkedYet": "لا يوجد شيء مرتبط بهذا الموعد بعد.",
+      "more": "المزيد",
+      "less": "أقل",
+      "followUpDoctor": "متابعة مع الطبيب",
+      "visitSummary": "ملخص الزيارة"
     },
     "book": {
       "addSpecialty": "إضافة",

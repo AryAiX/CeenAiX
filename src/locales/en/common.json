@@ -2241,7 +2241,11 @@
       "firstBookingBody": "It takes about a minute. Here is how it works.",
       "startFirstBooking": "Start booking",
       "noVisitNoteShort": "Appears after your doctor completes the consultation.",
-      "noneLinkedYet": "None linked to this appointment yet."
+      "noneLinkedYet": "None linked to this appointment yet.",
+      "more": "More",
+      "less": "Less",
+      "followUpDoctor": "Follow up with doctor",
+      "visitSummary": "Visit summary"
     },
     "book": {
       "morning": "Morning",
