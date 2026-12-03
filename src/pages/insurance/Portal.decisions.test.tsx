@@ -2015,3 +2015,66 @@ describe('Members search ignores extra spaces (QA-353)', () => {
     expect(screen.queryByText('Omar Ali')).not.toBeInTheDocument();
   });
 });
+
+describe('A resolved fraud alert is final (QA-354)', () => {
+  const rpc = () => vi.mocked(supabase.rpc);
+  let consoleError: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    rpc().mockReset();
+    consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: {
+        ...data([]),
+        fraudAlerts: [
+          { id: 'F1', externalRef: 'FRD-1', subjectName: 'Demo', subjectType: 'provider', reason: 'r', score: 70, exposureAmountAed: 1, severity: 'high', status: 'open' },
+        ],
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+  });
+
+  afterEach(() => {
+    consoleError.mockRestore();
+  });
+
+  const renderDashboard = () =>
+    render(
+      <MemoryRouter>
+        <InsurancePortal />
+      </MemoryRouter>
+    );
+
+  it('explains an alert someone else already resolved, when resolving it', async () => {
+    rpc().mockResolvedValueOnce({ data: null, error: { message: 'This fraud alert has already been resolved.' } } as never);
+    renderDashboard();
+    fireEvent.click(screen.getByRole('button', { name: 'Resolve' }));
+    const dialog = within(screen.getByRole('dialog'));
+    fireEvent.change(dialog.getByLabelText('What was found'), { target: { value: 'Checked' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Resolve' }));
+    expect(await dialog.findByRole('alert')).toHaveTextContent(
+      'This fraud alert has already been resolved. Refresh the page to see the latest.',
+    );
+  });
+
+  it('explains an alert someone else already resolved, when investigating it', async () => {
+    rpc().mockResolvedValueOnce({ data: null, error: { message: 'This fraud alert has already been resolved.' } } as never);
+    renderDashboard();
+    fireEvent.click(screen.getByRole('button', { name: /Investigate/ }));
+    expect(
+      await screen.findByText('This fraud alert has already been resolved. Refresh the page to see the latest.'),
+    ).toBeInTheDocument();
+  });
+
+  it('explains a status move the database refuses', async () => {
+    rpc().mockResolvedValueOnce({ data: null, error: { message: 'This fraud alert cannot move from investigating to open.' } } as never);
+    renderDashboard();
+    fireEvent.click(screen.getByRole('button', { name: /Investigate/ }));
+    expect(
+      await screen.findByText("This fraud alert can't be changed this way. Refresh the page to see the latest."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/cannot move from/)).not.toBeInTheDocument();
+  });
+});

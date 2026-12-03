@@ -8,7 +8,7 @@ import { INSURANCE_NO_MEMBERSHIP_MESSAGE } from '../../hooks';
  * QA-331: the messages are translated (insurance.errors.*).
  */
 
-/** Reasons we expect (our own checks and the database rules from QA-318 / QA-328). */
+/** Reasons we expect (our own checks and the database rules from QA-318 / QA-328 / QA-340 / QA-354). */
 const KNOWN_REASONS: Array<{ match: string; key: string }> = [
   // Claims first (QA-340 / QA-341): "This claim has already been decided." also contains the pre-auth phrase.
   { match: 'claim has already been decided', key: 'insurance.errors.claimAlreadyDecided' },
@@ -19,6 +19,9 @@ const KNOWN_REASONS: Array<{ match: string; key: string }> = [
   { match: 'too long', key: 'insurance.errors.noteTooLong' },
   { match: 'Say what needs reviewing', key: 'insurance.errors.reviewNoteRequired' },
   { match: 'A note is required to resolve', key: 'insurance.errors.resolveNoteRequired' },
+  // QA-354: a resolved alert is final; an alert under investigation can't go back to open.
+  { match: 'fraud alert has already been resolved', key: 'insurance.errors.fraudAlreadyResolved' },
+  { match: 'fraud alert cannot move from', key: 'insurance.errors.fraudMoveNotAllowed' },
   { match: 'Only insurance members', key: 'insurance.errors.noPermission' },
   { match: 'not found', key: 'insurance.errors.notFound' },
 ];

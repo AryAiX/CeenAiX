@@ -4254,7 +4254,9 @@
       "noPermission": "You don't have permission to make this change.",
       "notFound": "This item no longer exists. Refresh the page.",
       "claimAlreadyDecided": "This claim has already been decided. Refresh the page to see the latest.",
-      "claimAppealNotAllowed": "Only the patient or the provider can appeal a claim."
+      "claimAppealNotAllowed": "Only the patient or the provider can appeal a claim.",
+      "fraudAlreadyResolved": "This fraud alert has already been resolved. Refresh the page to see the latest.",
+      "fraudMoveNotAllowed": "This fraud alert can't be changed this way. Refresh the page to see the latest."
     },
     "preAuthPage": {
       "tabOpen": "Open",
