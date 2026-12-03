@@ -105,6 +105,9 @@ export interface InsuranceFraudAlert {
   exposureAmountAed: number;
   severity: 'high' | 'medium' | 'low';
   status: 'open' | 'investigating' | 'resolved';
+  /** QA-356: when and why the alert was resolved (null while open). */
+  resolvedAt?: string | null;
+  resolutionNote?: string | null;
 }
 
 export interface InsuranceNetworkProvider {
@@ -269,6 +272,8 @@ interface FraudRow {
   exposure_amount_aed: number | string | null;
   severity: InsuranceFraudAlert['severity'];
   status: InsuranceFraudAlert['status'];
+  resolved_at: string | null;
+  resolution_note: string | null;
 }
 
 interface NetworkProviderRow {
@@ -608,7 +613,7 @@ export function useInsurancePortal() {
       fetchAllPages((from, to) =>
         supabase
           .from('insurance_fraud_alerts')
-          .select('id, external_ref, subject_name, subject_type, reason, score, exposure_amount_aed, severity, status')
+          .select('id, external_ref, subject_name, subject_type, reason, score, exposure_amount_aed, severity, status, resolved_at, resolution_note')
           .eq('organization_id', org.id)
           .order('score', { ascending: false })
           .order('id', { ascending: true })
@@ -745,6 +750,8 @@ export function useInsurancePortal() {
         exposureAmountAed: toNumber(row.exposure_amount_aed),
         severity: row.severity,
         status: row.status,
+        resolvedAt: row.resolved_at ?? null,
+        resolutionNote: row.resolution_note ?? null,
       })),
       networkProviders: ((providerResult.rows) as NetworkProviderRow[]).map((row) => ({
         id: row.id,

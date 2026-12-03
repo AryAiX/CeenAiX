@@ -2112,3 +2112,70 @@ describe('Fraud alert cards show their real severity (QA-355)', () => {
     expect(cardFor('Subject H').className).toContain('bg-red-50');
   });
 });
+
+describe('Fraud page: status tabs, status badge and resolution (QA-356)', () => {
+  const alert = (id: string, status: 'open' | 'investigating' | 'resolved', extra: Record<string, unknown> = {}) => ({
+    id, externalRef: `FRD-${id}`, subjectName: `Subject ${id}`, subjectType: 'provider', reason: 'r', score: 70, exposureAmountAed: 1,
+    severity: 'high' as const, status, ...extra,
+  });
+
+  beforeEach(() => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: {
+        ...data([]),
+        fraudAlerts: [
+          alert('O', 'open'),
+          alert('I', 'investigating', { subjectType: 'member' }),
+          // 21:30 UTC on 2 Dec is 3 Dec in Dubai.
+          alert('R', 'resolved', { resolvedAt: '2026-12-02T21:30:00.000Z', resolutionNote: 'Duplicate submission, provider told' }),
+        ],
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+  });
+
+  const renderPage = () =>
+    render(
+      <MemoryRouter>
+        <InsuranceFraudDetection />
+      </MemoryRouter>
+    );
+  const tab = (name: RegExp) => within(screen.getByRole('group', { name: 'Alert status' })).getByRole('button', { name });
+  const cardFor = (subject: string) => screen.getByText(subject).closest('div.rounded-xl.border') as HTMLElement;
+
+  it('opens on the alerts to act on, without resolved ones', () => {
+    renderPage();
+    expect(tab(/^To act on 2$/)).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Subject O')).toBeInTheDocument();
+    expect(screen.getByText('Subject I')).toBeInTheDocument();
+    expect(screen.queryByText('Subject R')).not.toBeInTheDocument();
+  });
+
+  it('shows the status, the reference and the subject type on each card', () => {
+    renderPage();
+    expect(within(cardFor('Subject O')).getByTestId('fraud-status')).toHaveTextContent('Open');
+    expect(within(cardFor('Subject I')).getByTestId('fraud-status')).toHaveTextContent('Investigating');
+    expect(within(cardFor('Subject O')).getByText('FRD-O')).toBeInTheDocument();
+    expect(within(cardFor('Subject O')).getByText(/Provider/)).toBeInTheDocument();
+    expect(within(cardFor('Subject I')).getByText(/Member/)).toBeInTheDocument();
+  });
+
+  it('shows when and why a resolved alert was resolved, with no action buttons', () => {
+    renderPage();
+    fireEvent.click(tab(/^Resolved 1$/));
+    const card = within(cardFor('Subject R'));
+    expect(screen.queryByText('Subject O')).not.toBeInTheDocument();
+    expect(card.getByTestId('fraud-status')).toHaveTextContent('Resolved');
+    expect(card.getByText(/^Resolved Dec 3, 2026, /)).toBeInTheDocument();
+    expect(card.getByText('Note: Duplicate submission, provider told')).toBeInTheDocument();
+    expect(card.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('"All" lists every alert', () => {
+    renderPage();
+    fireEvent.click(tab(/^All 3$/));
+    for (const subject of ['Subject O', 'Subject I', 'Subject R']) expect(screen.getByText(subject)).toBeInTheDocument();
+  });
+});

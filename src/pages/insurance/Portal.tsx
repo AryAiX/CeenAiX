@@ -1028,6 +1028,12 @@ const FRAUD_SEVERITY_STYLE: Record<InsuranceFraudAlert['severity'], { labelKey: 
   low: { labelKey: 'insurance.fraud.severityLow', card: 'border-sky-200 bg-sky-50', text: 'text-sky-700' },
 };
 
+const FRAUD_STATUS_BADGE: Record<InsuranceFraudAlert['status'], string> = {
+  open: 'bg-white text-red-700 ring-red-200',
+  investigating: 'bg-white text-violet-700 ring-violet-200',
+  resolved: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
+};
+
 const FraudAlertCard = ({
   alert,
   onChanged,
@@ -1035,8 +1041,11 @@ const FraudAlertCard = ({
   alert: InsuranceFraudAlert;
   onChanged?: () => void;
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n: i18nInstance } = useTranslation();
+  const language = i18nInstance.language;
   const severity = FRAUD_SEVERITY_STYLE[alert.severity] ?? FRAUD_SEVERITY_STYLE.medium;
+  const isResolved = alert.status === 'resolved';
+  const resolvedAt = alert.resolvedAt && Number.isFinite(Date.parse(alert.resolvedAt)) ? alert.resolvedAt : null;
   const [busyStatus, setBusyStatus] = useState<InsuranceFraudAlert['status'] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [resolving, setResolving] = useState(false);
@@ -1056,18 +1065,46 @@ const FraudAlertCard = ({
   };
 
   return (
-    <div className={`rounded-xl border p-3 ${severity.card}`}>
-      <div className="flex items-center justify-between">
+    // QA-356: resolved alerts are shown plainly, with when and why they were resolved.
+    <div className={`rounded-xl border p-3 ${isResolved ? 'border-slate-200 bg-white' : severity.card}`}>
+      <div className="flex items-center justify-between gap-2">
         <span className={`text-[11px] font-bold uppercase ${severity.text}`}>
           {t(severity.labelKey)} ·{' '}
           {t('insurance.fraud.riskScore', { score: alert.score })}
         </span>
+        <span
+          data-testid="fraud-status"
+          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ring-1 ${FRAUD_STATUS_BADGE[alert.status] ?? FRAUD_STATUS_BADGE.open}`}
+        >
+          {t(`insurance.fraud.status.${alert.status}`, { defaultValue: alert.status })}
+        </span>
       </div>
       <div className="mt-1 text-sm font-bold text-slate-900">{alert.subjectName}</div>
+      <div className="text-[11px] text-slate-500">
+        <span className="font-mono" dir="ltr">
+          {alert.externalRef}
+        </span>
+        {alert.subjectType ? <> · {t(`insurance.fraud.subjectType.${alert.subjectType}`, { defaultValue: alert.subjectType })}</> : null}
+      </div>
       <div className="mt-1 text-xs leading-relaxed text-slate-700">{alert.reason}</div>
       <div className="mt-2 font-mono text-[11px] font-semibold text-slate-600">
         {t('insurance.fraud.amountAtRisk', { amount: formatCurrency(alert.exposureAmountAed) })}
       </div>
+      {isResolved ? (
+        <div className="mt-2 space-y-0.5 rounded-lg bg-emerald-50/60 px-2.5 py-2 text-[11px]" data-testid="fraud-resolution">
+          {resolvedAt ? (
+            <div className="font-semibold text-emerald-800">
+              {t('insurance.fraud.resolvedOn', {
+                date: formatClinicDate(resolvedAt, language),
+                time: formatClinicTime(resolvedAt, language),
+              })}
+            </div>
+          ) : null}
+          {alert.resolutionNote ? (
+            <div className="break-words text-slate-700">{t('insurance.fraud.resolutionNote', { note: alert.resolutionNote })}</div>
+          ) : null}
+        </div>
+      ) : (
       <div className="mt-2 flex flex-wrap gap-1.5">
         <button
           type="button"
@@ -1087,9 +1124,10 @@ const FraudAlertCard = ({
           disabled={busyStatus !== null || alert.status === 'resolved'}
           className="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-[10px] font-bold text-red-700 hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {alert.status === 'resolved' ? t('insurance.fraud.resolved') : t('insurance.fraud.resolve')}
+          {t('insurance.fraud.resolve')}
         </button>
       </div>
+      )}
       {error ? <p className="mt-2 text-[11px] font-semibold text-rose-700">{error}</p> : null}
       {resolving ? (
         <FraudResolveDialog
@@ -2122,6 +2160,7 @@ export const InsuranceMembers = () => {
 };
 
 export const InsuranceFraudDetection = () => {
+  const { t } = useTranslation();
   const { data, loading, error, openFraud, refetch } = useInsurancePageData();
   const alerts = data?.fraudAlerts ?? [];
   const high = alerts.filter((a) => a.severity === 'high' && a.status !== 'resolved').length;
@@ -2129,7 +2168,21 @@ export const InsuranceFraudDetection = () => {
   const low = alerts.filter((a) => a.severity === 'low' && a.status !== 'resolved').length;
   const exposure = openFraud.reduce((sum, a) => sum + a.exposureAmountAed, 0);
   const [severityFilter, setSeverityFilter] = useState<'all' | 'high' | 'medium' | 'low'>('all');
-  const filtered = severityFilter === 'all' ? alerts : alerts.filter((a) => a.severity === severityFilter);
+  // QA-356: resolved alerts were mixed in with open ones; the page opens on the alerts still to act on.
+  const [statusTab, setStatusTab] = useState<'toAct' | 'resolved' | 'all'>('toAct');
+  const resolvedCount = alerts.filter((a) => a.status === 'resolved').length;
+  const statusTabs: Array<{ id: typeof statusTab; label: string; count: number }> = [
+    { id: 'toAct', label: t('insurance.fraudPage.tabToAct'), count: alerts.length - resolvedCount },
+    { id: 'resolved', label: t('insurance.fraudPage.tabResolved'), count: resolvedCount },
+    { id: 'all', label: t('insurance.fraudPage.tabAll'), count: alerts.length },
+  ];
+  const byStatus =
+    statusTab === 'toAct'
+      ? alerts.filter((a) => a.status !== 'resolved')
+      : statusTab === 'resolved'
+        ? alerts.filter((a) => a.status === 'resolved')
+        : alerts;
+  const filtered = severityFilter === 'all' ? byStatus : byStatus.filter((a) => a.severity === severityFilter);
 
   return (
     <InsuranceShell data={data} loadError={error ?? null} onRetry={() => void refetch()}>
@@ -2144,6 +2197,19 @@ export const InsuranceFraudDetection = () => {
           <div>
             <h2 className="text-[15px] font-bold text-slate-900">Fraud Detection</h2>
             <p className="mt-0.5 text-xs text-slate-400">AI flagged providers and claim patterns · {alerts.length} total alerts</p>
+          </div>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('insurance.fraudPage.statusFilterLabel')}>
+            {statusTabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                aria-pressed={statusTab === tab.id}
+                onClick={() => setStatusTab(tab.id)}
+                className={`rounded-full px-3 py-1 text-[11px] font-bold ${statusTab === tab.id ? 'bg-[#1E3A5F] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+              >
+                {tab.label} <span className="opacity-70">{formatNumber(tab.count)}</span>
+              </button>
+            ))}
           </div>
           <div className="flex flex-wrap gap-1.5">
             {(['all', 'high', 'medium', 'low'] as const).map((tone) => (

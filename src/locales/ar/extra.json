@@ -4480,7 +4480,20 @@
       "whatWasFound": "ما الذي تم التوصل إليه",
       "scoreHigh": "🔴 عالية",
       "scoreMedium": "🟡 متوسطة",
-      "scoreLow": "🟢 منخفضة"
+      "scoreLow": "🟢 منخفضة",
+      "status": {
+        "open": "مفتوح",
+        "investigating": "قيد التحقيق",
+        "resolved": "مغلق"
+      },
+      "subjectType": {
+        "provider": "مقدّم خدمة",
+        "member": "عضو",
+        "claim": "مطالبة",
+        "pharmacy": "صيدلية"
+      },
+      "resolvedOn": "أُغلق في {{date}}، {{time}}",
+      "resolutionNote": "ملاحظة: {{note}}"
     },
     "providers": {
       "colProvider": "مقدّم الخدمة",
@@ -4641,6 +4654,12 @@
       },
       "utilization": "الاستخدام {{percent}}٪",
       "empty": "لا يوجد أعضاء يطابقون هذا التصفية."
+    },
+    "fraudPage": {
+      "statusFilterLabel": "حالة التنبيه",
+      "tabToAct": "بانتظار الإجراء",
+      "tabResolved": "المغلقة",
+      "tabAll": "الكل"
     }
   }
 }

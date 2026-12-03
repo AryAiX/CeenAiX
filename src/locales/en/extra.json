@@ -4218,7 +4218,20 @@
       "whatWasFound": "What was found",
       "scoreHigh": "🔴 HIGH",
       "scoreMedium": "🟡 Medium",
-      "scoreLow": "🟢 Low"
+      "scoreLow": "🟢 Low",
+      "status": {
+        "open": "Open",
+        "investigating": "Investigating",
+        "resolved": "Resolved"
+      },
+      "subjectType": {
+        "provider": "Provider",
+        "member": "Member",
+        "claim": "Claim",
+        "pharmacy": "Pharmacy"
+      },
+      "resolvedOn": "Resolved {{date}}, {{time}}",
+      "resolutionNote": "Note: {{note}}"
     },
     "providers": {
       "colProvider": "Provider",
@@ -4367,6 +4380,12 @@
       },
       "utilization": "{{percent}}% utilization",
       "empty": "No members match this filter."
+    },
+    "fraudPage": {
+      "statusFilterLabel": "Alert status",
+      "tabToAct": "To act on",
+      "tabResolved": "Resolved",
+      "tabAll": "All"
     }
   }
 }
