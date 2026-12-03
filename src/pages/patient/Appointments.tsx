@@ -19,7 +19,6 @@ import {
   Video,
   X,
   CheckCircle,
-  MoreHorizontal,
   SlidersHorizontal,
 } from 'lucide-react';
 import { AddToCalendarSheet, DirectionsSheet } from '../../components/patient-ui/AppointmentSheets';
@@ -32,7 +31,7 @@ import {
   sameDay,
 } from '../../components/patient-ui/MonthCalendar';
 import { ToneIcon, type ToneHue, type ToneIconName } from '../../components/patient-ui/ToneIcon';
-import { InitialsAvatar, StatusPill, appointmentUi as ui, type StatusTone } from '../../components/patient-ui/ui';
+import { StatusPill, appointmentUi as ui, type StatusTone } from '../../components/patient-ui/ui';
 import { Skeleton } from '../../components/Skeleton';
 import { useAppointments, usePatientPreVisitAssessments, useQuery } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
@@ -129,7 +128,6 @@ export const PatientAppointments: React.FC = () => {
   const [isPastExpanded, setIsPastExpanded] = useState(false);
   const [showFilterSheet, setShowFilterSheet] = useState(false);
   const [moreOptionsId, setMoreOptionsId] = useState<string | null>(null);
-  const [selectedPastId, setSelectedPastId] = useState<string | null>(null);
 
   const doctorIds = useMemo(
     () => Array.from(new Set(appointments.map((appointment) => appointment.doctor_id))),
@@ -488,6 +486,8 @@ export const PatientAppointments: React.FC = () => {
       </div>
     ) : null;
 
+  // Approved style A (demo v69): one slim card per visit. Date tile, time + status, doctor, one meta line,
+  // reason chips, then an action row. "More" opens the rest of the options inline under the card.
   const renderAppointmentCard = (appointment: Appointment) => {
     const doctorProfile = doctorProfileById.get(appointment.doctor_id);
     const doctorName = doctorProfile?.fullName ?? t('shared.doctor');
@@ -496,303 +496,230 @@ export const PatientAppointments: React.FC = () => {
     const clinicAddress = doctorProfile?.address ?? '';
     const upcoming = isUpcoming(appointment);
     const cancelled = CANCELLED_STATUSES.has(appointment.status);
-    const preVisitAssessment = preVisitAssessmentByAppointmentId.get(appointment.id);
+    const preVisitAssessment = upcoming ? preVisitAssessmentByAppointmentId.get(appointment.id) : undefined;
     const isTeleconsult = appointment.type === 'virtual';
-    const canJoin = isTeleconsult && isWithin10Min(appointment);
+    const canJoin = upcoming && isTeleconsult && isWithin10Min(appointment);
     const when = new Date(appointment.scheduled_at);
     const timeLabel = when.toLocaleTimeString(locale, dtOpts({ hour: 'numeric', minute: '2-digit' }));
     const typeLabel = isTeleconsult
       ? t('patient.appointments.filterTeleconsult')
       : t('patient.appointments.filterInPerson');
-    const status = (
-      <StatusPill tone={statusToneFor(appointment)}>{appointmentStatusLabel(t, appointment.status)}</StatusPill>
-    );
+    const relative = upcoming ? relativeDayLabel(appointment.scheduled_at) : null;
+    const reasons = (appointment.chief_complaint ?? '')
+      .split(',')
+      .map((part) => part.trim())
+      .filter(Boolean);
+    const expanded = moreOptionsId === appointment.id;
+    const canDirect = !isTeleconsult && Boolean(doctorProfile && (doctorProfile.address || doctorProfile.city));
+    const goDetails = () => navigate(`/patient/appointments/${appointment.id}`);
+    const bookAgain = () => navigate(`/patient/appointments/book?doctor=${appointment.doctor_id}`);
 
-    if (!upcoming) {
-      // Past and cancelled visits: a quieter, compact card.
-      return (
-        <article key={appointment.id} className={`${ui.card} space-y-3`}>
-          <div className="flex items-start gap-3">
-            <DateTile date={when} language={i18n.language} muted={cancelled} />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-start justify-between gap-2">
-                <p className="truncate text-sm font-semibold text-slate-900">{doctorName}</p>
-                {status}
-              </div>
-              <p className="truncate text-sm text-slate-600">{specialty}</p>
-              <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[13px] text-slate-500">
-                <span>{timeLabel}</span>
-                <span aria-hidden="true">·</span>
-                <span>{typeLabel}</span>
-                {!isTeleconsult && doctorProfile?.city ? (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span>{doctorProfile.city}</span>
-                  </>
-                ) : null}
-              </p>
-            </div>
-          </div>
-
-          {appointment.chief_complaint || appointment.notes ? (
-            <button
-              type="button"
-              onClick={() => setSelectedPastId(selectedPastId === appointment.id ? null : appointment.id)}
-              aria-expanded={selectedPastId === appointment.id}
-              disabled={!appointment.notes}
-              className="flex w-full min-w-0 items-center gap-1.5 text-start text-sm font-medium text-slate-700 disabled:cursor-default"
-            >
-              <FileText className="h-4 w-4 shrink-0 text-slate-400" />
-              <span className="truncate">{appointment.chief_complaint ?? t('shared.scheduledConsultation')}</span>
-              {appointment.notes ? (
-                selectedPastId === appointment.id ? (
-                  <ChevronUp className="ms-auto h-4 w-4 shrink-0 text-slate-400" />
-                ) : (
-                  <ChevronDown className="ms-auto h-4 w-4 shrink-0 text-slate-400" />
-                )
-              ) : null}
-            </button>
-          ) : null}
-          {selectedPastId === appointment.id ? renderNotes(appointment) : null}
-
-          <div className="grid grid-cols-2 gap-2.5">
-            {cancelled ? (
-              <button
-                type="button"
-                onClick={() => navigate(`/patient/appointments/book?doctor=${appointment.doctor_id}`)}
-                className={ui.btnSecondary}
-              >
-                {t('patientUi.appointments.bookAgain', { defaultValue: 'Book again' })}
-              </button>
-            ) : (
-              <button type="button" onClick={() => messageDoctorAbout(appointment)} className={ui.btnSecondary}>
-                <MessageSquare className="h-4 w-4 shrink-0" />
-                <span className="truncate">{t('patientUi.appointments.message', { defaultValue: 'Message' })}</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => navigate(`/patient/appointments/${appointment.id}`)}
-              className={ui.btnSecondary}
-            >
-              {t('patient.appointments.viewDetails', { defaultValue: 'View details' })}
-            </button>
-          </div>
-        </article>
-      );
-    }
-
-    const relative = relativeDayLabel(appointment.scheduled_at);
-
-    return (
-      <article key={appointment.id} className={`${ui.card} relative isolate overflow-hidden`}>
-        {/* Soft Appointments tint that runs edge to edge under the card's own rounded corners, then fades out. */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-36 bg-gradient-to-b from-[#E3FAF5] via-[#F1FDFA] to-transparent" />
-        <div className="flex items-center gap-3 pb-3">
-          <DateTile date={when} language={i18n.language} />
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-base font-bold leading-tight text-slate-900">{timeLabel}</p>
-              {status}
-            </div>
-            <p className="mt-0.5 text-sm text-slate-600">
-              {when.toLocaleDateString(locale, dtOpts({ weekday: 'long', month: 'long', day: 'numeric' }))}
-            </p>
-            <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[13px] text-slate-500">
-              {isTeleconsult ? <Video className="h-3.5 w-3.5 shrink-0" /> : <MapPin className="h-3.5 w-3.5 shrink-0" />}
-              <span>{typeLabel}</span>
-              <span aria-hidden="true">·</span>
-              <span>{t('shared.minutesUnit', { count: appointment.duration_minutes })}</span>
-              {relative ? (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-semibold text-teal-700">{relative}</span>
-                </>
-              ) : null}
-            </p>
-          </div>
-        </div>
-
-        <div className="space-y-3 pt-1">
-          <div className="flex items-center gap-3">
-            <InitialsAvatar name={doctorName} seed={appointment.doctor_id} size={40} />
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-slate-900">{doctorName}</p>
-              <p className="truncate text-sm text-slate-600">{specialty}</p>
-            </div>
-          </div>
-
-          {!isTeleconsult ? (
-            <p className="flex items-start gap-2 text-sm text-slate-600">
-              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
-              <span>
-                <span className="font-medium text-slate-800">{clinicName}</span>
-                {clinicAddress && doctorProfile?.city ? <span>{`, ${clinicAddress}`}</span> : null}
-              </span>
-            </p>
-          ) : null}
-
-          {appointment.chief_complaint ? (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[13px] text-slate-500">{t('patient.appointments.reason')}:</span>
-              <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[13px] font-medium text-slate-700">
-                {appointment.chief_complaint}
-              </span>
-            </div>
-          ) : null}
-
-          {renderNotes(appointment)}
-
-          {preVisitAssessment ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-teal-100 bg-[#F0FDFA] p-3">
-              <p className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                <ClipboardList className="h-4 w-4 text-teal-700" />
-                {t('patient.appointments.preVisitPrefix')} {preVisitStatusLabel(t, preVisitAssessment.status)}
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setIntakeAppointmentId(appointment.id);
-                  setShowIntakeModal(true);
-                }}
-                className={ui.link}
-              >
-                {preVisitAssessment.status === 'completed' || preVisitAssessment.status === 'reviewed'
-                  ? t('patient.appointments.reviewIntake')
-                  : t('patient.appointments.continueIntake')}
-              </button>
-            </div>
-          ) : null}
-
-          {isTeleconsult ? (
-            <button
-              type="button"
-              disabled={!canJoin}
-              onClick={() => (canJoin ? navigate(`/patient/telemedicine/${appointment.id}`) : undefined)}
-              className={`${ui.btnPrimary} w-full`}
-            >
-              <Video className="h-4 w-4" />
-              {canJoin ? t('patient.appointments.joinCall') : t('patient.appointments.joinCallDisabled')}
-            </button>
-          ) : null}
-
-          {/* Phone: two buttons, More options below. Desktop: one slim row, More options on the left. */}
-          <div className="grid grid-cols-2 gap-2.5 lg:flex lg:items-center lg:justify-end">
-            <button
-              type="button"
-              onClick={() => navigate(`/patient/appointments/${appointment.id}`)}
-              className={`${ui.btnPrimary} px-3 lg:order-3 lg:px-6`}
-            >
-              {t('patient.appointments.viewDetails', { defaultValue: 'View details' })}
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate(`/patient/appointments/book?reschedule=${appointment.id}`)}
-              disabled={busyAppointmentId === appointment.id}
-              className={`${ui.btnSecondary} lg:order-2 lg:px-6`}
-            >
-              {t('patient.appointments.reschedule')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setMoreOptionsId(appointment.id)}
-              className={`${ui.btnGhost} col-span-2 w-full text-slate-700 hover:bg-slate-50 lg:order-1 lg:me-auto lg:w-auto lg:px-2`}
-            >
-              <MoreHorizontal className="h-4 w-4" />
-              {t('patientUi.appointments.moreOptions', { defaultValue: 'More options' })}
-            </button>
-          </div>
-        </div>
-      </article>
-    );
-  };
-
-  const renderMoreOptionsSheet = () => {
-    if (!moreOptionsId) return null;
-    const appointment = appointments.find((item) => item.id === moreOptionsId);
-    if (!appointment) return null;
-    const doctorProfile = doctorProfileById.get(appointment.doctor_id);
-    const isTeleconsult = appointment.type === 'virtual';
-    const close = () => setMoreOptionsId(null);
-    const Row = ({
-      icon,
-      hue,
-      label,
-      onClick,
-      danger = false,
-    }: {
-      icon: ToneIconName;
-      hue: ToneHue;
-      label: string;
-      onClick: () => void;
-      danger?: boolean;
-    }) => (
-      <button
-        type="button"
-        onClick={() => {
-          close();
-          onClick();
-        }}
-        className={`flex min-h-[56px] w-full items-center gap-3 rounded-2xl px-2 text-start text-sm font-semibold transition hover:bg-slate-50 ${
-          danger ? 'text-[#B42318]' : 'text-slate-900'
-        }`}
-      >
-        <ToneIcon name={icon} hue={hue} size={40} />
-        <span className="flex-1">{label}</span>
-        <ChevronRight className="h-4 w-4 text-slate-400 rtl:rotate-180" />
-      </button>
-    );
-    return (
-      <BottomSheet
-        title={t('patientUi.appointments.moreOptions', { defaultValue: 'More options' })}
-        onClose={close}
-      >
-        <div className="space-y-1 pb-4">
-          <p className="mb-2 text-sm text-slate-600">
-            {doctorProfile?.fullName ?? t('shared.doctor')} ·{' '}
-            {new Date(appointment.scheduled_at).toLocaleDateString(
-              locale,
-              dtOpts({ weekday: 'short', month: 'short', day: 'numeric' })
-            )}
-          </p>
-          <Row
-            icon="calendar"
-            hue="teal"
-            label={t('patient.appointments.addToCalendar')}
-            onClick={() => {
+    type MoreItem = { key: string; icon: ToneIconName; hue: ToneHue; label: string; onClick: () => void; danger?: boolean };
+    const moreItems: MoreItem[] = upcoming
+      ? [
+          {
+            key: 'calendar',
+            icon: 'calendar',
+            hue: 'teal',
+            label: t('patient.appointments.addToCalendar'),
+            onClick: () => {
               setCalendarAppointmentId(appointment.id);
               setShowCalendarModal(true);
-            }}
-          />
-          {!isTeleconsult && doctorProfile && (doctorProfile.address || doctorProfile.city) ? (
-            <Row
-              icon="pin"
-              hue="teal"
-              label={t('patient.appointments.getDirections')}
-              onClick={() => {
-                setDirectionsAppointmentId(appointment.id);
-                setShowDirectionsModal(true);
-              }}
-            />
-          ) : null}
-          <Row
-            icon="chat"
-            hue="sky"
-            label={t('patient.messages.messageDoctor')}
-            onClick={() => messageDoctorAbout(appointment)}
-          />
-          <Row
-            icon="clipboard"
-            hue="rose"
-            danger
-            label={t('patientUi.appointments.cancelAppointment', { defaultValue: 'Cancel appointment' })}
-            onClick={() => {
+            },
+          },
+          ...(canDirect
+            ? [
+                {
+                  key: 'directions',
+                  icon: 'pin' as ToneIconName,
+                  hue: 'teal' as ToneHue,
+                  label: t('patient.appointments.getDirections'),
+                  onClick: () => {
+                    setDirectionsAppointmentId(appointment.id);
+                    setShowDirectionsModal(true);
+                  },
+                },
+              ]
+            : []),
+          { key: 'message', icon: 'chat', hue: 'sky', label: t('patient.messages.messageDoctor'), onClick: () => messageDoctorAbout(appointment) },
+          {
+            key: 'cancel',
+            icon: 'clipboard',
+            hue: 'rose',
+            danger: true,
+            label: t('patientUi.appointments.cancelAppointment', { defaultValue: 'Cancel appointment' }),
+            onClick: () => {
               setCancellingAppointmentId(appointment.id);
               setShowCancelModal(true);
-            }}
-          />
+            },
+          },
+        ]
+      : cancelled
+        ? [
+            { key: 'details', icon: 'note', hue: 'slate', label: t('patient.appointments.viewDetails', { defaultValue: 'View details' }), onClick: goDetails },
+            { key: 'message', icon: 'chat', hue: 'sky', label: t('patient.messages.messageDoctor'), onClick: () => messageDoctorAbout(appointment) },
+          ]
+        : [
+            {
+              key: 'followup',
+              icon: 'chat',
+              hue: 'sky',
+              label: t('patientUi.appointments.followUpDoctor', { defaultValue: 'Follow up with doctor' }),
+              onClick: () => messageDoctorAbout(appointment),
+            },
+            { key: 'again', icon: 'calendar', hue: 'teal', label: t('patientUi.appointments.bookAgain', { defaultValue: 'Book again' }), onClick: bookAgain },
+          ];
+
+    const smallPrimary = `${ui.btnSmallPrimary} whitespace-nowrap`;
+    const smallSecondary = `${ui.btnSmallSecondary} whitespace-nowrap`;
+
+    return (
+      <article
+        key={appointment.id}
+        className={`${ui.card} px-3.5 py-3 xl:grid xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center xl:gap-x-4 xl:px-4`}
+      >
+        <div className="flex min-w-0 items-start gap-3">
+          <DateTile date={when} language={i18n.language} size="sm" muted={!upcoming} />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <p className="text-[17px] font-bold leading-tight text-slate-900">{timeLabel}</p>
+              <span className="ms-auto shrink-0">
+                <StatusPill tone={statusToneFor(appointment)}>{appointmentStatusLabel(t, appointment.status)}</StatusPill>
+              </span>
+            </div>
+            <p className="mt-0.5 truncate text-sm text-slate-600">
+              <b className="font-semibold text-slate-900">{doctorName}</b>
+              {' · '}
+              {specialty}
+            </p>
+            <p className="mt-0.5 truncate text-[13px] text-slate-500">
+              {relative ? (
+                <>
+                  <span className="font-semibold text-teal-700">{relative}</span>
+                  {' · '}
+                </>
+              ) : null}
+              {isTeleconsult ? (
+                <Video className="me-1 inline h-3.5 w-3.5 -translate-y-px" aria-hidden="true" />
+              ) : (
+                <MapPin className="me-1 inline h-3.5 w-3.5 -translate-y-px" aria-hidden="true" />
+              )}
+              {typeLabel}
+              {' · '}
+              {t('shared.minutesUnit', { count: appointment.duration_minutes })}
+              {!isTeleconsult ? ` · ${clinicName}${clinicAddress && doctorProfile?.city ? `, ${clinicAddress}` : ''}` : ''}
+            </p>
+            {reasons.length > 0 ? (
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {reasons.map((reason) => (
+                  <span key={reason} className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+                    {reason}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+            {upcoming && appointment.notes ? (
+              <p className="mt-1.5 flex items-start gap-1.5 text-[13px] text-slate-600">
+                <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+                <span className="line-clamp-2">
+                  <b className="font-semibold text-slate-800">{t('patient.appointments.preparationNotes')}:</b> {appointment.notes}
+                </span>
+              </p>
+            ) : null}
+            {preVisitAssessment ? (
+              <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-[13px] text-slate-600">
+                <ClipboardList className="h-3.5 w-3.5 shrink-0 text-teal-700" aria-hidden="true" />
+                <span className="font-semibold text-slate-800">
+                  {t('patient.appointments.preVisitPrefix')} {preVisitStatusLabel(t, preVisitAssessment.status)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIntakeAppointmentId(appointment.id);
+                    setShowIntakeModal(true);
+                  }}
+                  className={`${ui.link} text-[13px]`}
+                >
+                  {preVisitAssessment.status === 'completed' || preVisitAssessment.status === 'reviewed'
+                    ? t('patient.appointments.reviewIntake')
+                    : t('patient.appointments.continueIntake')}
+                </button>
+              </p>
+            ) : null}
+          </div>
         </div>
-      </BottomSheet>
+
+        {/* Phone and narrower desktop: under a thin divider, More on the left. Wide desktop: on the right of the same row. */}
+        <div className="mt-2.5 flex items-center gap-2 border-t border-slate-100 pt-2.5 xl:mt-0 xl:border-0 xl:pt-0">
+          <button
+            type="button"
+            onClick={() => setMoreOptionsId(expanded ? null : appointment.id)}
+            aria-expanded={expanded}
+            className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-[14px] px-1 text-sm font-semibold text-teal-700 outline-none transition hover:text-teal-800 focus-visible:ring-[3px] focus-visible:ring-teal-200"
+          >
+            {expanded ? t('patientUi.appointments.less', { defaultValue: 'Less' }) : t('patientUi.appointments.more', { defaultValue: 'More' })}
+            <ChevronDown className={`h-4 w-4 transition ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
+          </button>
+          <span className="flex-1 xl:w-2 xl:flex-none" />
+          {upcoming ? (
+            <>
+              <button
+                type="button"
+                onClick={() => navigate(`/patient/appointments/book?reschedule=${appointment.id}`)}
+                disabled={busyAppointmentId === appointment.id}
+                className={smallSecondary}
+              >
+                {t('patient.appointments.reschedule')}
+              </button>
+              {canJoin ? (
+                <button type="button" onClick={() => navigate(`/patient/telemedicine/${appointment.id}`)} className={smallPrimary}>
+                  <Video className="h-4 w-4" />
+                  {t('patient.appointments.joinCall')}
+                </button>
+              ) : null}
+              <button type="button" onClick={goDetails} className={canJoin ? smallSecondary : smallPrimary}>
+                {t('patient.appointments.viewDetails', { defaultValue: 'View details' })}
+              </button>
+            </>
+          ) : cancelled ? (
+            <button type="button" onClick={bookAgain} className={smallSecondary}>
+              {t('patientUi.appointments.bookAgain', { defaultValue: 'Book again' })}
+            </button>
+          ) : (
+            <button type="button" onClick={goDetails} className={smallSecondary}>
+              {t('patientUi.appointments.visitSummary', { defaultValue: 'Visit summary' })}
+            </button>
+          )}
+        </div>
+
+        {expanded ? (
+          <div className="mt-2.5 grid grid-cols-2 gap-2 lg:grid-cols-4 xl:col-span-2">
+            {upcoming && isTeleconsult && !canJoin ? (
+              <p className="col-span-2 flex items-center gap-1.5 text-[13px] text-slate-500 lg:col-span-4">
+                <Video className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                {t('patient.appointments.joinCallDisabled')}
+              </p>
+            ) : null}
+            {!upcoming && appointment.notes ? <div className="col-span-2 lg:col-span-4">{renderNotes(appointment)}</div> : null}
+            {moreItems.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => {
+                  setMoreOptionsId(null);
+                  item.onClick();
+                }}
+                className={`flex min-h-[44px] items-center gap-2 rounded-[14px] border border-slate-200 bg-white px-2.5 text-start text-[13px] font-semibold leading-tight transition hover:bg-slate-50 ${
+                  item.danger ? 'text-[#B42318]' : 'text-slate-900'
+                }`}
+              >
+                <ToneIcon name={item.icon} hue={item.hue} size={28} />
+                <span className="min-w-0">{item.label}</span>
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </article>
     );
   };
 
@@ -1108,6 +1035,9 @@ export const PatientAppointments: React.FC = () => {
           </div>
         }
       >
+        <p className="mb-3 text-[13px] text-slate-500">
+          {t('patientUi.appointments.filterMineHint', { defaultValue: 'Narrow down your own visits. To find a new doctor, use Book appointment.' })}
+        </p>
         {renderFilterBody()}
       </BottomSheet>
     );
@@ -1158,7 +1088,7 @@ export const PatientAppointments: React.FC = () => {
         pastAppointments.length === 0 ? (
           <div className={`${ui.cardDashed} text-center text-sm text-slate-500`}>{t('patient.appointments.noPastBody')}</div>
         ) : (
-          <div className="space-y-3">{pastAppointments.map(renderAppointmentCard)}</div>
+          <div className="space-y-2.5">{pastAppointments.map(renderAppointmentCard)}</div>
         )
       ) : null}
     </section>
@@ -1698,7 +1628,7 @@ export const PatientAppointments: React.FC = () => {
                     <p className="text-sm text-slate-500">{t('patient.appointments.noUpcomingBody')}</p>
                   </div>
                 ) : (
-                  <div className="space-y-4">{upcomingAppointments.map(renderAppointmentCard)}</div>
+                  <div className="space-y-2.5">{upcomingAppointments.map(renderAppointmentCard)}</div>
                 )}
               </section>
             ) : null}
@@ -1706,7 +1636,7 @@ export const PatientAppointments: React.FC = () => {
             {statusFilter !== 'upcoming' && statusFilter !== 'completed' && cancelledAppointments.length > 0 ? (
               <section>
                 {sectionHeading(t('patient.appointments.filterCancelled'), cancelledAppointments.length)}
-                <div className="space-y-3">{cancelledAppointments.map(renderAppointmentCard)}</div>
+                <div className="space-y-2.5">{cancelledAppointments.map(renderAppointmentCard)}</div>
               </section>
             ) : null}
 
@@ -1719,7 +1649,7 @@ export const PatientAppointments: React.FC = () => {
                       {t('patient.appointments.noPastBody')}
                     </div>
                   ) : (
-                    <div className="space-y-3">{pastAppointments.map(renderAppointmentCard)}</div>
+                    <div className="space-y-2.5">{pastAppointments.map(renderAppointmentCard)}</div>
                   )}
                 </section>
               ) : (
@@ -1734,7 +1664,6 @@ export const PatientAppointments: React.FC = () => {
       </div>
 
       {renderFilterSheet()}
-      {renderMoreOptionsSheet()}
       {renderCancelModal()}
       {renderDirectionsModal()}
       {renderIntakeModal()}
