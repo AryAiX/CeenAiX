@@ -4800,7 +4800,8 @@
         "analytics": "تحليلات المخاطر",
         "network": "شبكة مقدّمي الخدمة",
         "reports": "التقارير",
-        "settings": "الإعدادات"
+        "settings": "الإعدادات",
+        "notifications": "الإشعارات"
       },
       "section": {
         "main": "الرئيسية",
@@ -4838,6 +4839,37 @@
       "pendingReview_many": "{{count}} طلبًا بانتظار المراجعة",
       "pendingReview_other": "{{count}} طلب بانتظار المراجعة",
       "settingsLabel": "فتح إعدادات التأمين"
+    },
+    "notificationsPage": {
+      "title": "الإشعارات",
+      "caption_zero": "لا توجد إشعارات غير مقروءة",
+      "caption_one": "إشعار واحد غير مقروء",
+      "caption_two": "إشعاران غير مقروءين",
+      "caption_few": "{{count}} إشعارات غير مقروءة",
+      "caption_many": "{{count}} إشعارًا غير مقروء",
+      "caption_other": "{{count}} إشعار غير مقروء",
+      "unreadTitle": "الإشعارات غير المقروءة",
+      "refresh": "تحديث",
+      "markAllRead": "تعليم الكل كمقروء",
+      "listTitle": "كل الإشعارات",
+      "filter": "عرض",
+      "filterAll": "الكل",
+      "filterUnread": "غير المقروءة ({{count}})",
+      "loading": "جارٍ التحميل…",
+      "empty": "لا توجد إشعارات بعد",
+      "emptyUnread": "لا توجد إشعارات غير مقروءة",
+      "emptyHint": "ستظهر هنا طلبات الموافقة المسبقة الجديدة والمطالبات الجديدة والمطالبات المُستأنفة وتنبيهات الاحتيال الجديدة.",
+      "unreadBadge": "غير مقروء",
+      "open": "فتح",
+      "markRead": "تعليم كمقروء",
+      "loadFailed": "تعذّر تحميل الإشعارات. حاول مرة أخرى.",
+      "updateFailed": "تعذّر تحديث الإشعارات. حاول مرة أخرى.",
+      "titles": {
+        "newPreAuth": "طلب موافقة مسبقة جديد",
+        "newClaim": "مطالبة جديدة",
+        "claimAppealed": "مطالبة مُستأنفة",
+        "newFraudAlert": "تنبيه احتيال جديد"
+      }
     }
   }
 }

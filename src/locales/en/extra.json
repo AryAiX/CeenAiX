@@ -4506,7 +4506,8 @@
         "analytics": "Risk Analytics",
         "network": "Network Providers",
         "reports": "Reports",
-        "settings": "Settings"
+        "settings": "Settings",
+        "notifications": "Notifications"
       },
       "section": {
         "main": "Main",
@@ -4528,6 +4529,33 @@
       "pendingReview_one": "{{count}} pre-auth pending review",
       "pendingReview_other": "{{count}} pre-auths pending review",
       "settingsLabel": "Open insurance settings"
+    },
+    "notificationsPage": {
+      "title": "Notifications",
+      "caption_one": "{{count}} unread",
+      "caption_other": "{{count}} unread",
+      "unreadTitle": "Unread notifications",
+      "refresh": "Refresh",
+      "markAllRead": "Mark all as read",
+      "listTitle": "All notifications",
+      "filter": "Show",
+      "filterAll": "All",
+      "filterUnread": "Unread ({{count}})",
+      "loading": "Loading…",
+      "empty": "No notifications yet",
+      "emptyUnread": "No unread notifications",
+      "emptyHint": "New pre-authorizations, new claims, appealed claims and new fraud alerts will appear here.",
+      "unreadBadge": "Unread",
+      "open": "Open",
+      "markRead": "Mark as read",
+      "loadFailed": "Could not load the notifications. Try again.",
+      "updateFailed": "Could not update the notifications. Try again.",
+      "titles": {
+        "newPreAuth": "New pre-authorization",
+        "newClaim": "New claim",
+        "claimAppealed": "Claim appealed",
+        "newFraudAlert": "New fraud alert"
+      }
     }
   }
 }

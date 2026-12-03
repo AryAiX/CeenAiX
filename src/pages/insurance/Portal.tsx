@@ -101,6 +101,7 @@ const routeTitleKeys: Record<string, string> = {
   '/insurance/network': 'insurance.frame.nav.network',
   '/insurance/reports': 'insurance.frame.nav.reports',
   '/insurance/settings': 'insurance.frame.nav.settings',
+  '/insurance/notifications': 'insurance.frame.nav.notifications',
 };
 
 const badgeClasses: Record<BadgeTone, string> = {
@@ -177,11 +178,12 @@ const navItemsForData = (data: InsurancePortalData | null, t: TFunction): Insura
     { href: '/insurance/analytics', label: t('insurance.frame.nav.analytics'), icon: BarChart3, section: 'intelligence' },
     { href: '/insurance/network', label: t('insurance.frame.nav.network'), icon: Building2, section: 'intelligence' },
     { href: '/insurance/reports', label: t('insurance.frame.nav.reports'), icon: BookOpen, section: 'admin' },
+    { href: '/insurance/notifications', label: t('insurance.frame.nav.notifications'), icon: Bell, section: 'admin' },
     { href: '/insurance/settings', label: t('insurance.frame.nav.settings'), icon: Settings, section: 'admin' },
   ];
 };
 
-const InsuranceShell = ({
+export const InsuranceShell = ({
   data,
   children,
   loadError,
