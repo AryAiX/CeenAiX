@@ -81,7 +81,7 @@ export const MonthCalendar = ({
 
       <div className="mb-1 grid grid-cols-7 border-b border-dashed border-[#E6FBF7] pb-1 text-center">
         {weekdays.map((label, index) => (
-          <span key={index} className="py-1 text-xs font-semibold text-slate-500">
+          <span key={index} className="py-1 text-[13px] font-semibold text-slate-500">
             {label.charAt(0)}
           </span>
         ))}

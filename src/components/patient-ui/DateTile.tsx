@@ -28,14 +28,14 @@ export const DateTile = ({
       className={`${width} shrink-0 overflow-hidden bg-white text-center ${small ? 'rounded-[14px] pb-1.5' : 'rounded-2xl pb-2'} ${muted && small ? 'opacity-80 grayscale' : ''} shadow-[0_0_0_1px_#CCFBF1,0_8px_16px_-10px_rgba(13,148,136,0.45)]`}
     >
       <small
-        className={`block font-bold ${small ? 'py-[3px] text-[11px]' : 'py-1 text-xs'} uppercase tracking-[0.06em] text-white ${
+        className={`block font-bold ${small ? 'py-[3px]' : 'py-1'} text-[13px] uppercase tracking-[0.06em] text-white ${
           muted ? 'bg-slate-400' : 'bg-teal-600'
         }`}
       >
         {fmt({ weekday: 'short' })}
       </small>
       <b className={`block font-bold leading-none text-slate-800 ${small ? 'pt-1' : 'pt-1.5'} ${dayText}`}>{fmt({ day: 'numeric' })}</b>
-      <span className={`mt-1 block font-semibold text-slate-500 ${small ? 'text-xs' : 'text-[13px]'}`}>{fmt({ month: 'short' })}</span>
+      <span className={`mt-1 block font-semibold text-slate-500 text-[13px]`}>{fmt({ month: 'short' })}</span>
     </div>
   );
 };

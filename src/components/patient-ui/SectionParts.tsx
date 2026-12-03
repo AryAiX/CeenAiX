@@ -13,7 +13,7 @@ export const BOX =
   'rounded-[20px] border border-slate-900/[0.04] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.05),0_6px_16px_-6px_rgba(15,23,42,0.10)]';
 
 /** Small uppercase label used inside boxes ("Dosing schedule", "Ordered tests"). */
-export const MINI_LABEL = 'text-xs font-bold uppercase tracking-[0.06em] text-slate-500';
+export const MINI_LABEL = 'text-[13px] font-bold uppercase tracking-[0.06em] text-slate-500';
 
 // ---------- Stat strip ----------
 
@@ -253,14 +253,14 @@ export function SectionTabs<T extends string>({
               aria-selected={selected}
               tabIndex={selected ? 0 : -1}
               onClick={() => choose(tab.id)}
-              className={`flex min-h-[42px] min-w-max flex-1 basis-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[11px] px-3.5 text-[13px] font-semibold transition focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] md:min-h-[48px] md:px-2 md:text-sm ${
+              className={`flex min-h-[42px] min-w-max flex-1 basis-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[11px] px-3.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] md:min-h-[48px] md:px-2 ${
                 selected ? 'bg-slate-800 text-white shadow-[0_1px_2px_rgba(15,23,42,0.2)]' : 'text-slate-600 hover:bg-white/70'
               }`}
             >
               {tab.label}
               {tab.count != null ? (
                 <em
-                  className={`rounded-full px-[7px] py-px text-xs font-bold not-italic ${
+                  className={`rounded-full px-[7px] py-px text-[13px] font-bold not-italic ${
                     selected ? 'bg-white/20 text-white' : 'bg-white text-slate-500'
                   }`}
                 >
@@ -335,7 +335,7 @@ export function GreyFilter<T extends string>({
             role="radio"
             aria-checked={on}
             onClick={() => onChange(option.value)}
-            className={`min-h-[40px] flex-1 whitespace-nowrap rounded-[11px] px-3 text-[13px] font-semibold transition focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] max-sm:px-1.5 ${
+            className={`min-h-[40px] flex-1 whitespace-nowrap rounded-[11px] px-3 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] max-sm:px-1.5 ${
               on ? 'bg-slate-800 text-white shadow-[0_1px_2px_rgba(15,23,42,0.2)]' : 'text-slate-600 hover:bg-white/70'
             }`}
           >

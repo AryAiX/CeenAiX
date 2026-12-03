@@ -33,9 +33,9 @@ export const ui = {
   /** Phone 22px (just under the top-bar logo's weight), desktop 26px. */
   pageTitle: 'text-[22px] font-bold leading-tight tracking-[-0.02em] text-slate-900 lg:text-[26px]',
   sectionTitle: 'text-[17px] font-bold text-slate-900',
-  /** Title of a row, small card or empty state (one step above body text, so it never towers over a 14px button label). */
-  itemTitle: 'text-[15px] font-bold leading-snug text-slate-900',
-  /** Row / item title on Insurance and Settings (rezhina 2026-12-03: every item title 16/700, values 14/600, meta 13). */
+  /** Title of a row, small card or empty state: 16 bold everywhere (rezhina 2026-12-03, full type-scale check). */
+  itemTitle: 'text-base font-bold leading-snug text-slate-900',
+  /** Same as itemTitle (kept so Insurance and Settings read the same token name). */
   rowTitle: 'text-base font-bold leading-snug text-slate-900',
   link: 'text-sm font-semibold text-[#0A6A96] hover:text-[#08587D]',
 };
