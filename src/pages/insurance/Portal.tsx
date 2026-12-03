@@ -22,10 +22,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import {
-  INSURANCE_PORTAL_DECISION_ACTION_UNAVAILABLE_MESSAGE,
   isClaimDecided,
   isPreAuthorizationDecided,
-  setInsuranceSettingEnabled,
   updateInsuranceFraudAlertStatus,
   useInsurancePortal,
   type InsuranceClaim,
@@ -64,8 +62,6 @@ import {
 
 type BadgeTone = 'red' | 'amber' | 'blue';
 type PillTone = 'red' | 'amber' | 'emerald' | 'blue' | 'violet' | 'slate';
-
-const insuranceDecisionActionsEnabled = true;
 
 interface InsuranceNavItem {
   href: string;
@@ -2616,27 +2612,13 @@ export const InsuranceReports = () => {
   );
 };
 
+// QA-372: the switches saved an on/off value that nothing in the app or the database reads ("AI fraud detection",
+// "Auto-export DHA ledger", alert options). Shown read-only until each option has real behaviour behind it.
 export const InsuranceSettings = () => {
+  const { t } = useTranslation();
   const { data, error, refetch } = useInsurancePageData();
   const settings = data?.settings ?? [];
   const profile = data?.profile;
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [settingsError, setSettingsError] = useState<string | null>(null);
-
-  const handleToggleSetting = async (settingId: string, nextEnabled: boolean) => {
-    setSettingsError(null);
-    setBusyId(settingId);
-    try {
-      await setInsuranceSettingEnabled(settingId, nextEnabled);
-      refetch();
-    } catch (error) {
-      setSettingsError(
-        error instanceof Error ? error.message : 'Could not update insurance setting.'
-      );
-    } finally {
-      setBusyId(null);
-    }
-  };
 
   const grouped: Record<string, typeof settings> = {};
   settings.forEach((s) => {
@@ -2678,14 +2660,6 @@ export const InsuranceSettings = () => {
         </article>
       ) : null}
       <div className="space-y-5">
-        {settingsError ? (
-          <div
-            role="alert"
-            className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
-          >
-            {settingsError}
-          </div>
-        ) : null}
         {Object.entries(grouped).map(([category, items]) => (
           <article key={category} className="rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div className="border-b border-slate-100 px-5 py-4">
@@ -2698,22 +2672,16 @@ export const InsuranceSettings = () => {
                   <div className="min-w-0">
                     <div className="text-sm font-semibold text-slate-900">{setting.title}</div>
                     <div className="text-xs text-slate-500">{setting.description}</div>
+                    <div className="mt-0.5 text-[11px] font-semibold text-amber-700">{t('insurance.settingsPage.notActive')}</div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => void handleToggleSetting(setting.id, !setting.enabled)}
-                    disabled={!insuranceDecisionActionsEnabled || busyId === setting.id}
-                    aria-pressed={setting.enabled}
-                    aria-label={setting.enabled ? 'Disable preference' : 'Enable preference'}
-                    title={
-                      insuranceDecisionActionsEnabled
-                        ? undefined
-                        : INSURANCE_PORTAL_DECISION_ACTION_UNAVAILABLE_MESSAGE
-                    }
-                    className={`relative h-6 w-12 shrink-0 rounded-full transition disabled:cursor-not-allowed disabled:opacity-60 ${setting.enabled ? 'bg-emerald-500' : 'bg-slate-300'}`}
+                  <span
+                    data-testid="setting-state"
+                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ${
+                      setting.enabled ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : 'bg-slate-100 text-slate-600 ring-slate-200'
+                    }`}
                   >
-                    <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${setting.enabled ? 'translate-x-6' : 'translate-x-0.5'}`} />
-                  </button>
+                    {setting.enabled ? t('insurance.settingsPage.on') : t('insurance.settingsPage.off')}
+                  </span>
                 </div>
               ))}
             </div>

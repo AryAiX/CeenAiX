@@ -4468,6 +4468,11 @@
       "categoryCount_one": "{{count}} report in this category",
       "categoryCount_other": "{{count}} reports in this category",
       "empty": "No reports yet."
+    },
+    "settingsPage": {
+      "on": "On",
+      "off": "Off",
+      "notActive": "Not active yet — this option doesn't change anything in the app yet."
     }
   }
 }

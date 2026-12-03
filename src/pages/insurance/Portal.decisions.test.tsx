@@ -21,6 +21,7 @@ import {
   InsurancePreAuthorizations,
   InsuranceReports,
   InsuranceRiskAnalytics,
+  InsuranceSettings,
 } from './Portal';
 
 const preAuth = (id: string, status: InsurancePreAuthorization['status']): InsurancePreAuthorization => ({
@@ -2662,5 +2663,37 @@ describe('Report rows say when they were updated (QA-370)', () => {
     expect(row.getByText('Running')).toBeInTheDocument();
     expect(row.getByText('November 2026')).toBeInTheDocument();
     expect(row.getByText('Updated Dec 1, 2026')).toBeInTheDocument();
+  });
+});
+
+describe('Settings that do nothing are shown read-only (QA-372)', () => {
+  beforeEach(() => {
+    vi.mocked(supabase.rpc).mockReset();
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: {
+        ...data([]),
+        settings: [
+          { id: 's1', settingKey: 'auto_export_dha_ledger', title: 'Auto-export DHA ledger', description: 'Prepare monthly regulatory exports automatically', enabled: true },
+          { id: 's2', settingKey: 'provider_cost_outlier_alerts', title: 'Provider cost outlier alerts', description: 'Flag providers', enabled: false },
+        ],
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+  });
+
+  it('has no switch, shows On / Off and says the option is not active yet', () => {
+    render(
+      <MemoryRouter>
+        <InsuranceSettings />
+      </MemoryRouter>
+    );
+    const main = within(screen.getByRole('main'));
+    expect(main.queryByRole('button', { name: /preference/i })).not.toBeInTheDocument();
+    expect(main.queryAllByRole('button', { pressed: true })).toHaveLength(0);
+    expect(main.getAllByTestId('setting-state').map((el) => el.textContent)).toEqual(['On', 'Off']);
+    expect(main.getAllByText("Not active yet — this option doesn't change anything in the app yet.")).toHaveLength(2);
+    expect(supabase.rpc).not.toHaveBeenCalled();
   });
 });
