@@ -4385,7 +4385,9 @@
       "statusFilterLabel": "Alert status",
       "tabToAct": "To act on",
       "tabResolved": "Resolved",
-      "tabAll": "All"
+      "tabAll": "All",
+      "subtitle_one": "{{count}} alert to act on",
+      "subtitle_other": "{{count}} alerts to act on"
     }
   }
 }

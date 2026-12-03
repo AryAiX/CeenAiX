@@ -2179,3 +2179,45 @@ describe('Fraud page: status tabs, status badge and resolution (QA-356)', () => 
     for (const subject of ['Subject O', 'Subject I', 'Subject R']) expect(screen.getByText(subject)).toBeInTheDocument();
   });
 });
+
+describe('Fraud page header and counts (QA-357)', () => {
+  const alert = (id: string, severity: 'high' | 'medium' | 'low', status: 'open' | 'investigating' | 'resolved') => ({
+    id, externalRef: `FRD-${id}`, subjectName: `Subject ${id}`, subjectType: 'provider', reason: 'r', score: 70, exposureAmountAed: 1, severity, status,
+  });
+
+  beforeEach(() => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: {
+        ...data([]),
+        fraudAlerts: [alert('1', 'high', 'open'), alert('2', 'medium', 'investigating'), alert('3', 'high', 'resolved'), alert('4', 'low', 'resolved')],
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+  });
+
+  const renderPage = () =>
+    render(
+      <MemoryRouter>
+        <InsuranceFraudDetection />
+      </MemoryRouter>
+    );
+  const page = () => within(screen.getByRole('heading', { name: 'Fraud Detection' }).closest('article') as HTMLElement);
+
+  it('counts only the alerts to act on, with no made-up AI wording', () => {
+    renderPage();
+    expect(page().getByText('2 alerts to act on')).toBeInTheDocument();
+    expect(page().queryByText(/AI flagged|total alerts/)).not.toBeInTheDocument();
+  });
+
+  it('severity filters show counts that follow the status tab', () => {
+    renderPage();
+    expect(page().getByRole('button', { name: /^high 1$/i })).toBeInTheDocument();
+    expect(page().getByRole('button', { name: /^low 0$/i })).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('group', { name: 'Alert status' })).getByRole('button', { name: /^Resolved 2$/ }));
+    expect(page().getByRole('button', { name: /^high 1$/i })).toBeInTheDocument();
+    expect(page().getByRole('button', { name: /^medium 0$/i })).toBeInTheDocument();
+    expect(page().getByRole('button', { name: /^low 1$/i })).toBeInTheDocument();
+  });
+});

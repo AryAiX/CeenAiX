@@ -2196,7 +2196,8 @@ export const InsuranceFraudDetection = () => {
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
           <div>
             <h2 className="text-[15px] font-bold text-slate-900">Fraud Detection</h2>
-            <p className="mt-0.5 text-xs text-slate-400">AI flagged providers and claim patterns · {alerts.length} total alerts</p>
+            {/* QA-357: said "AI flagged providers and claim patterns · N total alerts" (no AI here; the count included resolved alerts). */}
+            <p className="mt-0.5 text-xs text-slate-400">{t('insurance.fraudPage.subtitle', { count: alerts.length - resolvedCount })}</p>
           </div>
           <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('insurance.fraudPage.statusFilterLabel')}>
             {statusTabs.map((tab) => (
@@ -2218,7 +2219,11 @@ export const InsuranceFraudDetection = () => {
                 onClick={() => setSeverityFilter(tone)}
                 className={`rounded-full px-3 py-1 text-[11px] font-bold capitalize ${severityFilter === tone ? 'bg-[#1E3A5F] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
               >
-                {tone === 'all' ? 'All' : tone}
+                {tone === 'all' ? 'All' : tone}{' '}
+                {/* QA-357: counts follow the selected status tab. */}
+                <span className="opacity-70">
+                  {formatNumber(tone === 'all' ? byStatus.length : byStatus.filter((a) => a.severity === tone).length)}
+                </span>
               </button>
             ))}
           </div>

@@ -4659,7 +4659,13 @@
       "statusFilterLabel": "حالة التنبيه",
       "tabToAct": "بانتظار الإجراء",
       "tabResolved": "المغلقة",
-      "tabAll": "الكل"
+      "tabAll": "الكل",
+      "subtitle_zero": "لا توجد تنبيهات بانتظار الإجراء",
+      "subtitle_one": "تنبيه واحد بانتظار الإجراء",
+      "subtitle_two": "تنبيهان بانتظار الإجراء",
+      "subtitle_few": "{{count}} تنبيهات بانتظار الإجراء",
+      "subtitle_many": "{{count}} تنبيهًا بانتظار الإجراء",
+      "subtitle_other": "{{count}} تنبيه بانتظار الإجراء"
     }
   }
 }
