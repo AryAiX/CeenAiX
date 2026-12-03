@@ -949,9 +949,7 @@ export const PatientRecords: React.FC = () => {
               onClick={() => setFilterType('all')}
               aria-pressed={filterType === 'all'}
               className={`group -me-2 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border pe-2 ps-2.5 ${GLANCE_LABEL} transition focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] ${
-                filterType === 'all'
-                  ? 'border-[#0A6A96] bg-[#E8F4FA] shadow-[0_0_0_1px_#0A6A96]'
-                  : 'border-transparent hover:bg-white/70'
+                filterType === 'all' ? 'border-transparent bg-[#E8F4FA]' : 'border-transparent hover:bg-white/70'
               }`}
             >
               {t('patient.records.totalEntries')}
