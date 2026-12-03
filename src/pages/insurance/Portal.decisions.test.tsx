@@ -2817,3 +2817,28 @@ describe('Sign out on every screen size, with a confirmation (QA-376)', () => {
     await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
   });
 });
+
+describe('The frame has a language switch (QA-377)', () => {
+  beforeEach(() => {
+    vi.mocked(useInsurancePortal).mockReturnValue({ data: data([]), loading: false, error: null, refetch: vi.fn() });
+  });
+
+  afterEach(async () => {
+    await i18n.changeLanguage('en');
+  });
+
+  it('switches the insurance pages to Arabic from the top bar', async () => {
+    render(
+      <MemoryRouter>
+        <InsurancePortal />
+      </MemoryRouter>
+    );
+    const header = within(screen.getByRole('banner'));
+    const switcher = within(header.getByRole('group', { name: 'Language' }));
+    expect(switcher.getByRole('button', { name: 'EN' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(switcher.getByRole('button', { name: 'عربي' }));
+    await waitFor(() => expect(i18n.language).toBe('ar'));
+    const arabicSwitcher = within(within(screen.getByRole('banner')).getByRole('group', { name: 'اللغة' }));
+    expect(arabicSwitcher.getByRole('button', { name: 'عربي' })).toHaveAttribute('aria-pressed', 'true');
+  });
+});

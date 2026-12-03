@@ -36,6 +36,7 @@ import { useIsPhone } from '../../hooks/use-is-phone';
 import i18n from '../../i18n';
 import { useAuth } from '../../lib/auth-context';
 import { OpsSignOutDialog } from '../../components/OpsSignOutDialog';
+import { LanguageSwitcher } from '../../components/LanguageSwitcher';
 import { formatClinicDate, formatClinicTime } from '../../lib/clinic-booking-time';
 import { formatLocaleCurrency, resolveLocale, usesArabicEasternNumerals } from '../../lib/i18n-ui';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
@@ -384,6 +385,8 @@ const InsuranceShell = ({
               <span className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
               <span className="text-xs font-semibold text-red-600">{openFraud} Fraud Alerts</span>
             </button>
+            {/* QA-377: the insurance frame had no EN / AR switch, so its Arabic could not be reached. */}
+            <LanguageSwitcher dense variant="light" />
             {/* QA-374: "Export" downloaded every pre-auth with patient, clinician and procedure in one click — no confirmation,
                 no audit record, and cells starting with = + - @ ran as formulas in Excel. Removed for now (see PR notes). */}
             <button
