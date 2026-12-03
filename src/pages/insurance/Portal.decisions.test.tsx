@@ -2221,3 +2221,60 @@ describe('Fraud page header and counts (QA-357)', () => {
     expect(page().getByRole('button', { name: /^low 1$/i })).toBeInTheDocument();
   });
 });
+
+describe('Fraud page: search and 50 at a time (QA-358)', () => {
+  const many = Array.from({ length: 120 }, (_, i) => ({
+    id: `F${i}`,
+    externalRef: `FRD-${String(i).padStart(3, '0')}`,
+    subjectName: i === 7 ? 'Marina Family Clinic' : `Clinic ${String(i).padStart(3, '0')}`,
+    subjectType: 'provider',
+    reason: i === 9 ? 'Duplicate billing on the same day' : 'Unusual volume',
+    score: 70,
+    exposureAmountAed: 1,
+    severity: (i < 100 ? 'high' : 'low') as 'high' | 'low',
+    status: 'open' as const,
+  }));
+
+  beforeEach(() => {
+    vi.mocked(useInsurancePortal).mockReturnValue({ data: { ...data([]), fraudAlerts: many }, loading: false, error: null, refetch: vi.fn() });
+  });
+
+  const renderPage = () =>
+    render(
+      <MemoryRouter>
+        <InsuranceFraudDetection />
+      </MemoryRouter>
+    );
+  const shown = () => screen.queryAllByTestId('fraud-status').length;
+  const searchBox = () => screen.getByRole('searchbox', { name: 'Search fraud alerts' });
+
+  it('draws the first 50 only, and "Show more" adds 50 at a time', () => {
+    renderPage();
+    expect(shown()).toBe(50);
+    expect(screen.getByText('Showing 50 of 120')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show more (70 left)' }));
+    expect(shown()).toBe(100);
+    fireEvent.click(screen.getByRole('button', { name: 'Show more (20 left)' }));
+    expect(shown()).toBe(120);
+    expect(screen.queryByRole('button', { name: /Show more/ })).not.toBeInTheDocument();
+  });
+
+  it('a new severity filter starts again from the first 50', () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Show more (70 left)' }));
+    fireEvent.click(screen.getByRole('button', { name: /^high 100$/i }));
+    expect(shown()).toBe(50);
+    expect(screen.getByText('Showing 50 of 100')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['  frd-007 ', 'Marina Family Clinic'],
+    ['marina   family', 'Marina Family Clinic'],
+    ['duplicate billing', 'Clinic 009'],
+  ])('search %j finds %s only', (query, subject) => {
+    renderPage();
+    fireEvent.change(searchBox(), { target: { value: query } });
+    expect(shown()).toBe(1);
+    expect(screen.getByText(subject)).toBeInTheDocument();
+  });
+});

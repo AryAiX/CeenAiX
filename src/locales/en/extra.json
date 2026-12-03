@@ -4387,7 +4387,9 @@
       "tabResolved": "Resolved",
       "tabAll": "All",
       "subtitle_one": "{{count}} alert to act on",
-      "subtitle_other": "{{count}} alerts to act on"
+      "subtitle_other": "{{count}} alerts to act on",
+      "searchLabel": "Search fraud alerts",
+      "searchPlaceholder": "Reference, subject or reason…"
     }
   }
 }

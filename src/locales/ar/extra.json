@@ -4665,7 +4665,9 @@
       "subtitle_two": "تنبيهان بانتظار الإجراء",
       "subtitle_few": "{{count}} تنبيهات بانتظار الإجراء",
       "subtitle_many": "{{count}} تنبيهًا بانتظار الإجراء",
-      "subtitle_other": "{{count}} تنبيه بانتظار الإجراء"
+      "subtitle_other": "{{count}} تنبيه بانتظار الإجراء",
+      "searchLabel": "البحث في تنبيهات الاحتيال",
+      "searchPlaceholder": "الرقم أو الجهة أو السبب…"
     }
   }
 }

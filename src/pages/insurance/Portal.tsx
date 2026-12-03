@@ -1541,7 +1541,7 @@ export const InsurancePortal = () => {
   );
 };
 
-/** QA-338 / QA-346 / QA-352: rows drawn at a time on the Pre-Authorizations, Claims and Members pages. */
+/** QA-338 / QA-346 / QA-352 / QA-358: rows drawn at a time on the Pre-Authorizations, Claims, Members and Fraud pages. */
 const PRE_AUTH_PAGE_SIZE = 50;
 
 export const InsurancePreAuthorizations = () => {
@@ -2176,12 +2176,18 @@ export const InsuranceFraudDetection = () => {
     { id: 'resolved', label: t('insurance.fraudPage.tabResolved'), count: resolvedCount },
     { id: 'all', label: t('insurance.fraudPage.tabAll'), count: alerts.length },
   ];
-  const byStatus =
+  // QA-358: search (reference, subject or reason; extra spaces ignored) and 50 alerts at a time.
+  const [search, setSearch] = useState('');
+  const [limit, setLimit] = useState(PRE_AUTH_PAGE_SIZE);
+  const normalize = (value: string | null | undefined) => (value ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+  const query = normalize(search);
+  const byStatus = (
     statusTab === 'toAct'
       ? alerts.filter((a) => a.status !== 'resolved')
       : statusTab === 'resolved'
         ? alerts.filter((a) => a.status === 'resolved')
-        : alerts;
+        : alerts
+  ).filter((a) => !query || [a.externalRef, a.subjectName, a.reason].some((value) => normalize(value).includes(query)));
   const filtered = severityFilter === 'all' ? byStatus : byStatus.filter((a) => a.severity === severityFilter);
 
   return (
@@ -2205,7 +2211,10 @@ export const InsuranceFraudDetection = () => {
                 key={tab.id}
                 type="button"
                 aria-pressed={statusTab === tab.id}
-                onClick={() => setStatusTab(tab.id)}
+                onClick={() => {
+                  setStatusTab(tab.id);
+                  setLimit(PRE_AUTH_PAGE_SIZE);
+                }}
                 className={`rounded-full px-3 py-1 text-[11px] font-bold ${statusTab === tab.id ? 'bg-[#1E3A5F] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
               >
                 {tab.label} <span className="opacity-70">{formatNumber(tab.count)}</span>
@@ -2216,7 +2225,10 @@ export const InsuranceFraudDetection = () => {
             {(['all', 'high', 'medium', 'low'] as const).map((tone) => (
               <button
                 key={tone}
-                onClick={() => setSeverityFilter(tone)}
+                onClick={() => {
+                  setSeverityFilter(tone);
+                  setLimit(PRE_AUTH_PAGE_SIZE);
+                }}
                 className={`rounded-full px-3 py-1 text-[11px] font-bold capitalize ${severityFilter === tone ? 'bg-[#1E3A5F] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
               >
                 {tone === 'all' ? 'All' : tone}{' '}
@@ -2228,14 +2240,50 @@ export const InsuranceFraudDetection = () => {
             ))}
           </div>
         </div>
+        <div className="border-b border-slate-100 px-5 py-3">
+          <div className="relative">
+            <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+            <input
+              type="search"
+              aria-label={t('insurance.fraudPage.searchLabel')}
+              value={search}
+              maxLength={FORM_FIELD_LIMITS.searchQuery}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setLimit(PRE_AUTH_PAGE_SIZE);
+              }}
+              className="w-full rounded-lg border border-slate-200 py-2 pe-3 ps-9 text-sm outline-none focus:border-blue-400"
+              placeholder={t('insurance.fraudPage.searchPlaceholder')}
+            />
+          </div>
+        </div>
         <div className="grid grid-cols-1 gap-3 p-5 lg:grid-cols-2">
-          {filtered.map((alert) => (
+          {filtered.slice(0, limit).map((alert) => (
             <FraudAlertCard key={alert.id} alert={alert} onChanged={refetch} />
           ))}
           {filtered.length === 0 ? (
             <div className="col-span-full rounded-xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">No fraud alerts.</div>
           ) : null}
         </div>
+        {filtered.length > 0 ? (
+          <div className="flex flex-col items-center gap-2 px-5 pb-5 text-xs text-slate-500">
+            <span>
+              {t('insurance.preAuthPage.showing', {
+                shown: formatNumber(Math.min(limit, filtered.length)),
+                total: formatNumber(filtered.length),
+              })}
+            </span>
+            {filtered.length > limit ? (
+              <button
+                type="button"
+                onClick={() => setLimit((current) => current + PRE_AUTH_PAGE_SIZE)}
+                className="rounded-lg bg-slate-50 px-4 py-2 font-bold text-[#1E3A5F] ring-1 ring-slate-200 hover:bg-slate-100"
+              >
+                {t('insurance.preAuthPage.showMore', { remaining: formatNumber(filtered.length - limit) })}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
       </article>
     </InsuranceShell>
   );
