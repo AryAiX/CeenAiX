@@ -2623,11 +2623,12 @@ export const InsuranceSettings = () => {
   const grouped: Record<string, typeof settings> = {};
   settings.forEach((s) => {
     const k = s.settingKey.toLowerCase();
-    let cat = 'General';
-    if (k.includes('ai') || k.includes('auto')) cat = 'AI & Automation';
-    else if (k.includes('alert') || k.includes('notif')) cat = 'Alerts & Notifications';
-    else if (k.includes('compliance') || k.includes('dha') || k.includes('audit')) cat = 'Compliance & Audit';
-    else if (k.includes('fraud') || k.includes('risk')) cat = 'Fraud & Risk';
+    // QA-373: category ids (headings translated); still guessed from the setting key.
+    let cat = 'general';
+    if (k.includes('ai') || k.includes('auto')) cat = 'aiAutomation';
+    else if (k.includes('alert') || k.includes('notif')) cat = 'alerts';
+    else if (k.includes('compliance') || k.includes('dha') || k.includes('audit')) cat = 'compliance';
+    else if (k.includes('fraud') || k.includes('risk')) cat = 'fraudRisk';
     grouped[cat] = grouped[cat] ?? [];
     grouped[cat].push(s);
   });
@@ -2641,20 +2642,24 @@ export const InsuranceSettings = () => {
               <h2 className="text-[15px] font-bold text-slate-900">{profile.displayName}</h2>
               <p className="mt-0.5 text-xs text-slate-500">
                 {profile.regulatorName}
-                {profile.arabicName ? <span className="ml-2 text-slate-400">· {profile.arabicName}</span> : null}
+                {profile.arabicName ? <span className="ms-2 text-slate-400">· {profile.arabicName}</span> : null}
               </p>
               <p className="mt-2 text-xs text-slate-600">
-                Officer: <span className="font-semibold">{profile.officerName}</span> · {profile.officerTitle}
+                {t('insurance.settingsPage.officer')}: <span className="font-semibold">{profile.officerName}</span> · {profile.officerTitle}
               </p>
             </div>
             <div className="rounded-xl bg-white p-3 text-xs ring-1 ring-violet-100">
-              <div className="font-bold text-slate-700">SLA Targets</div>
-              <div className="mt-1 text-slate-500">
-                Standard: <span className="font-mono font-bold">{profile.slaTargetStandardHours ?? '—'}h</span>
-              </div>
-              <div className="text-slate-500">
-                Urgent: <span className="font-mono font-bold">{profile.slaTargetUrgentHours ?? '—'}h</span>
-              </div>
+              <div className="font-bold text-slate-700">{t('insurance.settingsPage.slaTitle')}</div>
+              <div className="text-[10px] text-slate-400">{t('insurance.settingsPage.slaSource')}</div>
+              {([
+                ['slaStandard', profile.slaTargetStandardHours],
+                ['slaUrgent', profile.slaTargetUrgentHours],
+              ] as const).map(([key, hours]) => (
+                <div key={key} className="mt-1 text-slate-500">
+                  {t(`insurance.settingsPage.${key}`)}:{' '}
+                  <span className="font-mono font-bold">{hours == null ? '—' : t('insurance.settingsPage.hours', { hours })}</span>
+                </div>
+              ))}
             </div>
           </div>
         </article>
@@ -2663,8 +2668,8 @@ export const InsuranceSettings = () => {
         {Object.entries(grouped).map(([category, items]) => (
           <article key={category} className="rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div className="border-b border-slate-100 px-5 py-4">
-              <h3 className="text-[15px] font-bold text-slate-900">{category}</h3>
-              <p className="mt-0.5 text-xs text-slate-400">{items.length} preference{items.length === 1 ? '' : 's'}</p>
+              <h3 className="text-[15px] font-bold text-slate-900">{t(`insurance.settingsPage.category.${category}`)}</h3>
+              <p className="mt-0.5 text-xs text-slate-400">{t('insurance.settingsPage.optionCount', { count: items.length })}</p>
             </div>
             <div className="divide-y divide-slate-100">
               {items.map((setting) => (
@@ -2689,7 +2694,7 @@ export const InsuranceSettings = () => {
         ))}
         {settings.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-6 text-center text-sm text-slate-500">
-            No settings configured.
+            {t('insurance.settingsPage.empty')}
           </div>
         ) : null}
       </div>

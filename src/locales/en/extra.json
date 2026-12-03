@@ -4472,7 +4472,23 @@
     "settingsPage": {
       "on": "On",
       "off": "Off",
-      "notActive": "Not active yet — this option doesn't change anything in the app yet."
+      "notActive": "Not active yet — this option doesn't change anything in the app yet.",
+      "officer": "Officer",
+      "slaTitle": "SLA targets",
+      "slaSource": "From your payer profile",
+      "slaStandard": "Standard",
+      "slaUrgent": "Urgent",
+      "hours": "{{hours}} h",
+      "category": {
+        "general": "General",
+        "aiAutomation": "AI & automation",
+        "alerts": "Alerts & notifications",
+        "compliance": "Compliance & audit",
+        "fraudRisk": "Fraud & risk"
+      },
+      "optionCount_one": "{{count}} option",
+      "optionCount_other": "{{count}} options",
+      "empty": "No settings yet."
     }
   }
 }

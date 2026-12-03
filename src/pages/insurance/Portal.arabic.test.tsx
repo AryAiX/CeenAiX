@@ -20,6 +20,7 @@ import {
   InsurancePreAuthorizations,
   InsuranceReports,
   InsuranceRiskAnalytics,
+  InsuranceSettings,
 } from './Portal';
 
 const preAuth = (id: string, status: InsurancePreAuthorization['status'], extra: Partial<InsurancePreAuthorization> = {}): InsurancePreAuthorization => ({
@@ -567,6 +568,74 @@ describe('Reports page in Arabic (QA-371)', () => {
 
   it('uses logical classes only (no left / right) in the page content', () => {
     renderReports();
+    const physical = /(^|\s)(rtl:)?(text-left|text-right|[mp][lr]-\S+|left-\S+|right-\S+|border-[lr](-\S+)?|rounded-[lr](-\S+)?)(?=\s|$)/;
+    const offenders = [...screen.getByRole('main').querySelectorAll<HTMLElement>('[class]')]
+      .map((element) => element.getAttribute('class') ?? '')
+      .filter((cls) => physical.test(cls));
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe('Settings page in Arabic (QA-373)', () => {
+  const mockSettings = (settings: unknown[]) =>
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: {
+        ...data,
+        profile: {
+          displayName: 'QA Insurer', arabicName: 'شركة التأمين', regulatorName: 'DHA', activeMembers: 10, officerName: 'Ahmed Saleh', officerTitle: 'Claims lead',
+          slaTargetStandardHours: 24, slaTargetUrgentHours: null,
+        },
+        settings,
+      } as never,
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+  beforeEach(async () => {
+    mockSettings([
+      { id: 's1', settingKey: 'urgent_preauth_sla_alerts', title: 'Urgent pre-auth SLA alerts', description: 'd', enabled: true },
+      { id: 's2', settingKey: 'provider_cost_outlier_alerts', title: 'Provider cost outlier alerts', description: 'd', enabled: false },
+      { id: 's3', settingKey: 'ai_fraud_detection', title: 'AI fraud detection', description: 'd', enabled: true },
+    ]);
+    await i18n.changeLanguage('ar');
+  });
+
+  afterEach(async () => {
+    await i18n.changeLanguage('en');
+  });
+
+  const renderSettings = () =>
+    render(
+      <MemoryRouter>
+        <InsuranceSettings />
+      </MemoryRouter>
+    );
+
+  it('shows the profile card, category headings, counts and states in Arabic', () => {
+    renderSettings();
+    const main = within(screen.getByRole('main'));
+    expect(main.getByText('أهداف مدة الاستجابة')).toBeInTheDocument();
+    expect(main.getByText('من ملف شركة التأمين')).toBeInTheDocument();
+    expect(main.getByText('٢٤ ساعة')).toBeInTheDocument();
+    expect(main.getByText('—')).toBeInTheDocument();
+    expect(main.getByText(/^المسؤول:/)).toBeInTheDocument();
+    expect(main.getByRole('heading', { name: 'التنبيهات والإشعارات' })).toBeInTheDocument();
+    expect(main.getByText('خياران')).toBeInTheDocument();
+    expect(main.getByRole('heading', { name: 'الذكاء الاصطناعي والأتمتة' })).toBeInTheDocument();
+    expect(main.getByText('خيار واحد')).toBeInTheDocument();
+    expect(main.getAllByTestId('setting-state').map((el) => el.textContent)).toEqual(['مفعّل', 'غير مفعّل', 'مفعّل']);
+    expect(main.queryByText(/SLA Targets|Standard|Urgent:|Officer|preference|Alerts & Notifications|AI & Automation|Not active/)).not.toBeInTheDocument();
+  });
+
+  it('words the empty state in Arabic', () => {
+    mockSettings([]);
+    renderSettings();
+    expect(screen.getByText('لا توجد إعدادات بعد.')).toBeInTheDocument();
+  });
+
+  it('uses logical classes only (no left / right) in the page content', () => {
+    renderSettings();
     const physical = /(^|\s)(rtl:)?(text-left|text-right|[mp][lr]-\S+|left-\S+|right-\S+|border-[lr](-\S+)?|rounded-[lr](-\S+)?)(?=\s|$)/;
     const offenders = [...screen.getByRole('main').querySelectorAll<HTMLElement>('[class]')]
       .map((element) => element.getAttribute('class') ?? '')
