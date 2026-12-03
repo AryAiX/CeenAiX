@@ -113,6 +113,7 @@ import {
   InsuranceRiskAnalytics,
   InsuranceSettings,
 } from '../pages/insurance/Portal';
+import { InsuranceNotifications } from '../pages/insurance/Notifications';
 // clinic pages are rendered via ClinicPortal
 import ClinicPortal from '../pages/clinic/ClinicPortal';
 import { AppointmentDesignShowcase } from '../pages/AppointmentDesignShowcase';
@@ -668,6 +669,10 @@ export const router = createBrowserRouter([
   {
     path: '/insurance/settings',
     element: <ProtectedRoute allowedRoles={['insurance']}>{withLayout(<InsuranceSettings />)}</ProtectedRoute>,
+  },
+  {
+    path: '/insurance/notifications',
+    element: <ProtectedRoute allowedRoles={['insurance']}>{withLayout(<InsuranceNotifications />)}</ProtectedRoute>,
   },
   {
     path: '/clinic',
