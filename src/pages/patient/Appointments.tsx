@@ -576,7 +576,7 @@ export const PatientAppointments: React.FC = () => {
     return (
       <article
         key={appointment.id}
-        className={`${ui.card} px-3.5 py-3 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-x-4 lg:px-4`}
+        className={`${ui.card} px-3.5 py-3 xl:grid xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center xl:gap-x-4 xl:px-4`}
       >
         <div className="flex min-w-0 items-start gap-3">
           <DateTile date={when} language={i18n.language} size="sm" muted={!upcoming} />
@@ -649,8 +649,8 @@ export const PatientAppointments: React.FC = () => {
           </div>
         </div>
 
-        {/* Phone: under a thin divider, More on the left. Desktop: on the right of the same row. */}
-        <div className="mt-2.5 flex items-center gap-2 border-t border-slate-100 pt-2.5 lg:mt-0 lg:border-0 lg:pt-0">
+        {/* Phone and narrower desktop: under a thin divider, More on the left. Wide desktop: on the right of the same row. */}
+        <div className="mt-2.5 flex items-center gap-2 border-t border-slate-100 pt-2.5 xl:mt-0 xl:border-0 xl:pt-0">
           <button
             type="button"
             onClick={() => setMoreOptionsId(expanded ? null : appointment.id)}
@@ -660,7 +660,7 @@ export const PatientAppointments: React.FC = () => {
             {expanded ? t('patientUi.appointments.less', { defaultValue: 'Less' }) : t('patientUi.appointments.more', { defaultValue: 'More' })}
             <ChevronDown className={`h-4 w-4 transition ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
           </button>
-          <span className="flex-1 lg:w-2 lg:flex-none" />
+          <span className="flex-1 xl:w-2 xl:flex-none" />
           {upcoming ? (
             <>
               <button
@@ -693,7 +693,7 @@ export const PatientAppointments: React.FC = () => {
         </div>
 
         {expanded ? (
-          <div className="mt-2.5 grid grid-cols-2 gap-2 lg:col-span-2 lg:grid-cols-4">
+          <div className="mt-2.5 grid grid-cols-2 gap-2 lg:grid-cols-4 xl:col-span-2">
             {upcoming && isTeleconsult && !canJoin ? (
               <p className="col-span-2 flex items-center gap-1.5 text-[13px] text-slate-500 lg:col-span-4">
                 <Video className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -850,7 +850,7 @@ export const PatientAppointments: React.FC = () => {
         <button
           type="button"
           onClick={() => setShowFilterSheet(true)}
-          className={`${ui.btnSecondary} relative shrink-0 px-3.5`}
+          className={`${ui.btnSecondary} relative shrink-0 px-3.5 lg:hidden`}
           aria-label={t('patientUi.appointments.filters', { defaultValue: 'Filters' })}
         >
           <SlidersHorizontal className="h-5 w-5" />
@@ -1042,6 +1042,27 @@ export const PatientAppointments: React.FC = () => {
       </BottomSheet>
     );
   };
+
+  const renderFilterPanel = () => (
+    <div className="sticky top-4 hidden lg:block">
+    <aside className={ui.card}>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <h2 className={ui.sectionTitle}>{t('patientUi.appointments.filterMine', { defaultValue: 'Filter my appointments' })}</h2>
+        {activeFilterChips.length > 0 ? (
+          <button type="button" onClick={clearAllFilters} className={ui.link}>
+            {t('patient.appointments.clearFilters')}
+          </button>
+        ) : null}
+      </div>
+      <p className="mb-4 text-[13px] text-slate-500">
+        {t('patientUi.appointments.filterMineHint', { defaultValue: 'Narrow down your own visits. To find a new doctor, use Book appointment.' })}
+      </p>
+      <div>
+      {renderFilterBody()}
+      </div>
+    </aside>
+    </div>
+  );
 
   const renderPastTable = () => (
     <section>
@@ -1448,8 +1469,8 @@ export const PatientAppointments: React.FC = () => {
   );
 
   return (
-    <div className="mx-auto w-full max-w-5xl pb-6 lg:pb-24">
-      <div className="flex items-center justify-between gap-3">
+    <div className="mx-auto w-full max-w-6xl pb-6 lg:pb-24">
+      <div className="flex items-center justify-between gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6">
         <div className="min-w-0">
           <h1 className={ui.pageTitle}>{t('patient.appointments.title')}</h1>
           <p className="mt-1 text-sm text-slate-500">{t('patient.appointments.subtitle')}</p>
@@ -1458,7 +1479,7 @@ export const PatientAppointments: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('/patient/appointments/book')}
-            className={`${ui.btnPrimary} hidden shrink-0 sm:inline-flex`}
+            className={`${ui.btnPrimary} hidden shrink-0 sm:inline-flex lg:w-full`}
           >
             <Plus className="h-5 w-5" />
             {t('patient.appointments.book')}
@@ -1530,7 +1551,7 @@ export const PatientAppointments: React.FC = () => {
           </div>
         ) : null}
 
-        <div>
+        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6">
         <div className="min-w-0">
         <div className="mb-4">
           {renderTabs()}
@@ -1638,6 +1659,7 @@ export const PatientAppointments: React.FC = () => {
           </div>
         )}
         </div>
+        {renderFilterPanel()}
         </div>
       </div>
 
