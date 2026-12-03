@@ -11,7 +11,14 @@ vi.mock('../../hooks', async (importOriginal) => {
 
 import i18n from '../../i18n';
 import { useInsurancePortal, type InsurancePortalData, type InsurancePreAuthorization } from '../../hooks';
-import { InsuranceClaims, InsuranceFraudDetection, InsuranceMembers, InsurancePortal, InsurancePreAuthorizations } from './Portal';
+import {
+  InsuranceClaims,
+  InsuranceFraudDetection,
+  InsuranceMembers,
+  InsurancePortal,
+  InsurancePreAuthorizations,
+  InsuranceRiskAnalytics,
+} from './Portal';
 
 const preAuth = (id: string, status: InsurancePreAuthorization['status'], extra: Partial<InsurancePreAuthorization> = {}): InsurancePreAuthorization => ({
   id,
@@ -375,6 +382,64 @@ describe('Fraud Detection page in Arabic (QA-359)', () => {
 
   it('uses logical classes only (no left / right) in the page content', () => {
     renderFraud();
+    const physical = /(^|\s)(rtl:)?(text-left|text-right|[mp][lr]-\S+|left-\S+|right-\S+|border-[lr](-\S+)?|rounded-[lr](-\S+)?)(?=\s|$)/;
+    const offenders = [...screen.getByRole('main').querySelectorAll<HTMLElement>('[class]')]
+      .map((element) => element.getAttribute('class') ?? '')
+      .filter((cls) => physical.test(cls));
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe('Risk Analytics page in Arabic (QA-363)', () => {
+  beforeEach(async () => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: {
+        ...data,
+        riskSegments: [
+          { id: 's1', segmentName: 'Cardiology', utilizationPercent: 82, lossRatioPercent: 78, forecastNote: 'PCI demand', updatedAt: '2026-11-30T21:30:00.000Z' },
+          { id: 's2', segmentName: 'Orthopedics', utilizationPercent: 76, lossRatioPercent: 82, forecastNote: '', updatedAt: '2026-11-20T08:00:00.000Z' },
+        ],
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    await i18n.changeLanguage('ar');
+  });
+
+  afterEach(async () => {
+    await i18n.changeLanguage('en');
+  });
+
+  const renderRisk = () =>
+    render(
+      <MemoryRouter>
+        <InsuranceRiskAnalytics />
+      </MemoryRouter>
+    );
+
+  it('shows the titles, figures, date and note in Arabic', () => {
+    renderRisk();
+    const main = within(screen.getByRole('main'));
+    expect(main.getByRole('heading', { name: 'تحليلات المخاطر' })).toBeInTheDocument();
+    expect(main.getByRole('heading', { name: 'نسبة الخسارة' })).toBeInTheDocument();
+    expect(main.getByText('الاستخدام ونسبة الخسارة حسب الفئة')).toBeInTheDocument();
+    expect(main.getByText('متوسط فئتين')).toBeInTheDocument();
+    expect(main.getByText('الاستخدام ٨٢٪')).toBeInTheDocument();
+    expect(main.getByText('نسبة الخسارة ٧٨٪')).toBeInTheDocument();
+    expect(main.getByText('٨٠٪')).toBeInTheDocument();
+    expect(main.getByText(/^آخر تحديث للأرقام .*ديسمبر/)).toBeInTheDocument();
+    expect(main.getByText('ملاحظة: PCI demand')).toBeInTheDocument();
+    expect(main.queryByText(/Risk Analytics|Loss ratio|Utilization|Average|Figures updated|Note:/)).not.toBeInTheDocument();
+  });
+
+  it('keeps Arabic letters joined in the figure label (no wide letter spacing)', () => {
+    renderRisk();
+    expect(screen.getByText('متوسط نسبة الخسارة')).toHaveClass('rtl:tracking-normal');
+  });
+
+  it('uses logical classes only (no left / right) in the page content', () => {
+    renderRisk();
     const physical = /(^|\s)(rtl:)?(text-left|text-right|[mp][lr]-\S+|left-\S+|right-\S+|border-[lr](-\S+)?|rounded-[lr](-\S+)?)(?=\s|$)/;
     const offenders = [...screen.getByRole('main').querySelectorAll<HTMLElement>('[class]')]
       .map((element) => element.getAttribute('class') ?? '')

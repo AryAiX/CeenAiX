@@ -161,7 +161,7 @@ const KpiCard = ({ label, value, helper, tone }: { label: string; value: string 
 
   return (
     <article className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
-      <div className={`mb-3 inline-flex rounded-xl px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${toneClass}`}>
+      <div className={`mb-3 inline-flex rounded-xl px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide rtl:tracking-normal ${toneClass}`}>
         {label}
       </div>
       <div className="font-mono text-3xl font-bold text-slate-900">{value}</div>
@@ -2331,7 +2331,7 @@ export const InsuranceRiskAnalytics = () => {
   return (
     <InsuranceShell data={data} loadError={error ?? null} onRetry={() => void refetch()}>
       <section className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-        <SectionCard title="Risk Analytics" subtitle={t('insurance.riskPage.subtitle')}>
+        <SectionCard title={t('insurance.riskPage.title')} subtitle={t('insurance.riskPage.subtitle')}>
           <div className="space-y-4">
             {lastUpdated ? (
               <p className="text-[11px] text-slate-500">
