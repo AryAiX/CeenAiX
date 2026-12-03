@@ -384,62 +384,8 @@ const InsuranceShell = ({
               <span className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
               <span className="text-xs font-semibold text-red-600">{openFraud} Fraud Alerts</span>
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                // Real CSV export over the current pre-authorization workload
-                // so officers can work on the queue in a spreadsheet.
-                const rows = data?.preAuthorizations ?? [];
-                const header = [
-                  'ref',
-                  'patient',
-                  'clinician',
-                  'provider',
-                  'procedure',
-                  'priority',
-                  'status',
-                  'requested_aed',
-                  'approved_aed',
-                  'sla_due_at',
-                ];
-                const escape = (v: string | number | null | undefined) => {
-                  if (v === null || v === undefined) return '';
-                  const s = String(v);
-                  return s.includes(',') || s.includes('"') || s.includes('\n')
-                    ? `"${s.replace(/"/g, '""')}"`
-                    : s;
-                };
-                const body = [header, ...rows.map((row) => [
-                  row.externalRef,
-                  row.patientName,
-                  row.clinicianName,
-                  row.providerName,
-                  row.procedureName,
-                  row.priority,
-                  row.status,
-                  row.requestedAmountAed ?? '',
-                  row.approvedAmountAed ?? '',
-                  row.slaDueAt ?? '',
-                ])]
-                  .map((line) => line.map(escape).join(','))
-                  .join('\n');
-                const blob = new Blob([body], { type: 'text/csv;charset=utf-8;' });
-                const url = URL.createObjectURL(blob);
-                const link = document.createElement('a');
-                link.href = url;
-                link.download = `insurance-pre-auths-${new Date()
-                  .toISOString()
-                  .slice(0, 10)}.csv`;
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
-                URL.revokeObjectURL(url);
-              }}
-              className="hidden items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 transition hover:bg-slate-200 md:flex"
-            >
-              <Download className="h-3.5 w-3.5 text-slate-500" />
-              <span className="text-xs text-slate-500">Export</span>
-            </button>
+            {/* QA-374: "Export" downloaded every pre-auth with patient, clinician and procedure in one click — no confirmation,
+                no audit record, and cells starting with = + - @ ran as formulas in Excel. Removed for now (see PR notes). */}
             <button
               type="button"
               onClick={() => navigate('/insurance/preauth')}

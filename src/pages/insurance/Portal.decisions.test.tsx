@@ -2697,3 +2697,31 @@ describe('Settings that do nothing are shown read-only (QA-372)', () => {
     expect(supabase.rpc).not.toHaveBeenCalled();
   });
 });
+
+describe('The frame has no one-click patient data export (QA-374)', () => {
+  beforeEach(() => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: data([{ ...preAuth('A', 'review'), patientName: '=HYPERLINK("http://x")' }]),
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+  });
+
+  it('offers no Export button that builds a CSV of pre-auths in the browser', () => {
+    const createObjectURL = vi.fn(() => 'blob:fake');
+    const original = URL.createObjectURL;
+    URL.createObjectURL = createObjectURL as never;
+    try {
+      render(
+        <MemoryRouter>
+          <InsurancePortal />
+        </MemoryRouter>
+      );
+      expect(screen.queryByRole('button', { name: /Export/i })).not.toBeInTheDocument();
+      expect(createObjectURL).not.toHaveBeenCalled();
+    } finally {
+      URL.createObjectURL = original;
+    }
+  });
+});
