@@ -4491,7 +4491,8 @@
       "empty": "No settings yet."
     },
     "frame": {
-      "userFallback": "Insurance officer"
+      "userFallback": "Insurance officer",
+      "signOut": "Sign out"
     }
   }
 }

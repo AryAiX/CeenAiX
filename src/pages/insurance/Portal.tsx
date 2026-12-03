@@ -35,6 +35,7 @@ import {
 import { useIsPhone } from '../../hooks/use-is-phone';
 import i18n from '../../i18n';
 import { useAuth } from '../../lib/auth-context';
+import { OpsSignOutDialog } from '../../components/OpsSignOutDialog';
 import { formatClinicDate, formatClinicTime } from '../../lib/clinic-booking-time';
 import { formatLocaleCurrency, resolveLocale, usesArabicEasternNumerals } from '../../lib/i18n-ui';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
@@ -191,9 +192,11 @@ const InsuranceShell = ({
 }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { signOut, profile: authProfile, user } = useAuth();
+  const { profile: authProfile, user } = useAuth();
   const { t } = useTranslation();
   const [collapsed, setCollapsed] = useState(false);
+  // QA-376: sign out was only in the desktop sidebar (none on phones / tablets) and had no confirmation.
+  const [showSignOut, setShowSignOut] = useState(false);
   const currentPath =
     location.pathname === '/insurance/portal'
       ? '/insurance/dashboard'
@@ -226,11 +229,6 @@ const InsuranceShell = ({
   const shellOverdueCount = openByUrgency.filter((item) => isPreAuthOverdue(item)).length;
   const openFraud = data?.fraudAlerts.filter((item) => item.status !== 'resolved').length ?? 0;
   const claimValue = data?.claims.reduce((sum, claim) => sum + claim.amountAed, 0) ?? 0;
-
-  const signOutAndLeave = async () => {
-    await signOut();
-    navigate('/auth/login', { replace: true });
-  };
 
   return (
     <div className="flex h-screen overflow-hidden bg-slate-50">
@@ -334,11 +332,12 @@ const InsuranceShell = ({
         <div className="px-2 pb-3">
           <button
             type="button"
-            onClick={() => void signOutAndLeave()}
+            onClick={() => setShowSignOut(true)}
+            aria-label={collapsed ? t('insurance.frame.signOut') : undefined}
             className={`flex h-[38px] w-full items-center rounded-xl text-red-300 transition hover:bg-red-500/10 ${collapsed ? 'justify-center' : 'gap-2.5 px-3'}`}
           >
-            <LogOut className="h-4 w-4 shrink-0" />
-            {!collapsed ? <span className="text-[13px]">Sign Out</span> : null}
+            <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {!collapsed ? <span className="text-[13px]">{t('insurance.frame.signOut')}</span> : null}
           </button>
         </div>
       </aside>
@@ -407,6 +406,15 @@ const InsuranceShell = ({
               </div>
               <ChevronDown className="h-3 w-3 text-slate-400" />
             </button>
+            <button
+              type="button"
+              onClick={() => setShowSignOut(true)}
+              aria-label={t('insurance.frame.signOut')}
+              data-testid="insurance-topbar-signout"
+              className="flex h-9 w-9 items-center justify-center rounded-xl bg-red-50 text-red-600 transition hover:bg-red-100 lg:hidden"
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+            </button>
           </div>
         </header>
 
@@ -437,6 +445,7 @@ const InsuranceShell = ({
           })}
         </nav>
 
+        <OpsSignOutDialog open={showSignOut} onClose={() => setShowSignOut(false)} />
         <main className="min-w-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
           <div className="space-y-5">
             {plainLoadError ? (

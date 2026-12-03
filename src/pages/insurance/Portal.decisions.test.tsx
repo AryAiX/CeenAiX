@@ -2770,3 +2770,50 @@ describe('The frame shows the person signed in (QA-375)', () => {
     expect(screen.getByTitle('مريم')).toHaveTextContent('مر');
   });
 });
+
+describe('Sign out on every screen size, with a confirmation (QA-376)', () => {
+  const signOut = vi.fn();
+
+  beforeEach(() => {
+    signOut.mockReset();
+    signOut.mockResolvedValue({ error: null });
+    authState.value = { signOut, profile: { full_name: 'Mariam Al Hashimi' } };
+    vi.mocked(useInsurancePortal).mockReturnValue({ data: data([]), loading: false, error: null, refetch: vi.fn() });
+  });
+
+  afterEach(() => {
+    authState.value = {};
+  });
+
+  const renderDashboard = () =>
+    render(
+      <MemoryRouter>
+        <InsurancePortal />
+      </MemoryRouter>
+    );
+
+  it('has a top-bar Sign out for phones and tablets (the sidebar is desktop only)', () => {
+    renderDashboard();
+    const topBar = screen.getByTestId('insurance-topbar-signout');
+    expect(topBar).toHaveAccessibleName('Sign out');
+    expect(topBar).toHaveClass('lg:hidden');
+  });
+
+  it('asks first, and Cancel keeps the user signed in', () => {
+    renderDashboard();
+    fireEvent.click(screen.getByTestId('insurance-topbar-signout'));
+    const dialog = within(screen.getByRole('alertdialog', { name: 'Sign out' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  it('the sidebar button asks too, and "Yes, sign out" signs out', async () => {
+    renderDashboard();
+    const sidebarButton = screen.getAllByRole('button', { name: 'Sign out' }).find((el) => el !== screen.getByTestId('insurance-topbar-signout'));
+    fireEvent.click(sidebarButton as HTMLElement);
+    expect(signOut).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Yes, sign out' }));
+    await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
+  });
+});
