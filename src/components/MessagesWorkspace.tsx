@@ -1,18 +1,26 @@
-import { type FormEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
+  ArrowRight,
   CalendarPlus,
   ChevronRight,
   ClipboardList,
   FileText,
+  Lock,
   MessageSquare,
   MessageSquarePlus,
+  MoreHorizontal,
+  PenLine,
+  Pencil,
+  Plus,
   Search,
   Send,
+  Trash2,
   UserCircle2,
+  Users,
   X,
 } from 'lucide-react';
 import { useDoctorPatients, useMessagingHub } from '../hooks';
@@ -33,6 +41,7 @@ import {
 } from '../lib/messaging';
 import { Skeleton } from './Skeleton';
 import { ClinicContactPicker } from './ClinicContactPicker';
+import { appointmentUi } from './patient-ui/ui';
 
 interface MessagesWorkspaceProps {
   role: 'patient' | 'doctor' | 'pharmacy' | 'clinic';
@@ -67,6 +76,39 @@ function avatarGradient(key: string): string {
   return AVATAR_GRADIENTS[hash % AVATAR_GRADIENTS.length];
 }
 
+/** Patient redesign (rezhina, Messages demo v21): soft initials circles instead of bright gradients. */
+const PATIENT_AVATAR_TONES: readonly string[] = [
+  'bg-[#DCE7F5] text-[#1E4E8C]',
+  'bg-[#F3E8D8] text-[#7A5223]',
+  'bg-[#E2EEE6] text-[#2F6B47]',
+  'bg-[#EFE4EE] text-[#7A3E6E]',
+  'bg-[#E4ECF1] text-[#2E5468]',
+];
+
+function patientAvatarTone(key: string): string {
+  let hash = 0;
+  for (let i = 0; i < key.length; i += 1) {
+    hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+  }
+  return PATIENT_AVATAR_TONES[hash % PATIENT_AVATAR_TONES.length];
+}
+
+/** Messages blue (sky) for the patient Messages page; teal stays for anything that goes to Appointments. */
+const PATIENT_MSG = {
+  /** White with a blue outline, like New message on the Dashboard (rezhina's pick B). */
+  newMessage:
+    'inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-[14px] border-[1.5px] border-[#8DBAF0] bg-white px-3.5 text-sm font-semibold text-[#1A5CB8] shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition hover:bg-[#F1F7FE] outline-none focus-visible:ring-[3px] focus-visible:ring-[#E3EFFD]',
+  /** Solid sky, no gradient. */
+  primary:
+    'inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-[14px] bg-[#1E6FD9] px-4 text-sm font-semibold text-white shadow-[0_6px_14px_-8px_rgba(30,111,217,0.75)] transition hover:bg-[#1A5CB8] disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none outline-none focus-visible:ring-[3px] focus-visible:ring-[#E3EFFD]',
+  secondary:
+    'inline-flex min-h-[36px] shrink-0 items-center justify-center gap-1.5 rounded-[12px] border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 outline-none focus-visible:ring-[3px] focus-visible:ring-[#E3EFFD]',
+  card: 'flex min-h-0 flex-col overflow-hidden rounded-[20px] border border-slate-900/[0.04] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.05),0_6px_16px_-6px_rgba(15,23,42,0.10)]',
+};
+
+/** A plain boolean (not a type guard), so the other portals' layout below keeps its own role checks unchanged. */
+const usesPatientLayout = (role: MessagesWorkspaceProps['role']): boolean => role === 'patient';
+
 export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
   const navigate = useNavigate();
   const { conversationId } = useParams<{ conversationId?: string }>();
@@ -96,6 +138,9 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
   const [deletedMessageIds, setDeletedMessageIds] = useState<Set<string>>(new Set());
   const [undoMessageId, setUndoMessageId] = useState<string | null>(null);
   const [showProfileModal, setShowProfileModal] = useState(false);
+  // Patient layout only: which of your own messages has its Edit / Delete row open.
+  const [messageMenuId, setMessageMenuId] = useState<string | null>(null);
+  const patientThreadRef = useRef<HTMLDivElement | null>(null);
   const undoTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const bootstrappedTargetRef = useRef<string | null>(null);
@@ -260,6 +305,13 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
       Object.values(timers).forEach(clearTimeout);
     };
   }, []);
+
+  // Patient layout: a conversation opens at its newest message and follows new ones (as in the approved demo).
+  useEffect(() => {
+    if (role !== 'patient' || loadingMessages) return;
+    const node = patientThreadRef.current;
+    if (node) node.scrollTop = node.scrollHeight;
+  }, [role, loadingMessages, messages.length, activeConversationId]);
 
   const filteredConversations = useMemo(() => {
     const normalizedQuery = searchQuery.trim().toLowerCase();
@@ -777,6 +829,690 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
           composerButton: 'bg-cyan-600 hover:bg-cyan-700',
           ownBubble: 'border-cyan-200 bg-cyan-600 text-white',
         };
+
+  // ---------------------------------------------------------------------------
+  // Patient Messages redesign (rezhina, approved demo v21, 3 Dec 2026). Doctor, pharmacy and clinic
+  // portals keep the layout below this function exactly as before.
+  // ---------------------------------------------------------------------------
+  const dayLabel = (value: string) => {
+    const date = new Date(value);
+    const today = new Date();
+    if (date.toDateString() === today.toDateString()) {
+      return t('patientUi.when.today', { defaultValue: 'Today' });
+    }
+    return date.toLocaleDateString(
+      locale,
+      dateTimeFormatWithNumerals(i18n.language, { weekday: 'short', day: 'numeric', month: 'short' })
+    );
+  };
+
+  const renderPatientActionChip = (action: MessageActionPayload, isOwn: boolean) => {
+    const goesToAppointments = action.kind === 'booking_link' || action.kind === 'appointments_link';
+    const tone = isOwn
+      ? 'border-white/30 bg-white/15 text-white hover:bg-white/25'
+      : goesToAppointments
+        ? 'border-[#99DDD3] bg-[#F0FDFA] text-[#0F766E] hover:bg-[#E6FAF6]'
+        : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50';
+    return (
+      <a
+        key={`${action.kind}-${action.href}`}
+        href={action.href}
+        onClick={(event) => {
+          // QA-152: chips only open pages inside the app (checked in parseMessageBodyParts), in the same tab.
+          event.preventDefault();
+          navigate(action.href);
+        }}
+        className={`mx-0.5 my-1 inline-flex min-h-[36px] items-center gap-1.5 whitespace-nowrap rounded-full border px-3 align-middle text-sm font-semibold no-underline transition ${tone}`}
+      >
+        <span>{getActionLabel(action.kind)}</span>
+        <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
+      </a>
+    );
+  };
+
+  const renderPatientInlineText = (text: string, isOwn: boolean) =>
+    text.split('\n').map((line, lineIndex, lines) => (
+      <span key={`${lineIndex}-${line}`}>
+        {line.split(/(https?:\/\/[^\s]+)/g).map((segment, segmentIndex) =>
+          /^https?:\/\/[^\s]+$/.test(segment) ? (
+            <a
+              key={`${lineIndex}-${segmentIndex}-${segment}`}
+              href={segment}
+              target="_blank"
+              rel="noreferrer"
+              className={`font-semibold underline [overflow-wrap:anywhere] ${isOwn ? 'text-white' : 'text-[#0A6A96]'}`}
+            >
+              {segment}
+            </a>
+          ) : (
+            <span key={`${lineIndex}-${segmentIndex}`}>{segment}</span>
+          )
+        )}
+        {lineIndex < lines.length - 1 ? <br /> : null}
+      </span>
+    ));
+
+  const renderPatientMessageBody = (body: string, isOwn: boolean) => {
+    const parts = parseMessageBodyParts(body);
+    return parts.length > 0 ? (
+      <div className="text-sm leading-[1.55]">
+        {parts.map((part, index) =>
+          part.type === 'text' ? (
+            <span key={`text-${index}`}>{renderPatientInlineText(part.value, isOwn)}</span>
+          ) : (
+            renderPatientActionChip(part.action, isOwn)
+          )
+        )}
+      </div>
+    ) : null;
+  };
+
+  const patientEmptyBox = (icon: ReactNode, title: string, body: string, action?: ReactNode) => (
+    <div className="flex flex-1 flex-col items-center justify-center gap-1.5 px-5 py-10 text-center">
+      <span className="mb-1 text-[#1E6FD9]" aria-hidden>
+        {icon}
+      </span>
+      <p className="text-base font-bold text-slate-900">{title}</p>
+      <p className="max-w-[300px] text-sm leading-relaxed text-slate-500">{body}</p>
+      {action ? <div className="mt-2.5">{action}</div> : null}
+    </div>
+  );
+
+  const renderPatientWorkspace = () => {
+    const searching = Boolean(searchQuery.trim());
+    let previousDay = '';
+
+    return (
+      <>
+        {/* Phone: the list, or the open conversation filling the screen. Desktop: both side by side, the same height. */}
+        <div className="grid gap-5 lg:h-[calc(100dvh-296px)] lg:min-h-[540px] lg:grid-cols-[340px_minmax(0,1fr)]">
+          <div className={`${PATIENT_MSG.card}${conversationId ? ' hidden lg:flex' : ''}`}>
+            <div className="shrink-0 border-b border-[#EEF2F6] p-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <h2 className="text-[17px] font-bold leading-snug text-slate-900">{t(`${namespace}.conversations`)}</h2>
+                  <span className="whitespace-nowrap text-[13px] font-medium text-slate-500">
+                    {t(`${namespace}.conversationCount`, { count: conversations.length })}
+                  </span>
+                </div>
+                {loadingConversations || conversations.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={openNewConversation}
+                    data-testid="messages-new-conversation"
+                    className={PATIENT_MSG.newMessage}
+                  >
+                    <Plus className="h-[18px] w-[18px]" aria-hidden />
+                    {newConversationLabel}
+                  </button>
+                ) : null}
+              </div>
+              <label className="relative mt-3.5 block">
+                <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  placeholder={t('patient.messages.searchShort', { defaultValue: 'Search conversations' })}
+                  aria-label={t(`${namespace}.searchPlaceholder`)}
+                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 pe-3 ps-[38px] text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#93C1F3] focus:bg-white focus:ring-[3px] focus:ring-[#E3EFFD]"
+                />
+              </label>
+            </div>
+
+            <div
+              className={`flex flex-1 flex-col p-2 lg:min-h-0 lg:overflow-y-auto${
+                loadingConversations || filteredConversations.length === 0 ? ' min-h-[240px]' : ''
+              }`}
+            >
+              {loadingConversations ? (
+                <div className="space-y-2 p-1">
+                  {Array.from({ length: 5 }).map((_, index) => (
+                    <div key={index} className="rounded-[14px] p-3">
+                      <Skeleton className="h-4 w-1/2" />
+                      <Skeleton className="mt-3 h-3 w-5/6" />
+                      <Skeleton className="mt-2 h-3 w-1/3" />
+                    </div>
+                  ))}
+                </div>
+              ) : filteredConversations.length === 0 ? (
+                patientEmptyBox(
+                  searching ? <Search className="h-6 w-6" /> : <Users className="h-[26px] w-[26px]" />,
+                  searching ? t(`${namespace}.noResultsTitle`) : t(`${namespace}.noneTitle`),
+                  searching ? t(`${namespace}.noResultsBody`) : t(`${namespace}.noneBody`),
+                  !searching ? (
+                    <button
+                      type="button"
+                      onClick={openNewConversation}
+                      data-testid="messages-empty-new-conversation"
+                      className={PATIENT_MSG.newMessage}
+                    >
+                      <Plus className="h-[18px] w-[18px]" aria-hidden />
+                      {newConversationLabel}
+                    </button>
+                  ) : null
+                )
+              ) : (
+                <div>
+                  {filteredConversations.map((conversation, index) => {
+                    const isActive = conversation.id === activeConversationId;
+                    const unread = conversation.unreadCount > 0;
+                    const previousActive = index > 0 && filteredConversations[index - 1].id === activeConversationId;
+
+                    return (
+                      <button
+                        key={conversation.id}
+                        type="button"
+                        onClick={() => navigate(`/${role}/messages/${conversation.id}`)}
+                        className={`relative grid w-full grid-cols-[40px_minmax(0,1fr)] gap-3 rounded-[14px] p-3 text-start transition ${
+                          // The selected row is marked on desktop only: on a phone the list and the conversation are separate screens.
+                          isActive ? 'hover:bg-slate-50 lg:bg-[#F1F7FE] lg:shadow-[inset_0_0_0_1px_#DCEAFB] lg:hover:bg-[#F1F7FE]' : 'hover:bg-slate-50'
+                        }`}
+                      >
+                        {index > 0 && !(isActive || previousActive) ? (
+                          <span className="absolute end-3 start-16 top-0 h-px bg-slate-100" aria-hidden />
+                        ) : null}
+                        <span
+                          className={`grid h-10 w-10 place-items-center rounded-full text-sm font-bold ${patientAvatarTone(
+                            conversation.counterpart.id ?? conversation.counterpart.name
+                          )}`}
+                          aria-hidden
+                        >
+                          {avatarInitials(conversation.counterpart.name)}
+                        </span>
+                        <span className="flex min-w-0 flex-col">
+                          <span className="flex items-center gap-2">
+                            <span className={`min-w-0 flex-1 truncate text-base text-slate-900 ${unread ? 'font-bold' : 'font-semibold'}`}>
+                              {conversation.counterpart.name}
+                            </span>
+                            <span className={`shrink-0 whitespace-nowrap text-[13px] ${unread ? 'font-semibold text-[#1A5CB8]' : 'text-slate-500'}`}>
+                              {conversation.lastMessageAt ? formatRelativeTime(t, conversation.lastMessageAt) : ''}
+                            </span>
+                          </span>
+                          <span className={`mt-0.5 line-clamp-2 text-sm leading-snug ${unread ? 'text-slate-800' : 'text-slate-600'}`}>
+                            {conversation.lastMessagePreview ?? t(`${namespace}.emptyPreview`)}
+                          </span>
+                          <span className="mt-1.5 flex items-center justify-between gap-2 text-[13px] text-slate-500">
+                            <span className="min-w-0 truncate">{conversation.subject ?? t(`${namespace}.defaultSubject`)}</span>
+                            {unread ? (
+                              <span className="shrink-0 whitespace-nowrap rounded-full bg-[#1E6FD9] px-2.5 py-px font-semibold text-white">
+                                {t(`${namespace}.unreadCount`, { count: conversation.unreadCount })}
+                              </span>
+                            ) : !conversation.lastMessageAt ? (
+                              <span className="shrink-0">{t(`${namespace}.newConversation`)}</span>
+                            ) : null}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Phone: an open conversation fills the screen under the top bar, edge to edge (the page padding is cancelled). */}
+          <div
+            className={`${PATIENT_MSG.card} ${
+              conversationId
+                ? '-mx-4 -my-4 h-[calc(100dvh-56px)] rounded-none border-0 shadow-none sm:-mx-6 sm:-my-6 lg:mx-0 lg:my-0 lg:h-auto lg:rounded-[20px] lg:border lg:shadow-[0_1px_2px_rgba(15,23,42,0.05),0_6px_16px_-6px_rgba(15,23,42,0.10)]'
+                : 'hidden lg:flex'
+            }`}
+          >
+            {conversationError ? (
+              <div className="shrink-0 border-b border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{t(`${namespace}.loadError`)}</div>
+            ) : null}
+            {threadError ? (
+              <div className="shrink-0 border-b border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{t(`${namespace}.threadError`)}</div>
+            ) : null}
+            {actionError ? (
+              <div className="shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{actionError}</div>
+            ) : null}
+
+            {activeConversation ? (
+              <>
+                <div className="flex shrink-0 items-center gap-2 border-b border-slate-100 bg-white py-1.5 pe-1.5 ps-1 lg:gap-3 lg:px-4 lg:py-3.5">
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/${role}/messages`)}
+                    aria-label={t('shared.backToConversations')}
+                    className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-slate-700 transition hover:bg-slate-100 lg:hidden"
+                  >
+                    <ArrowLeft className="h-[22px] w-[22px] rtl:rotate-180" />
+                  </button>
+                  <span
+                    className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-[13px] font-bold lg:h-10 lg:w-10 lg:text-sm ${patientAvatarTone(
+                      activeConversation.counterpart.id ?? activeConversation.counterpart.name
+                    )}`}
+                    aria-hidden
+                  >
+                    {avatarInitials(activeConversation.counterpart.name)}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-base font-bold text-slate-900">{activeConversation.counterpart.name}</p>
+                    <p className="truncate text-[13px] text-slate-500">
+                      {activeConversation.lastMessageAt
+                        ? t(`${namespace}.lastUpdated`, { time: formatTimestamp(activeConversation.lastMessageAt) })
+                        : t(`${namespace}.newConversation`)}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowProfileModal(true)}
+                    title={t('messaging.viewProfile')}
+                    className="inline-flex min-h-[40px] shrink-0 items-center gap-0.5 rounded-[10px] pe-1 ps-2 text-sm font-semibold text-[#1A5CB8] transition hover:bg-[#F1F7FE] lg:pe-1.5 lg:ps-2.5"
+                  >
+                    {t('patient.messages.profileLink', { defaultValue: 'Profile' })}
+                    <ChevronRight className="h-4 w-4 rtl:rotate-180" aria-hidden />
+                  </button>
+                </div>
+
+                <div ref={patientThreadRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-slate-50 px-3 pb-2 pt-3 lg:px-5 lg:pt-4">
+                  {loadingMessages ? (
+                    <div className="space-y-4">
+                      {Array.from({ length: 4 }).map((_, index) => (
+                        <div key={index} className={index % 2 === 0 ? 'flex justify-end' : 'flex justify-start'}>
+                          <div className="w-3/4 max-w-md rounded-2xl border border-slate-100 bg-white p-4">
+                            <Skeleton className="h-4 w-1/3" />
+                            <Skeleton className="mt-3 h-3 w-full" />
+                            <Skeleton className="mt-2 h-3 w-2/3" />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : messages.length === 0 ? (
+                    patientEmptyBox(
+                      <PenLine className="h-[26px] w-[26px]" />,
+                      t(`${namespace}.threadEmptyTitle`),
+                      t(`${namespace}.threadEmptyBody`)
+                    )
+                  ) : (
+                    <>
+                      {messages.map((message) => {
+                        // Deleted messages are hidden; the Undo banner is shown below the list (QA-154).
+                        if (deletedMessageIds.has(message.id)) {
+                          return null;
+                        }
+                        const isOwn = message.sender_id === user?.id;
+                        const day = new Date(message.sent_at).toDateString();
+                        const showDay = day !== previousDay;
+                        previousDay = day;
+                        const menuOpen = messageMenuId === message.id;
+                        const editedLabel =
+                          message.edited_at && editingMessageId !== message.id ? (
+                            <>
+                              <span className="text-slate-300" aria-hidden>
+                                ·
+                              </span>
+                              <span
+                                title={new Date(message.edited_at).toLocaleString(
+                                  locale,
+                                  dateTimeFormatWithNumerals(i18n.language, { dateStyle: 'medium', timeStyle: 'short' })
+                                )}
+                              >
+                                {t('messaging.edited')}
+                              </span>
+                            </>
+                          ) : null;
+
+                        return (
+                          <div key={message.id} className="contents">
+                            {showDay ? (
+                              <div className="mb-3.5 mt-1.5 flex items-center gap-2.5 text-[13px] font-semibold text-slate-500 before:h-px before:flex-1 before:bg-slate-200 after:h-px after:flex-1 after:bg-slate-200">
+                                {dayLabel(message.sent_at)}
+                              </div>
+                            ) : null}
+                            <div
+                              className={`mb-3.5 flex max-w-[84%] flex-col lg:max-w-[72%] ${
+                                isOwn ? 'items-end self-end' : 'items-start self-start'
+                              }`}
+                            >
+                              {isOwn && editingMessageId === message.id ? (
+                                <div className="w-[min(420px,80vw)] rounded-[14px] border border-[#93C1F3] bg-white p-2 shadow-[0_0_0_3px_#E3EFFD]">
+                                  <textarea
+                                    value={editingMessageText}
+                                    onChange={(event) => setEditingMessageText(event.target.value)}
+                                    aria-label={t('messaging.edit')}
+                                    className="min-h-[60px] w-full resize-none border-0 p-1 text-sm leading-normal text-slate-900 outline-none focus:ring-0"
+                                    rows={3}
+                                    autoFocus
+                                  />
+                                  <div className="flex justify-end gap-1.5">
+                                    <button type="button" onClick={handleCancelEdit} className={PATIENT_MSG.secondary}>
+                                      {t('messaging.cancel')}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleSaveEdit(message.id)}
+                                      disabled={savingEdit || !editingMessageText.trim()}
+                                      className={`${PATIENT_MSG.primary} min-h-[36px]`}
+                                    >
+                                      {savingEdit ? t('messaging.saving') : t('messaging.save')}
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div
+                                  className={`whitespace-pre-wrap break-words px-3.5 py-2.5 ${
+                                    isOwn
+                                      ? 'rounded-[16px_16px_4px_16px] bg-[#0891B2] text-white shadow-[0_6px_12px_-8px_rgba(8,145,178,0.7)] rtl:rounded-[16px_16px_16px_4px]'
+                                      : 'rounded-[16px_16px_16px_4px] border border-slate-200 bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.04)] rtl:rounded-[16px_16px_4px_16px]'
+                                  }`}
+                                >
+                                  {renderPatientMessageBody(message.body, isOwn)}
+                                </div>
+                              )}
+                              {editingMessageId !== message.id ? (
+                                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[13px] text-slate-500">
+                                  {isOwn ? (
+                                    <>
+                                      <span>{formatTimestamp(message.sent_at)}</span>
+                                      <span className="text-slate-300" aria-hidden>
+                                        ·
+                                      </span>
+                                      {message.read_at ? (
+                                        <span className="font-semibold text-[#1A5CB8]">✓✓ {t('messaging.read')}</span>
+                                      ) : (
+                                        <span>✓ {t('messaging.sent')}</span>
+                                      )}
+                                      {editedLabel}
+                                      <button
+                                        type="button"
+                                        onClick={() => setMessageMenuId(menuOpen ? null : message.id)}
+                                        aria-expanded={menuOpen}
+                                        aria-label={t('patient.messages.messageOptions', { defaultValue: 'Message options' })}
+                                        className={`grid h-8 w-9 place-items-center rounded-lg transition ${
+                                          menuOpen ? 'bg-slate-200 text-slate-900' : 'text-slate-500 hover:bg-slate-200 hover:text-slate-900'
+                                        }`}
+                                      >
+                                        <MoreHorizontal className="h-[18px] w-[18px]" />
+                                      </button>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <span>{activeConversation.counterpart.name}</span>
+                                      <span className="text-slate-300" aria-hidden>
+                                        ·
+                                      </span>
+                                      <span>{formatTimestamp(message.sent_at)}</span>
+                                      {editedLabel}
+                                    </>
+                                  )}
+                                </div>
+                              ) : null}
+                              {isOwn && menuOpen && editingMessageId !== message.id ? (
+                                <div
+                                  className="mt-1.5 flex gap-1.5"
+                                  ref={(node) => {
+                                    // On a phone the row can open under the typing box, so bring it into view.
+                                    if (node && typeof node.scrollIntoView === 'function') node.scrollIntoView({ block: 'nearest' });
+                                  }}
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setMessageMenuId(null);
+                                      handleEditMessage(message.id, message.body);
+                                    }}
+                                    className={PATIENT_MSG.secondary}
+                                  >
+                                    <Pencil className="h-4 w-4" aria-hidden />
+                                    {t('messaging.edit')}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setMessageMenuId(null);
+                                      void handleDeleteMessage(message.id);
+                                    }}
+                                    className={`${PATIENT_MSG.secondary} text-[#B42318]`}
+                                  >
+                                    <Trash2 className="h-4 w-4" aria-hidden />
+                                    {t('messaging.delete')}
+                                  </button>
+                                </div>
+                              ) : null}
+                            </div>
+                          </div>
+                        );
+                      })}
+                      <div ref={messagesEndRef} />
+                    </>
+                  )}
+                  {undoMessageId ? (
+                    <div
+                      className="mb-3 flex items-center gap-3 self-end rounded-xl border border-slate-200 bg-white py-2 pe-2 ps-3.5 text-sm text-slate-700"
+                      role="status"
+                    >
+                      <span>{t('messaging.messageDeleted')}</span>
+                      <button
+                        type="button"
+                        onClick={() => void handleUndoDelete(undoMessageId)}
+                        disabled={working}
+                        className="min-h-[32px] rounded-lg px-2 text-sm font-bold text-[#1A5CB8] transition hover:bg-[#F1F7FE] disabled:opacity-60"
+                      >
+                        {t('messaging.undo')}
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+
+                {/* relative anchors the sr-only "Message draft" label to this form (see the note on the other layout). */}
+                <form onSubmit={handleSubmit} className="relative shrink-0 border-t border-slate-100 bg-white px-2.5 pb-2.5 pt-2 lg:px-4 lg:py-3">
+                  <label className="sr-only" htmlFor={`${role}-message-draft`}>
+                    {t(`${namespace}.composerLabel`)}
+                  </label>
+                  <div className="flex items-end gap-2 rounded-2xl border border-slate-200 bg-white py-1.5 pe-1.5 ps-3.5 transition focus-within:border-[#93C1F3] focus-within:shadow-[0_0_0_3px_#E3EFFD]">
+                    <textarea
+                      id={`${role}-message-draft`}
+                      value={draft}
+                      onChange={(event) => setDraft(event.target.value)}
+                      onKeyDown={handleComposerKeyDown}
+                      maxLength={MESSAGE_DRAFT_MAX_LENGTH}
+                      rows={1}
+                      placeholder={t(`${namespace}.composerPlaceholder`)}
+                      className="max-h-[110px] min-h-[22px] flex-1 resize-none border-0 bg-transparent px-0 py-[9px] text-sm leading-normal text-slate-900 outline-none placeholder:text-slate-500 focus:outline-none focus:ring-0"
+                    />
+                    {/* QA-153: no attach button (files were never uploaded; see the note on the other layout). */}
+                    <button type="submit" disabled={working || !trimMessageDraft(draft)} className={PATIENT_MSG.primary}>
+                      <Send className="h-4 w-4 rtl:-scale-x-100" aria-hidden />
+                      <span>{working ? t(`${namespace}.sending`) : t(`${namespace}.send`)}</span>
+                    </button>
+                  </div>
+                  <p className="mt-2 flex items-center justify-center gap-1.5 text-[13px] text-slate-500 lg:hidden">
+                    <Lock className="h-3.5 w-3.5" aria-hidden />
+                    {t('patient.messages.encryptedBadge')}
+                  </p>
+                </form>
+              </>
+            ) : (
+              patientEmptyBox(
+                <ArrowLeft className="h-[26px] w-[26px] rtl:rotate-180" />,
+                t(`${namespace}.selectTitle`),
+                t(`${namespace}.selectBody`)
+              )
+            )}
+          </div>
+        </div>
+
+        {careTeamOpen
+          ? createPortal(
+              <div
+                className="sheet-backdrop fixed inset-0 z-50 flex items-end justify-center bg-slate-900/45 p-0 sm:items-center sm:p-4"
+                onClick={() => setCareTeamOpen(false)}
+              >
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="care-team-picker-title"
+                  data-testid="care-team-picker"
+                  className="sheet-panel flex max-h-[85vh] w-full flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-w-md sm:rounded-3xl"
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-100 pb-3 pe-3 ps-5 pt-4">
+                    <div className="min-w-0 pt-1">
+                      <h3 id="care-team-picker-title" className="text-[17px] font-bold text-slate-900">
+                        {t('patient.messages.careTeam.title')}
+                      </h3>
+                      <p className="mt-0.5 text-sm text-slate-500">{t('patient.messages.careTeam.subtitle')}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setCareTeamOpen(false)}
+                      className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-900 transition hover:bg-slate-200"
+                      aria-label={t('shared.close')}
+                    >
+                      <X className="h-5 w-5" />
+                    </button>
+                  </div>
+
+                  <div className="overflow-y-auto">
+                    {careTeamError ? (
+                      <p role="alert" className="mx-4 mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                        {careTeamError}
+                      </p>
+                    ) : null}
+                    {careTeam.loading ? (
+                      <div className="space-y-3 p-4">
+                        {Array.from({ length: 3 }).map((_, index) => (
+                          <Skeleton key={index} className="h-14 w-full" />
+                        ))}
+                      </div>
+                    ) : careTeam.error ? (
+                      <p className="px-5 py-6 text-center text-sm text-red-700">{t('patient.messages.careTeam.loadError')}</p>
+                    ) : (careTeam.data ?? []).length === 0 ? (
+                      <div className="flex flex-col items-center gap-1.5 px-5 pb-6 pt-7 text-center">
+                        <Users className="mb-1 h-[26px] w-[26px] text-[#1E6FD9]" aria-hidden />
+                        <p className="text-base font-bold text-slate-900">{t('patient.messages.careTeam.emptyTitle')}</p>
+                        <p className="max-w-[300px] text-sm leading-relaxed text-slate-500">{t('patient.messages.careTeam.emptyBody')}</p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCareTeamOpen(false);
+                            navigate('/patient/appointments/book');
+                          }}
+                          className={`${appointmentUi.btnPrimary} mt-2.5`}
+                        >
+                          {t('patient.messages.careTeam.bookAppointment')}
+                        </button>
+                      </div>
+                    ) : (
+                      <ul className="grid gap-1 px-3 pb-4 pt-2">
+                        {(careTeam.data ?? []).map((member) => {
+                          const name = member.name ?? t('messaging.careTeamFallback');
+                          const hasConversation = conversations.some((conversation) => conversation.counterpart.id === member.doctorId);
+                          return (
+                            <li key={member.doctorId}>
+                              <button
+                                type="button"
+                                disabled={careTeamBusyId !== null}
+                                onClick={() => void startConversationWith(member.doctorId)}
+                                className="grid min-h-[60px] w-full grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-3 rounded-[14px] px-2.5 py-2 text-start transition hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60"
+                              >
+                                <span
+                                  className={`grid h-10 w-10 place-items-center rounded-full text-sm font-bold ${patientAvatarTone(member.doctorId)}`}
+                                  aria-hidden
+                                >
+                                  {avatarInitials(name)}
+                                </span>
+                                <span className="min-w-0">
+                                  <span className="block truncate text-base font-semibold text-slate-900">{name}</span>
+                                  <span className="block truncate text-[13px] text-slate-500">
+                                    {[member.specialty, hasConversation ? t('patient.messages.careTeam.openExisting') : null]
+                                      .filter(Boolean)
+                                      .join(' · ')}
+                                  </span>
+                                </span>
+                                {careTeamBusyId === member.doctorId ? (
+                                  <span className="text-[13px] font-semibold text-slate-500">{t('patient.messages.careTeam.opening')}</span>
+                                ) : (
+                                  <ChevronRight className="h-[18px] w-[18px] text-slate-400 rtl:rotate-180" aria-hidden />
+                                )}
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              </div>,
+              document.body
+            )
+          : null}
+
+        {showProfileModal && activeConversation
+          ? createPortal(
+              <div
+                className="sheet-backdrop fixed inset-0 z-50 flex items-end justify-center bg-slate-900/45 p-0 sm:items-center sm:p-4"
+                onClick={() => setShowProfileModal(false)}
+              >
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="messages-profile-title"
+                  className="sheet-panel w-full overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-w-md sm:rounded-3xl"
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3 pe-3 ps-5 pt-4">
+                    <h3 id="messages-profile-title" className="text-[17px] font-bold text-slate-900">
+                      {t('messaging.profileTitle')}
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setShowProfileModal(false)}
+                      className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-900 transition hover:bg-slate-200"
+                      aria-label={t('shared.close')}
+                    >
+                      <X className="h-5 w-5" />
+                    </button>
+                  </div>
+
+                  <div className="flex flex-col items-center gap-1.5 px-5 pb-2 pt-5 text-center">
+                    <span
+                      className={`grid h-[72px] w-[72px] place-items-center rounded-full text-2xl font-bold ${patientAvatarTone(
+                        activeConversation.counterpart.id ?? activeConversation.counterpart.name
+                      )}`}
+                      aria-hidden
+                    >
+                      {avatarInitials(activeConversation.counterpart.name)}
+                    </span>
+                    <p className="text-base font-bold text-slate-900">{activeConversation.counterpart.name}</p>
+                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[13px] font-semibold text-slate-700">
+                      {t('messaging.roleDoctor')}
+                    </span>
+                  </div>
+
+                  <div className="mx-5 mt-3 divide-y divide-[#EEF2F6] rounded-[14px] border border-[#EEF2F6] bg-slate-50">
+                    {activeConversation.counterpart.email ? (
+                      <div className="flex items-center justify-between gap-2.5 px-3.5 py-3 text-sm">
+                        <span className="text-slate-500">{t('messaging.email')}</span>
+                        <span className="max-w-[220px] truncate font-semibold text-slate-900">{activeConversation.counterpart.email}</span>
+                      </div>
+                    ) : null}
+                    <div className="flex items-center justify-between gap-2.5 px-3.5 py-3 text-sm">
+                      <span className="text-slate-500">{t('messaging.role')}</span>
+                      <span className="font-semibold text-slate-900">{t('messaging.roleHealthcareProvider')}</span>
+                    </div>
+                  </div>
+
+                  <div className="px-5 pb-5 pt-4">
+                    <button type="button" onClick={() => setShowProfileModal(false)} className={`${PATIENT_MSG.primary} min-h-[44px] w-full`}>
+                      {t('messaging.messageButton')}
+                    </button>
+                  </div>
+                </div>
+              </div>,
+              document.body
+            )
+          : null}
+      </>
+    );
+  };
+
+  if (usesPatientLayout(role)) {
+    return renderPatientWorkspace();
+  }
 
   return (
     <>

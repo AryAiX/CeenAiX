@@ -1,18 +1,23 @@
-import React, { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AlertCircle,
-  Bot,
+  AlertTriangle,
+  ArrowRight,
   Check,
   CheckCircle2,
   Copy,
   Download,
+  Info,
   Loader2,
+  Lock,
+  Moon,
   Paperclip,
+  Plus,
   RotateCcw,
   Send,
   Share2,
-  ShieldCheck,
+  Sun,
   ThumbsDown,
   ThumbsUp,
   Trash2,
@@ -45,6 +50,7 @@ import { hasAiDataConsent, withdrawAiDataConsent } from '../../lib/ai-consent';
 import { selectMedicalCitations } from '../../lib/medical-citations';
 import { AiDataConsentCard } from '../../components/ai/AiDataConsentCard';
 import { MedicalSources } from '../../components/ai/MedicalSources';
+import { BotFace } from '../../components/ai/BotFace';
 import { dateTimeFormatWithNumerals, resolveLocale } from '../../lib/i18n-ui';
 import {
   applyCanonicalUpdateRequests,
@@ -66,9 +72,15 @@ const PATIENT_AI_STARTER_ID = 'patient-ai-starter';
 // Only replies saved in the database have a real id (the greeting and messages still being sent do not), and only those can be rated.
 const SAVED_MESSAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// Same fallbacks as .font-playfair in index.css, so Arabic uses the body's Arabic font (QA-099).
-const PLAYFAIR: CSSProperties = {
-  fontFamily: "'Playfair Display', system-ui, -apple-system, 'Segoe UI', Tahoma, Arial, 'Noto Sans Arabic', 'Arabic UI Text', sans-serif",
+// Ask CeenAI light / dark switch (rezhina, 3 Dec 2026): dark by default, remembered in this browser only (never saved to the account).
+const AI_THEME_STORAGE_KEY = 'ceenaix.askCeenai.theme';
+
+const readStoredAiTheme = (): 'dark' | 'light' => {
+  try {
+    return window.localStorage.getItem(AI_THEME_STORAGE_KEY) === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
 };
 
 const formatTimestamp = (value: string, language: string) => {
@@ -157,7 +169,6 @@ const classifyBloodPressure = (systolic: number | null | undefined, diastolic: n
 export const PatientAIChat: React.FC = () => {
   const { t, i18n } = useTranslation();
   const lang = i18n.language ?? 'en';
-  const isArabic = lang.startsWith('ar');
 
   const starterMessage = useMemo<ChatMessage>(
     () => ({
@@ -182,6 +193,18 @@ export const PatientAIChat: React.FC = () => {
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const scrollAreaRef = useRef<HTMLDivElement | null>(null);
+  const [aiTheme, setAiTheme] = useState<'dark' | 'light'>(readStoredAiTheme);
+  const isDarkTheme = aiTheme === 'dark';
+  const toggleTheme = () => {
+    const next = isDarkTheme ? 'light' : 'dark';
+    setAiTheme(next);
+    try {
+      window.localStorage.setItem(AI_THEME_STORAGE_KEY, next);
+    } catch {
+      // Private browsing can block storage; the switch still works for this visit.
+    }
+  };
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -329,11 +352,27 @@ export const PatientAIChat: React.FC = () => {
     setMessages(data.messages.length > 0 ? data.messages : []);
   }, [data, isSending, loading, selectedSessionId, starterMessage]);
 
+  const scrollToTop = () => {
+    if (typeof scrollAreaRef.current?.scrollTo === 'function') {
+      scrollAreaRef.current.scrollTo({ top: 0 });
+    }
+  };
+
   useEffect(() => {
+    // The start screen opens at the top, at "Hi …!" (demo v21); a conversation scrolls to its newest message.
+    if (messages.length === 1 && messages[0]?.id === PATIENT_AI_STARTER_ID) {
+      scrollToTop();
+      return;
+    }
     if (typeof messagesEndRef.current?.scrollIntoView === 'function') {
       messagesEndRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
     }
   }, [messages]);
+
+  // After "I agree" the page opens at the top, not where the permission text was scrolled to.
+  useEffect(() => {
+    if (aiConsentGiven) scrollToTop();
+  }, [aiConsentGiven]);
 
   const outstandingPreVisitAssessment =
     preVisitAssessments.find(
@@ -635,68 +674,106 @@ export const PatientAIChat: React.FC = () => {
           ? t('patient.aiChat.bpUncontrolled')
           : null;
 
+  // The 8 questions, without emoji (rezhina's brief: few icons, no emoji).
   const suggestionPills = useMemo(
     () => [
-      { icon: '💊', text: t('patient.aiChat.pillMedications') },
-      { icon: '💊', text: t('patient.aiChat.pillDrugInteractions') },
-      { icon: '🩸', text: t('patient.aiChat.pillHba1c') },
-      { icon: '💓', text: t('patient.aiChat.pillBloodPressure') },
-      { icon: '🩺', text: t('patient.aiChat.pillPrepareVisit') },
-      { icon: '📋', text: t('patient.aiChat.pillReviewHistory') },
-      { icon: '🔬', text: t('patient.aiChat.pillLabResults') },
-      { icon: '🥗', text: t('patient.aiChat.pillLifestyle') },
+      t('patient.aiChat.pillMedications'),
+      t('patient.aiChat.pillDrugInteractions'),
+      t('patient.aiChat.pillHba1c'),
+      t('patient.aiChat.pillBloodPressure'),
+      t('patient.aiChat.pillPrepareVisit'),
+      t('patient.aiChat.pillReviewHistory'),
+      t('patient.aiChat.pillLabResults'),
+      t('patient.aiChat.pillLifestyle'),
     ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- include i18n.language so greeting updates on locale switch
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- include i18n.language so the questions update on locale switch
     [t, i18n.language]
   );
 
+  // Ask CeenAI redesign (rezhina, approved demo v21, 3 Dec 2026): dark by default in today's colours, with a
+  // sun / moon switch to a light look. Light styles are the `ailt:` classes (tailwind.config.js), active under `.ai-lt`.
+  const consentStatus = aiConsentGiven ? (
+    <>
+      {t('ai.consent.sharedWithOpenAi')}{' '}
+      <button
+        type="button"
+        onClick={() => void withdrawAiDataConsent().catch(() => setSendError(t('ai.consent.saveError')))}
+        className="text-[13px] font-semibold text-[#5EEAD4] underline ailt:text-[#0F766E]"
+      >
+        {t('ai.consent.withdraw')}
+      </button>
+    </>
+  ) : null;
+
+  const hba1cTone =
+    hba1cTrend === 'improving'
+      ? 'text-[#34D399] ailt:text-[#047857]'
+      : hba1cTrend === 'rising'
+        ? 'text-amber-300 ailt:text-amber-700'
+        : 'text-white/55 ailt:text-slate-500';
+  const bpTone =
+    bpClass === 'controlled'
+      ? 'text-[#34D399] ailt:text-[#047857]'
+      : bpClass === 'elevated'
+        ? 'text-amber-300 ailt:text-amber-700'
+        : bpClass === 'uncontrolled'
+          ? 'text-red-300 ailt:text-[#B42318]'
+          : 'text-white/55 ailt:text-slate-500';
+  const summaryValue = (empty: boolean) =>
+    `my-0.5 block text-[22px] font-bold tracking-[-0.01em] ${empty ? 'text-white/35 ailt:text-slate-400' : 'text-[#5EEAD4] ailt:text-[#0F766E]'}`;
+
+  const botAvatar = (
+    <span
+      className="mt-0.5 hidden h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-gradient-to-b from-[#0B4A75] to-[#0A3558] text-[#67E8F9] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] sm:grid"
+      aria-hidden
+    >
+      <BotFace className="h-[18px] w-[18px]" />
+    </span>
+  );
+
+  const iconButton =
+    'grid h-9 w-[34px] shrink-0 place-items-center rounded-xl text-white/60 transition hover:text-white/90 disabled:cursor-not-allowed disabled:opacity-40 sm:h-10 sm:w-10 sm:border sm:border-white/10 ailt:text-slate-500 ailt:hover:text-slate-900 ailt:sm:border-slate-200 ailt:sm:bg-white';
+  const actionIcon =
+    'inline-flex h-[34px] min-w-[34px] items-center justify-center gap-1 rounded-[10px] px-1.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-40';
+  const actionIconIdle = 'text-white/50 hover:bg-white/5 hover:text-white/85 ailt:text-slate-500 ailt:hover:bg-slate-100 ailt:hover:text-slate-900';
+
   return (
-    <div className="h-full w-full flex overflow-hidden bg-slate-900">
-      <main className="flex-1 flex flex-col overflow-hidden">
-        <div className="flex items-center justify-between gap-3 border-b border-white/5 px-4 py-3 sm:px-8 sm:py-5">
-          <div className={`flex min-w-0 items-center gap-3 sm:gap-6 ${isArabic ? 'flex-row-reverse' : ''}`}>
-            <div className="relative shrink-0">
-              <div className="absolute inset-0 animate-ping">
-                <div className="h-11 w-11 rounded-full border-2 border-teal-500/40 sm:h-16 sm:w-16" />
-              </div>
-              <div
-                className="absolute inset-0 animate-pulse"
-                style={{ animationDuration: '3s' }}
-              >
-                <div className="h-11 w-11 rounded-full border-2 border-teal-500/15 sm:h-16 sm:w-16" />
-              </div>
-              <div className="relative flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-teal-600 to-emerald-600 shadow-lg shadow-teal-500/30 sm:h-16 sm:w-16">
-                <Bot className="h-6 w-6 text-white sm:h-8 sm:w-8" />
-              </div>
-            </div>
-            <div className="min-w-0">
-              <h1 className="whitespace-nowrap text-lg font-bold text-white" style={PLAYFAIR}>
-                {t('patient.aiChat.heroBrand')}
-              </h1>
-              <p className="flex items-center gap-1 text-[11px] text-teal-300 sm:text-xs">
-                <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-teal-400" />
-                {t('patient.aiChat.heroSubtitle')}
-              </p>
-            </div>
+    <div className={`flex h-full w-full overflow-hidden ${isDarkTheme ? 'bg-slate-900 text-white' : 'ai-lt bg-slate-50 text-slate-900'}`}>
+      <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        {/* Header. Phone: the bot spans two rows, "Ask CeenAI" and the buttons share the first, the subtitle goes under the title. */}
+        <div className="grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 border-b border-slate-400/[0.22] bg-[#0F172A] py-2.5 pe-2.5 ps-4 sm:flex sm:gap-3 sm:px-7 sm:py-4 ailt:border-slate-200 ailt:bg-white">
+          <span
+            className="row-span-2 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[radial-gradient(circle_at_32%_26%,#1FB6D4_0%,#0078A8_48%,#0A3558_100%)] text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),inset_0_-4px_8px_rgba(10,53,88,0.45),0_0_14px_1px_rgba(0,180,204,0.45),0_0_4px_rgba(0,180,204,0.35),0_2px_4px_rgba(0,0,0,0.35)] sm:h-11 sm:w-11 ailt:shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),inset_0_-4px_8px_rgba(10,53,88,0.45),0_2px_6px_-1px_rgba(0,120,168,0.35)]"
+            aria-hidden
+          >
+            <BotFace className="h-5 w-5 drop-shadow-[0_1.5px_1.5px_rgba(10,53,88,0.5)] sm:h-6 sm:w-6" />
+          </span>
+          <div className="contents sm:block sm:min-w-0 sm:flex-1">
+            <h1 className="col-start-2 row-start-1 whitespace-nowrap text-lg font-bold leading-tight">{t('patient.aiChat.heroBrand')}</h1>
+            <p className="col-span-2 col-start-2 row-start-2 mt-0.5 flex items-center gap-1.5 text-[13px] text-[#5EEAD4] ailt:text-[#0F766E]">
+              <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-[#22D3EE] ailt:bg-[#06B6D4]" aria-hidden />
+              {t('patient.aiChat.heroSubtitle')}
+            </p>
           </div>
 
-          <div className={`flex shrink-0 items-center gap-1 sm:gap-2 ${isArabic ? 'flex-row-reverse' : ''}`}>
+          <div className="col-start-3 row-start-1 flex shrink-0 items-center sm:gap-1.5">
             <button
               type="button"
               onClick={() => setIsHistoryOpen((value) => !value)}
-              className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-white/70 transition hover:bg-white/10 hover:text-white sm:px-4"
+              aria-expanded={isHistoryOpen}
+              className="me-0.5 inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/15 bg-white/5 px-2 text-[13px] font-semibold text-white/85 transition hover:bg-white/10 sm:me-0 sm:min-h-10 sm:rounded-[14px] sm:px-4 sm:text-sm ailt:border-slate-300 ailt:bg-white ailt:text-slate-900 ailt:hover:bg-slate-50"
             >
-              {/* on a phone the label stays "Chats", because the longer "Collapse chat history" squashed the header title onto four lines and the full-screen panel has its own close button. */}
+              {/* On a phone the label stays "Chats": the panel is full screen there and has its own close button. */}
               {isHistoryOpen ? (
                 <>
                   <span className="md:hidden">{t('patient.aiChat.chats')}</span>
-                  <span className="hidden md:inline">{t('patient.aiChat.collapseHistory')}</span>
+                  <span className="hidden md:inline">{t('patient.aiChat.hideChats', { defaultValue: 'Hide chats' })}</span>
                 </>
               ) : (
                 t('patient.aiChat.chats')
               )}
               {sessions.length > 0 ? (
-                <span className="rounded-full bg-teal-500/20 px-2 py-0.5 text-[10px] font-mono text-teal-200">
+                <span className="rounded-full bg-teal-500/20 px-[7px] py-px text-[13px] font-semibold text-[#99F6E4] ailt:bg-[#CCFBF1] ailt:text-[#115E59]">
                   {sessions.length}
                 </span>
               ) : null}
@@ -704,72 +781,80 @@ export const PatientAIChat: React.FC = () => {
             <button
               type="button"
               onClick={handleClearConversation}
-              className="p-2 text-white/60 transition hover:text-white/90"
+              className={iconButton}
               title={t('patient.aiChat.clearChat')}
               aria-label={t('patient.aiChat.clearChat')}
             >
-              <Trash2 className="h-5 w-5" />
+              <Trash2 className="h-[18px] w-[18px]" />
             </button>
-            {/* Export shares the conversation as text (or copies it), because a file download does not work inside the phone app. AI settings are not defined yet, so there is no settings button. */}
+            {/* Export shares the conversation as text (or copies it), because a file download does not work inside the phone app. */}
             <button
               type="button"
               onClick={() => void handleExportChat()}
               disabled={exportableMessages.length === 0}
-              className="p-2 text-white/60 transition hover:text-white/90 disabled:cursor-not-allowed disabled:opacity-30"
+              className={iconButton}
               title={t('patient.aiChat.exportChat')}
               aria-label={t('patient.aiChat.exportChat')}
               data-testid="ai-export-chat"
             >
-              <Download className="h-5 w-5" />
+              <Download className="h-[18px] w-[18px]" />
+            </button>
+            {/* NEW (rezhina's ask, 3 Dec): light / dark switch. Dark by default; the choice is remembered in this browser only. */}
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className={iconButton}
+              title={isDarkTheme ? t('patient.aiChat.lightMode', { defaultValue: 'Light mode' }) : t('patient.aiChat.darkMode', { defaultValue: 'Dark mode' })}
+              aria-label={
+                isDarkTheme
+                  ? t('patient.aiChat.switchToLight', { defaultValue: 'Switch to light mode' })
+                  : t('patient.aiChat.switchToDark', { defaultValue: 'Switch to dark mode' })
+              }
+              data-testid="ai-theme-toggle"
+            >
+              {isDarkTheme ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
             </button>
           </div>
         </div>
 
-        <div className="flex min-h-0 flex-1">
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              <div className="mx-auto max-w-4xl px-4 py-8 sm:px-8">
+        <div className="relative flex min-h-0 flex-1">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+            <div ref={scrollAreaRef} className="min-h-0 flex-1 overflow-y-auto">
+              <div className="mx-auto max-w-[776px] px-3 py-3.5 sm:px-7 sm:py-6">
                 {loading ? (
                   <div className="flex h-full items-center justify-center py-16">
-                    <Loader2 className="h-6 w-6 animate-spin text-teal-400" />
+                    <Loader2 className="h-6 w-6 animate-spin text-teal-400 ailt:text-teal-600" />
                   </div>
                 ) : null}
 
                 {!loading && error ? (
-                  <div className="mb-8 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-200">
+                  <div className="mb-6 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-200 ailt:text-red-700">
                     {t('patient.aiChat.loadHistoryError')}
                   </div>
                 ) : null}
 
                 {pendingCanonicalUpdates.length > 0 ? (
-                  <section className="mb-8 rounded-3xl border border-amber-500/30 bg-amber-500/10 p-5 shadow-sm shadow-amber-900/20">
-                    <div className={`flex items-start gap-3 ${isArabic ? 'flex-row-reverse' : ''}`}>
-                      <div className="rounded-2xl bg-amber-500/20 p-3 text-amber-300">
-                        <AlertCircle className="h-5 w-5" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <h3 className="text-sm font-semibold text-amber-100">
-                          {t('patient.aiChat.reviewUpdatesTitle')}
-                        </h3>
-                        <p className="mt-1 text-sm text-amber-100/80">
-                          {t('patient.aiChat.reviewUpdatesBody')}
-                        </p>
-                      </div>
-                    </div>
+                  <section className="mb-[18px] rounded-[18px] border border-amber-500/30 bg-amber-500/10 p-4 ailt:border-[#FDE68A] ailt:bg-[#FFFBEB]">
+                    <h3 className="flex items-center gap-2 text-base font-bold text-[#FEF3C7] ailt:text-slate-900">
+                      <AlertCircle className="h-[18px] w-[18px] shrink-0 text-[#FCD34D] ailt:text-[#B45309]" aria-hidden />
+                      {t('patient.aiChat.reviewUpdatesTitle')}
+                    </h3>
+                    <p className="mb-3 mt-1 text-sm text-[#FEF3C7]/80 ailt:text-slate-500">{t('patient.aiChat.reviewUpdatesBody')}</p>
 
-                    <div className="mt-4 space-y-3">
+                    <div className="grid gap-2">
                       {pendingCanonicalUpdates.map((update) => (
                         <article
                           key={update.id}
-                          className="rounded-2xl border border-amber-500/20 bg-slate-900/60 px-4 py-4"
+                          className="rounded-[14px] border border-amber-500/20 bg-[#0F172A] px-3.5 py-3 ailt:border-slate-200 ailt:bg-white"
                         >
-                          <div className={`flex flex-wrap items-center justify-between gap-2 ${isArabic ? 'flex-row-reverse' : ''}`}>
-                            <h4 className="text-sm font-semibold text-white/90">{update.displayLabel}</h4>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h4 className="text-sm font-bold">{update.displayLabel}</h4>
+                            {/* Doctor review is grey (violet is the Lab results colour). */}
                             <span
-                              className={`rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wide ${
+                              className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] font-semibold ${
                                 update.requiresDoctorReview
-                                  ? 'bg-violet-500/20 text-violet-200'
-                                  : 'bg-emerald-500/20 text-emerald-200'
+                                  ? 'bg-white/[0.08] text-slate-300 ailt:bg-slate-100 ailt:text-slate-700'
+                                  : 'bg-emerald-500/[0.14] text-[#6EE7B7] ailt:bg-[#ECFDF5] ailt:text-[#047857]'
                               }`}
                             >
                               {update.requiresDoctorReview
@@ -777,26 +862,18 @@ export const PatientAIChat: React.FC = () => {
                                 : t('patient.aiChat.badgeUpdateRecord')}
                             </span>
                           </div>
-                          <div className="mt-3 grid gap-3 md:grid-cols-2">
-                            <div className="rounded-2xl bg-white/5 px-4 py-3">
-                              <p className="text-xs font-semibold uppercase tracking-wide text-white/50">
-                                {t('patient.aiChat.fieldCurrent')}
-                              </p>
-                              <p className="mt-1 text-sm text-white/70">
-                                {formatCanonicalValueForReview(update.currentValue)}
-                              </p>
+                          <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+                            <div className="rounded-[10px] bg-white/5 px-2.5 py-2 text-sm ailt:bg-slate-100">
+                              <p className="text-[13px] font-semibold text-white/60 ailt:text-slate-500">{t('patient.aiChat.fieldCurrent')}</p>
+                              <p>{formatCanonicalValueForReview(update.currentValue)}</p>
                             </div>
-                            <div className="rounded-2xl bg-teal-500/10 px-4 py-3">
-                              <p className="text-xs font-semibold uppercase tracking-wide text-teal-200">
-                                {t('patient.aiChat.fieldNew')}
-                              </p>
-                              <p className="mt-1 text-sm text-white/90">
-                                {formatCanonicalValueForReview(update.proposedValue)}
-                              </p>
+                            <div className="rounded-[10px] bg-teal-500/10 px-2.5 py-2 text-sm ailt:bg-[#F0FDFA]">
+                              <p className="text-[13px] font-semibold text-[#99F6E4] ailt:text-[#0F766E]">{t('patient.aiChat.fieldNew')}</p>
+                              <p>{formatCanonicalValueForReview(update.proposedValue)}</p>
                             </div>
                           </div>
                           {typeof update.metadata.messagePreview === 'string' ? (
-                            <p className="mt-3 text-xs text-white/50">
+                            <p className="mt-2 text-[13px] text-white/60 ailt:text-slate-500">
                               {t('patient.aiChat.fromChat', { preview: update.metadata.messagePreview })}
                             </p>
                           ) : null}
@@ -804,31 +881,27 @@ export const PatientAIChat: React.FC = () => {
                       ))}
                     </div>
 
-                    <div className={`mt-4 flex flex-wrap gap-3 ${isArabic ? 'flex-row-reverse' : ''}`}>
+                    <div className="mt-3 flex flex-wrap gap-2.5">
                       <button
                         type="button"
                         onClick={() => void handleApplyPendingUpdates()}
                         disabled={isApplyingRecordUpdates}
-                        className="inline-flex items-center gap-2 rounded-full bg-gradient-to-br from-teal-600 to-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-teal-500/30 transition hover:scale-[1.02] disabled:cursor-not-allowed disabled:opacity-60"
+                        className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-[14px] bg-[#0D9488] px-[18px] text-sm font-semibold text-white shadow-[0_1px_2px_rgba(20,184,166,0.3),0_8px_18px_-10px_rgba(20,184,166,0.6)] transition hover:bg-[#14B8A6] disabled:cursor-not-allowed disabled:opacity-60 basis-full sm:basis-auto sm:flex-none ailt:hover:bg-[#0F766E]"
                       >
-                        {isApplyingRecordUpdates ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <CheckCircle2 className="h-4 w-4" />
-                        )}
+                        {isApplyingRecordUpdates ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
                         {isApplyingRecordUpdates ? t('patient.aiChat.applying') : t('patient.aiChat.applyUpdates')}
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleDismissPendingUpdates()}
                         disabled={isApplyingRecordUpdates}
-                        className="rounded-full border border-white/15 bg-white/5 px-4 py-2 text-sm font-semibold text-white/80 transition hover:bg-white/10"
+                        className="inline-flex min-h-[44px] flex-1 basis-full items-center justify-center rounded-[14px] border border-white/15 bg-white/5 px-4 text-sm font-semibold text-white/85 transition hover:bg-white/10 sm:flex-none sm:basis-auto ailt:border-slate-300 ailt:bg-white ailt:text-slate-900 ailt:hover:bg-slate-50"
                       >
                         {t('patient.aiChat.notNow')}
                       </button>
                     </div>
                     {recordUpdateFeedback ? (
-                      <div className="mt-4 rounded-2xl border border-amber-500/30 bg-slate-900/60 px-4 py-3 text-sm text-amber-100">
+                      <div className="mt-3 rounded-xl border border-amber-500/30 bg-[#0F172A]/60 px-3 py-2 text-[13px] text-amber-100 ailt:bg-white ailt:text-amber-900">
                         {recordUpdateFeedback}
                       </div>
                     ) : null}
@@ -836,149 +909,95 @@ export const PatientAIChat: React.FC = () => {
                 ) : null}
 
                 {!loading && !aiConsentGiven ? (
-                  <div className="mb-8">
+                  <div className="mb-11">
                     <AiDataConsentCard onDecline={() => navigate('/patient/dashboard')} />
                   </div>
                 ) : null}
 
                 {showStarterOptions && aiConsentGiven ? (
                   <>
-                    <div className="mb-8 text-center">
-                      <h2
-                        className="mb-2 text-3xl font-bold text-white"
-                        style={PLAYFAIR}
-                      >
-                        {firstName ? t('patient.aiChat.greeting', { name: firstName }) : t('patient.aiChat.greetingNoName')} 👋
+                    <div className="mb-3 text-center sm:mb-4 sm:mt-1">
+                      <h2 className="text-[17px] font-bold sm:text-[22px]">
+                        {firstName ? t('patient.aiChat.greeting', { name: firstName }) : t('patient.aiChat.greetingNoName')}
                       </h2>
-                      <p className="text-lg text-white/70">{t('patient.aiChat.howCanHelp')}</p>
+                      <p className="mt-0.5 text-sm text-white/70 sm:mt-1 sm:text-[15px] ailt:text-slate-500">{t('patient.aiChat.howCanHelp')}</p>
                     </div>
 
-                    <div className="mx-auto mb-8 max-w-xl">
-                      <div className="rounded-3xl border border-amber-500/30 bg-amber-500/10 p-6">
-                        <div className={`flex items-start gap-3 ${isArabic ? 'flex-row-reverse text-right' : ''}`}>
-                          <div className="mt-0.5 text-amber-400">⚠️</div>
-                          <p className="text-sm leading-relaxed text-amber-200">
-                            {t('patient.aiChat.safety')}
-                          </p>
+                    <div className="mb-3 flex items-start gap-2.5 rounded-[14px] border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-[13px] leading-normal text-[#FDE68A] sm:mb-3.5 sm:px-3.5 sm:py-3 ailt:border-[#FDE68A] ailt:bg-[#FFFBEB] ailt:text-[#92400E]">
+                      <AlertTriangle className="mt-px h-4 w-4 shrink-0" aria-hidden />
+                      <p>{t('patient.aiChat.safety')}</p>
+                    </div>
+
+                    <div className="mb-3 rounded-[20px] border border-white/10 bg-white/5 p-4 sm:mb-3.5 sm:p-5 ailt:border-slate-200 ailt:bg-white ailt:shadow-[0_1px_2px_rgba(15,23,42,0.04),0_6px_16px_-8px_rgba(15,23,42,0.08)]">
+                      <h2 className="text-base font-bold text-[#2DD4BF] ailt:text-[#0F766E]">{t('patient.aiChat.healthSummary')}</h2>
+                      <div className="mt-3 grid grid-cols-2 overflow-hidden rounded-[14px] border border-white/10 md:grid-cols-4 ailt:border-slate-200">
+                        <div className="px-3 py-2.5 md:px-3.5 md:py-3">
+                          <small className="block text-[13px] text-white/55 ailt:text-slate-500">{t('patient.aiChat.labelHba1c')}</small>
+                          <b className={summaryValue(latestHba1c === null)}>
+                            {latestHba1c !== null
+                              ? `${latestHba1c.toFixed(1)}${dashboardData?.latestHba1c?.unit ? ` ${dashboardData.latestHba1c.unit}` : '%'}`
+                              : t('patient.aiChat.metricNone')}
+                          </b>
+                          {hba1cStatusText ? <span className={`text-[13px] ${hba1cTone}`}>{hba1cStatusText}</span> : null}
+                        </div>
+                        <div className="border-s border-white/10 px-3 py-2.5 md:px-3.5 md:py-3 ailt:border-slate-200">
+                          <small className="block text-[13px] text-white/55 ailt:text-slate-500">{t('patient.aiChat.labelBloodPressure')}</small>
+                          <b className={summaryValue(!latestBp)}>
+                            {latestBp ? `${latestBp.systolic}/${latestBp.diastolic}` : t('patient.aiChat.metricNone')}
+                          </b>
+                          {bpStatusText ? <span className={`text-[13px] ${bpTone}`}>{bpStatusText}</span> : null}
+                        </div>
+                        <div className="border-t border-white/10 px-3 py-2.5 md:border-s md:border-t-0 md:px-3.5 md:py-3 ailt:border-slate-200">
+                          <small className="block text-[13px] text-white/55 ailt:text-slate-500">{t('patient.aiChat.labelMedications')}</small>
+                          <b className={summaryValue(activeMedicationsCount === 0)}>{activeMedicationsCount}</b>
+                          <span className="text-[13px] text-white/55 ailt:text-slate-500">
+                            {activeMedicationsCount > 0 ? t('patient.aiChat.medsActive') : t('patient.aiChat.medsInactive')}
+                          </span>
+                        </div>
+                        <div className="border-s border-t border-white/10 px-3 py-2.5 md:border-t-0 md:px-3.5 md:py-3 ailt:border-slate-200">
+                          <small className="block text-[13px] text-white/55 ailt:text-slate-500">{t('patient.aiChat.labelNextVisit')}</small>
+                          <b className={summaryValue(!nextAppointment)}>
+                            {nextAppointment ? formatShortDate(nextAppointment.scheduledAt, lang) : t('patient.aiChat.metricNone')}
+                          </b>
+                          <span className="text-[13px] text-white/55 ailt:text-slate-500">
+                            {nextAppointment
+                              ? t('patient.aiChat.nextVisitWithDoctor', { name: nextAppointment.doctorName })
+                              : t('patient.aiChat.nextVisitNone')}
+                          </span>
                         </div>
                       </div>
-                    </div>
-
-                    <div className="mx-auto mb-8 max-w-xl">
-                      <div className="rounded-3xl border border-white/10 bg-white/5 p-8">
-                        <p className="mb-4 font-mono text-xs uppercase tracking-wider text-teal-400">
-                          {t('patient.aiChat.healthSummary')}
+                      {allergyLabels.length > 0 ? (
+                        <p className="mt-3 flex items-start gap-2 text-[13px] font-semibold text-[#FCA5A5] ailt:text-[#B42318]">
+                          <AlertTriangle className="mt-px h-[15px] w-[15px] shrink-0" aria-hidden />
+                          {allergyText}
                         </p>
-                        <div className="mb-6 grid grid-cols-2 gap-8">
-                          <div>
-                            <p className="mb-1 font-mono text-xs text-white/50">
-                              {t('patient.aiChat.labelHba1c')}
-                            </p>
-                            <p
-                              className={`font-mono text-2xl font-bold ${
-                                hba1cTrend === 'improving'
-                                  ? 'text-emerald-300'
-                                  : hba1cTrend === 'rising'
-                                    ? 'text-amber-300'
-                                    : 'text-white'
-                              }`}
-                            >
-                              {latestHba1c !== null
-                                ? `${latestHba1c.toFixed(1)}${dashboardData?.latestHba1c?.unit ? ` ${dashboardData.latestHba1c.unit}` : '%'}`
-                                : t('patient.aiChat.metricNone')}
-                            </p>
-                            {hba1cStatusText ? (
-                              <p className="mt-1 text-xs text-emerald-400">{hba1cStatusText}</p>
-                            ) : null}
-                          </div>
-                          <div>
-                            <p className="mb-1 font-mono text-xs text-white/50">
-                              {t('patient.aiChat.labelBloodPressure')}
-                            </p>
-                            <p
-                              className={`font-mono text-2xl font-bold ${
-                                bpClass === 'controlled'
-                                  ? 'text-white'
-                                  : bpClass === 'elevated'
-                                    ? 'text-amber-300'
-                                    : bpClass === 'uncontrolled'
-                                      ? 'text-red-300'
-                                      : 'text-white'
-                              }`}
-                            >
-                              {latestBp
-                                ? `${latestBp.systolic}/${latestBp.diastolic}`
-                                : t('patient.aiChat.metricNone')}
-                            </p>
-                            {bpStatusText ? (
-                              <p className="mt-1 text-xs text-emerald-400">{bpStatusText}</p>
-                            ) : null}
-                          </div>
-                          <div>
-                            <p className="mb-1 font-mono text-xs text-white/50">
-                              {t('patient.aiChat.labelMedications')}
-                            </p>
-                            <p className="font-mono text-2xl font-bold text-teal-300">
-                              {activeMedicationsCount}
-                            </p>
-                            <p className="mt-1 text-xs text-white/50">
-                              {activeMedicationsCount > 0
-                                ? t('patient.aiChat.medsActive')
-                                : t('patient.aiChat.medsInactive')}
-                            </p>
-                          </div>
-                          <div>
-                            <p className="mb-1 font-mono text-xs text-white/50">
-                              {t('patient.aiChat.labelNextVisit')}
-                            </p>
-                            <p className="font-mono text-2xl font-bold text-white">
-                              {nextAppointment
-                                ? formatShortDate(nextAppointment.scheduledAt, lang)
-                                : t('patient.aiChat.metricNone')}
-                            </p>
-                            <p className="mt-1 text-xs text-white/50">
-                              {nextAppointment
-                                ? t('patient.aiChat.nextVisitWithDoctor', {
-                                    name: nextAppointment.doctorName,
-                                  })
-                                : t('patient.aiChat.nextVisitNone')}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="border-t border-white/10 pt-4">
-                          <p className="text-xs leading-relaxed text-red-200/90">{allergyText}</p>
-                        </div>
-                      </div>
+                      ) : (
+                        <p className="mt-3 text-[13px] text-white/60 ailt:text-slate-500">{allergyText}</p>
+                      )}
                     </div>
 
-                    <div className="mx-auto mb-8 max-w-2xl">
-                      <p className="mb-4 text-center font-mono text-xs uppercase tracking-wider text-white/40">
-                        {t('patient.aiChat.tryAsking')}
-                      </p>
-                      <div className={`flex flex-wrap justify-center gap-2 ${isArabic ? 'flex-row-reverse' : ''}`}>
-                        {suggestionPills.map((pill, index) => (
-                          <button
-                            key={`${pill.text}-${index}`}
-                            type="button"
-                            onClick={() => void handleSendMessage({ submittedMessage: pill.text })}
-                            className="flex-shrink-0 rounded-full border border-teal-500/30 bg-teal-900/20 px-5 py-2.5 text-sm text-teal-200 transition-all hover:scale-105 hover:bg-teal-900/30 hover:shadow-lg hover:shadow-teal-500/10"
-                          >
-                            {pill.icon} {pill.text}
-                          </button>
-                        ))}
-                      </div>
+                    <p className="mb-2.5 mt-4 text-base font-bold text-white/75 sm:mt-5 ailt:text-slate-900">{t('patient.aiChat.tryAsking')}</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {suggestionPills.map((pill, index) => (
+                        <button
+                          key={`${pill}-${index}`}
+                          type="button"
+                          onClick={() => void handleSendMessage({ submittedMessage: pill })}
+                          className="flex min-h-[52px] items-center justify-between gap-2.5 rounded-[14px] border border-teal-500/30 bg-[#134E4A]/20 py-2 pe-2.5 ps-3 text-start text-sm font-medium leading-snug text-[#99F6E4] transition hover:bg-[#134E4A]/30 hover:shadow-[0_10px_15px_-3px_rgba(20,184,166,0.1)] sm:min-h-[44px] sm:py-2.5 sm:pe-3 sm:ps-3.5 ailt:border-[#99F6E4] ailt:bg-[#F0FDFA] ailt:text-[#115E59] ailt:hover:bg-[#CCFBF1]"
+                        >
+                          <span>{pill}</span>
+                          <ArrowRight className="h-4 w-4 shrink-0 text-[#5EEAD4] rtl:rotate-180 ailt:text-[#0D9488]" aria-hidden />
+                        </button>
+                      ))}
                       {outstandingPreVisitAssessment ? (
-                        <div className={`mt-4 flex justify-center ${isArabic ? 'flex-row-reverse' : ''}`}>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              navigate(`/patient/pre-visit/${outstandingPreVisitAssessment.id}`)
-                            }
-                            className="rounded-full border border-cyan-400/40 bg-cyan-500/10 px-5 py-2.5 text-sm text-cyan-100 transition hover:bg-cyan-500/20"
-                          >
-                            🩺 {t('patient.aiChat.continuePreVisit')}
-                          </button>
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/patient/pre-visit/${outstandingPreVisitAssessment.id}`)}
+                          className="col-span-2 flex min-h-[52px] items-center justify-between gap-2.5 rounded-[14px] border border-cyan-400/40 bg-cyan-500/10 py-2 pe-2.5 ps-3 text-start text-sm font-semibold text-[#CFFAFE] transition hover:bg-cyan-500/20 sm:min-h-[44px] sm:pe-3 sm:ps-3.5 ailt:border-[#99DDD3] ailt:bg-[#F0FDFA] ailt:text-[#0F766E] ailt:hover:bg-[#E6FAF6]"
+                        >
+                          <span>{t('patient.aiChat.continuePreVisit')}</span>
+                          <ArrowRight className="h-4 w-4 shrink-0 text-[#67E8F9] rtl:rotate-180 ailt:text-[#0F766E]" aria-hidden />
+                        </button>
                       ) : null}
                     </div>
                   </>
@@ -995,170 +1014,150 @@ export const PatientAIChat: React.FC = () => {
 
                     if (isAssistant) {
                       return (
-                        <div key={message.id} className="mb-8 flex justify-start">
-                          <div className={`flex max-w-[85%] items-start gap-4 ${isArabic ? 'flex-row-reverse' : ''}`}>
-                            <div className="mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-900">
-                              <Bot className="h-6 w-6 text-teal-400" />
-                            </div>
-                            <div className="flex-1">
-                              <div className="rounded-3xl rounded-tl-sm border border-teal-500/20 bg-teal-900/[0.12] p-6 shadow-lg shadow-teal-500/5">
-                                {index === 0 ? (
-                                  <div className="mb-3">
-                                    <p
-                                      className="text-sm font-bold text-teal-300"
-                                      style={PLAYFAIR}
-                                    >
-                                      {t('patient.aiChat.heroBrand')}
-                                    </p>
-                                    <p className="font-mono text-xs text-teal-400/60">
-                                      {firstName ? t('patient.aiChat.personalizedFor', { name: firstName }) : t('patient.aiChat.personalizedForYou')}
-                                    </p>
-                                  </div>
-                                ) : null}
-                                {/* Each reply reads in its own language's direction, so an English reply in the Arabic layout no longer shows ".with your doctor". */}
-                                <div dir="auto" className="whitespace-pre-line text-[15px] leading-relaxed text-white/90">
-                                  <ReactMarkdown
-                                    remarkPlugins={[remarkGfm]}
-                                    components={{
-                                      p: ({ children }) => <p className="mt-3 first:mt-0">{children}</p>,
-                                      ol: ({ children }) => (
-                                        <ol className="mt-3 list-decimal space-y-2 ps-5 first:mt-0">{children}</ol>
-                                      ),
-                                      ul: ({ children }) => (
-                                        <ul className="mt-3 list-disc space-y-2 ps-5 first:mt-0">{children}</ul>
-                                      ),
-                                      strong: ({ children }) => (
-                                        <strong className="font-semibold text-white">{children}</strong>
-                                      ),
-                                      a: ({ children, href }) => (
-                                        <a
-                                          href={href}
-                                          target="_blank"
-                                          rel="noreferrer noopener"
-                                          className="font-medium text-teal-300 underline"
-                                        >
-                                          {children}
-                                        </a>
-                                      ),
-                                    }}
-                                  >
-                                    {message.content}
-                                  </ReactMarkdown>
-                                </div>
-                                {fileAttachments.length > 0 ? (
-                                  <div className="mt-4 flex flex-wrap gap-2">
-                                    {fileAttachments.map((attachment) => (
-                                      <span
-                                        key={attachment.path}
-                                        className="rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-white/70"
-                                      >
-                                        {attachment.fileName}
-                                      </span>
-                                    ))}
-                                  </div>
-                                ) : null}
-                                {historyBadges.length > 0 ? (
-                                  <div className="mt-4 flex flex-wrap gap-2">
-                                    {historyBadges.map((badge) => (
-                                      <span
-                                        key={badge}
-                                        className="rounded-full border border-teal-500/30 bg-teal-500/10 px-3 py-1 text-xs font-medium text-teal-200"
-                                      >
-                                        {t('patient.aiChat.usedPrefix', { label: badge })}
-                                      </span>
-                                    ))}
-                                  </div>
-                                ) : null}
-                                {suggestedActions.length > 0 ? (
-                                  <div className="mt-4 flex flex-wrap gap-2">
-                                    {suggestedActions.map((action) => (
-                                      <button
-                                        key={`${message.id}-${action.href}`}
-                                        type="button"
-                                        onClick={() => navigate(action.href)}
-                                        className="rounded-full bg-teal-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-teal-500/30 transition hover:bg-teal-500"
-                                      >
-                                        {action.label}
-                                      </button>
-                                    ))}
-                                  </div>
-                                ) : null}
-                                {message.id !== PATIENT_AI_STARTER_ID ? (
-                                  <MedicalSources
-                                    className="mt-4 border-t border-white/5 pt-4"
-                                    citations={selectMedicalCitations([
-                                      messages[index - 1]?.role === 'user' ? messages[index - 1].content : '',
-                                      message.content,
-                                    ])}
-                                  />
-                                ) : null}
-                                <div className="mt-4 border-t border-white/5 pt-4">
-                                  <p className="text-xs italic text-white/30">
-                                    ℹ️ {t('patient.aiChat.disclaimer')}
-                                  </p>
-                                </div>
-                              </div>
-                              {/* The greeting is not a saved reply, so it only gets Copy. */}
-                              <div className="mt-2 flex flex-wrap items-center gap-1" data-testid="ai-message-actions">
-                                <button
-                                  type="button"
-                                  onClick={() => void handleCopyMessage(message)}
-                                  className="p-1.5 text-white/40 transition hover:text-white/80"
-                                  aria-label={t('patient.aiChat.actionCopy')}
-                                  title={t('patient.aiChat.actionCopy')}
+                        <div key={message.id} className="mb-[18px] flex items-start gap-2.5">
+                          {botAvatar}
+                          <div className="min-w-0 flex-1">
+                            <div className="rounded-[4px_16px_16px_16px] border border-teal-500/20 bg-[#134E4A]/[0.12] px-4 py-3.5 text-sm leading-relaxed text-white/90 shadow-[0_10px_15px_-3px_rgba(20,184,166,0.05)] rtl:rounded-[16px_4px_16px_16px] ailt:border-teal-500/[0.28] ailt:bg-white ailt:text-slate-900 ailt:shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                              {index === 0 ? (
+                                <p className="mb-1.5 text-[13px] text-white/60 ailt:text-slate-500">
+                                  <b className="font-bold text-[#5EEAD4] ailt:text-[#0F766E]">{t('patient.aiChat.answerName', { defaultValue: 'CeenAI' })}</b>
+                                  {' · '}
+                                  {firstName ? t('patient.aiChat.personalizedFor', { name: firstName }) : t('patient.aiChat.personalizedForYou')}
+                                </p>
+                              ) : null}
+                              {/* Each reply reads in its own language's direction, so an English reply in the Arabic layout no longer shows ".with your doctor". */}
+                              <div dir="auto" className="whitespace-pre-line">
+                                <ReactMarkdown
+                                  remarkPlugins={[remarkGfm]}
+                                  components={{
+                                    p: ({ children }) => <p className="mt-2 first:mt-0">{children}</p>,
+                                    ol: ({ children }) => <ol className="mt-2 list-decimal space-y-1 ps-5 first:mt-0">{children}</ol>,
+                                    ul: ({ children }) => <ul className="mt-2 list-disc space-y-1 ps-5 first:mt-0">{children}</ul>,
+                                    strong: ({ children }) => <strong className="font-bold text-white ailt:text-slate-900">{children}</strong>,
+                                    a: ({ children, href }) => (
+                                      <a href={href} target="_blank" rel="noreferrer noopener" className="font-semibold text-[#5EEAD4] underline ailt:text-[#0F766E]">
+                                        {children}
+                                      </a>
+                                    ),
+                                  }}
                                 >
-                                  {copiedMessageId === message.id ? (
-                                    <Check className="h-4 w-4 text-teal-300" />
-                                  ) : (
-                                    <Copy className="h-4 w-4" />
-                                  )}
-                                </button>
-                                {SAVED_MESSAGE_ID.test(message.id) ? (
-                                  <>
-                                    <button
-                                      type="button"
-                                      onClick={() => void handleRateMessage(message.id, 1)}
-                                      aria-pressed={feedbackByMessageId[message.id] === 1}
-                                      className={`p-1.5 transition ${feedbackByMessageId[message.id] === 1 ? 'text-teal-300' : 'text-white/40 hover:text-white/80'}`}
-                                      aria-label={t('patient.aiChat.actionHelpful')}
-                                      title={t('patient.aiChat.actionHelpful')}
-                                    >
-                                      <ThumbsUp className="h-4 w-4" fill={feedbackByMessageId[message.id] === 1 ? 'currentColor' : 'none'} />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => void handleRateMessage(message.id, -1)}
-                                      aria-pressed={feedbackByMessageId[message.id] === -1}
-                                      className={`p-1.5 transition ${feedbackByMessageId[message.id] === -1 ? 'text-rose-300' : 'text-white/40 hover:text-white/80'}`}
-                                      aria-label={t('patient.aiChat.actionNotHelpful')}
-                                      title={t('patient.aiChat.actionNotHelpful')}
-                                    >
-                                      <ThumbsDown className="h-4 w-4" fill={feedbackByMessageId[message.id] === -1 ? 'currentColor' : 'none'} />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => void handleShareMessage(message)}
-                                      className="p-1.5 text-white/40 transition hover:text-white/80"
-                                      aria-label={t('patient.aiChat.actionShare')}
-                                      title={t('patient.aiChat.actionShare')}
-                                    >
-                                      <Share2 className="h-4 w-4" />
-                                    </button>
-                                    {index === lastAssistantIndex && questionBeforeLastReply ? (
-                                      <button
-                                        type="button"
-                                        onClick={() => void handleAskAgain()}
-                                        disabled={isSending || pendingFiles.length > 0}
-                                        className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs text-white/50 transition hover:text-white/80 disabled:cursor-not-allowed disabled:opacity-40"
-                                        title={t('patient.aiChat.actionRegenerate')}
-                                      >
-                                        <RotateCcw className="h-4 w-4" />
-                                        <span>{t('patient.aiChat.actionRegenerate')}</span>
-                                      </button>
-                                    ) : null}
-                                  </>
-                                ) : null}
+                                  {message.content}
+                                </ReactMarkdown>
                               </div>
+                              {fileAttachments.length > 0 || historyBadges.length > 0 ? (
+                                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                                  {fileAttachments.map((attachment) => (
+                                    <span
+                                      key={attachment.path}
+                                      className="rounded-full bg-white/10 px-2.5 py-[3px] text-[13px] font-semibold text-white/75 ailt:bg-slate-100 ailt:text-slate-500"
+                                    >
+                                      {attachment.fileName}
+                                    </span>
+                                  ))}
+                                  {historyBadges.map((badge) => (
+                                    <span
+                                      key={badge}
+                                      className="rounded-full bg-white/10 px-2.5 py-[3px] text-[13px] font-semibold text-white/75 ailt:bg-slate-100 ailt:text-slate-500"
+                                    >
+                                      {t('patient.aiChat.usedPrefix', { label: badge })}
+                                    </span>
+                                  ))}
+                                </div>
+                              ) : null}
+                              {suggestedActions.length > 0 ? (
+                                <div className="mt-3 flex flex-wrap gap-2.5">
+                                  {suggestedActions.map((action) => (
+                                    <button
+                                      key={`${message.id}-${action.href}`}
+                                      type="button"
+                                      onClick={() => navigate(action.href)}
+                                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[14px] border border-teal-500/30 bg-teal-500/10 px-3.5 text-sm font-semibold text-[#99F6E4] transition hover:bg-teal-500/[0.18] ailt:border-[#99F6E4] ailt:bg-[#F0FDFA] ailt:text-[#115E59] ailt:hover:bg-[#CCFBF1]"
+                                    >
+                                      {action.label}
+                                      <ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden />
+                                    </button>
+                                  ))}
+                                </div>
+                              ) : null}
+                              {message.id !== PATIENT_AI_STARTER_ID ? (
+                                <MedicalSources
+                                  variant="askCeenai"
+                                  className="mt-3 border-t border-white/5 pt-2.5 ailt:border-slate-200"
+                                  citations={selectMedicalCitations([
+                                    messages[index - 1]?.role === 'user' ? messages[index - 1].content : '',
+                                    message.content,
+                                  ])}
+                                />
+                              ) : null}
+                              <p className="mt-2.5 flex items-center gap-1.5 border-t border-white/5 pt-2.5 text-[13px] text-white/60 ailt:border-slate-200 ailt:text-slate-500">
+                                <Info className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                                {t('patient.aiChat.disclaimer')}
+                              </p>
+                            </div>
+                            {/* The greeting is not a saved reply, so it only gets Copy. */}
+                            <div className="mt-1.5 flex flex-wrap items-center gap-0.5" data-testid="ai-message-actions">
+                              <button
+                                type="button"
+                                onClick={() => void handleCopyMessage(message)}
+                                className={`${actionIcon} ${actionIconIdle}`}
+                                aria-label={t('patient.aiChat.actionCopy')}
+                                title={t('patient.aiChat.actionCopy')}
+                              >
+                                {copiedMessageId === message.id ? (
+                                  <Check className="h-4 w-4 text-[#5EEAD4] ailt:text-[#0D9488]" />
+                                ) : (
+                                  <Copy className="h-4 w-4" />
+                                )}
+                              </button>
+                              {SAVED_MESSAGE_ID.test(message.id) ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleRateMessage(message.id, 1)}
+                                    aria-pressed={feedbackByMessageId[message.id] === 1}
+                                    className={`${actionIcon} ${
+                                      feedbackByMessageId[message.id] === 1 ? 'text-[#5EEAD4] ailt:text-[#0D9488]' : actionIconIdle
+                                    }`}
+                                    aria-label={t('patient.aiChat.actionHelpful')}
+                                    title={t('patient.aiChat.actionHelpful')}
+                                  >
+                                    <ThumbsUp className="h-4 w-4" fill={feedbackByMessageId[message.id] === 1 ? 'currentColor' : 'none'} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleRateMessage(message.id, -1)}
+                                    aria-pressed={feedbackByMessageId[message.id] === -1}
+                                    className={`${actionIcon} ${
+                                      feedbackByMessageId[message.id] === -1 ? 'text-[#FDA4AF] ailt:text-[#B42318]' : actionIconIdle
+                                    }`}
+                                    aria-label={t('patient.aiChat.actionNotHelpful')}
+                                    title={t('patient.aiChat.actionNotHelpful')}
+                                  >
+                                    <ThumbsDown className="h-4 w-4" fill={feedbackByMessageId[message.id] === -1 ? 'currentColor' : 'none'} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleShareMessage(message)}
+                                    className={`${actionIcon} ${actionIconIdle}`}
+                                    aria-label={t('patient.aiChat.actionShare')}
+                                    title={t('patient.aiChat.actionShare')}
+                                  >
+                                    <Share2 className="h-4 w-4" />
+                                  </button>
+                                  {index === lastAssistantIndex && questionBeforeLastReply ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleAskAgain()}
+                                      disabled={isSending || pendingFiles.length > 0}
+                                      className={`${actionIcon} ${actionIconIdle}`}
+                                      title={t('patient.aiChat.actionRegenerate')}
+                                    >
+                                      <RotateCcw className="h-4 w-4" />
+                                      <span>{t('patient.aiChat.actionRegenerate')}</span>
+                                    </button>
+                                  ) : null}
+                                </>
+                              ) : null}
                             </div>
                           </div>
                         </div>
@@ -1166,103 +1165,108 @@ export const PatientAIChat: React.FC = () => {
                     }
 
                     return (
-                      <div key={message.id} className="mb-8 flex justify-end">
-                        <div className="max-w-[70%]">
-                          <div className="rounded-3xl rounded-tr-sm bg-teal-600 p-6 shadow-lg shadow-teal-500/30">
-                            {fileAttachments.length > 0 ? (
-                              <div className="mb-3 flex flex-wrap gap-2">
-                                {fileAttachments.map((attachment) => (
-                                  <span
-                                    key={attachment.path}
-                                    className="rounded-full bg-white/15 px-3 py-1 text-xs font-medium text-white"
-                                  >
-                                    {attachment.fileName}
-                                  </span>
-                                ))}
-                              </div>
-                            ) : null}
-                            <p dir="auto" className="whitespace-pre-wrap text-[15px] leading-relaxed text-white">
-                              {message.content}
-                            </p>
+                      <div key={message.id} className="mb-[18px] flex flex-col items-end">
+                        {fileAttachments.length > 0 ? (
+                          <div className="mb-1.5 flex flex-wrap justify-end gap-1.5">
+                            {fileAttachments.map((attachment) => (
+                              <span
+                                key={attachment.path}
+                                className="rounded-full bg-white/10 px-2.5 py-[3px] text-[13px] font-semibold text-white/75 ailt:bg-slate-100 ailt:text-slate-500"
+                              >
+                                {attachment.fileName}
+                              </span>
+                            ))}
                           </div>
-                          <p className="mt-1 text-right font-mono text-xs text-white/30">
-                            {formatTimestamp(message.createdAt, lang)}
-                          </p>
-                        </div>
+                        ) : null}
+                        <p
+                          dir="auto"
+                          className="max-w-[86%] whitespace-pre-wrap rounded-[16px_16px_4px_16px] bg-[#0D9488] px-3.5 py-2.5 text-sm leading-normal text-white shadow-[0_10px_15px_-3px_rgba(20,184,166,0.3),0_4px_6px_-4px_rgba(20,184,166,0.3)] sm:max-w-[78%] rtl:rounded-[16px_16px_16px_4px] ailt:shadow-[0_8px_14px_-8px_rgba(13,148,136,0.55)]"
+                        >
+                          {message.content}
+                        </p>
+                        <p className="mt-1 text-[13px] text-white/45 ailt:text-slate-500">{formatTimestamp(message.createdAt, lang)}</p>
                       </div>
                     );
                   })}
 
                 {isSending ? (
-                  <div className="mb-8 flex max-w-[85%] items-start gap-4">
-                    <div className="mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-900">
-                      <Bot className="h-6 w-6 text-teal-400" />
-                    </div>
-                    <div className="rounded-3xl rounded-tl-sm border border-teal-500/20 bg-teal-900/[0.12] p-6">
-                      <div className="mb-2 flex items-center gap-2">
-                        <div className="h-2 w-2 animate-bounce rounded-full bg-teal-400" style={{ animationDelay: '0ms' }} />
-                        <div className="h-2 w-2 animate-bounce rounded-full bg-teal-400" style={{ animationDelay: '200ms' }} />
-                        <div className="h-2 w-2 animate-bounce rounded-full bg-teal-400" style={{ animationDelay: '400ms' }} />
-                      </div>
-                      <p className="font-mono text-xs italic text-teal-300/60">
+                  <div className="mb-[18px] flex items-start gap-2.5">
+                    {botAvatar}
+                    <div className="rounded-[4px_16px_16px_16px] border border-teal-500/20 bg-[#134E4A]/[0.12] px-4 py-3.5 rtl:rounded-[16px_4px_16px_16px] ailt:border-teal-500/[0.28] ailt:bg-white">
+                      <p className="flex items-center gap-2 text-[13px] text-teal-300/70 ailt:text-slate-500">
+                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#22D3EE] ailt:bg-[#06B6D4]" />
+                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#22D3EE] [animation-delay:200ms] ailt:bg-[#06B6D4]" />
+                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#22D3EE] [animation-delay:400ms] ailt:bg-[#06B6D4]" />
                         {t('patient.aiChat.thinking')}
                       </p>
                     </div>
                   </div>
                 ) : null}
 
+                {/* Phone: the OpenAI permission line sits at the end of the page, so the bottom bar stays small. */}
+                {aiConsentGiven && !loading && !isSending ? (
+                  <p className="mx-auto mb-1 mt-[18px] max-w-[560px] text-center text-[13px] leading-normal text-white/45 sm:hidden ailt:text-slate-500" data-testid="ai-consent-status-phone">
+                    {consentStatus}
+                  </p>
+                ) : null}
+
                 <div ref={messagesEndRef} />
               </div>
             </div>
 
-            <div className="border-t border-white/5 bg-slate-900/80 px-4 py-6 backdrop-blur-xl sm:px-8">
-              <form onSubmit={handleSubmit} className="mx-auto max-w-4xl">
+            <div className="shrink-0 border-t border-white/5 bg-[#0F172A] px-2.5 pb-2.5 pt-2 sm:px-7 sm:py-3 ailt:border-slate-200 ailt:bg-white">
+              <form onSubmit={handleSubmit} className="mx-auto max-w-[720px]">
                 <div aria-live="polite" role="status">
                   {actionNotice ? (
                     <div
                       data-testid="ai-action-notice"
-                      className={`mb-3 rounded-2xl border px-4 py-2 text-sm ${actionNotice.tone === 'error' ? 'border-red-500/30 bg-red-500/10 text-red-200' : 'border-teal-500/30 bg-teal-500/10 text-teal-100'}`}
+                      className={`mb-2 rounded-xl border px-3 py-2 text-[13px] ${
+                        actionNotice.tone === 'error'
+                          ? 'border-red-500/30 bg-red-500/10 text-red-200 ailt:text-red-700'
+                          : 'border-teal-500/30 bg-teal-500/10 text-[#CCFBF1] ailt:border-[#99F6E4] ailt:bg-[#F0FDFA] ailt:text-[#115E59]'
+                      }`}
                     >
                       {actionNotice.text}
                     </div>
                   ) : null}
                 </div>
                 {sendError ? (
-                  <div className="mb-3 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-2 text-sm text-red-200" role="alert">
+                  <div className="mb-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-[13px] text-red-200 ailt:text-red-700" role="alert">
                     {sendError}
                   </div>
                 ) : null}
                 {recordUpdateFeedback && pendingCanonicalUpdates.length === 0 ? (
-                  <div className="mb-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm text-amber-100">
+                  <div className="mb-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[13px] text-amber-100 ailt:text-amber-900">
                     {recordUpdateFeedback}
                   </div>
                 ) : null}
                 {pendingFiles.length > 0 ? (
-                  <div className="mb-3 flex flex-wrap gap-2">
+                  <div className="mb-2 flex flex-wrap gap-1.5">
                     {pendingFiles.map((file) => (
                       <button
                         key={`${file.name}-${file.size}`}
                         type="button"
                         onClick={() => handleRemovePendingFile(file.name)}
-                        className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-white/80 transition hover:bg-white/20"
+                        aria-label={`${t('messaging.removeAttachment')}: ${file.name}`}
+                        className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full bg-white/10 px-2.5 text-[13px] font-semibold text-white/85 transition hover:bg-white/20 ailt:border ailt:border-slate-200 ailt:bg-white ailt:text-slate-900"
                       >
                         {file.name}
-                        <X className="h-3 w-3" />
+                        <X className="h-3 w-3" aria-hidden />
                       </button>
                     ))}
                   </div>
                 ) : null}
 
-                <div className={`flex items-end gap-3 ${isArabic ? 'flex-row-reverse' : ''}`}>
+                <div className="flex items-end gap-1.5 rounded-2xl border border-white/10 bg-white/[0.06] p-1.5 transition focus-within:border-cyan-400/50 focus-within:shadow-[0_0_0_3px_rgba(34,211,238,0.1)] ailt:border-slate-200 ailt:bg-slate-50 ailt:focus-within:border-[#67E8F9] ailt:focus-within:shadow-[0_0_0_3px_rgba(34,211,238,0.15)]">
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={!aiConsentGiven}
-                    className="rounded-xl p-3 text-white/40 transition hover:bg-white/5 hover:text-white/80"
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-white/45 transition hover:text-white/80 disabled:cursor-not-allowed disabled:opacity-60 ailt:text-slate-500 ailt:hover:text-slate-900"
                     title={t('patient.aiChat.attach')}
                     aria-label={t('patient.aiChat.attach')}
                   >
-                    <Paperclip className="h-5 w-5" />
+                    <Paperclip className="h-[18px] w-[18px]" />
                   </button>
                   {/* Voice input needs speech-to-text in the native app, which is not built yet, so there is no microphone button. */}
 
@@ -1275,7 +1279,7 @@ export const PatientAIChat: React.FC = () => {
                     onChange={handleFileSelection}
                   />
 
-                  <label className="flex-1">
+                  <label className="min-w-0 flex-1">
                     <span className="sr-only">{t('patient.aiChat.inputSrOnly')}</span>
                     <textarea
                       ref={textareaRef}
@@ -1291,89 +1295,70 @@ export const PatientAIChat: React.FC = () => {
                           void handleSendMessage();
                         }
                       }}
-                      className="w-full resize-none rounded-3xl border border-white/10 bg-white/[0.06] px-5 py-3 text-white placeholder:text-white/40 outline-none transition focus:border-teal-500/50 focus:ring-2 focus:ring-teal-500/10"
-                      style={{ minHeight: '48px', maxHeight: '120px' }}
+                      className="block max-h-[120px] min-h-[40px] w-full resize-none border-0 bg-transparent px-1 py-[9px] text-sm leading-normal text-white outline-none placeholder:text-white/40 focus:ring-0 disabled:cursor-not-allowed ailt:text-slate-900 ailt:placeholder:text-slate-500"
                     />
                   </label>
 
                   <button
                     type="submit"
                     disabled={isSending || !input.trim() || !aiConsentGiven}
-                    className={`rounded-xl p-4 transition-all ${
-                      isSending || !input.trim() || !aiConsentGiven
-                        ? 'bg-white/10 text-white/30'
-                        : 'bg-gradient-to-br from-teal-600 to-emerald-600 text-white shadow-lg shadow-teal-500/40 hover:scale-[1.04]'
-                    }`}
+                    className="grid h-10 min-w-[44px] shrink-0 place-items-center rounded-[14px] bg-gradient-to-br from-[#0A3558] via-[#0078A8] to-[#00B4CC] px-3 text-white shadow-[0_10px_15px_-3px_rgba(0,180,204,0.35),0_4px_6px_-4px_rgba(0,180,204,0.35)] transition disabled:cursor-not-allowed disabled:from-white/[0.08] disabled:via-white/[0.08] disabled:to-white/[0.08] disabled:text-white/35 disabled:shadow-none ailt:shadow-[0_8px_14px_-6px_rgba(0,120,168,0.45)] ailt:disabled:shadow-none ailt:disabled:from-slate-200 ailt:disabled:via-slate-200 ailt:disabled:to-slate-200 ailt:disabled:text-slate-400"
                     aria-label={t('patient.aiChat.send')}
                   >
-                    {isSending ? (
-                      <Loader2 className="h-5 w-5 animate-spin" />
-                    ) : (
-                      <Send className="h-5 w-5" />
-                    )}
+                    {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4 rtl:-scale-x-100" />}
                   </button>
                 </div>
 
-                <p className="mt-3 flex items-center justify-center gap-1 text-center text-xs text-white/20">
-                  <ShieldCheck className="h-3 w-3" />
+                <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-[13px] text-white/45 ailt:text-slate-500">
+                  <Lock className="h-[13px] w-[13px] shrink-0" aria-hidden />
                   {t('patient.aiChat.encrypted')}
                 </p>
                 {aiConsentGiven ? (
-                  <p className="mt-1 text-center text-xs text-white/30" data-testid="ai-consent-status">
-                    {t('ai.consent.sharedWithOpenAi')}{' '}
-                    <button
-                      type="button"
-                      onClick={() => void withdrawAiDataConsent().catch(() => setSendError(t('ai.consent.saveError')))}
-                      className="text-teal-300/70 underline hover:text-teal-200"
-                    >
-                      {t('ai.consent.withdraw')}
-                    </button>
+                  <p className="mt-0.5 hidden text-center text-[13px] leading-normal text-white/45 sm:block ailt:text-slate-500" data-testid="ai-consent-status">
+                    {consentStatus}
                   </p>
                 ) : null}
               </form>
             </div>
           </div>
 
-          {/* below md the chat history opens as a full-screen panel over the chat; it used to be hidden below md, so on a phone "Chats" opened nothing; from md up it is the side panel, as before. */}
+          {/* Chat history. Desktop: a side panel. Phone: full screen over the chat, with its own close button. */}
           {isHistoryOpen ? (
-            <aside className="fixed inset-0 z-[60] flex flex-col bg-slate-900 md:static md:inset-auto md:z-auto md:w-72 md:shrink-0 md:border-l md:border-white/5 md:bg-slate-900/60">
-              <div className="border-b border-white/5 px-4 py-4">
-                <div className={`flex items-center justify-between gap-2 ${isArabic ? 'flex-row-reverse' : ''}`}>
-                  <div>
-                    <h3 className="text-sm font-semibold text-white">{t('patient.aiChat.chats')}</h3>
-                    <p className="mt-0.5 text-xs text-white/50">{t('patient.aiChat.chatsSub')}</p>
-                  </div>
-                  <div className={`flex items-center gap-2 ${isArabic ? 'flex-row-reverse' : ''}`}>
-                    <button
-                      type="button"
-                      onClick={startNewSession}
-                      className="rounded-full bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm shadow-teal-500/30 transition hover:bg-teal-500"
-                    >
-                      {t('patient.aiChat.newChatShort')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setIsHistoryOpen(false)}
-                      aria-label={t('shared.close')}
-                      className="rounded-full p-1.5 text-white/60 transition hover:bg-white/10 hover:text-white md:hidden"
-                    >
-                      <X className="h-5 w-5" />
-                    </button>
-                  </div>
+            <aside className="fixed inset-0 z-[60] flex flex-col bg-[#0F172A] md:static md:inset-auto md:z-auto md:w-[280px] md:shrink-0 md:border-s md:border-white/5 ailt:bg-white ailt:md:border-slate-200">
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 border-b border-white/5 px-4 py-3.5 ailt:border-slate-200">
+                <h3 className="text-base font-bold">{t('patient.aiChat.chats')}</h3>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={startNewSession}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[14px] bg-[#0D9488] pe-3.5 ps-2.5 text-sm font-semibold text-white shadow-[0_1px_2px_rgba(20,184,166,0.3)] transition hover:bg-[#14B8A6] ailt:hover:bg-[#0F766E]"
+                  >
+                    <Plus className="h-4 w-4" aria-hidden />
+                    {t('patient.aiChat.newChatShort')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsHistoryOpen(false)}
+                    aria-label={t('shared.close')}
+                    className="grid h-10 w-10 place-items-center rounded-xl text-white/60 transition hover:bg-white/10 hover:text-white md:hidden ailt:text-slate-500 ailt:hover:bg-slate-100 ailt:hover:text-slate-900"
+                  >
+                    <X className="h-[18px] w-[18px]" />
+                  </button>
                 </div>
+                <p className="col-span-2 text-[13px] leading-snug text-white/60 ailt:text-slate-500">{t('patient.aiChat.chatsSub')}</p>
               </div>
-              <div className="flex-1 space-y-2 overflow-y-auto px-3 py-3">
+              <div className="grid flex-1 content-start gap-1.5 overflow-y-auto p-2.5">
                 <button
                   type="button"
                   onClick={startNewSession}
-                  className={`w-full rounded-2xl border px-4 py-3 text-left transition ${
+                  className={`w-full rounded-[14px] border px-3 py-2.5 text-start transition ${
                     selectedSessionId === null
-                      ? 'border-teal-500/40 bg-teal-500/10'
-                      : 'border-white/10 bg-white/[0.04] hover:border-white/20'
+                      ? 'border-teal-500/40 bg-teal-500/10 ailt:border-[#5EEAD4] ailt:bg-[#F0FDFA]'
+                      : 'border-white/10 bg-white/[0.04] hover:border-white/20 ailt:border-slate-200 ailt:bg-white ailt:hover:bg-slate-100'
                   }`}
                 >
-                  <p className="text-sm font-semibold text-white/90">{t('patient.aiChat.newChat')}</p>
-                  <p className="mt-1 text-xs text-white/50">{t('patient.aiChat.newChatSub')}</p>
+                  <p className="text-sm font-bold">{t('patient.aiChat.newChat')}</p>
+                  <p className="mt-0.5 text-[13px] text-white/60 ailt:text-slate-500">{t('patient.aiChat.newChatSub')}</p>
                 </button>
                 {sessions.map((session) => (
                   <button
@@ -1385,27 +1370,21 @@ export const PatientAIChat: React.FC = () => {
                       setIsHistoryOpen(false);
                     }}
                     title={session.preview}
-                    className={`w-full rounded-2xl border px-4 py-3 text-left transition ${
+                    className={`w-full rounded-[14px] border px-3 py-2.5 text-start transition ${
                       selectedSessionId === session.id
-                        ? 'border-teal-500/40 bg-teal-500/10'
-                        : 'border-white/10 bg-white/[0.04] hover:border-white/20'
+                        ? 'border-teal-500/40 bg-teal-500/10 ailt:border-[#5EEAD4] ailt:bg-[#F0FDFA]'
+                        : 'border-white/10 bg-white/[0.04] hover:border-white/20 ailt:border-slate-200 ailt:bg-white ailt:hover:bg-slate-100'
                     }`}
                   >
-                    <div className={`flex items-center justify-between gap-3 ${isArabic ? 'flex-row-reverse' : ''}`}>
-                      <p className="text-sm font-semibold text-white/80">
-                        {formatShortDate(session.lastMessageAt, lang)}
-                      </p>
-                      <p className="text-[10px] uppercase tracking-wide text-white/40">
-                        {t('patient.aiChat.previous')}
-                      </p>
-                    </div>
-                    <p className="mt-1 line-clamp-2 text-xs leading-5 text-white/60">{session.preview}</p>
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className="text-sm font-bold">{formatShortDate(session.lastMessageAt, lang)}</span>
+                      <span className="text-[13px] text-white/60 ailt:text-slate-500">{t('patient.aiChat.previous')}</span>
+                    </span>
+                    <span className="mt-0.5 line-clamp-2 text-[13px] text-white/60 ailt:text-slate-500">{session.preview}</span>
                   </button>
                 ))}
                 {!loading && sessions.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-white/10 bg-transparent px-4 py-5 text-sm text-white/40">
-                    {t('patient.aiChat.noChats')}
-                  </div>
+                  <p className="px-3 py-3.5 text-center text-sm text-white/60 ailt:text-slate-500">{t('patient.aiChat.noChats')}</p>
                 ) : null}
               </div>
             </aside>

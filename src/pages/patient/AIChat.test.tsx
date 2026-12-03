@@ -165,13 +165,31 @@ describe('PatientAIChat', () => {
 
     render(<PatientAIChat />);
 
-    expect(screen.getAllByText('CeenAiX AI').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Ask CeenAI').length).toBeGreaterThan(0);
     expect(screen.getByText('Your Personal Health Assistant')).toBeInTheDocument();
     expect(screen.getByText(/Hi Parnia!/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Attach file' })).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: /Explain my medications/i })
     ).toBeInTheDocument();
+  });
+
+  it('is dark by default and remembers the light / dark switch in this browser only', async () => {
+    window.localStorage.removeItem('ceenaix.askCeenai.theme');
+    useAuthMock.mockReturnValue({
+      user: { id: 'patient-1', email: 'parnia@example.com', user_metadata: {} },
+      profile: { first_name: 'Parnia', full_name: 'Parnia Karimi' },
+    } as never);
+
+    const { unmount } = render(<PatientAIChat />);
+    await userEvent.click(screen.getByRole('button', { name: 'Switch to light mode' }));
+    expect(screen.getByRole('button', { name: 'Switch to dark mode' })).toBeInTheDocument();
+    expect(window.localStorage.getItem('ceenaix.askCeenai.theme')).toBe('light');
+    unmount();
+
+    render(<PatientAIChat />);
+    expect(screen.getByRole('button', { name: 'Switch to dark mode' })).toBeInTheDocument();
+    window.localStorage.removeItem('ceenaix.askCeenai.theme');
   });
 
   it('asks for AI data consent before anything can be sent', () => {

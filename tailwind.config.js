@@ -39,5 +39,8 @@ export default {
       }
     },
   },
-  plugins: [],
+  plugins: [
+    // Ask CeenAI light mode (rezhina 2026-12-03): the page is dark by default; `ailt:` styles apply inside `.ai-lt`.
+    ({ addVariant }) => addVariant('ailt', '.ai-lt &'),
+  ],
 };
