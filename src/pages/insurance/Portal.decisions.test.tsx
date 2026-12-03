@@ -640,7 +640,8 @@ describe('Pre-auth queue: open rows only, overdue from the SLA time (QA-325)', (
 
   it('the header shows the real overdue count', () => {
     renderDashboard();
-    expect(screen.getByText('2 pre-auths overdue')).toBeInTheDocument();
+    // QA-379: the sidebar footer now says it too (it read "2 pre-auth overdue"); check the top bar.
+    expect(within(screen.getByRole('banner')).getByText('2 pre-auths overdue')).toBeInTheDocument();
     expect(screen.queryByText(/1 pre-auth SLA OVERDUE/)).not.toBeInTheDocument();
   });
 });
@@ -2881,5 +2882,24 @@ describe('The sidebar shows real figures, no filler (QA-378)', () => {
     renderDashboard();
     expect(screen.queryByText('Regulator pending')).not.toBeInTheDocument();
     expect(screen.queryByText('UAE')).not.toBeInTheDocument();
+  });
+});
+
+describe('Frame counts use the right plural (QA-379)', () => {
+  it('says "2 pre-auths overdue" in the sidebar (it said "2 pre-auth overdue")', () => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: data([preAuth('A', 'overdue'), preAuth('B', 'overdue')]),
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    render(
+      <MemoryRouter>
+        <InsurancePortal />
+      </MemoryRouter>
+    );
+    expect(screen.getAllByText('2 pre-auths overdue')).toHaveLength(2);
+    expect(screen.queryByText('2 pre-auth overdue')).not.toBeInTheDocument();
+    expect(screen.getByText('2 pre-auths pending review')).toBeInTheDocument();
   });
 });

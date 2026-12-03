@@ -87,19 +87,20 @@ const formatNumber = (value: number | null | undefined) =>
 const formatCurrency = (value: number | null | undefined) =>
   typeof value === 'number' ? formatLocaleCurrency(value, i18n.language) : '—';
 
-const routeTitles: Record<string, string> = {
-  '/insurance/portal': 'Insurance Dashboard',
-  '/insurance/dashboard': 'Insurance Dashboard',
-  '/insurance/preauth': 'Pre-Authorizations',
-  '/insurance/pre-authorizations': 'Pre-Authorizations',
-  '/insurance/claims': 'Claims',
-  '/insurance/members': 'Members',
-  '/insurance/fraud': 'Fraud Detection',
-  '/insurance/analytics': 'Risk Analytics',
-  '/insurance/risk-analytics': 'Risk Analytics',
-  '/insurance/network': 'Network Providers',
-  '/insurance/reports': 'Reports',
-  '/insurance/settings': 'Settings',
+// QA-379: page titles in the page language (were fixed English).
+const routeTitleKeys: Record<string, string> = {
+  '/insurance/portal': 'insurance.frame.dashboardTitle',
+  '/insurance/dashboard': 'insurance.frame.dashboardTitle',
+  '/insurance/preauth': 'insurance.frame.nav.preauth',
+  '/insurance/pre-authorizations': 'insurance.frame.nav.preauth',
+  '/insurance/claims': 'insurance.frame.nav.claims',
+  '/insurance/members': 'insurance.frame.nav.members',
+  '/insurance/fraud': 'insurance.frame.nav.fraud',
+  '/insurance/analytics': 'insurance.frame.nav.analytics',
+  '/insurance/risk-analytics': 'insurance.frame.nav.analytics',
+  '/insurance/network': 'insurance.frame.nav.network',
+  '/insurance/reports': 'insurance.frame.nav.reports',
+  '/insurance/settings': 'insurance.frame.nav.settings',
 };
 
 const badgeClasses: Record<BadgeTone, string> = {
@@ -161,22 +162,22 @@ const KpiCard = ({ label, value, helper, tone }: { label: string; value: string 
   );
 };
 
-const navItemsForData = (data: InsurancePortalData | null): InsuranceNavItem[] => {
+const navItemsForData = (data: InsurancePortalData | null, t: TFunction): InsuranceNavItem[] => {
   const overduePreAuths = data?.preAuthorizations.filter((item) => isPreAuthOverdue(item)).length ?? 0;
   const pendingPreAuths = data?.preAuthorizations.filter(isPreAuthOpen).length ?? 0;
   const openClaims = data?.claims.filter((item) => item.status === 'submitted' || item.status === 'under_review').length ?? 0;
   const openFraud = data?.fraudAlerts.filter((item) => item.status !== 'resolved').length ?? 0;
 
   return [
-    { href: '/insurance/dashboard', label: 'Dashboard', icon: LayoutDashboard, section: 'main', badge: overduePreAuths || undefined, badgeTone: 'red', pulse: overduePreAuths > 0 },
-    { href: '/insurance/preauth', label: 'Pre-Authorizations', icon: ClipboardList, section: 'main', badge: pendingPreAuths || undefined, badgeTone: 'amber', pulse: pendingPreAuths > 0 },
-    { href: '/insurance/claims', label: 'Claims', icon: FileText, section: 'main', badge: openClaims || undefined, badgeTone: 'blue' },
-    { href: '/insurance/members', label: 'Members', icon: Users, section: 'main' },
-    { href: '/insurance/fraud', label: 'Fraud Detection', icon: AlertOctagon, section: 'intelligence', badge: openFraud || undefined, badgeTone: 'red', pulse: openFraud > 0 },
-    { href: '/insurance/analytics', label: 'Risk Analytics', icon: BarChart3, section: 'intelligence' },
-    { href: '/insurance/network', label: 'Network Providers', icon: Building2, section: 'intelligence' },
-    { href: '/insurance/reports', label: 'Reports', icon: BookOpen, section: 'admin' },
-    { href: '/insurance/settings', label: 'Settings', icon: Settings, section: 'admin' },
+    { href: '/insurance/dashboard', label: t('insurance.frame.nav.dashboard'), icon: LayoutDashboard, section: 'main', badge: overduePreAuths || undefined, badgeTone: 'red', pulse: overduePreAuths > 0 },
+    { href: '/insurance/preauth', label: t('insurance.frame.nav.preauth'), icon: ClipboardList, section: 'main', badge: pendingPreAuths || undefined, badgeTone: 'amber', pulse: pendingPreAuths > 0 },
+    { href: '/insurance/claims', label: t('insurance.frame.nav.claims'), icon: FileText, section: 'main', badge: openClaims || undefined, badgeTone: 'blue' },
+    { href: '/insurance/members', label: t('insurance.frame.nav.members'), icon: Users, section: 'main' },
+    { href: '/insurance/fraud', label: t('insurance.frame.nav.fraud'), icon: AlertOctagon, section: 'intelligence', badge: openFraud || undefined, badgeTone: 'red', pulse: openFraud > 0 },
+    { href: '/insurance/analytics', label: t('insurance.frame.nav.analytics'), icon: BarChart3, section: 'intelligence' },
+    { href: '/insurance/network', label: t('insurance.frame.nav.network'), icon: Building2, section: 'intelligence' },
+    { href: '/insurance/reports', label: t('insurance.frame.nav.reports'), icon: BookOpen, section: 'admin' },
+    { href: '/insurance/settings', label: t('insurance.frame.nav.settings'), icon: Settings, section: 'admin' },
   ];
 };
 
@@ -194,7 +195,7 @@ const InsuranceShell = ({
   const navigate = useNavigate();
   const location = useLocation();
   const { profile: authProfile, user } = useAuth();
-  const { t } = useTranslation();
+  const { t, i18n: i18nInstance } = useTranslation();
   const [collapsed, setCollapsed] = useState(false);
   // QA-376: sign out was only in the desktop sidebar (none on phones / tablets) and had no confirmation.
   const [showSignOut, setShowSignOut] = useState(false);
@@ -206,14 +207,14 @@ const InsuranceShell = ({
         : location.pathname === '/insurance/risk-analytics'
           ? '/insurance/analytics'
           : location.pathname;
-  const title = routeTitles[location.pathname] ?? 'Insurance Dashboard';
+  const title = t(routeTitleKeys[location.pathname] ?? 'insurance.frame.dashboardTitle');
   // QA-330: plain message on screen; the raw error is logged once per change.
   const plainLoadError = useMemo(() => (loadError ? insuranceLoadErrorMessage(loadError, t) : null), [loadError, t]);
-  const navItems = navItemsForData(data);
+  const navItems = navItemsForData(data, t);
   const navSections = [
-    { id: 'main', title: 'MAIN', items: navItems.filter((item) => item.section === 'main') },
-    { id: 'intelligence', title: 'INTELLIGENCE', items: navItems.filter((item) => item.section === 'intelligence') },
-    { id: 'admin', title: 'ADMIN', items: navItems.filter((item) => item.section === 'admin') },
+    { id: 'main', title: t('insurance.frame.section.main'), items: navItems.filter((item) => item.section === 'main') },
+    { id: 'intelligence', title: t('insurance.frame.section.intelligence'), items: navItems.filter((item) => item.section === 'intelligence') },
+    { id: 'admin', title: t('insurance.frame.section.admin'), items: navItems.filter((item) => item.section === 'admin') },
   ];
   const payerName = data?.profile?.displayName ?? data?.organization?.name ?? 'Insurance payer';
   // QA-375: showed officer_name saved on the payer profile, so everyone at the insurer appeared as the same officer.
@@ -242,7 +243,7 @@ const InsuranceShell = ({
           {!collapsed ? (
             <div>
               <div className="text-lg font-bold text-white">CeenAiX</div>
-              <div className="text-[10px] uppercase tracking-[0.18em] text-[#7BAFD4]">Insurance Portal</div>
+              <div className="text-[10px] uppercase tracking-[0.18em] text-[#7BAFD4] rtl:tracking-normal">{t('insurance.frame.portalLabel')}</div>
             </div>
           ) : (
             <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#1E3A5F] to-teal-600 text-lg font-bold text-white">
@@ -253,9 +254,13 @@ const InsuranceShell = ({
             type="button"
             onClick={() => setCollapsed((value) => !value)}
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.05] text-[#7BAFD4] transition hover:bg-white/10"
-            aria-label={collapsed ? 'Expand insurance sidebar' : 'Collapse insurance sidebar'}
+            aria-label={collapsed ? t('insurance.frame.expandSidebar') : t('insurance.frame.collapseSidebar')}
           >
-            {collapsed ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
+            {collapsed ? (
+              <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
+            ) : (
+              <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
+            )}
           </button>
         </div>
 
@@ -286,7 +291,7 @@ const InsuranceShell = ({
         <nav className="flex-1 overflow-y-auto py-3">
           {navSections.map((section) => (
             <div key={section.id} className="mb-5">
-              {!collapsed ? <div className="mb-1 px-4 font-mono text-[9px] uppercase tracking-[0.18em] text-[#4A7AA8]">{section.title}</div> : null}
+              {!collapsed ? <div className="mb-1 px-4 font-mono text-[9px] uppercase tracking-[0.18em] text-[#4A7AA8] rtl:tracking-normal">{section.title}</div> : null}
               <div className="flex flex-col gap-0.5 px-2">
                 {section.items.map((item) => {
                   const Icon = item.icon;
@@ -297,17 +302,17 @@ const InsuranceShell = ({
                       key={item.href}
                       type="button"
                       onClick={() => navigate(item.href)}
-                      className={`flex h-[39px] items-center rounded-xl border-l-[3px] transition-all duration-150 ${
+                      className={`flex h-[39px] items-center rounded-xl border-s-[3px] transition-all duration-150 ${
                         collapsed ? 'justify-center px-0' : 'gap-2.5 px-3'
                       } ${active ? 'border-teal-300 bg-[#1E3A5F]/70' : 'border-transparent hover:bg-white/[0.05]'}`}
                     >
                       <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-teal-300' : 'text-[#7BAFD4]'}`} />
                       {!collapsed ? (
                         <>
-                          <span className={`flex-1 text-left text-[13px] ${active ? 'font-semibold text-[#E2F0FF]' : 'text-[#93C5E8]'}`}>{item.label}</span>
+                          <span className={`flex-1 text-start text-[13px] ${active ? 'font-semibold text-[#E2F0FF]' : 'text-[#93C5E8]'}`}>{item.label}</span>
                           {item.badge ? (
                             <span className={`flex h-[18px] min-w-5 items-center justify-center rounded-full border px-1.5 font-mono text-[10px] font-bold ${badgeClass} ${item.pulse ? 'animate-pulse' : ''}`}>
-                              {item.badge}
+                              {formatNumber(item.badge)}
                             </span>
                           ) : null}
                         </>
@@ -325,17 +330,13 @@ const InsuranceShell = ({
             <div className="mb-1 font-mono text-[10px] text-[#93C5E8]">{t('insurance.frame.claimsTotal', { amount: formatCurrency(claimValue) })}</div>
             <div className="mb-1.5 flex items-center gap-1">
               <span className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
-              <span className="text-[9px] text-red-300">{openFraud} fraud alerts open</span>
+              <span className="text-[9px] text-red-300">{t('insurance.frame.fraudOpen', { count: openFraud })}</span>
             </div>
             <div className="mb-1.5 flex items-center gap-1">
               <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-              <span className="text-[9px] text-amber-200">
-                {shellOverdueCount} pre-auth overdue
-              </span>
+              <span className="text-[9px] text-amber-200">{t('insurance.frame.overdue', { count: shellOverdueCount })}</span>
             </div>
-            <div className="text-[9px] text-white/40">
-              {openByUrgency.length} pre-auths pending review
-            </div>
+            <div className="text-[9px] text-white/40">{t('insurance.frame.pendingReview', { count: openByUrgency.length })}</div>
           </div>
         ) : null}
 
@@ -361,7 +362,8 @@ const InsuranceShell = ({
             <div className="min-w-0">
               <div className="truncate text-[17px] font-bold leading-tight text-slate-900">{title}</div>
               <div className="truncate text-[13px] text-slate-400">
-                {payerName} · {new Date().toLocaleDateString()}
+                {/* QA-379: today in Dubai and in the page language (was the browser's time zone and language). */}
+                {payerName} · {formatClinicDate(new Date().toISOString(), i18nInstance.language)}
               </div>
             </div>
           </div>
@@ -374,25 +376,25 @@ const InsuranceShell = ({
                 className="flex max-w-xl items-center gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-2 transition hover:bg-red-100"
               >
                 <AlertOctagon className="h-[15px] w-[15px] shrink-0 animate-pulse text-red-600" />
-                <span className="text-xs font-semibold text-red-600">{shellOverdueCount > 0
-                    ? `${shellOverdueCount} ${shellOverdueCount === 1 ? 'pre-auth' : 'pre-auths'} overdue`
-                    : 'Pre-auth pending'}</span>
+                <span className="text-xs font-semibold text-red-600">
+                  {shellOverdueCount > 0 ? t('insurance.frame.overdue', { count: shellOverdueCount }) : t('insurance.frame.pendingBanner')}
+                </span>
                 <span className="truncate text-xs text-red-900">
                   — {urgentPreAuth.externalRef} · {urgentPreAuth.procedureName} · {urgentPreAuth.patientName}
                 </span>
-                <span className="shrink-0 rounded-lg bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white">Review Now</span>
+                <span className="shrink-0 rounded-lg bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white">{t('insurance.frame.reviewNow')}</span>
               </button>
             ) : null}
           </div>
 
-          <div className="ml-auto flex shrink-0 items-center gap-2">
+          <div className="ms-auto flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={() => navigate('/insurance/fraud')}
               className="hidden items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 transition hover:bg-red-100 md:flex"
             >
               <span className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
-              <span className="text-xs font-semibold text-red-600">{openFraud} Fraud Alerts</span>
+              <span className="text-xs font-semibold text-red-600">{t('insurance.frame.fraudAlerts', { count: openFraud })}</span>
             </button>
             {/* QA-377: the insurance frame had no EN / AR switch, so its Arabic could not be reached. */}
             <LanguageSwitcher dense variant="light" />
@@ -406,13 +408,13 @@ const InsuranceShell = ({
               title={t('insurance.frame.bellLabel')}
             >
               <Bell className="h-4 w-4 text-slate-600" />
-              {urgentPreAuth ? <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-red-500" /> : null}
+              {urgentPreAuth ? <span className="absolute end-1.5 top-1.5 h-2 w-2 rounded-full bg-red-500" /> : null}
             </button>
             <button
               type="button"
               onClick={() => navigate('/insurance/settings')}
               className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 transition hover:bg-slate-200"
-              aria-label="Open insurance settings"
+              aria-label={t('insurance.frame.settingsLabel')}
             >
               <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#1E3A5F] text-xs font-bold text-white" title={officerName}>
                 {officerInitials}
@@ -450,7 +452,7 @@ const InsuranceShell = ({
                 <span>{item.label}</span>
                 {item.badge ? (
                   <span className={`rounded-full border px-1.5 py-0.5 text-[9px] font-bold ${item.badgeTone ? badgeClasses[item.badgeTone] : ''} ${item.pulse ? 'animate-pulse' : ''}`}>
-                    {item.badge}
+                    {formatNumber(item.badge)}
                   </span>
                 ) : null}
               </button>

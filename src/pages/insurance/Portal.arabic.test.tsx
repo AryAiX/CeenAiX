@@ -646,6 +646,58 @@ describe('Settings page in Arabic (QA-373)', () => {
   });
 });
 
+describe('Insurance frame in Arabic and right-to-left (QA-379)', () => {
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // 21:30 UTC on 2 Dec is already 3 Dec in Dubai (the tests run in New York time).
+    vi.setSystemTime(new Date('2026-12-02T21:30:00.000Z'));
+    vi.mocked(useInsurancePortal).mockReturnValue({ data, loading: false, error: null, refetch: vi.fn() });
+    await i18n.changeLanguage('ar');
+  });
+
+  afterEach(async () => {
+    vi.useRealTimers();
+    await i18n.changeLanguage('en');
+  });
+
+  const renderDashboard = () =>
+    render(
+      <MemoryRouter initialEntries={['/insurance/dashboard']}>
+        <InsurancePortal />
+      </MemoryRouter>
+    );
+
+  it('words the menu, titles, banner and counts in Arabic, with today in Dubai', () => {
+    renderDashboard();
+    const header = within(screen.getByRole('banner'));
+    expect(header.getByText('لوحة تحكم التأمين')).toBeInTheDocument();
+    expect(header.getByText(/· ٣ ديسمبر ٢٠٢٦$/)).toBeInTheDocument();
+    expect(header.getByText('راجِع الآن')).toBeInTheDocument();
+    expect(header.getByText('تنبيه احتيال واحد')).toBeInTheDocument();
+    expect(header.getByRole('button', { name: 'فتح إعدادات التأمين' })).toBeInTheDocument();
+    for (const label of ['لوحة التحكم', 'الموافقات المسبقة', 'المطالبات', 'الأعضاء', 'كشف الاحتيال', 'تحليلات المخاطر', 'شبكة مقدّمي الخدمة', 'التقارير', 'الإعدادات']) {
+      expect(screen.getAllByRole('button', { name: new RegExp(`^${label}`) }).length).toBeGreaterThan(0);
+    }
+    expect(screen.getByText('بوابة التأمين')).toBeInTheDocument();
+    expect(screen.getByText('الرئيسية')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'طي القائمة الجانبية' })).toBeInTheDocument();
+    expect(screen.getByText('تنبيه احتيال مفتوح')).toBeInTheDocument();
+    expect(screen.queryByText(/Insurance Portal|Insurance Dashboard|Review Now|Fraud Alert|pending review|overdue|^MAIN$|INTELLIGENCE|ADMIN/)).not.toBeInTheDocument();
+  });
+
+  it('uses logical classes only (no left / right) in the whole frame, and flips the arrows', () => {
+    const { container } = renderDashboard();
+    const physical = /(^|\s)(rtl:)?(text-left|text-right|[mp][lr]-\S+|left-\S+|right-\S+|border-[lr](-\S+)?|rounded-[lr](-\S+)?)(?=\s|$)/;
+    const offenders = [...container.querySelectorAll<Element>('[class]')]
+      .filter((element) => !element.closest('main'))
+      .map((element) => element.getAttribute('class') ?? '')
+      .filter((cls) => physical.test(cls));
+    expect(offenders).toEqual([]);
+    const arrow = screen.getByRole('button', { name: 'طي القائمة الجانبية' }).querySelector('svg');
+    expect(arrow?.getAttribute('class')).toContain('rtl:rotate-180');
+  });
+});
+
 describe('Insurance dashboard layout works right-to-left (QA-331)', () => {
   beforeEach(() => {
     vi.mocked(useInsurancePortal).mockReturnValue({ data, loading: false, error: null, refetch: vi.fn() });
