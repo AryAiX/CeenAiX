@@ -4725,7 +4725,9 @@
       "kpiFlagged": "بحاجة إلى مراجعة"
     },
     "reportsPage": {
-      "fileNotAvailable": "الملف غير متاح بعد"
+      "fileNotAvailable": "الملف غير متاح بعد",
+      "claimsValueCaption": "كل المطالبات، أيًا كان تاريخها",
+      "exposureCaption": "التنبيهات المفتوحة وقيد التحقيق"
     }
   }
 }

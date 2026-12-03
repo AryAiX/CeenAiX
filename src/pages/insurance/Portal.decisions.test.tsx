@@ -2605,3 +2605,36 @@ describe('Reports page makes no fake report file (QA-368)', () => {
     }
   });
 });
+
+describe('Reports KPI captions say what the figures cover (QA-369)', () => {
+  it('says the claims value covers all claims and the exposure covers open and investigating alerts', () => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: {
+        ...data([]),
+        claims: [
+          { id: 'c1', externalRef: 'CLM-1', patientName: 'P', planName: 'Plan', planTier: null, claimType: null, providerName: 'Clinic', amountAed: 1000, status: 'approved', submittedAt: '2025-01-15T07:00:00.000Z' },
+          { id: 'c2', externalRef: 'CLM-2', patientName: 'P', planName: 'Plan', planTier: null, claimType: null, providerName: 'Clinic', amountAed: 500, status: 'submitted', submittedAt: '2026-12-01T07:00:00.000Z' },
+        ],
+        fraudAlerts: [
+          { id: 'F1', externalRef: 'FRD-1', subjectName: 'A', subjectType: 'provider', reason: 'r', score: 70, exposureAmountAed: 300, severity: 'high', status: 'open' },
+          { id: 'F2', externalRef: 'FRD-2', subjectName: 'B', subjectType: 'provider', reason: 'r', score: 70, exposureAmountAed: 200, severity: 'high', status: 'investigating' },
+          { id: 'F3', externalRef: 'FRD-3', subjectName: 'C', subjectType: 'provider', reason: 'r', score: 70, exposureAmountAed: 9000, severity: 'high', status: 'resolved' },
+        ],
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    render(
+      <MemoryRouter>
+        <InsuranceReports />
+      </MemoryRouter>
+    );
+    const kpi = (label: string) => within(screen.getByText(label).closest('article') as HTMLElement);
+    expect(kpi('Claims Value').getByText(/1,500/)).toBeInTheDocument();
+    expect(kpi('Claims Value').getByText('All claims, any date')).toBeInTheDocument();
+    expect(kpi('Fraud Exposure').getByText(/500/)).toBeInTheDocument();
+    expect(kpi('Fraud Exposure').getByText('Open and investigating alerts')).toBeInTheDocument();
+    expect(screen.queryByText(/Current period|Open investigations/)).not.toBeInTheDocument();
+  });
+});

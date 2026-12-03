@@ -4443,7 +4443,9 @@
       "kpiFlagged": "Flagged for review"
     },
     "reportsPage": {
-      "fileNotAvailable": "File not available yet"
+      "fileNotAvailable": "File not available yet",
+      "claimsValueCaption": "All claims, any date",
+      "exposureCaption": "Open and investigating alerts"
     }
   }
 }

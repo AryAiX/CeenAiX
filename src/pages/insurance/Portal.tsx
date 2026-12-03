@@ -2541,8 +2541,9 @@ export const InsuranceReports = () => {
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <KpiHostedCard label="Total Reports" value={loading ? '...' : formatNumber(reports.length)} caption="Across all categories" tone="blue" />
         <KpiHostedCard label="Ready to Download" value={loading ? '...' : formatNumber(ready)} caption={`${running} running · ${failed} failed`} tone="emerald" />
-        <KpiHostedCard label="Claims Value" value={loading ? '...' : formatCurrency(claimTotal)} caption="Current period" tone="violet" />
-        <KpiHostedCard label="Fraud Exposure" value={loading ? '...' : formatCurrency(fraudExposure)} caption="Open investigations" tone="red" />
+        {/* QA-369: said "Current period" (it is every claim, any date) and "Open investigations" (open alerts are included too). */}
+        <KpiHostedCard label="Claims Value" value={loading ? '...' : formatCurrency(claimTotal)} caption={t('insurance.reportsPage.claimsValueCaption')} tone="violet" />
+        <KpiHostedCard label="Fraud Exposure" value={loading ? '...' : formatCurrency(fraudExposure)} caption={t('insurance.reportsPage.exposureCaption')} tone="red" />
       </section>
       <div className="space-y-5">
         {Object.entries(grouped).map(([category, items]) => (
