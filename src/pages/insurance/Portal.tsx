@@ -230,6 +230,10 @@ const InsuranceShell = ({
   const shellOverdueCount = openByUrgency.filter((item) => isPreAuthOverdue(item)).length;
   const openFraud = data?.fraudAlerts.filter((item) => item.status !== 'resolved').length ?? 0;
   const claimValue = data?.claims.reduce((sum, claim) => sum + claim.amountAed, 0) ?? 0;
+  // QA-378: from the member list (was the fixed number saved on the payer profile).
+  const activeMemberCount = data?.members.filter((member) => member.isActive).length ?? 0;
+  const regulatorName = data?.profile?.regulatorName?.trim() || null;
+  const city = data?.organization?.city?.trim() || null;
 
   return (
     <div className="flex h-screen overflow-hidden bg-slate-50">
@@ -263,11 +267,16 @@ const InsuranceShell = ({
               </div>
               <div className="min-w-0">
                 <div className="truncate text-[12px] font-bold leading-tight text-white">{payerName}</div>
-                <div className="text-[10px] text-[#93C5E8]">{data?.organization?.city ?? 'UAE'}</div>
+                {city ? <div className="text-[10px] text-[#93C5E8]">{city}</div> : null}
               </div>
             </div>
-            <div className="mb-1 text-[9px] text-blue-400">{data?.profile?.regulatorName ?? 'Regulator pending'}</div>
-            <div className="mb-1 text-[9px] text-white/40">{formatNumber(data?.profile?.activeMembers)} active members · CeenAiX</div>
+            {/* QA-378: no "Regulator pending" / "UAE" filler when the data is missing. */}
+            {regulatorName ? <div className="mb-1 text-[9px] text-blue-400">{regulatorName}</div> : null}
+            {data ? (
+              <div className="mb-1 text-[9px] text-white/40" data-testid="insurance-sidebar-members">
+                {t('insurance.frame.activeMembers', { count: activeMemberCount })}
+              </div>
+            ) : null}
             <div className="truncate text-[9px] text-white/45" data-testid="insurance-signed-in-user">
               {officerName}
             </div>
@@ -313,7 +322,7 @@ const InsuranceShell = ({
 
         {!collapsed ? (
           <div className="mx-3 mb-3 rounded-xl border border-white/[0.05] bg-black/20 p-3">
-            <div className="mb-1 font-mono text-[10px] text-[#93C5E8]">{formatCurrency(claimValue)} claims · live workspace total</div>
+            <div className="mb-1 font-mono text-[10px] text-[#93C5E8]">{t('insurance.frame.claimsTotal', { amount: formatCurrency(claimValue) })}</div>
             <div className="mb-1.5 flex items-center gap-1">
               <span className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
               <span className="text-[9px] text-red-300">{openFraud} fraud alerts open</span>
@@ -393,7 +402,8 @@ const InsuranceShell = ({
               type="button"
               onClick={() => navigate('/insurance/preauth')}
               className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 transition hover:bg-slate-200"
-              aria-label="Open pending pre-authorizations"
+              aria-label={t('insurance.frame.bellLabel')}
+              title={t('insurance.frame.bellLabel')}
             >
               <Bell className="h-4 w-4 text-slate-600" />
               {urgentPreAuth ? <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-red-500" /> : null}

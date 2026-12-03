@@ -4492,7 +4492,11 @@
     },
     "frame": {
       "userFallback": "Insurance officer",
-      "signOut": "Sign out"
+      "signOut": "Sign out",
+      "activeMembers_one": "{{count}} active member",
+      "activeMembers_other": "{{count}} active members",
+      "claimsTotal": "Claims total {{amount}} (all claims)",
+      "bellLabel": "Open pre-authorizations"
     }
   }
 }

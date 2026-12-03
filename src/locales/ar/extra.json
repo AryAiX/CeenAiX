@@ -4782,7 +4782,15 @@
     },
     "frame": {
       "userFallback": "موظف التأمين",
-      "signOut": "تسجيل الخروج"
+      "signOut": "تسجيل الخروج",
+      "activeMembers_zero": "لا يوجد أعضاء نشطون",
+      "activeMembers_one": "عضو نشط واحد",
+      "activeMembers_two": "عضوان نشطان",
+      "activeMembers_few": "{{count}} أعضاء نشطين",
+      "activeMembers_many": "{{count}} عضوًا نشطًا",
+      "activeMembers_other": "{{count}} عضو نشط",
+      "claimsTotal": "إجمالي المطالبات {{amount}} (كل المطالبات)",
+      "bellLabel": "فتح طلبات الموافقة المسبقة"
     }
   }
 }

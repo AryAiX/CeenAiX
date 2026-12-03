@@ -2842,3 +2842,44 @@ describe('The frame has a language switch (QA-377)', () => {
     expect(arabicSwitcher.getByRole('button', { name: 'عربي' })).toHaveAttribute('aria-pressed', 'true');
   });
 });
+
+describe('The sidebar shows real figures, no filler (QA-378)', () => {
+  const member = (id: string, isActive: boolean) => ({
+    id, externalMemberId: `M-${id}`, patientName: `Member ${id}`, planName: 'Plan', utilizationPercent: 10, claimCount: 0, riskLevel: 'low' as const, isActive,
+  });
+  const renderDashboard = () =>
+    render(
+      <MemoryRouter>
+        <InsurancePortal />
+      </MemoryRouter>
+    );
+
+  it('counts active members from the member list, not the fixed profile number', () => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: {
+        ...data([]),
+        profile: { ...(data([]).profile ?? {}), activeMembers: 7843, regulatorName: 'DHA' } as never,
+        members: [member('1', true), member('2', true), member('3', false)],
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    renderDashboard();
+    expect(screen.getByTestId('insurance-sidebar-members')).toHaveTextContent(/^2 active members$/);
+    expect(screen.queryByText(/7,843|· CeenAiX|live workspace/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open pre-authorizations' })).toBeInTheDocument();
+  });
+
+  it('shows no "Regulator pending" or "UAE" filler when the data is missing', () => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: { ...data([]), organization: { ...data([]).organization, city: null } as never, profile: null },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    renderDashboard();
+    expect(screen.queryByText('Regulator pending')).not.toBeInTheDocument();
+    expect(screen.queryByText('UAE')).not.toBeInTheDocument();
+  });
+});
