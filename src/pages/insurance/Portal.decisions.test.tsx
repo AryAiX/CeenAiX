@@ -3,7 +3,9 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../lib/supabase', () => ({ supabase: { rpc: vi.fn(), from: vi.fn(), auth: { getUser: vi.fn() } } }));
-vi.mock('../../lib/auth-context', () => ({ useAuth: () => ({ signOut: vi.fn() }) }));
+// QA-375: tests can set who is signed in.
+const authState = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
+vi.mock('../../lib/auth-context', () => ({ useAuth: () => ({ signOut: vi.fn(), ...authState.value }) }));
 vi.mock('../../hooks', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../hooks')>();
   return { ...actual, useInsurancePortal: vi.fn() };
@@ -2723,5 +2725,48 @@ describe('The frame has no one-click patient data export (QA-374)', () => {
     } finally {
       URL.createObjectURL = original;
     }
+  });
+});
+
+describe('The frame shows the person signed in (QA-375)', () => {
+  beforeEach(() => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: {
+        ...data([]),
+        profile: { ...(data([]).profile ?? {}), officerName: 'Fixed Profile Officer', officerTitle: 'Head of claims' } as never,
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+  });
+
+  afterEach(() => {
+    authState.value = {};
+  });
+
+  const renderDashboard = () =>
+    render(
+      <MemoryRouter>
+        <InsurancePortal />
+      </MemoryRouter>
+    );
+
+  it('names the signed-in user, not the officer saved on the payer profile', () => {
+    authState.value = { profile: { full_name: 'Mariam Al Hashimi' }, user: { email: 'mariam@insurer.test' } };
+    renderDashboard();
+    expect(screen.getByTestId('insurance-signed-in-user')).toHaveTextContent('Mariam Al Hashimi');
+    expect(screen.getByTitle('Mariam Al Hashimi')).toHaveTextContent('MA');
+    expect(screen.queryByText(/Fixed Profile Officer/)).not.toBeInTheDocument();
+  });
+
+  it('uses the email name, and one-word Arabic names give two letters', () => {
+    authState.value = { profile: { full_name: '' }, user: { email: 'omar.k@insurer.test' } };
+    const { unmount } = renderDashboard();
+    expect(screen.getByTestId('insurance-signed-in-user')).toHaveTextContent('omar.k');
+    unmount();
+    authState.value = { profile: { full_name: 'مريم' }, user: null };
+    renderDashboard();
+    expect(screen.getByTitle('مريم')).toHaveTextContent('مر');
   });
 });

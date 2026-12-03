@@ -3,7 +3,9 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../lib/supabase', () => ({ supabase: { rpc: vi.fn(), from: vi.fn(), auth: { getUser: vi.fn() } } }));
-vi.mock('../../lib/auth-context', () => ({ useAuth: () => ({ signOut: vi.fn() }) }));
+// QA-375: tests can set who is signed in.
+const authState = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
+vi.mock('../../lib/auth-context', () => ({ useAuth: () => ({ signOut: vi.fn(), ...authState.value }) }));
 vi.mock('../../hooks', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../hooks')>();
   return { ...actual, useInsurancePortal: vi.fn() };
@@ -619,7 +621,7 @@ describe('Settings page in Arabic (QA-373)', () => {
     expect(main.getByText('من ملف شركة التأمين')).toBeInTheDocument();
     expect(main.getByText('٢٤ ساعة')).toBeInTheDocument();
     expect(main.getByText('—')).toBeInTheDocument();
-    expect(main.getByText(/^المسؤول:/)).toBeInTheDocument();
+    expect(main.getByText(/^جهة الاتصال لدى شركة التأمين:/)).toBeInTheDocument();
     expect(main.getByRole('heading', { name: 'التنبيهات والإشعارات' })).toBeInTheDocument();
     expect(main.getByText('خياران')).toBeInTheDocument();
     expect(main.getByRole('heading', { name: 'الذكاء الاصطناعي والأتمتة' })).toBeInTheDocument();

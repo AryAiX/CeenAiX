@@ -4473,7 +4473,7 @@
       "on": "On",
       "off": "Off",
       "notActive": "Not active yet — this option doesn't change anything in the app yet.",
-      "officer": "Officer",
+      "officer": "Payer contact",
       "slaTitle": "SLA targets",
       "slaSource": "From your payer profile",
       "slaStandard": "Standard",
@@ -4489,6 +4489,9 @@
       "optionCount_one": "{{count}} option",
       "optionCount_other": "{{count}} options",
       "empty": "No settings yet."
+    },
+    "frame": {
+      "userFallback": "Insurance officer"
     }
   }
 }

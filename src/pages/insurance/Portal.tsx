@@ -191,7 +191,7 @@ const InsuranceShell = ({
 }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { signOut } = useAuth();
+  const { signOut, profile: authProfile, user } = useAuth();
   const { t } = useTranslation();
   const [collapsed, setCollapsed] = useState(false);
   const currentPath =
@@ -212,14 +212,15 @@ const InsuranceShell = ({
     { id: 'admin', title: 'ADMIN', items: navItems.filter((item) => item.section === 'admin') },
   ];
   const payerName = data?.profile?.displayName ?? data?.organization?.name ?? 'Insurance payer';
-  const officerName = data?.profile?.officerName ?? 'Claims officer';
-  const officerInitials = officerName
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((part) => part[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
+  // QA-375: showed officer_name saved on the payer profile, so everyone at the insurer appeared as the same officer.
+  // Now the person signed in (as in the other portals).
+  const officerName =
+    authProfile?.full_name?.trim() || authProfile?.first_name?.trim() || user?.email?.split('@')[0] || t('insurance.frame.userFallback');
+  const officerInitials = (() => {
+    const parts = officerName.trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return '?';
+    return (parts.length >= 2 ? [...parts[0]][0] + [...parts[1]][0] : [...parts[0]].slice(0, 2).join('')).toUpperCase();
+  })();
   const openByUrgency = openPreAuthsByUrgency(data?.preAuthorizations ?? []);
   const urgentPreAuth = openByUrgency[0] ?? null;
   const shellOverdueCount = openByUrgency.filter((item) => isPreAuthOverdue(item)).length;
@@ -268,8 +269,8 @@ const InsuranceShell = ({
             </div>
             <div className="mb-1 text-[9px] text-blue-400">{data?.profile?.regulatorName ?? 'Regulator pending'}</div>
             <div className="mb-1 text-[9px] text-white/40">{formatNumber(data?.profile?.activeMembers)} active members · CeenAiX</div>
-            <div className="text-[9px] text-white/45">
-              {officerName} · {data?.profile?.officerTitle ?? 'Claims officer'}
+            <div className="truncate text-[9px] text-white/45" data-testid="insurance-signed-in-user">
+              {officerName}
             </div>
           </div>
         ) : null}
@@ -401,7 +402,9 @@ const InsuranceShell = ({
               className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 transition hover:bg-slate-200"
               aria-label="Open insurance settings"
             >
-              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#1E3A5F] text-xs font-bold text-white">{officerInitials || 'IO'}</div>
+              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#1E3A5F] text-xs font-bold text-white" title={officerName}>
+                {officerInitials}
+              </div>
               <ChevronDown className="h-3 w-3 text-slate-400" />
             </button>
           </div>
