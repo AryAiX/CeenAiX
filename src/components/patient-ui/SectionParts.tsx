@@ -147,12 +147,63 @@ export function SectionTabs<T extends string>({
 
   const isRtl = () => (rowRef.current ? getComputedStyle(rowRef.current).direction === 'rtl' : false);
 
+  // Scroll position measured from the row's start edge (0 = first tab), the same in English and Arabic.
+  // Clamped, so an iPhone bounce past either end never reads as "somewhere in the middle".
+  const readPos = (row: HTMLDivElement) => {
+    const max = Math.max(0, row.scrollWidth - row.clientWidth);
+    const raw = getComputedStyle(row).direction === 'rtl' ? -row.scrollLeft : row.scrollLeft;
+    return Math.min(max, Math.max(0, raw));
+  };
+
+  // The arrows glide the row with our own short animation and always stop inside the row's real range.
+  // (Safari's own smooth scrollBy on a sideways row can overshoot, bounce and leave the tabs pushed off
+  // to one side; a touch or wheel on the row stops the glide so a drag always wins.)
+  const glideRef = useRef<number | null>(null);
+  const glideTargetRef = useRef(0);
+  const stopGlide = () => {
+    if (glideRef.current != null) window.cancelAnimationFrame(glideRef.current);
+    glideRef.current = null;
+  };
+  const glideTo = (target: number) => {
+    const row = rowRef.current;
+    if (!row) return;
+    stopGlide();
+    const rtl = getComputedStyle(row).direction === 'rtl';
+    const max = Math.max(0, row.scrollWidth - row.clientWidth);
+    const to = Math.min(max, Math.max(0, target));
+    glideTargetRef.current = to;
+    const from = readPos(row);
+    const put = (pos: number) => {
+      row.scrollLeft = rtl ? -pos : pos;
+    };
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduce || Math.abs(to - from) < 1) {
+      put(to);
+      update();
+      return;
+    }
+    const duration = 260;
+    const startedAt = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - startedAt) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      put(from + (to - from) * eased);
+      if (t < 1) {
+        glideRef.current = window.requestAnimationFrame(step);
+      } else {
+        glideRef.current = null;
+        update();
+      }
+    };
+    glideRef.current = window.requestAnimationFrame(step);
+  };
+
   const update = useCallback(() => {
     const row = rowRef.current;
     if (!row) return;
     const max = row.scrollWidth - row.clientWidth;
     const scrollable = max > 2;
-    const pos = Math.abs(row.scrollLeft);
+    const pos = readPos(row);
     const trackWidth = trackRef.current?.clientWidth ?? 56;
     const thumb = scrollable ? Math.max(14, (trackWidth * row.clientWidth) / row.scrollWidth) : trackWidth;
     const offset = scrollable ? ((trackWidth - thumb) * pos) / Math.max(1, max) : 0;
@@ -173,11 +224,16 @@ export function SectionTabs<T extends string>({
     const row = rowRef.current;
     if (!row) return undefined;
     row.addEventListener('scroll', update, { passive: true });
+    row.addEventListener('touchstart', stopGlide, { passive: true });
+    row.addEventListener('wheel', stopGlide, { passive: true });
     window.addEventListener('resize', update);
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null;
     observer?.observe(row);
     return () => {
+      stopGlide();
       row.removeEventListener('scroll', update);
+      row.removeEventListener('touchstart', stopGlide);
+      row.removeEventListener('wheel', stopGlide);
       window.removeEventListener('resize', update);
       observer?.disconnect();
     };
@@ -193,14 +249,17 @@ export function SectionTabs<T extends string>({
     const tabBox = tab.getBoundingClientRect();
     if (tabBox.left >= rowBox.left + 44 && tabBox.right <= rowBox.right - 44) return;
     const delta = tabBox.left + tabBox.width / 2 - (rowBox.left + rowBox.width / 2);
-    row.scrollBy?.({ left: delta, behavior: 'smooth' });
+    glideTo(readPos(row) + (isRtl() ? -delta : delta));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active]);
 
+  // One tap moves about two thirds of the row; it stops exactly at the first or last tab.
   const nudge = (towardsEnd: boolean) => {
     const row = rowRef.current;
     if (!row) return;
-    const sign = (towardsEnd ? 1 : -1) * (isRtl() ? -1 : 1);
-    row.scrollBy?.({ left: sign * row.clientWidth * 0.7, behavior: 'smooth' });
+    // Quick repeated taps add up from where the row is heading, not from where it is mid-glide.
+    const from = glideRef.current != null ? glideTargetRef.current : readPos(row);
+    glideTo(from + (towardsEnd ? 1 : -1) * row.clientWidth * 0.7);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -241,7 +300,7 @@ export function SectionTabs<T extends string>({
         aria-label={label}
         onKeyDown={onKeyDown}
         style={maskStyle as CSSProperties | undefined}
-        className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {tabs.map((tab) => {
           const selected = tab.id === active;
@@ -277,7 +336,7 @@ export function SectionTabs<T extends string>({
           type="button"
           onClick={() => nudge(false)}
           aria-label={earlierLabel}
-          className="absolute start-[7px] top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full bg-white text-slate-800 shadow-[0_0_0_1px_rgba(15,23,42,0.07),0_4px_12px_-4px_rgba(15,23,42,0.32)]"
+          className="absolute start-[7px] top-1/2 grid h-8 w-8 touch-manipulation -translate-y-1/2 place-items-center rounded-full bg-white text-slate-800 shadow-[0_0_0_1px_rgba(15,23,42,0.07),0_4px_12px_-4px_rgba(15,23,42,0.32)]"
         >
           <ChevronRight className="h-4 w-4 rotate-180 rtl:rotate-0" />
         </button>
@@ -287,7 +346,7 @@ export function SectionTabs<T extends string>({
           type="button"
           onClick={() => nudge(true)}
           aria-label={moreLabel}
-          className="absolute end-[7px] top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full bg-white text-slate-800 shadow-[0_0_0_1px_rgba(15,23,42,0.07),0_4px_12px_-4px_rgba(15,23,42,0.32)]"
+          className="absolute end-[7px] top-1/2 grid h-8 w-8 touch-manipulation -translate-y-1/2 place-items-center rounded-full bg-white text-slate-800 shadow-[0_0_0_1px_rgba(15,23,42,0.07),0_4px_12px_-4px_rgba(15,23,42,0.32)]"
         >
           <ChevronRight className="h-4 w-4 rtl:rotate-180" />
         </button>
