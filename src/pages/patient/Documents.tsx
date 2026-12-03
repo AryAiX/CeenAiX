@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import {
@@ -27,7 +27,7 @@ import {
 import { Skeleton } from '../../components/Skeleton';
 import { BottomSheet } from '../../components/patient-ui/BottomSheet';
 import { PathIcon } from '../../components/patient-ui/PathIcon';
-import { BOX, Note, SectionTabs, plain } from '../../components/patient-ui/SectionParts';
+import { BOX, Note, SectionTabs, plain, revealListAfterTap } from '../../components/patient-ui/SectionParts';
 import { ui } from '../../components/patient-ui/ui';
 import {
   getPatientDocumentSignedUrl,
@@ -106,6 +106,10 @@ export const PatientDocuments = () => {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest' | 'alphabetical'>('newest');
   const [showPendingOnly, setShowPendingOnly] = useState(false);
+  // A tap on a number button fades the list in and, if it is below the screen, glides to the find box.
+  const [revealKey, setRevealKey] = useState(0);
+  const findBoxRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const [contentModalId, setContentModalId] = useState<string | null>(null);
   const [shareModalId, setShareModalId] = useState<string | null>(null);
   const [shareMethod, setShareMethod] = useState<'link' | 'email' | 'whatsapp'>('link');
@@ -763,7 +767,11 @@ export const PatientDocuments = () => {
             <button
               key={item.id}
               type="button"
-              onClick={item.onClick}
+              onClick={() => {
+                item.onClick();
+                setRevealKey((key) => key + 1);
+                revealListAfterTap(() => findBoxRef.current, () => listRef.current);
+              }}
               aria-pressed={item.on}
               className={`group relative flex min-w-0 flex-col items-start gap-2 rounded-2xl border px-3 py-2.5 text-start shadow-[0_1px_2px_rgba(15,23,42,0.05),0_4px_12px_-6px_rgba(15,23,42,0.16)] transition focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] xl:gap-3 xl:px-4 xl:py-3.5 ${
                 item.on
@@ -790,7 +798,7 @@ export const PatientDocuments = () => {
               </span>
               <ChevronRight
                 aria-hidden="true"
-                className="absolute end-3 top-[15px] hidden h-3.5 w-3.5 text-slate-300 transition group-hover:text-[#0A6A96] rtl:rotate-180 xl:block"
+                className="absolute end-3 top-[15px] hidden h-4 w-4 text-slate-400 transition group-hover:text-[#0A6A96] rtl:rotate-180 xl:block"
               />
             </button>
           );
@@ -798,7 +806,7 @@ export const PatientDocuments = () => {
       </div>
 
       {/* Find box: category tabs (the grey bar), then search, sort and grid/list. */}
-      <div className={`${BOX} p-3.5 md:p-4`}>
+      <div ref={findBoxRef} className={`${BOX} scroll-mt-20 p-3.5 md:p-4`}>
         <SectionTabs
           tabs={categories.map((item) => ({ id: item.id, label: item.label, count: item.count }))}
           active={showPendingOnly ? ('' as typeof category) : category}
@@ -845,6 +853,7 @@ export const PatientDocuments = () => {
         ) : null}
       </div>
 
+      <div key={revealKey} ref={listRef} className={revealKey > 0 ? 'list-reveal' : undefined}>
       {filtered.length === 0 ? (
         <div className={`${BOX} flex min-h-[220px] flex-col items-center justify-center gap-1.5 px-4 py-7 text-center`}>
           <span className="mb-1 grid h-12 w-12 place-items-center rounded-[14px] bg-[#E8F4FA] text-[#0A6A96]">
@@ -937,6 +946,7 @@ export const PatientDocuments = () => {
           ))}
         </div>
       )}
+      </div>
 
       <p className="flex items-start justify-center gap-1.5 px-2 pt-1 text-center text-[13px] leading-snug text-slate-500">
         <Info aria-hidden="true" className="mt-px h-3.5 w-3.5 shrink-0" />

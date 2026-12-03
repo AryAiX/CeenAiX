@@ -442,3 +442,25 @@ body:has(.sheet-backdrop, [data-hide-chatbot]) .chatbot-fab {
     animation: none;
   }
 }
+
+/* After a tap on a number/glance button, the list it filters fades in softly. */
+@keyframes list-reveal {
+  from {
+    opacity: 0.25;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.list-reveal {
+  animation: list-reveal 240ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .list-reveal {
+    animation: none;
+  }
+}

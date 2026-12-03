@@ -84,6 +84,23 @@ const scrollToSectionTabs = () => {
   });
 };
 
+/**
+ * After a tap on a number/glance button: if the list it filters is mostly below the screen
+ * (its top + 140px past the bottom), glide so `anchor` (the toolbar / find box) sits just under
+ * the app header. If the list is already in view, the page stays put.
+ */
+export const revealListAfterTap = (getAnchor: () => HTMLElement | null, getList: () => HTMLElement | null) => {
+  if (typeof window === 'undefined') return;
+  window.requestAnimationFrame(() => {
+    const anchor = getAnchor();
+    const list = getList();
+    if (!anchor || !list) return;
+    if (list.getBoundingClientRect().top + 140 <= window.innerHeight) return;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    anchor.scrollIntoView?.({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  });
+};
+
 export const StatCell = ({ icon, tone, value, label, sub, subTone = 'muted', extra, bar, onClick, testId }: StatCellProps) => (
   <button
     type="button"

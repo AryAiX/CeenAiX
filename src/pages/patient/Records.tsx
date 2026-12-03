@@ -1,10 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertCircle, Check, ChevronRight, FileText, Info, Plus, Stethoscope, Syringe, Trash2 } from 'lucide-react';
 import { Skeleton } from '../../components/Skeleton';
 import { BottomSheet } from '../../components/patient-ui/BottomSheet';
 import { PathIcon } from '../../components/patient-ui/PathIcon';
-import { BOX, stripSurface } from '../../components/patient-ui/SectionParts';
+import { BOX, revealListAfterTap, stripSurface } from '../../components/patient-ui/SectionParts';
 import { StatusPill, ui, type StatusTone } from '../../components/patient-ui/ui';
 import { usePatientRecords } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
@@ -157,6 +157,15 @@ export const PatientRecords: React.FC = () => {
     refetch,
   } = usePatientRecords(user?.id);
   const [filterType, setFilterType] = useState<RecordCategoryFilter>('all');
+  // A tap on the glance box fades the list in and, if it is below the screen, glides to the toolbar.
+  const [revealKey, setRevealKey] = useState(0);
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const pickGlance = (type: RecordCategoryFilter) => {
+    setFilterType(type);
+    setRevealKey((key) => key + 1);
+    revealListAfterTap(() => toolbarRef.current, () => listRef.current);
+  };
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest' | 'alphabetical'>('newest');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeForm, setActiveForm] = useState<RecordCategory | null>(null);
@@ -946,7 +955,7 @@ export const PatientRecords: React.FC = () => {
             <h2 className={ui.sectionTitle}>{t('patient.records.atAGlance')}</h2>
             <button
               type="button"
-              onClick={() => setFilterType('all')}
+              onClick={() => pickGlance('all')}
               aria-pressed={filterType === 'all'}
               className={`group -me-2 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border pe-2 ps-2.5 ${GLANCE_LABEL} transition focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] ${
                 filterType === 'all' ? 'border-transparent bg-[#E8F4FA]' : 'border-transparent hover:bg-white/70'
@@ -956,7 +965,7 @@ export const PatientRecords: React.FC = () => {
               {countPill(totalRecords, filterType === 'all')}
               <ChevronRight
                 aria-hidden="true"
-                className="h-3.5 w-3.5 text-slate-300 transition group-hover:text-[#0A6A96] rtl:rotate-180"
+                className="h-4 w-4 text-slate-400 transition group-hover:text-[#0A6A96] rtl:rotate-180"
               />
             </button>
           </div>
@@ -969,7 +978,7 @@ export const PatientRecords: React.FC = () => {
                 <button
                   key={type.id}
                   type="button"
-                  onClick={() => setFilterType(type.id)}
+                  onClick={() => pickGlance(type.id)}
                   aria-pressed={on}
                   className={`group flex min-w-0 flex-col gap-1 px-4 py-2.5 text-start transition focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-[#D3ECF7] md:gap-2 md:px-5 md:pb-3.5 md:pt-3 ${
                     index > 0 ? 'border-t border-[#CBD5E1] md:border-s md:border-t-0' : ''
@@ -981,7 +990,7 @@ export const PatientRecords: React.FC = () => {
                     {countPill(type.names.length, on)}
                     <ChevronRight
                       aria-hidden="true"
-                      className="ms-auto h-3.5 w-3.5 shrink-0 text-slate-300 transition group-hover:text-[#0A6A96] rtl:rotate-180"
+                      className="ms-auto h-4 w-4 shrink-0 text-slate-400 transition group-hover:text-[#0A6A96] rtl:rotate-180"
                     />
                   </span>
                   {shown.length === 0 ? (
@@ -1015,7 +1024,7 @@ export const PatientRecords: React.FC = () => {
         </section>
 
         {/* Toolbar: search, type filter, sort, count and the three Add buttons in one white box. */}
-        <div className={`${BOX} p-3.5 md:p-4`}>
+        <div ref={toolbarRef} className={`${BOX} scroll-mt-20 p-3.5 md:p-4`}>
           <div className="flex flex-col gap-2 md:flex-row md:items-center">
             <label className="relative flex min-w-0 flex-1 items-center">
               <PathIcon name="search" size={16} className="pointer-events-none absolute start-3 text-slate-400" />
@@ -1106,6 +1115,7 @@ export const PatientRecords: React.FC = () => {
           </div>
         ) : null}
 
+        <div key={revealKey} ref={listRef} className={revealKey > 0 ? 'list-reveal' : undefined}>
         {loading ? (
           <div className="space-y-3">
             <Skeleton className="h-24 w-full rounded-[20px]" />
@@ -1199,6 +1209,7 @@ export const PatientRecords: React.FC = () => {
             })}
           </div>
         )}
+        </div>
 
         {!loading && totalRecords > 0 ? (
           <p className="flex items-start justify-center gap-1.5 px-2 pt-1 text-center text-[13px] leading-snug text-slate-500">
