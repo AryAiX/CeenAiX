@@ -11,7 +11,7 @@ vi.mock('../../hooks', async (importOriginal) => {
 
 import i18n from '../../i18n';
 import { useInsurancePortal, type InsurancePortalData, type InsurancePreAuthorization } from '../../hooks';
-import { InsuranceClaims, InsuranceMembers, InsurancePortal, InsurancePreAuthorizations } from './Portal';
+import { InsuranceClaims, InsuranceFraudDetection, InsuranceMembers, InsurancePortal, InsurancePreAuthorizations } from './Portal';
 
 const preAuth = (id: string, status: InsurancePreAuthorization['status'], extra: Partial<InsurancePreAuthorization> = {}): InsurancePreAuthorization => ({
   id,
@@ -308,11 +308,73 @@ describe('Members page in Arabic (QA-353)', () => {
   it('words "no match" in Arabic', () => {
     renderMembers();
     fireEvent.change(screen.getByRole('searchbox', { name: 'البحث في الأعضاء' }), { target: { value: 'zzz' } });
-    expect(screen.getByText('لا يوجد أعضاء يطابقون هذا التصفية.')).toBeInTheDocument();
+    expect(screen.getByText('لا يوجد أعضاء يطابقون هذه التصفية.')).toBeInTheDocument();
   });
 
   it('uses logical classes only (no left / right) in the page content', () => {
     renderMembers();
+    const physical = /(^|\s)(rtl:)?(text-left|text-right|[mp][lr]-\S+|left-\S+|right-\S+|border-[lr](-\S+)?|rounded-[lr](-\S+)?)(?=\s|$)/;
+    const offenders = [...screen.getByRole('main').querySelectorAll<HTMLElement>('[class]')]
+      .map((element) => element.getAttribute('class') ?? '')
+      .filter((cls) => physical.test(cls));
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe('Fraud Detection page in Arabic (QA-359)', () => {
+  beforeEach(async () => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: {
+        ...data,
+        fraudAlerts: [
+          { id: 'F1', externalRef: 'FRD-1', subjectName: 'Demo Clinic', subjectType: 'provider', reason: 'Repeat claims', score: 82, exposureAmountAed: 6400, severity: 'high', status: 'open' },
+          { id: 'F2', externalRef: 'FRD-2', subjectName: 'Demo Lab', subjectType: 'provider', reason: 'Volume', score: 30, exposureAmountAed: 100, severity: 'low', status: 'investigating' },
+        ],
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    await i18n.changeLanguage('ar');
+  });
+
+  afterEach(async () => {
+    await i18n.changeLanguage('en');
+  });
+
+  const renderFraud = () =>
+    render(
+      <MemoryRouter>
+        <InsuranceFraudDetection />
+      </MemoryRouter>
+    );
+
+  it('shows the KPIs, title, filters, search and cards in Arabic', () => {
+    renderFraud();
+    const main = within(screen.getByRole('main'));
+    for (const label of ['خطورة عالية', 'خطورة متوسطة', 'خطورة منخفضة', 'المبلغ المعرّض للخطر']) {
+      expect(main.getAllByText(label).length).toBeGreaterThan(0);
+    }
+    const page = within(main.getByRole('heading', { name: 'كشف الاحتيال' }).closest('article') as HTMLElement);
+    expect(page.getByText('تنبيهان بانتظار الإجراء')).toBeInTheDocument();
+    expect(page.getByRole('searchbox', { name: 'البحث في تنبيهات الاحتيال' })).toBeInTheDocument();
+    const severity = within(page.getByRole('group', { name: 'مستوى الخطورة' }));
+    expect(severity.getByRole('button', { name: 'كل المستويات ٢' })).toBeInTheDocument();
+    expect(severity.getByRole('button', { name: 'عالية ١' })).toBeInTheDocument();
+    expect(page.getByText(/🔴 عالية · درجة الخطورة ٨٢/)).toBeInTheDocument();
+    expect(page.getByText(/🔵 منخفضة · درجة الخطورة ٣٠/)).toBeInTheDocument();
+    expect(page.getAllByTestId('fraud-status').map((el) => el.textContent)).toEqual(['مفتوح', 'قيد التحقيق']);
+    expect(main.queryByText(/High Risk|Total Exposure|Fraud Detection|Investigation required|Watchlist|^All$|^high$|^low$/)).not.toBeInTheDocument();
+  });
+
+  it('words "no match" in Arabic', () => {
+    renderFraud();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'البحث في تنبيهات الاحتيال' }), { target: { value: 'zzz' } });
+    expect(screen.getByText('لا توجد تنبيهات احتيال تطابق هذه التصفية.')).toBeInTheDocument();
+  });
+
+  it('uses logical classes only (no left / right) in the page content', () => {
+    renderFraud();
     const physical = /(^|\s)(rtl:)?(text-left|text-right|[mp][lr]-\S+|left-\S+|right-\S+|border-[lr](-\S+)?|rounded-[lr](-\S+)?)(?=\s|$)/;
     const offenders = [...screen.getByRole('main').querySelectorAll<HTMLElement>('[class]')]
       .map((element) => element.getAttribute('class') ?? '')

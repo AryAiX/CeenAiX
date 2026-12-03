@@ -4389,7 +4389,24 @@
       "subtitle_one": "{{count}} alert to act on",
       "subtitle_other": "{{count}} alerts to act on",
       "searchLabel": "Search fraud alerts",
-      "searchPlaceholder": "Reference, subject or reason…"
+      "searchPlaceholder": "Reference, subject or reason…",
+      "title": "Fraud Detection",
+      "kpiHigh": "High risk",
+      "kpiMedium": "Medium risk",
+      "kpiLow": "Low risk",
+      "kpiExposure": "Amount at risk",
+      "highCaption": "Open alerts · investigate first",
+      "mediumCaption": "Open alerts · watch list",
+      "lowCaption": "Open alerts · monitor only",
+      "exposureCaption": "Open and investigating alerts",
+      "severityFilterLabel": "Severity",
+      "severityAny": "Any severity",
+      "severity": {
+        "high": "High",
+        "medium": "Medium",
+        "low": "Low"
+      },
+      "empty": "No fraud alerts match this filter."
     }
   }
 }

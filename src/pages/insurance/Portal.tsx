@@ -1110,7 +1110,7 @@ const FraudAlertCard = ({
           type="button"
           onClick={() => void handleInvestigate()}
           disabled={busyStatus !== null || alert.status === 'investigating' || alert.status === 'resolved'}
-          className="rounded-lg bg-red-600 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-red-700"
+          className="rounded-lg bg-red-600 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {busyStatus === 'investigating'
             ? t('insurance.fraud.busy')
@@ -2193,15 +2193,35 @@ export const InsuranceFraudDetection = () => {
   return (
     <InsuranceShell data={data} loadError={error ?? null} onRetry={() => void refetch()}>
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <KpiHostedCard label="High Risk" value={loading ? '...' : formatNumber(high)} caption="Investigation required" tone="red" />
-        <KpiHostedCard label="Medium Risk" value={loading ? '...' : formatNumber(medium)} caption="Watchlist" tone="amber" />
-        <KpiHostedCard label="Low Risk" value={loading ? '...' : formatNumber(low)} caption="Monitored only" tone="blue" />
-        <KpiHostedCard label="Total Exposure" value={loading ? '...' : formatCurrency(exposure)} caption="Open alert exposure" tone="violet" />
+        <KpiHostedCard
+          label={t('insurance.fraudPage.kpiHigh')}
+          value={loading ? t('insurance.dashboard.loadingValue') : formatNumber(high)}
+          caption={t('insurance.fraudPage.highCaption')}
+          tone="red"
+        />
+        <KpiHostedCard
+          label={t('insurance.fraudPage.kpiMedium')}
+          value={loading ? t('insurance.dashboard.loadingValue') : formatNumber(medium)}
+          caption={t('insurance.fraudPage.mediumCaption')}
+          tone="amber"
+        />
+        <KpiHostedCard
+          label={t('insurance.fraudPage.kpiLow')}
+          value={loading ? t('insurance.dashboard.loadingValue') : formatNumber(low)}
+          caption={t('insurance.fraudPage.lowCaption')}
+          tone="blue"
+        />
+        <KpiHostedCard
+          label={t('insurance.fraudPage.kpiExposure')}
+          value={loading ? t('insurance.dashboard.loadingValue') : formatCurrency(exposure)}
+          caption={t('insurance.fraudPage.exposureCaption')}
+          tone="violet"
+        />
       </section>
       <article className="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
           <div>
-            <h2 className="text-[15px] font-bold text-slate-900">Fraud Detection</h2>
+            <h2 className="text-[15px] font-bold text-slate-900">{t('insurance.fraudPage.title')}</h2>
             {/* QA-357: said "AI flagged providers and claim patterns · N total alerts" (no AI here; the count included resolved alerts). */}
             <p className="mt-0.5 text-xs text-slate-400">{t('insurance.fraudPage.subtitle', { count: alerts.length - resolvedCount })}</p>
           </div>
@@ -2221,17 +2241,19 @@ export const InsuranceFraudDetection = () => {
               </button>
             ))}
           </div>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('insurance.fraudPage.severityFilterLabel')}>
             {(['all', 'high', 'medium', 'low'] as const).map((tone) => (
               <button
                 key={tone}
+                type="button"
+                aria-pressed={severityFilter === tone}
                 onClick={() => {
                   setSeverityFilter(tone);
                   setLimit(PRE_AUTH_PAGE_SIZE);
                 }}
-                className={`rounded-full px-3 py-1 text-[11px] font-bold capitalize ${severityFilter === tone ? 'bg-[#1E3A5F] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                className={`rounded-full px-3 py-1 text-[11px] font-bold ${severityFilter === tone ? 'bg-[#1E3A5F] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
               >
-                {tone === 'all' ? 'All' : tone}{' '}
+                {tone === 'all' ? t('insurance.fraudPage.severityAny') : t(`insurance.fraudPage.severity.${tone}`)}{' '}
                 {/* QA-357: counts follow the selected status tab. */}
                 <span className="opacity-70">
                   {formatNumber(tone === 'all' ? byStatus.length : byStatus.filter((a) => a.severity === tone).length)}
@@ -2262,7 +2284,7 @@ export const InsuranceFraudDetection = () => {
             <FraudAlertCard key={alert.id} alert={alert} onChanged={refetch} />
           ))}
           {filtered.length === 0 ? (
-            <div className="col-span-full rounded-xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">No fraud alerts.</div>
+            <div className="col-span-full rounded-xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">{t('insurance.fraudPage.empty')}</div>
           ) : null}
         </div>
         {filtered.length > 0 ? (

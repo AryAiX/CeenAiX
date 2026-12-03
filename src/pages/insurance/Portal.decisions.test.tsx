@@ -2278,3 +2278,32 @@ describe('Fraud page: search and 50 at a time (QA-358)', () => {
     expect(screen.getByText(subject)).toBeInTheDocument();
   });
 });
+
+describe('Fraud page in English (QA-359)', () => {
+  beforeEach(() => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: {
+        ...data([]),
+        fraudAlerts: [
+          { id: 'F1', externalRef: 'FRD-1', subjectName: 'Demo', subjectType: 'provider', reason: 'r', score: 70, exposureAmountAed: 1, severity: 'high', status: 'investigating' },
+        ],
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+  });
+
+  it('names the severity filters and marks the selected one', () => {
+    render(
+      <MemoryRouter>
+        <InsuranceFraudDetection />
+      </MemoryRouter>
+    );
+    const group = within(screen.getByRole('group', { name: 'Severity' }));
+    expect(group.getByRole('button', { name: 'Any severity 1' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(group.getByRole('button', { name: 'High 1' }));
+    expect(group.getByRole('button', { name: 'High 1' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Investigating' })).toHaveClass('disabled:opacity-60');
+  });
+});
