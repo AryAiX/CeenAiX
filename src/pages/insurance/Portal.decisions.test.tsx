@@ -2342,3 +2342,37 @@ describe('Risk Analytics shows no made-up savings (QA-360)', () => {
     expect(main.queryByText(/7,400/)).not.toBeInTheDocument();
   });
 });
+
+describe('Risk Analytics bars show what they say (QA-361)', () => {
+  beforeEach(() => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: {
+        ...data([]),
+        riskSegments: [
+          { id: 's1', segmentName: 'Cardiology', utilizationPercent: 82, lossRatioPercent: 78, forecastNote: 'n' },
+          { id: 's2', segmentName: 'Orthopedics', utilizationPercent: 76, lossRatioPercent: 112, forecastNote: 'n' },
+        ],
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+  });
+
+  it('labels both figures and draws each on a real 0–100% scale', () => {
+    render(
+      <MemoryRouter>
+        <InsuranceRiskAnalytics />
+      </MemoryRouter>
+    );
+    const cardiology = within(screen.getByText('Cardiology').closest('[data-testid="risk-segment"]') as HTMLElement);
+    expect(cardiology.getByText('Utilization 82%')).toBeInTheDocument();
+    expect(cardiology.getByText('Loss ratio 78%')).toBeInTheDocument();
+    expect(cardiology.getByTestId('risk-bar-utilization')).toHaveStyle({ width: '82%' });
+    expect(cardiology.getByTestId('risk-bar-lossRatio')).toHaveStyle({ width: '78%' });
+    const ortho = within(screen.getByText('Orthopedics').closest('[data-testid="risk-segment"]') as HTMLElement);
+    expect(ortho.getByText('Loss ratio 112%')).toBeInTheDocument();
+    expect(ortho.getByTestId('risk-bar-lossRatio')).toHaveStyle({ width: '100%' });
+    expect(screen.queryByText(/% utilization$/)).not.toBeInTheDocument();
+  });
+});

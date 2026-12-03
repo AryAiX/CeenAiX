@@ -4407,6 +4407,10 @@
         "low": "Low"
       },
       "empty": "No fraud alerts match this filter."
+    },
+    "riskPage": {
+      "utilization": "Utilization {{percent}}%",
+      "lossRatio": "Loss ratio {{percent}}%"
     }
   }
 }

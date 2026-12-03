@@ -2311,9 +2311,12 @@ export const InsuranceFraudDetection = () => {
   );
 };
 
+/** Bar width on a real 0–100% scale (a loss ratio can pass 100%; the number still shows the real value). */
+const percentBarWidth = (value: number) => `${Math.min(100, Math.max(0, Number.isFinite(value) ? value : 0))}%`;
+
 export const InsuranceRiskAnalytics = () => {
+  const { t } = useTranslation();
   const { data, error, refetch } = useInsurancePageData();
-  const maxLossRatio = Math.max(...(data?.riskSegments.map((item) => item.lossRatioPercent) ?? [1]), 1);
   const averageLossRatio = data?.riskSegments.length
     ? Math.round(data.riskSegments.reduce((sum, item) => sum + item.lossRatioPercent, 0) / data.riskSegments.length)
     : 0;
@@ -2324,13 +2327,22 @@ export const InsuranceRiskAnalytics = () => {
         <SectionCard title="Risk Analytics" subtitle="Plan utilization and cost trend signals">
           <div className="space-y-4">
             {(data?.riskSegments ?? []).map((segment) => (
-              <div key={segment.id}>
-                <div className="mb-1 flex justify-between text-xs">
-                  <span className="font-semibold text-slate-600">{segment.segmentName}</span>
-                  <span className="font-mono text-slate-500">{segment.utilizationPercent}% utilization</span>
-                </div>
-                <div className="h-3 rounded-full bg-slate-100">
-                  <div className="h-3 rounded-full bg-[#1E3A5F]" style={{ width: `${Math.min(100, (segment.lossRatioPercent / maxLossRatio) * 100)}%` }} />
+              // QA-361: the bar was labelled "% utilization" but drew the loss ratio, stretched so the top segment filled it.
+              // Now both figures, each with its own bar on a real 0–100% scale.
+              <div key={segment.id} data-testid="risk-segment">
+                <div className="mb-1 text-xs font-semibold text-slate-600">{segment.segmentName}</div>
+                <div className="space-y-1.5">
+                  {[
+                    { id: 'utilization', value: segment.utilizationPercent, label: t('insurance.riskPage.utilization', { percent: formatNumber(segment.utilizationPercent) }), bar: 'bg-[#1E3A5F]' },
+                    { id: 'lossRatio', value: segment.lossRatioPercent, label: t('insurance.riskPage.lossRatio', { percent: formatNumber(segment.lossRatioPercent) }), bar: 'bg-amber-500' },
+                  ].map((figure) => (
+                    <div key={figure.id} className="flex items-center gap-2">
+                      <span className="w-28 shrink-0 font-mono text-[11px] text-slate-500">{figure.label}</span>
+                      <div className="h-2.5 flex-1 rounded-full bg-slate-100" aria-hidden="true">
+                        <div data-testid={`risk-bar-${figure.id}`} className={`h-2.5 rounded-full ${figure.bar}`} style={{ width: percentBarWidth(figure.value) }} />
+                      </div>
+                    </div>
+                  ))}
                 </div>
                 <div className="mt-1 text-[11px] text-slate-400">{segment.forecastNote}</div>
               </div>
