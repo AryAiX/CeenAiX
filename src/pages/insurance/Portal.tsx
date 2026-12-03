@@ -1560,7 +1560,7 @@ export const InsurancePortal = () => {
   );
 };
 
-/** QA-338 / QA-346 / QA-352 / QA-358: rows drawn at a time on the Pre-Authorizations, Claims, Members and Fraud pages. */
+/** QA-338 / QA-346 / QA-352 / QA-358 / QA-366: rows drawn at a time on the Pre-Authorizations, Claims, Members, Fraud and Network pages. */
 const PRE_AUTH_PAGE_SIZE = 50;
 
 export const InsurancePreAuthorizations = () => {
@@ -2417,9 +2417,11 @@ export const InsuranceNetworkProviders = () => {
     .pop();
   const flaggedFraud = providers.filter((p) => p.fraudScore === 'high' || p.fraudScore === 'medium').length;
   const [search, setSearch] = useState('');
-  const filtered = providers.filter(
-    (p) => !search.trim() || p.providerName.toLowerCase().includes(search.toLowerCase()) || p.specialty.toLowerCase().includes(search.toLowerCase()),
-  );
+  // QA-366: extra spaces are ignored, and providers are drawn 50 at a time.
+  const [limit, setLimit] = useState(PRE_AUTH_PAGE_SIZE);
+  const normalize = (value: string | null | undefined) => (value ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+  const query = normalize(search);
+  const filtered = providers.filter((p) => !query || [p.providerName, p.specialty].some((value) => normalize(value).includes(query)));
 
   return (
     <InsuranceShell data={data} loadError={error ?? null} onRetry={() => void refetch()}>
@@ -2442,22 +2444,46 @@ export const InsuranceNetworkProviders = () => {
             ) : null}
           </div>
           <div className="relative w-full max-w-xs">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
             <input
+              type="search"
+              aria-label={t('insurance.networkPage.searchLabel')}
               value={search}
               maxLength={FORM_FIELD_LIMITS.searchQuery}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-blue-400"
-              placeholder="Search provider or specialty..."
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setLimit(PRE_AUTH_PAGE_SIZE);
+              }}
+              className="w-full rounded-lg border border-slate-200 py-2 pe-3 ps-9 text-sm outline-none focus:border-blue-400"
+              placeholder={t('insurance.networkPage.searchPlaceholder')}
             />
           </div>
         </div>
         <div className="p-5">
           <NetworkProvidersTable
-            rows={filtered}
+            rows={filtered.slice(0, limit)}
             emptyText={loading ? undefined : providers.length === 0 ? t('insurance.providers.empty') : t('insurance.providers.noMatch')}
           />
         </div>
+        {filtered.length > 0 ? (
+          <div className="flex flex-col items-center gap-2 px-5 pb-5 text-xs text-slate-500">
+            <span>
+              {t('insurance.preAuthPage.showing', {
+                shown: formatNumber(Math.min(limit, filtered.length)),
+                total: formatNumber(filtered.length),
+              })}
+            </span>
+            {filtered.length > limit ? (
+              <button
+                type="button"
+                onClick={() => setLimit((current) => current + PRE_AUTH_PAGE_SIZE)}
+                className="rounded-lg bg-slate-50 px-4 py-2 font-bold text-[#1E3A5F] ring-1 ring-slate-200 hover:bg-slate-100"
+              >
+                {t('insurance.preAuthPage.showMore', { remaining: formatNumber(filtered.length - limit) })}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
       </article>
     </InsuranceShell>
   );

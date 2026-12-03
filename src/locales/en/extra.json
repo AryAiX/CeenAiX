@@ -4432,7 +4432,9 @@
       "claimsCaption": "Recorded for these providers",
       "approvalCaption": "Weighted by claims",
       "flaggedCaption": "Medium or high fraud score",
-      "updatedOn": "Figures updated {{date}}"
+      "updatedOn": "Figures updated {{date}}",
+      "searchLabel": "Search providers",
+      "searchPlaceholder": "Provider or specialty…"
     }
   }
 }

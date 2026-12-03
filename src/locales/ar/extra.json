@@ -4714,7 +4714,9 @@
       "claimsCaption": "المسجّلة لمقدّمي الخدمة هؤلاء",
       "approvalCaption": "مرجّح بعدد المطالبات",
       "flaggedCaption": "درجة احتيال متوسطة أو عالية",
-      "updatedOn": "آخر تحديث للأرقام {{date}}"
+      "updatedOn": "آخر تحديث للأرقام {{date}}",
+      "searchLabel": "البحث في مقدّمي الخدمة",
+      "searchPlaceholder": "مقدّم الخدمة أو التخصص…"
     }
   }
 }

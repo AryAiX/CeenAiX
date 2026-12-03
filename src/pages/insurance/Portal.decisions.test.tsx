@@ -2503,7 +2503,7 @@ describe('Network Providers table shows what search uses (QA-365)', () => {
   it('says so when no provider matches the search', () => {
     mockProviders([provider('A')]);
     renderPage();
-    fireEvent.change(screen.getByPlaceholderText(/Search provider/), { target: { value: 'zzz' } });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search providers' }), { target: { value: 'zzz' } });
     expect(screen.getByText('No providers match your search.')).toBeInTheDocument();
   });
 
@@ -2511,5 +2511,61 @@ describe('Network Providers table shows what search uses (QA-365)', () => {
     mockProviders([]);
     renderPage();
     expect(screen.getByText('No network providers yet.')).toBeInTheDocument();
+  });
+});
+
+describe('Network Providers: search and 50 at a time (QA-366)', () => {
+  const many = Array.from({ length: 120 }, (_, i) => ({
+    id: `P${i}`,
+    providerName: i === 7 ? 'Marina Family Clinic' : `Provider ${String(i).padStart(3, '0')}`,
+    specialty: i === 9 ? 'Sports Medicine' : 'General',
+    claimsCount: 1000 - i,
+    approvalRatePercent: 90,
+    averageCostAed: 500,
+    performanceFlag: 'Standard',
+    denialRatePercent: 5,
+    fraudScore: 'low' as const,
+    networkNote: null,
+  }));
+
+  beforeEach(() => {
+    vi.mocked(useInsurancePortal).mockReturnValue({ data: { ...data([]), networkProviders: many }, loading: false, error: null, refetch: vi.fn() });
+  });
+
+  const renderPage = () =>
+    render(
+      <MemoryRouter>
+        <InsuranceNetworkProviders />
+      </MemoryRouter>
+    );
+  const shown = () => within(screen.getByRole('main')).getAllByRole('row').length - 1;
+  const searchBox = () => screen.getByRole('searchbox', { name: 'Search providers' });
+
+  it('draws the first 50 only, and "Show more" adds 50 at a time', () => {
+    renderPage();
+    expect(shown()).toBe(50);
+    expect(screen.getByText('Showing 50 of 120')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show more (70 left)' }));
+    expect(shown()).toBe(100);
+    fireEvent.click(screen.getByRole('button', { name: 'Show more (20 left)' }));
+    expect(shown()).toBe(120);
+  });
+
+  it('a new search starts again from the first 50', () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Show more (70 left)' }));
+    fireEvent.change(searchBox(), { target: { value: 'provider' } });
+    expect(shown()).toBe(50);
+    expect(screen.getByText('Showing 50 of 119')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['  marina   family ', 'Marina Family Clinic'],
+    [' SPORTS  medicine', 'Provider 009'],
+  ])('search %j finds %s only', (query, name) => {
+    renderPage();
+    fireEvent.change(searchBox(), { target: { value: query } });
+    expect(shown()).toBe(1);
+    expect(screen.getByText(name)).toBeInTheDocument();
   });
 });
