@@ -2315,18 +2315,33 @@ export const InsuranceFraudDetection = () => {
 const percentBarWidth = (value: number) => `${Math.min(100, Math.max(0, Number.isFinite(value) ? value : 0))}%`;
 
 export const InsuranceRiskAnalytics = () => {
-  const { t } = useTranslation();
-  const { data, error, refetch } = useInsurancePageData();
-  const averageLossRatio = data?.riskSegments.length
-    ? Math.round(data.riskSegments.reduce((sum, item) => sum + item.lossRatioPercent, 0) / data.riskSegments.length)
-    : 0;
+  const { t, i18n: i18nInstance } = useTranslation();
+  const { data, loading, error, refetch } = useInsurancePageData();
+  const segments = data?.riskSegments ?? [];
+  // QA-362: a plain average of the stored segment figures (it was shown as a "forecast"); "—" with no segments (was 0%).
+  const averageLossRatio = segments.length
+    ? Math.round(segments.reduce((sum, item) => sum + item.lossRatioPercent, 0) / segments.length)
+    : null;
+  const lastUpdated = segments
+    .map((segment) => segment.updatedAt)
+    .filter((value): value is string => Boolean(value) && Number.isFinite(Date.parse(value as string)))
+    .sort()
+    .pop();
 
   return (
     <InsuranceShell data={data} loadError={error ?? null} onRetry={() => void refetch()}>
       <section className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-        <SectionCard title="Risk Analytics" subtitle="Plan utilization and cost trend signals">
+        <SectionCard title="Risk Analytics" subtitle={t('insurance.riskPage.subtitle')}>
           <div className="space-y-4">
-            {(data?.riskSegments ?? []).map((segment) => (
+            {lastUpdated ? (
+              <p className="text-[11px] text-slate-500">
+                {t('insurance.riskPage.updatedOn', { date: formatClinicDate(lastUpdated, i18nInstance.language) })}
+              </p>
+            ) : null}
+            {!loading && segments.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">{t('insurance.riskPage.empty')}</div>
+            ) : null}
+            {segments.map((segment) => (
               // QA-361: the bar was labelled "% utilization" but drew the loss ratio, stretched so the top segment filled it.
               // Now both figures, each with its own bar on a real 0–100% scale.
               <div key={segment.id} data-testid="risk-segment">
@@ -2344,14 +2359,21 @@ export const InsuranceRiskAnalytics = () => {
                     </div>
                   ))}
                 </div>
-                <div className="mt-1 text-[11px] text-slate-400">{segment.forecastNote}</div>
+                {segment.forecastNote ? (
+                  <div className="mt-1 text-[11px] text-slate-500">{t('insurance.riskPage.note', { note: segment.forecastNote })}</div>
+                ) : null}
               </div>
             ))}
           </div>
         </SectionCard>
-        <SectionCard title="Loss Ratio Forecast" subtitle="Reporting window (live workspace)">
+        <SectionCard title={t('insurance.riskPage.lossTitle')} subtitle={t('insurance.riskPage.lossSubtitle', { count: segments.length })}>
           <div className="grid grid-cols-2 gap-3">
-            <KpiCard label="Medical loss" value={`${averageLossRatio}%`} helper="Average risk segment loss ratio" tone="amber" />
+            <KpiCard
+              label={t('insurance.riskPage.avgLabel')}
+              value={averageLossRatio == null ? '—' : t('insurance.riskPage.avgValue', { percent: formatNumber(averageLossRatio) })}
+              helper={t('insurance.riskPage.avgHelper')}
+              tone="amber"
+            />
             {/* QA-360: "Savings found" added up the amount at risk of every fraud alert (resolved ones too) and called it
                 savings. Removed; the open amount at risk is on the Fraud Detection page. */}
           </div>

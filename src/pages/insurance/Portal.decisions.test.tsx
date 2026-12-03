@@ -2376,3 +2376,45 @@ describe('Risk Analytics bars show what they say (QA-361)', () => {
     expect(screen.queryByText(/% utilization$/)).not.toBeInTheDocument();
   });
 });
+
+describe('Risk Analytics says what its figures are (QA-362)', () => {
+  const mockSegments = (riskSegments: unknown[]) =>
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: { ...data([]), riskSegments } as never,
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+  const renderPage = () =>
+    render(
+      <MemoryRouter>
+        <InsuranceRiskAnalytics />
+      </MemoryRouter>
+    );
+
+  it('shows a plain average, when the figures were updated and the note as a note, with no forecast wording', () => {
+    mockSegments([
+      // 21:30 UTC on 30 Nov is 1 Dec in Dubai.
+      { id: 's1', segmentName: 'Cardiology', utilizationPercent: 82, lossRatioPercent: 78, forecastNote: 'PCI demand above plan', updatedAt: '2026-11-30T21:30:00.000Z' },
+      { id: 's2', segmentName: 'Orthopedics', utilizationPercent: 76, lossRatioPercent: 81, forecastNote: '', updatedAt: '2026-11-20T08:00:00.000Z' },
+    ]);
+    renderPage();
+    const main = within(screen.getByRole('main'));
+    expect(main.getByRole('heading', { name: 'Loss ratio' })).toBeInTheDocument();
+    expect(main.getByText('Average across 2 segments')).toBeInTheDocument();
+    expect(main.getByText('Average loss ratio')).toBeInTheDocument();
+    expect(main.getByText('80%')).toBeInTheDocument();
+    expect(main.getByText('Figures updated Dec 1, 2026')).toBeInTheDocument();
+    expect(main.getByText('Note: PCI demand above plan')).toBeInTheDocument();
+    expect(main.queryByText(/Forecast|Reporting window|live workspace|Medical loss|cost trend signals/i)).not.toBeInTheDocument();
+  });
+
+  it('says when no segments are set up, and shows no 0% average', () => {
+    mockSegments([]);
+    renderPage();
+    const main = within(screen.getByRole('main'));
+    expect(main.getByText('No risk segments have been set up yet.')).toBeInTheDocument();
+    expect(main.queryByText('0%')).not.toBeInTheDocument();
+    expect(main.getByText('—')).toBeInTheDocument();
+  });
+});

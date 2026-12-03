@@ -4410,7 +4410,17 @@
     },
     "riskPage": {
       "utilization": "Utilization {{percent}}%",
-      "lossRatio": "Loss ratio {{percent}}%"
+      "lossRatio": "Loss ratio {{percent}}%",
+      "subtitle": "Utilization and loss ratio by segment",
+      "updatedOn": "Figures updated {{date}}",
+      "note": "Note: {{note}}",
+      "empty": "No risk segments have been set up yet.",
+      "lossTitle": "Loss ratio",
+      "lossSubtitle_one": "Average across {{count}} segment",
+      "lossSubtitle_other": "Average across {{count}} segments",
+      "avgLabel": "Average loss ratio",
+      "avgValue": "{{percent}}%",
+      "avgHelper": "Simple average of the segments, not weighted by size"
     }
   }
 }

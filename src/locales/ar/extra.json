@@ -4688,7 +4688,21 @@
     },
     "riskPage": {
       "utilization": "الاستخدام {{percent}}٪",
-      "lossRatio": "نسبة الخسارة {{percent}}٪"
+      "lossRatio": "نسبة الخسارة {{percent}}٪",
+      "subtitle": "الاستخدام ونسبة الخسارة حسب الفئة",
+      "updatedOn": "آخر تحديث للأرقام {{date}}",
+      "note": "ملاحظة: {{note}}",
+      "empty": "لم تُضف أي فئات خطورة بعد.",
+      "lossTitle": "نسبة الخسارة",
+      "lossSubtitle_zero": "لا توجد فئات",
+      "lossSubtitle_one": "متوسط فئة واحدة",
+      "lossSubtitle_two": "متوسط فئتين",
+      "lossSubtitle_few": "متوسط {{count}} فئات",
+      "lossSubtitle_many": "متوسط {{count}} فئة",
+      "lossSubtitle_other": "متوسط {{count}} فئة",
+      "avgLabel": "متوسط نسبة الخسارة",
+      "avgValue": "{{percent}}٪",
+      "avgHelper": "متوسط بسيط للفئات، غير مرجّح بحجمها"
     }
   }
 }

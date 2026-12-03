@@ -129,6 +129,8 @@ export interface InsuranceRiskSegment {
   utilizationPercent: number;
   lossRatioPercent: number;
   forecastNote: string;
+  /** QA-362: when the segment figures were last changed (they are entered by hand, not worked out from claims). */
+  updatedAt?: string | null;
 }
 
 export interface InsuranceReportRun {
@@ -295,6 +297,7 @@ interface RiskSegmentRow {
   utilization_percent: number;
   loss_ratio_percent: number;
   forecast_note: string;
+  updated_at: string | null;
 }
 
 interface ReportRunRow {
@@ -630,7 +633,7 @@ export function useInsurancePortal() {
       ),
       supabase
         .from('insurance_risk_segments')
-        .select('id, segment_name, utilization_percent, loss_ratio_percent, forecast_note')
+        .select('id, segment_name, utilization_percent, loss_ratio_percent, forecast_note, updated_at')
         .eq('organization_id', org.id)
         .order('utilization_percent', { ascending: false }),
       supabase
@@ -771,6 +774,7 @@ export function useInsurancePortal() {
         utilizationPercent: row.utilization_percent,
         lossRatioPercent: row.loss_ratio_percent,
         forecastNote: row.forecast_note,
+        updatedAt: row.updated_at ?? null,
       })),
       reportRuns: ((reportResult.data ?? []) as ReportRunRow[]).map((row) => ({
         id: row.id,
