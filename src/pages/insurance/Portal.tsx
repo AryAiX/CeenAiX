@@ -2384,10 +2384,18 @@ export const InsuranceRiskAnalytics = () => {
 };
 
 export const InsuranceNetworkProviders = () => {
+  const { t, i18n: i18nInstance } = useTranslation();
   const { data, loading, error, refetch } = useInsurancePageData();
   const providers = data?.networkProviders ?? [];
   const totalClaims = providers.reduce((sum, p) => sum + p.claimsCount, 0);
-  const avgApproval = providers.length ? Math.round(providers.reduce((sum, p) => sum + p.approvalRatePercent, 0) / providers.length) : 0;
+  // QA-364: weighted by claims (a provider with 3 claims counted as much as one with 3,000); "—" with no claims.
+  const avgApproval =
+    totalClaims > 0 ? Math.round(providers.reduce((sum, p) => sum + p.approvalRatePercent * p.claimsCount, 0) / totalClaims) : null;
+  const lastUpdated = providers
+    .map((provider) => provider.updatedAt)
+    .filter((value): value is string => Boolean(value) && Number.isFinite(Date.parse(value as string)))
+    .sort()
+    .pop();
   const flaggedFraud = providers.filter((p) => p.fraudScore === 'high' || p.fraudScore === 'medium').length;
   const [search, setSearch] = useState('');
   const filtered = providers.filter(
@@ -2397,16 +2405,22 @@ export const InsuranceNetworkProviders = () => {
   return (
     <InsuranceShell data={data} loadError={error ?? null} onRetry={() => void refetch()}>
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <KpiHostedCard label="In-Network Providers" value={loading ? '...' : formatNumber(providers.length)} caption="Contracted facilities" tone="blue" />
-        <KpiHostedCard label="Total Claims" value={loading ? '...' : formatNumber(totalClaims)} caption="This month" tone="emerald" />
-        <KpiHostedCard label="Avg Approval Rate" value={loading ? '...' : `${avgApproval}%`} caption="Across network" tone="violet" />
-        <KpiHostedCard label="Flagged for Review" value={loading ? '...' : formatNumber(flaggedFraud)} caption="Fraud / denial outliers" tone="red" />
+        {/* QA-364: the captions said "Contracted facilities", "This month" and "Fraud / denial outliers" — none of which the data holds. */}
+        <KpiHostedCard label="In-Network Providers" value={loading ? '...' : formatNumber(providers.length)} caption={t('insurance.networkPage.providersCaption')} tone="blue" />
+        <KpiHostedCard label="Total Claims" value={loading ? '...' : formatNumber(totalClaims)} caption={t('insurance.networkPage.claimsCaption')} tone="emerald" />
+        <KpiHostedCard label="Avg Approval Rate" value={loading ? '...' : avgApproval == null ? '—' : `${avgApproval}%`} caption={t('insurance.networkPage.approvalCaption')} tone="violet" />
+        <KpiHostedCard label="Flagged for Review" value={loading ? '...' : formatNumber(flaggedFraud)} caption={t('insurance.networkPage.flaggedCaption')} tone="red" />
       </section>
       <article className="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
           <div>
             <h2 className="text-[15px] font-bold text-slate-900">Network Providers</h2>
             <p className="mt-0.5 text-xs text-slate-400">Provider performance, approvals, and cost outliers</p>
+            {lastUpdated ? (
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                {t('insurance.networkPage.updatedOn', { date: formatClinicDate(lastUpdated, i18nInstance.language) })}
+              </p>
+            ) : null}
           </div>
           <div className="relative w-full max-w-xs">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />

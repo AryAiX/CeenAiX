@@ -4422,6 +4422,13 @@
       "avgValue": "{{percent}}%",
       "avgHelper": "Simple average of the segments, not weighted by size",
       "title": "Risk Analytics"
+    },
+    "networkPage": {
+      "providersCaption": "In your provider list",
+      "claimsCaption": "Recorded for these providers",
+      "approvalCaption": "Weighted by claims",
+      "flaggedCaption": "Medium or high fraud score",
+      "updatedOn": "Figures updated {{date}}"
     }
   }
 }

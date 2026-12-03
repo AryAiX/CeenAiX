@@ -16,6 +16,7 @@ import {
   InsuranceClaims,
   InsuranceFraudDetection,
   InsuranceMembers,
+  InsuranceNetworkProviders,
   InsurancePortal,
   InsurancePreAuthorizations,
   InsuranceRiskAnalytics,
@@ -2416,5 +2417,54 @@ describe('Risk Analytics says what its figures are (QA-362)', () => {
     expect(main.getByText('No risk segments have been set up yet.')).toBeInTheDocument();
     expect(main.queryByText('0%')).not.toBeInTheDocument();
     expect(main.getByText('—')).toBeInTheDocument();
+  });
+});
+
+describe('Network Providers KPIs say what the data holds (QA-364)', () => {
+  const provider = (id: string, claimsCount: number, approvalRatePercent: number, fraudScore: 'low' | 'medium' | 'high', updatedAt: string) => ({
+    id, providerName: `Provider ${id}`, specialty: 'General', claimsCount, approvalRatePercent, averageCostAed: 500, performanceFlag: 'Standard',
+    denialRatePercent: 5, fraudScore, networkNote: null, updatedAt,
+  });
+  const renderPage = () =>
+    render(
+      <MemoryRouter>
+        <InsuranceNetworkProviders />
+      </MemoryRouter>
+    );
+  const kpi = (label: string) => screen.getByText(label).closest('article') as HTMLElement;
+
+  it('weights the approval rate by claims and uses true captions', () => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: {
+        ...data([]),
+        networkProviders: [
+          // 21:30 UTC on 30 Nov is 1 Dec in Dubai.
+          provider('A', 3, 10, 'high', '2026-11-30T21:30:00.000Z'),
+          provider('B', 3000, 90, 'low', '2026-11-10T08:00:00.000Z'),
+        ],
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    renderPage();
+    expect(within(kpi('Avg Approval Rate')).getByText('90%')).toBeInTheDocument();
+    expect(within(kpi('Avg Approval Rate')).getByText('Weighted by claims')).toBeInTheDocument();
+    expect(within(kpi('Total Claims')).getByText('Recorded for these providers')).toBeInTheDocument();
+    expect(within(kpi('In-Network Providers')).getByText('In your provider list')).toBeInTheDocument();
+    expect(within(kpi('Flagged for Review')).getByText('Medium or high fraud score')).toBeInTheDocument();
+    expect(screen.getByText('Figures updated Dec 1, 2026')).toBeInTheDocument();
+    expect(screen.queryByText(/This month|Contracted facilities|Fraud \/ denial outliers|Across network/)).not.toBeInTheDocument();
+  });
+
+  it('shows "—" for the approval rate when there are no claims', () => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: { ...data([]), networkProviders: [provider('A', 0, 80, 'low', '2026-11-30T08:00:00.000Z')] },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    renderPage();
+    expect(within(kpi('Avg Approval Rate')).getByText('—')).toBeInTheDocument();
   });
 });

@@ -121,6 +121,8 @@ export interface InsuranceNetworkProvider {
   denialRatePercent: number | null;
   fraudScore: 'low' | 'medium' | 'high' | null;
   networkNote: string | null;
+  /** QA-364: when the provider figures were last changed (they are entered by hand, not worked out from claims). */
+  updatedAt?: string | null;
 }
 
 export interface InsuranceRiskSegment {
@@ -289,6 +291,7 @@ interface NetworkProviderRow {
   denial_rate_percent: number | string | null;
   fraud_score: InsuranceNetworkProvider['fraudScore'];
   network_note: string | null;
+  updated_at: string | null;
 }
 
 interface RiskSegmentRow {
@@ -625,7 +628,7 @@ export function useInsurancePortal() {
       fetchAllPages((from, to) =>
         supabase
           .from('insurance_network_providers')
-          .select('id, provider_name, specialty, claims_count, approval_rate_percent, average_cost_aed, performance_flag, denial_rate_percent, fraud_score, network_note')
+          .select('id, provider_name, specialty, claims_count, approval_rate_percent, average_cost_aed, performance_flag, denial_rate_percent, fraud_score, network_note, updated_at')
           .eq('organization_id', org.id)
           .order('claims_count', { ascending: false })
           .order('id', { ascending: true })
@@ -767,6 +770,7 @@ export function useInsurancePortal() {
         denialRatePercent: toNullableNumber(row.denial_rate_percent),
         fraudScore: row.fraud_score,
         networkNote: row.network_note,
+        updatedAt: row.updated_at ?? null,
       })),
       riskSegments: ((segmentResult.data ?? []) as RiskSegmentRow[]).map((row) => ({
         id: row.id,
