@@ -2427,16 +2427,42 @@ export const InsuranceNetworkProviders = () => {
     <InsuranceShell data={data} loadError={error ?? null} onRetry={() => void refetch()}>
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {/* QA-364: the captions said "Contracted facilities", "This month" and "Fraud / denial outliers" — none of which the data holds. */}
-        <KpiHostedCard label="In-Network Providers" value={loading ? '...' : formatNumber(providers.length)} caption={t('insurance.networkPage.providersCaption')} tone="blue" />
-        <KpiHostedCard label="Total Claims" value={loading ? '...' : formatNumber(totalClaims)} caption={t('insurance.networkPage.claimsCaption')} tone="emerald" />
-        <KpiHostedCard label="Avg Approval Rate" value={loading ? '...' : avgApproval == null ? '—' : `${avgApproval}%`} caption={t('insurance.networkPage.approvalCaption')} tone="violet" />
-        <KpiHostedCard label="Flagged for Review" value={loading ? '...' : formatNumber(flaggedFraud)} caption={t('insurance.networkPage.flaggedCaption')} tone="red" />
+        <KpiHostedCard
+          label={t('insurance.networkPage.kpiProviders')}
+          value={loading ? t('insurance.dashboard.loadingValue') : formatNumber(providers.length)}
+          caption={t('insurance.networkPage.providersCaption')}
+          tone="blue"
+        />
+        <KpiHostedCard
+          label={t('insurance.networkPage.kpiClaims')}
+          value={loading ? t('insurance.dashboard.loadingValue') : formatNumber(totalClaims)}
+          caption={t('insurance.networkPage.claimsCaption')}
+          tone="emerald"
+        />
+        <KpiHostedCard
+          label={t('insurance.networkPage.kpiApproval')}
+          value={
+            loading
+              ? t('insurance.dashboard.loadingValue')
+              : avgApproval == null
+                ? '—'
+                : t('insurance.providers.percent', { value: avgApproval })
+          }
+          caption={t('insurance.networkPage.approvalCaption')}
+          tone="violet"
+        />
+        <KpiHostedCard
+          label={t('insurance.networkPage.kpiFlagged')}
+          value={loading ? t('insurance.dashboard.loadingValue') : formatNumber(flaggedFraud)}
+          caption={t('insurance.networkPage.flaggedCaption')}
+          tone="red"
+        />
       </section>
       <article className="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
           <div>
-            <h2 className="text-[15px] font-bold text-slate-900">Network Providers</h2>
-            <p className="mt-0.5 text-xs text-slate-400">Provider performance, approvals, and cost outliers</p>
+            <h2 className="text-[15px] font-bold text-slate-900">{t('insurance.networkPage.title')}</h2>
+            <p className="mt-0.5 text-xs text-slate-400">{t('insurance.networkPage.subtitle')}</p>
             {lastUpdated ? (
               <p className="mt-0.5 text-[11px] text-slate-500">
                 {t('insurance.networkPage.updatedOn', { date: formatClinicDate(lastUpdated, i18nInstance.language) })}

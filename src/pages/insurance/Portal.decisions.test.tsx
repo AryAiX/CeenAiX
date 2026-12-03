@@ -2449,11 +2449,11 @@ describe('Network Providers KPIs say what the data holds (QA-364)', () => {
       refetch: vi.fn(),
     });
     renderPage();
-    expect(within(kpi('Avg Approval Rate')).getByText('90%')).toBeInTheDocument();
-    expect(within(kpi('Avg Approval Rate')).getByText('Weighted by claims')).toBeInTheDocument();
-    expect(within(kpi('Total Claims')).getByText('Recorded for these providers')).toBeInTheDocument();
-    expect(within(kpi('In-Network Providers')).getByText('In your provider list')).toBeInTheDocument();
-    expect(within(kpi('Flagged for Review')).getByText('Medium or high fraud score')).toBeInTheDocument();
+    expect(within(kpi('Average approval rate')).getByText('90%')).toBeInTheDocument();
+    expect(within(kpi('Average approval rate')).getByText('Weighted by claims')).toBeInTheDocument();
+    expect(within(kpi('Total claims')).getByText('Recorded for these providers')).toBeInTheDocument();
+    expect(within(kpi('In-network providers')).getByText('In your provider list')).toBeInTheDocument();
+    expect(within(kpi('Flagged for review')).getByText('Medium or high fraud score')).toBeInTheDocument();
     expect(screen.getByText('Figures updated Dec 1, 2026')).toBeInTheDocument();
     expect(screen.queryByText(/This month|Contracted facilities|Fraud \/ denial outliers|Across network/)).not.toBeInTheDocument();
   });
@@ -2466,7 +2466,7 @@ describe('Network Providers KPIs say what the data holds (QA-364)', () => {
       refetch: vi.fn(),
     });
     renderPage();
-    expect(within(kpi('Avg Approval Rate')).getByText('—')).toBeInTheDocument();
+    expect(within(kpi('Average approval rate')).getByText('—')).toBeInTheDocument();
   });
 });
 

@@ -15,6 +15,7 @@ import {
   InsuranceClaims,
   InsuranceFraudDetection,
   InsuranceMembers,
+  InsuranceNetworkProviders,
   InsurancePortal,
   InsurancePreAuthorizations,
   InsuranceRiskAnalytics,
@@ -440,6 +441,68 @@ describe('Risk Analytics page in Arabic (QA-363)', () => {
 
   it('uses logical classes only (no left / right) in the page content', () => {
     renderRisk();
+    const physical = /(^|\s)(rtl:)?(text-left|text-right|[mp][lr]-\S+|left-\S+|right-\S+|border-[lr](-\S+)?|rounded-[lr](-\S+)?)(?=\s|$)/;
+    const offenders = [...screen.getByRole('main').querySelectorAll<HTMLElement>('[class]')]
+      .map((element) => element.getAttribute('class') ?? '')
+      .filter((cls) => physical.test(cls));
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe('Network Providers page in Arabic (QA-367)', () => {
+  beforeEach(async () => {
+    vi.mocked(useInsurancePortal).mockReturnValue({
+      data: {
+        ...data,
+        networkProviders: [
+          { id: 'p1', providerName: 'Provider A', specialty: 'Cardiology', claimsCount: 1200, approvalRatePercent: 90, averageCostAed: 500, performanceFlag: 'Standard', denialRatePercent: 8, fraudScore: 'high', networkNote: 'Renewal due', updatedAt: '2026-11-30T21:30:00.000Z' },
+        ],
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    await i18n.changeLanguage('ar');
+  });
+
+  afterEach(async () => {
+    await i18n.changeLanguage('en');
+  });
+
+  const renderNetwork = () =>
+    render(
+      <MemoryRouter>
+        <InsuranceNetworkProviders />
+      </MemoryRouter>
+    );
+
+  it('shows the KPIs, title, search box and table in Arabic', () => {
+    renderNetwork();
+    const main = within(screen.getByRole('main'));
+    const kpi = (label: string) => within(main.getByText(label).closest('article') as HTMLElement);
+    expect(kpi('مقدّمو الخدمة في الشبكة').getByText('١')).toBeInTheDocument();
+    expect(kpi('إجمالي المطالبات').getByText('١٬٢٠٠')).toBeInTheDocument();
+    expect(kpi('متوسط نسبة الموافقة').getByText('٩٠٪')).toBeInTheDocument();
+    expect(kpi('بحاجة إلى مراجعة').getByText('١')).toBeInTheDocument();
+    const page = within(main.getByRole('heading', { name: 'شبكة مقدّمي الخدمة' }).closest('article') as HTMLElement);
+    expect(page.getByText('المطالبات ونسب الموافقة والرفض ومؤشر الاحتيال لكل مقدّم خدمة')).toBeInTheDocument();
+    expect(page.getByText(/^آخر تحديث للأرقام .*ديسمبر/)).toBeInTheDocument();
+    expect(page.getByRole('searchbox', { name: 'البحث في مقدّمي الخدمة' })).toBeInTheDocument();
+    for (const header of ['مقدّم الخدمة', 'المطالبات', 'متوسط القيمة', 'نسبة الموافقة', 'نسبة الرفض', 'مؤشر الاحتيال']) {
+      expect(page.getByRole('columnheader', { name: header })).toBeInTheDocument();
+    }
+    expect(page.getByText('ملاحظة: Renewal due')).toBeInTheDocument();
+    expect(main.queryByText(/Network Providers|In-network|Total claims|approval rate|Flagged|Figures updated|Search/)).not.toBeInTheDocument();
+  });
+
+  it('words "no match" in Arabic', () => {
+    renderNetwork();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'البحث في مقدّمي الخدمة' }), { target: { value: 'zzz' } });
+    expect(screen.getByText('لا يوجد مقدّمو خدمة يطابقون البحث.')).toBeInTheDocument();
+  });
+
+  it('uses logical classes only (no left / right) in the page content', () => {
+    renderNetwork();
     const physical = /(^|\s)(rtl:)?(text-left|text-right|[mp][lr]-\S+|left-\S+|right-\S+|border-[lr](-\S+)?|rounded-[lr](-\S+)?)(?=\s|$)/;
     const offenders = [...screen.getByRole('main').querySelectorAll<HTMLElement>('[class]')]
       .map((element) => element.getAttribute('class') ?? '')

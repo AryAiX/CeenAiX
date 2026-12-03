@@ -4434,7 +4434,13 @@
       "flaggedCaption": "Medium or high fraud score",
       "updatedOn": "Figures updated {{date}}",
       "searchLabel": "Search providers",
-      "searchPlaceholder": "Provider or specialty…"
+      "searchPlaceholder": "Provider or specialty…",
+      "title": "Network Providers",
+      "subtitle": "Claims, approval and denial rates, and fraud scores by provider",
+      "kpiProviders": "In-network providers",
+      "kpiClaims": "Total claims",
+      "kpiApproval": "Average approval rate",
+      "kpiFlagged": "Flagged for review"
     }
   }
 }
