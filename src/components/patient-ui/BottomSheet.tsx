@@ -10,12 +10,15 @@ import { X } from 'lucide-react';
  */
 export const BottomSheet = ({
   title,
+  subtitle,
   onClose,
   children,
   footer,
   closeLabel,
 }: {
   title: string;
+  /** Optional grey line under the title. */
+  subtitle?: string;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
@@ -35,7 +38,14 @@ export const BottomSheet = ({
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex shrink-0 items-center justify-between border-b border-slate-100 py-2 pe-3 ps-5 pt-4">
-          <b className="text-[17px] font-bold text-slate-900">{title}</b>
+          {subtitle ? (
+            <span className="min-w-0">
+              <b className="block text-[17px] font-bold text-slate-900">{title}</b>
+              <span className="block text-[13px] text-slate-500">{subtitle}</span>
+            </span>
+          ) : (
+            <b className="text-[17px] font-bold text-slate-900">{title}</b>
+          )}
           <button
             type="button"
             onClick={onClose}

@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Bell, ChevronLeft, ChevronRight, Globe, HelpCircle, Lock, Pencil, Settings as SettingsIcon, ShieldCheck, User, X } from 'lucide-react';
 import { Skeleton } from '../../components/Skeleton';
+import { BottomSheet } from '../../components/patient-ui/BottomSheet';
+import { PathIcon, type PathIconName } from '../../components/patient-ui/PathIcon';
+import { BOX, Note } from '../../components/patient-ui/SectionParts';
+import { ui } from '../../components/patient-ui/ui';
 import { useUserProfile } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
 import { supabase } from '../../lib/supabase';
@@ -106,12 +108,12 @@ export const PatientSettings = () => {
 
   const sections = useMemo(
     () => [
-      { id: 'account' as const, icon: User, title: t('patient.settings.sectionAccount'), desc: t('patient.settings.sectionAccountDesc') },
-      { id: 'privacy' as const, icon: ShieldCheck, title: t('patient.settings.sectionPrivacy'), desc: t('patient.settings.sectionPrivacyDesc') },
-      { id: 'notifications' as const, icon: Bell, title: t('patient.settings.sectionNotifications'), desc: t('patient.settings.sectionNotificationsDesc') },
-      { id: 'language' as const, icon: Globe, title: t('patient.settings.sectionLanguage'), desc: t('patient.settings.sectionLanguageDesc') },
-      { id: 'security' as const, icon: Lock, title: t('patient.settings.sectionSecurity'), desc: t('patient.settings.sectionSecurityDesc') },
-      { id: 'support' as const, icon: HelpCircle, title: t('patient.settings.sectionSupport'), desc: t('patient.settings.sectionSupportDesc') },
+      { id: 'account' as const, icon: 'idCard' as PathIconName, title: t('patient.settings.sectionAccount'), desc: t('patient.settings.sectionAccountDesc') },
+      { id: 'privacy' as const, icon: 'eye' as PathIconName, title: t('patient.settings.sectionPrivacy'), desc: t('patient.settings.sectionPrivacyDesc') },
+      { id: 'notifications' as const, icon: 'bell' as PathIconName, title: t('patient.settings.sectionNotifications'), desc: t('patient.settings.sectionNotificationsDesc') },
+      { id: 'language' as const, icon: 'globe' as PathIconName, title: t('patient.settings.sectionLanguage'), desc: t('patient.settings.sectionLanguageDesc') },
+      { id: 'security' as const, icon: 'lock' as PathIconName, title: t('patient.settings.sectionSecurity'), desc: t('patient.settings.sectionSecurityDesc') },
+      { id: 'support' as const, icon: 'help' as PathIconName, title: t('patient.settings.sectionSupport'), desc: t('patient.settings.sectionSupportDesc') },
     ],
     [t]
   );
@@ -159,127 +161,158 @@ export const PatientSettings = () => {
 
   if (loading) {
     return (
-      <div className="space-y-5">
-        <Skeleton className="h-20 rounded-2xl" />
-        <Skeleton className="h-[520px] rounded-2xl" />
+      <div className="mx-auto w-full max-w-6xl animate-fadeIn pb-6">
+        <h1 className={ui.pageTitle}>{t('patient.settings.title')}</h1>
+        <p className="mt-0.5 text-sm text-slate-500 md:mt-1 md:text-[15px]">{t('patient.settings.subtitle')}</p>
+        <Skeleton className="mt-4 h-[420px] w-full rounded-[20px]" />
       </div>
     );
   }
 
+
+  /** Soft ocean-blue icon tile (Settings uses the CeenAiX ocean blue, approved demo v5). */
+  const tile = (name: PathIconName, className = 'h-[38px] w-[38px] rounded-xl') => (
+    <span className={`grid shrink-0 place-items-center bg-[#E8F4FA] text-[#0A6A96] ${className}`}>
+      <PathIcon name={name} size={18} />
+    </span>
+  );
+
+  /** One settings row: title, "Coming soon" pill (or the switch, if a setting ever goes live) and its description. */
   const renderToggle = (
     key: keyof Preferences,
     label: string,
     body: string,
     options?: { comingSoon?: boolean },
   ) => (
-    <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-100 bg-white p-5 shadow-sm">
-      <div>
-        <div className="font-bold text-slate-900">{label}</div>
-        <p className="mt-1 text-sm text-slate-500">{body}</p>
+    <div key={key} className="border-t border-[#EEF2F6] py-3.5 first:border-t-0 first:pt-0.5 last:pb-0.5">
+      <div className="flex items-center justify-between gap-2.5">
+        <b className={ui.rowTitle}>{label}</b>
+        {options?.comingSoon ? (
+          <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-[3px] text-[13px] font-semibold text-slate-600">
+            {t('patient.settings.comingSoon')}
+          </span>
+        ) : (
+          <button
+            type="button"
+            onClick={() => updatePref(key, !prefs[key] as Preferences[typeof key])}
+            className={`relative h-7 w-12 shrink-0 rounded-full transition ${prefs[key] ? 'bg-[#0A6A96]' : 'bg-slate-300'}`}
+            aria-pressed={Boolean(prefs[key])}
+            aria-label={label}
+          >
+            <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition ${prefs[key] ? 'start-6' : 'start-1'}`} />
+          </button>
+        )}
       </div>
-      {options?.comingSoon ? (
-        <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-500">{t('patient.settings.comingSoon')}</span>
-      ) : (
-        <button
-          type="button"
-          onClick={() => updatePref(key, !prefs[key] as Preferences[typeof key])}
-          className={`relative h-7 w-12 rounded-full transition ${prefs[key] ? 'bg-cyan-600' : 'bg-slate-300'}`}
-          aria-pressed={Boolean(prefs[key])}
-        >
-          <span
-            className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition ${
-              prefs[key] ? 'start-6' : 'start-1'
-            }`}
-          />
-        </button>
-      )}
+      <p className="mt-0.5 text-sm leading-snug text-slate-500">{body}</p>
     </div>
   );
 
+  const box = `${BOX} mb-3.5 p-4 lg:p-5`;
+
   const renderComingSoonNote = () => (
-    <p className="rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600">{t('patient.settings.comingSoonNote')}</p>
+    <Note className="mb-3 text-sm">{t('patient.settings.comingSoonNote')}</Note>
+  );
+
+  const editProfileLabel = (
+    <>
+      <PathIcon name="pen" size={16} />
+      {t('patient.settings.editProfile')}
+    </>
   );
 
   const renderSection = () => {
     if (section === 'account') {
+      const details = [
+        { label: t('patient.settings.fullName'), value: profile?.full_name },
+        { label: t('patient.settings.email'), value: profile?.email },
+        { label: t('patient.settings.phone'), value: profile?.phone },
+        { label: t('patient.settings.city'), value: profile?.city },
+      ];
       return (
-        <div className="space-y-4">
-          <div className="rounded-2xl bg-white p-5 shadow-sm sm:p-6">
-            <h3 className="mb-4 text-lg font-bold text-slate-900">{t('patient.settings.accountSummary')}</h3>
-            <dl className="grid gap-4 md:grid-cols-2">
-              <div>
-                <dt className="text-sm text-slate-400">{t('patient.settings.fullName')}</dt>
-                <dd className="font-semibold text-slate-900">{profile?.full_name ?? t('patient.profile.notSet')}</dd>
-              </div>
-              <div>
-                <dt className="text-sm text-slate-400">{t('patient.settings.email')}</dt>
-                <dd className="font-semibold text-slate-900">{profile?.email ?? t('patient.profile.notSet')}</dd>
-              </div>
-              <div>
-                <dt className="text-sm text-slate-400">{t('patient.settings.phone')}</dt>
-                <dd className="font-semibold text-slate-900">{profile?.phone ?? t('patient.profile.notSet')}</dd>
-              </div>
-              <div>
-                <dt className="text-sm text-slate-400">{t('patient.settings.city')}</dt>
-                <dd className="font-semibold text-slate-900">{profile?.city ?? t('patient.profile.notSet')}</dd>
-              </div>
-            </dl>
-          <div className="mt-6 flex justify-end">
-            <button
-              type="button"
-              onClick={() => navigate('/patient/profile')}
-              className="inline-flex items-center gap-2 rounded-xl bg-cyan-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-cyan-700"
-            >
-              <Pencil className="h-4 w-4" />
-              {t('patient.settings.editProfile')}
+        <div className={box}>
+          <div className="mb-3 flex items-center justify-between gap-3 lg:mb-3">
+            <h3 className="text-base font-bold text-slate-900">{t('patient.settings.accountSummary')}</h3>
+            <button type="button" onClick={() => navigate('/patient/profile')} className={`${ui.btnSmallPrimary} hidden lg:inline-flex`}>
+              {editProfileLabel}
             </button>
           </div>
+          <dl className="m-0 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)_minmax(0,1.1fr)_minmax(0,0.8fr)] lg:gap-x-5 lg:gap-y-3">
+            {details.map((item) => (
+              <div
+                key={item.label}
+                className="flex items-baseline justify-between gap-3 border-t border-[#EEF2F6] py-2.5 first:border-t-0 first:pt-0.5 lg:block lg:border-t-0 lg:py-0"
+              >
+                <dt className="text-sm text-slate-500 lg:text-[13px]">{item.label}</dt>
+                <dd
+                  className={`m-0 text-end text-sm [overflow-wrap:anywhere] lg:mt-0.5 lg:text-start lg:[overflow-wrap:normal] ${
+                    item.value ? 'font-semibold text-slate-900' : 'font-medium text-slate-400'
+                  }`}
+                >
+                  {item.value || t('patient.profile.notSet')}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <button type="button" onClick={() => navigate('/patient/profile')} className={`${ui.btnPrimary} mt-4 w-full lg:hidden`}>
+            {editProfileLabel}
+          </button>
         </div>
-      </div>
       );
     }
 
     if (section === 'privacy') {
       return (
-        <div className="space-y-4">
+        <>
           {renderComingSoonNote()}
-          {renderToggle('shareWithDoctors', t('patient.settings.shareDoctors'), t('patient.settings.shareDoctorsBody'), { comingSoon: true })}
-          {renderToggle('shareWithPharmacy', t('patient.settings.sharePharmacy'), t('patient.settings.sharePharmacyBody'), { comingSoon: true })}
-          {renderToggle('shareWithInsurance', t('patient.settings.shareInsurance'), t('patient.settings.shareInsuranceBody'), { comingSoon: true })}
-        </div>
+          <div className={box}>
+            {renderToggle('shareWithDoctors', t('patient.settings.shareDoctors'), t('patient.settings.shareDoctorsBody'), { comingSoon: true })}
+            {renderToggle('shareWithPharmacy', t('patient.settings.sharePharmacy'), t('patient.settings.sharePharmacyBody'), { comingSoon: true })}
+            {renderToggle('shareWithInsurance', t('patient.settings.shareInsurance'), t('patient.settings.shareInsuranceBody'), { comingSoon: true })}
+          </div>
+        </>
       );
     }
 
     if (section === 'notifications') {
       return (
-        <div className="space-y-4">
+        <>
           {renderComingSoonNote()}
-          {renderToggle('email', t('patient.settings.emailNotifications'), t('patient.settings.emailNotificationsBody'), { comingSoon: true })}
-          {renderToggle('sms', t('patient.settings.smsNotifications'), t('patient.settings.smsNotificationsBody'), { comingSoon: true })}
-          {renderToggle('push', t('patient.settings.pushNotifications'), t('patient.settings.pushNotificationsBody'), { comingSoon: true })}
-        </div>
+          <div className={box}>
+            {renderToggle('email', t('patient.settings.emailNotifications'), t('patient.settings.emailNotificationsBody'), { comingSoon: true })}
+            {renderToggle('sms', t('patient.settings.smsNotifications'), t('patient.settings.smsNotificationsBody'), { comingSoon: true })}
+            {renderToggle('push', t('patient.settings.pushNotifications'), t('patient.settings.pushNotificationsBody'), { comingSoon: true })}
+          </div>
+        </>
       );
     }
 
     if (section === 'language') {
       return (
-        <div className="space-y-4">
-          <div className="rounded-xl border border-slate-100 bg-white p-5 shadow-sm">
-            <label className="mb-2 block text-sm font-bold text-slate-900">{t('patient.settings.language')}</label>
-            <select
-              value={i18n.language.startsWith('ar') ? 'ar' : 'en'}
-              onChange={(event) => {
-                updatePref('language', event.target.value);
-                void i18n.changeLanguage(event.target.value);
-              }}
-              className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-cyan-400 focus:ring-2 focus:ring-cyan-100"
-            >
-              <option value="en">English</option>
-              <option value="ar">العربية</option>
-            </select>
+        <div className={box}>
+          <div className="flex flex-col gap-2 pb-3.5 pt-0.5 lg:flex-row lg:items-center lg:gap-3">
+            <label htmlFor="patient-settings-language" className={`flex-1 ${ui.rowTitle}`}>
+              {t('patient.settings.language')}
+            </label>
+            <span className="relative flex items-center">
+              <select
+                id="patient-settings-language"
+                value={i18n.language.startsWith('ar') ? 'ar' : 'en'}
+                onChange={(event) => {
+                  updatePref('language', event.target.value);
+                  void i18n.changeLanguage(event.target.value);
+                }}
+                className="min-h-[44px] w-full cursor-pointer appearance-none rounded-xl border border-slate-300 bg-white pe-9 ps-3.5 text-sm font-semibold text-slate-800 outline-none transition focus:border-[#0A6A96] focus:ring-[3px] focus:ring-[#D3ECF7] lg:w-60"
+              >
+                <option value="en">English</option>
+                <option value="ar">العربية</option>
+              </select>
+              <PathIcon name="chevronDown" size={16} className="pointer-events-none absolute end-2.5 text-slate-500" />
+            </span>
           </div>
-          {renderToggle('largeText', t('patient.settings.largeText'), t('patient.settings.largeTextBody'), { comingSoon: true })}
-          {renderToggle('highContrast', t('patient.settings.highContrast'), t('patient.settings.highContrastBody'), { comingSoon: true })}
+          <div className="border-t border-[#EEF2F6] pt-3.5">
+            {renderToggle('largeText', t('patient.settings.largeText'), t('patient.settings.largeTextBody'), { comingSoon: true })}
+            {renderToggle('highContrast', t('patient.settings.highContrast'), t('patient.settings.highContrastBody'), { comingSoon: true })}
+          </div>
         </div>
       );
     }
@@ -308,352 +341,286 @@ export const PatientSettings = () => {
           kind: 'success',
           text: t('patient.settings.passwordResetSent', {
             defaultValue: 'We just emailed a password reset link to {{email}}.',
-            email: `\u2066${accountEmail}\u2069`,
+            email: `⁦${accountEmail}⁩`,
           }),
         });
       };
 
       return (
-        <div className="space-y-4">
-          <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
-            <h3 className="text-lg font-bold text-slate-900">{t('patient.settings.securityTitle')}</h3>
-            <p className="mt-2 text-sm text-slate-500">{t('patient.settings.securityIntro')}</p>
-            <button
-              type="button"
-              onClick={() => void handleSendReset()}
-              disabled={sendingPasswordReset}
-              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+        <div className={box}>
+          <h3 className="mb-2.5 text-base font-bold text-slate-900">{t('patient.settings.securityTitle')}</h3>
+          <p className="mb-3.5 text-sm leading-normal text-slate-600">{t('patient.settings.securityIntro')}</p>
+          <button
+            type="button"
+            onClick={() => void handleSendReset()}
+            disabled={sendingPasswordReset}
+            className={`${ui.btnPrimary} w-full lg:w-auto`}
+          >
+            {sendingPasswordReset
+              ? t('patient.settings.passwordResetSending', {
+                  defaultValue: 'Sending reset link…',
+                })
+              : t('patient.settings.passwordResetCta', {
+                  defaultValue: 'Email me a password reset link',
+                })}
+          </button>
+          {passwordResetMessage ? (
+            <p
+              role="alert"
+              className={`mt-2.5 text-sm ${passwordResetMessage.kind === 'error' ? 'text-[#B42318]' : 'text-[#047857]'}`}
             >
-              {sendingPasswordReset
-                ? t('patient.settings.passwordResetSending', {
-                    defaultValue: 'Sending reset link…',
-                  })
-                : t('patient.settings.passwordResetCta', {
-                    defaultValue: 'Email me a password reset link',
-                  })}
-            </button>
-            {passwordResetMessage ? (
-              <p
-                role="alert"
-                className={`mt-3 text-sm ${
-                  passwordResetMessage.kind === 'error' ? 'text-red-700' : 'text-emerald-700'
-                }`}
-              >
-                {passwordResetMessage.text}
-              </p>
-            ) : null}
-            <p className="mt-3 text-xs text-slate-400">{t('patient.settings.passwordManaged')}</p>
-          </div>
+              {passwordResetMessage.text}
+            </p>
+          ) : null}
+          <p className="mt-2.5 text-[13px] text-slate-400">{t('patient.settings.passwordManaged')}</p>
         </div>
       );
     }
 
+    const supportRows: Array<{ id: 'email' | 'bug' | 'help'; icon: PathIconName; title: string; hint: string }> = [
+      { id: 'email', icon: 'mail', title: t('patient.settings.emailSupport'), hint: 'support@ceenaix.com' },
+      { id: 'bug', icon: 'bug', title: t('patient.settings.reportBug'), hint: t('patient.settings.reportBugHint') },
+      { id: 'help', icon: 'book', title: t('patient.settings.helpCenter'), hint: t('patient.settings.helpCenterHint') },
+    ];
+
     return (
-      <div className="space-y-4">
-        <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm space-y-4">
-          <h3 className="text-lg font-bold text-slate-900">{t('patient.settings.supportTitle')}</h3>
-          <p className="text-sm text-slate-500">{t('patient.settings.supportIntro')}</p>
-
-          <div className="grid gap-3 md:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => setSupportModal('email')}
-              className="flex items-center gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 text-start transition hover:border-cyan-200 hover:bg-cyan-50"
-            >
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-100 text-xl">✉️</div>
-              <div>
-                <div className="font-bold text-slate-900">{t('patient.settings.emailSupport')}</div>
-                <div className="text-xs text-slate-500">support@ceenaix.com</div>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSupportModal('bug')}
-              className="flex items-center gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 text-start transition hover:border-red-200 hover:bg-red-50"
-            >
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-100 text-xl">🐛</div>
-              <div>
-                <div className="font-bold text-slate-900">{t('patient.settings.reportBug')}</div>
-                <div className="text-xs text-slate-500">{t('patient.settings.reportBugHint')}</div>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSupportModal('help')}
-              className="flex items-center gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 text-start transition hover:border-blue-200 hover:bg-blue-50"
-            >
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100 text-xl">📖</div>
-              <div>
-                <div className="font-bold text-slate-900">{t('patient.settings.helpCenter')}</div>
-                <div className="text-xs text-slate-500">{t('patient.settings.helpCenterHint')}</div>
-              </div>
-            </button>
+      <>
+        <div className={box}>
+          <h3 className="mb-2.5 text-base font-bold text-slate-900">{t('patient.settings.supportTitle')}</h3>
+          <p className="mb-3.5 text-sm leading-normal text-slate-600">{t('patient.settings.supportIntro')}</p>
+          <div className="mt-1 overflow-hidden rounded-[14px] border border-slate-200">
+            {supportRows.map((row) => (
+              <button
+                key={row.id}
+                type="button"
+                onClick={() => setSupportModal(row.id)}
+                className="flex w-full min-w-0 items-center gap-3 border-t border-[#EEF2F6] bg-white p-3 text-start transition first:border-t-0 hover:bg-slate-50"
+              >
+                {tile(row.icon)}
+                <span className="min-w-0 flex-1">
+                  <b className={`block ${ui.rowTitle}`}>{row.title}</b>
+                  <small className="block text-[13px] text-slate-500">{row.hint}</small>
+                </span>
+                <PathIcon name="chevronRight" size={16} className="text-slate-400 rtl:rotate-180" />
+              </button>
+            ))}
           </div>
         </div>
 
-        <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
-          <h3 className="text-base font-bold text-slate-900">{t('patient.settings.appInfo')}</h3>
-          <div className="mt-4 space-y-2">
-            <div className="flex justify-between text-sm">
-              <span className="text-slate-500">{t('patient.settings.version')}</span>
-              <span className="font-semibold text-slate-900">1.0.0</span>
-            </div>
-            <div className="flex justify-between text-sm">
-              <span className="text-slate-500">{t('patient.settings.platform')}</span>
-              <span className="font-semibold text-slate-900">{t('patient.settings.platformName')}</span>
-            </div>
-            <div className="flex justify-between text-sm">
-              <span className="text-slate-500">{t('patient.settings.region')}</span>
-              <span className="font-semibold text-slate-900">{t('patient.settings.regionUae')}</span>
-            </div>
-          </div>
+        <div className={box}>
+          <h3 className="mb-2.5 text-base font-bold text-slate-900">{t('patient.settings.appInfo')}</h3>
+          <dl className="m-0">
+            {[
+              { label: t('patient.settings.version'), value: '1.0.0' },
+              { label: t('patient.settings.platform'), value: t('patient.settings.platformName') },
+              { label: t('patient.settings.region'), value: t('patient.settings.regionUae') },
+            ].map((item) => (
+              <div key={item.label} className="flex justify-between gap-3 border-t border-slate-100 py-2.5 text-sm first:border-t-0 first:pt-0 last:pb-0">
+                <dt className="text-slate-500">{item.label}</dt>
+                <dd className="m-0 text-end font-semibold text-slate-900">{item.value}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
-      </div>
+      </>
     );
   };
 
+  const saveStatus =
+    saving || saveError || saved ? (
+      <p className="mb-2 text-sm">
+        {saving ? <span className="text-slate-500">{t('patient.settings.saving')}</span> : null}
+        {saveError ? (
+          <span className="font-medium text-[#B42318]" role="alert">
+            {saveError}
+          </span>
+        ) : null}
+        {saved ? <span className="font-medium text-[#047857]">{t('patient.settings.saved')}</span> : null}
+      </p>
+    ) : null;
+
+  const infoList = (rows: Array<{ label: string; value: string }>) => (
+    <div className="my-3 rounded-[14px] border border-[#EEF2F6] bg-slate-50 px-3.5">
+      <dl className="m-0">
+        {rows.map((row) => (
+          <div key={row.label} className="flex justify-between gap-3 border-t border-slate-100 py-2.5 text-sm first:border-t-0">
+            <dt className="text-slate-500">{row.label}</dt>
+            <dd className="m-0 text-end font-semibold text-slate-900 [overflow-wrap:anywhere]">{row.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+
   return (
     <>
-    <div className="animate-fadeIn space-y-6">
-      <UaePassLinkCard />
-      {error ? (
-        <div
-          role="alert"
-          className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700"
-        >
-          {error}
-          <button
-            type="button"
-            onClick={() => void refetch()}
-            className="ms-2 font-semibold underline"
-          >
-            {t('shared.retry')}
-          </button>
-        </div>
-      ) : null}
-
-      <div className={`rounded-2xl bg-gradient-to-r from-cyan-600 to-blue-600 p-5 text-white shadow-lg sm:p-8${phoneSection ? ' hidden lg:block' : ''}`}>
-        <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/15">
-            <SettingsIcon className="h-6 w-6" />
+      <div className="mx-auto w-full max-w-6xl animate-fadeIn pb-6">
+        <UaePassLinkCard />
+        {error ? (
+          <div role="alert" className="mb-3 rounded-[14px] border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {error}
+            <button type="button" onClick={() => void refetch()} className="ms-2 font-semibold underline">
+              {t('shared.retry')}
+            </button>
           </div>
-          <div>
-            <h1 className="font-playfair text-3xl md:text-4xl font-bold tracking-tight">{t('patient.settings.title')}</h1>
-            <p className="text-cyan-100">{t('patient.settings.subtitle')}</p>
-          </div>
-        </div>
-      </div>
+        ) : null}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[280px_1fr]">
-        {phoneSection === null ? (
-          <nav className="lg:hidden" aria-label={t('patient.settings.title')} data-testid="settings-phone-list">
-            <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-              {sections.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <li key={item.id}>
+        {/* Plain title like the other redesigned pages (rezhina's pick B, 2026-12-03). */}
+        <div className={`mb-3 lg:mb-4${phoneSection ? ' hidden lg:block' : ''}`}>
+          <h1 className={ui.pageTitle}>{t('patient.settings.title')}</h1>
+          <p className="mt-0.5 text-sm text-slate-500 lg:mt-1 lg:text-[15px]">{t('patient.settings.subtitle')}</p>
+        </div>
+
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
+          {phoneSection === null ? (
+            <nav className="lg:hidden" aria-label={t('patient.settings.title')} data-testid="settings-phone-list">
+              <ul className={`${BOX} m-0 list-none overflow-hidden p-0`}>
+                {sections.map((item) => (
+                  <li key={item.id} className="border-t border-[#EEF2F6] first:border-t-0">
                     <button
                       type="button"
                       onClick={() => openPhoneSection(item.id)}
-                      className="flex w-full items-center gap-3 px-4 py-3.5 text-start"
+                      className="flex w-full items-center gap-3 px-3.5 py-3 text-start transition hover:bg-slate-50"
                     >
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-50 text-cyan-700">
-                        <Icon className="h-5 w-5" />
-                      </span>
+                      {tile(item.icon)}
                       <span className="min-w-0 flex-1">
-                        <span className="block font-semibold text-slate-900">{item.title}</span>
-                        <span className="block truncate text-xs text-slate-500">{item.desc}</span>
+                        <b className={`block ${ui.rowTitle}`}>{item.title}</b>
+                        <small className="mt-0.5 block text-[13px] leading-snug text-slate-500">{item.desc}</small>
                       </span>
-                      <ChevronRight className="h-5 w-5 shrink-0 text-slate-400 rtl:rotate-180" />
+                      <PathIcon name="chevronRight" size={16} className="text-slate-400 rtl:rotate-180" />
                     </button>
                   </li>
-                );
-              })}
-            </ul>
+                ))}
+              </ul>
+            </nav>
+          ) : null}
+          <nav className={`${BOX} hidden flex-col gap-px p-1.5 lg:flex`} aria-label={t('patient.settings.title')} data-testid="settings-desktop-nav">
+            {sections.map((item) => {
+              const active = section === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setSection(item.id)}
+                  className={`flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2 text-start transition ${
+                    active ? 'bg-[#E8F4FA]' : 'hover:bg-slate-50'
+                  }`}
+                >
+                  <span
+                    className={`grid h-8 w-8 shrink-0 place-items-center rounded-[10px] text-[#0A6A96] ${
+                      active ? 'bg-white shadow-[0_1px_2px_rgba(10,53,88,0.12)]' : 'bg-[#E8F4FA]'
+                    }`}
+                  >
+                    <PathIcon name={item.icon} size={18} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <b className={`block text-base font-bold leading-snug ${active ? 'text-[#0A5F86]' : 'text-slate-900'}`}>{item.title}</b>
+                    <small className="mt-px block text-[13px] leading-[1.35] text-slate-500">{item.desc}</small>
+                  </span>
+                </button>
+              );
+            })}
           </nav>
-        ) : null}
-        <aside className="hidden lg:block lg:space-y-2 lg:rounded-2xl lg:bg-white lg:p-3 lg:shadow-sm">
-          {sections.map((item) => {
-            const Icon = item.icon;
-            const active = section === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                aria-pressed={active}
-                onClick={(event) => {
-                  setSection(item.id);
-                  event.currentTarget.scrollIntoView?.({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
-                }}
-                className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 py-2 text-sm transition lg:w-full lg:items-start lg:gap-3 lg:whitespace-normal lg:rounded-xl lg:border-0 lg:p-4 lg:text-start lg:text-base ${
-                  active ? 'border-cyan-200 bg-cyan-50 text-cyan-700' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0 lg:mt-0.5 lg:h-5 lg:w-5" />
-                <span className="lg:block">
-                  <span className="font-bold lg:block">{item.title}</span>
-                  <span className="mt-0.5 hidden text-xs text-slate-400 lg:block">{item.desc}</span>
-                </span>
-              </button>
-            );
-          })}
-        </aside>
 
-        <section className={phoneSection ? '' : 'hidden lg:block'} data-testid="settings-section">
-          <button
-            type="button"
-            data-testid="settings-back"
-            onClick={backToSettingsList}
-            className="inline-flex items-center gap-1 text-sm font-semibold text-cyan-700 lg:hidden"
-          >
-            <ChevronLeft className="h-4 w-4 rtl:rotate-180" />
-            {t('patient.settings.title')}
-          </button>
-          <div className="mb-5">
-            <h2 className="text-xl font-bold text-slate-900 sm:text-2xl">{currentSection.title}</h2>
-            <p className="mt-1 text-sm text-slate-500">{currentSection.desc}</p>
-            <div className="mt-2 h-5 text-sm">
-              {saving ? <span className="text-slate-500">{t('patient.settings.saving')}</span> : null}
-              {saveError ? (
-                <span className="font-medium text-rose-600" role="alert">
-                  {saveError}
-                </span>
-              ) : null}
-              {saved ? <span className="font-medium text-emerald-600">{t('patient.settings.saved')}</span> : null}
+          <section className={phoneSection ? '' : 'hidden lg:block'} data-testid="settings-section">
+            <button
+              type="button"
+              data-testid="settings-back"
+              onClick={backToSettingsList}
+              className="-mt-1.5 mb-0.5 inline-flex min-h-[36px] items-center gap-0.5 pe-1.5 text-sm font-semibold text-[#0A6A96] lg:hidden"
+            >
+              <PathIcon name="chevronRight" size={18} className="rotate-180 rtl:rotate-0" />
+              {t('patient.settings.title')}
+            </button>
+            <div className="mb-3.5 lg:mb-2.5 lg:mt-0.5">
+              {/* Phone: the open section is the page, so its name is page-title size; desktop: section-title size. */}
+              <h2 className={`${ui.sectionTitle} max-lg:text-[22px] max-lg:leading-tight max-lg:tracking-[-0.02em]`}>{currentSection.title}</h2>
+              <p className="mt-0.5 text-sm text-slate-500">{currentSection.desc}</p>
             </div>
-          </div>
-          {renderSection()}
-        </section>
+            {saveStatus}
+            {renderSection()}
+          </section>
+        </div>
       </div>
-    </div>
-    {/* QA-104: placed at the top level of the page, so an animated section can't trap the full-screen layer. */}
-    {supportModal ? createPortal(
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 sheet-backdrop"
-          onClick={() => setSupportModal(null)}
+
+      {/* QA-104: sheets open from the page's top level (BottomSheet uses a portal), so an animated section can't trap them. */}
+      {supportModal === 'email' ? (
+        <BottomSheet
+          title={t('patient.settings.emailSupport')}
+          subtitle={t('patient.settings.emailSupportSub')}
+          onClose={() => setSupportModal(null)}
+          closeLabel={t('shared.close')}
+          footer={
+            <div className="grid grid-cols-2 gap-2.5">
+              <button type="button" onClick={() => setSupportModal(null)} className={ui.btnSecondary}>
+                {t('shared.cancel')}
+              </button>
+              <a
+                href={`mailto:support@ceenaix.com?subject=Support Request — ${profile?.email ?? ''}&body=Hi CeenAiX Support,%0D%0A%0D%0AAccount: ${profile?.email ?? ''}%0D%0A%0D%0AIssue description:%0D%0A`}
+                className={ui.btnPrimary}
+                onClick={() => setSupportModal(null)}
+              >
+                {t('patient.settings.openEmail')}
+              </a>
+            </div>
+          }
         >
-          <div
-            className="w-full max-w-md rounded-2xl bg-white shadow-2xl sheet-panel"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {supportModal === 'email' ? (
-              <>
-                <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-100 text-xl">✉️</div>
-                    <div>
-                      <h2 className="text-base font-bold text-slate-900">{t('patient.settings.emailSupport')}</h2>
-                      <p className="text-xs text-slate-500">{t('patient.settings.emailSupportSub')}</p>
-                    </div>
-                  </div>
-                  <button type="button" onClick={() => setSupportModal(null)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100" aria-label={t('shared.close')}>
-                    <X className="h-5 w-5" />
-                  </button>
-                </div>
-                <div className="p-6 space-y-4">
-                  <div className="rounded-xl bg-cyan-50 border border-cyan-100 p-4 space-y-2">
-                    <div className="flex justify-between text-sm">
-                      <span className="text-slate-500">{t('patient.settings.email')}</span>
-                      <span className="font-bold text-slate-900">support@ceenaix.com</span>
-                    </div>
-                    <div className="flex justify-between text-sm">
-                      <span className="text-slate-500">{t('patient.settings.responseTime')}</span>
-                      <span className="font-bold text-slate-900">{t('patient.settings.within24h')}</span>
-                    </div>
-                    <div className="flex justify-between text-sm">
-                      <span className="text-slate-500">{t('patient.settings.hours')}</span>
-                      <span className="font-bold text-slate-900">{t('patient.settings.sundayToThursday')}</span>
-                    </div>
-                  </div>
-                  <p className="text-sm text-slate-500">{t('patient.settings.emailSupportTip')}</p>
-                </div>
-                <div className="flex gap-3 border-t border-slate-100 px-6 py-4">
-                  <button type="button" onClick={() => setSupportModal(null)} className="flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
-                    {t('shared.cancel')}
-                  </button>
-                  <a
-                    href={`mailto:support@ceenaix.com?subject=Support Request — ${profile?.email ?? ''}&body=Hi CeenAiX Support,%0D%0A%0D%0AAccount: ${profile?.email ?? ''}%0D%0A%0D%0AIssue description:%0D%0A`}
-                    className="flex-1 rounded-xl bg-cyan-600 px-4 py-2.5 text-sm font-semibold text-white text-center transition hover:bg-cyan-700"
-                    onClick={() => setSupportModal(null)}
-                  >
-                    {t('patient.settings.openEmail')}
-                  </a>
-                </div>
-              </>
-            ) : supportModal === 'bug' ? (
-              <>
-                <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-100 text-xl">🐛</div>
-                    <div>
-                      <h2 className="text-base font-bold text-slate-900">{t('patient.settings.reportBug')}</h2>
-                      <p className="text-xs text-slate-500">{t('patient.settings.reportBugHint')}</p>
-                    </div>
-                  </div>
-                  <button type="button" onClick={() => setSupportModal(null)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100" aria-label={t('shared.close')}>
-                    <X className="h-5 w-5" />
-                  </button>
-                </div>
-                <div className="p-6 space-y-4">
-                  <div className="rounded-xl bg-red-50 border border-red-100 p-4 space-y-2">
-                    <div className="flex justify-between text-sm">
-                      <span className="text-slate-500">{t('patient.settings.reportTo')}</span>
-                      <span className="font-bold text-slate-900">bugs@ceenaix.com</span>
-                    </div>
-                    <div className="flex justify-between text-sm">
-                      <span className="text-slate-500">{t('patient.settings.responseTime')}</span>
-                      <span className="font-bold text-slate-900">{t('patient.settings.within48h')}</span>
-                    </div>
-                  </div>
-                  <p className="text-sm text-slate-500">{t('patient.settings.bugTip')}</p>
-                </div>
-                <div className="flex gap-3 border-t border-slate-100 px-6 py-4">
-                  <button type="button" onClick={() => setSupportModal(null)} className="flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
-                    {t('shared.cancel')}
-                  </button>
-                  <a
-                    href={`mailto:bugs@ceenaix.com?subject=Bug Report — CeenAiX Patient Portal&body=Account: ${profile?.email ?? ''}%0D%0A%0D%0APage where bug occurred:%0D%0A%0D%0ASteps to reproduce:%0D%0A1. %0D%0A2. %0D%0A3. %0D%0A%0D%0AExpected behavior:%0D%0A%0D%0AActual behavior:%0D%0A`}
-                    className="flex-1 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white text-center transition hover:bg-red-700"
-                    onClick={() => setSupportModal(null)}
-                  >
-                    {t('patient.settings.sendBugReport')}
-                  </a>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100 text-xl">📖</div>
-                    <div>
-                      <h2 className="text-base font-bold text-slate-900">{t('patient.settings.helpCenter')}</h2>
-                      <p className="text-xs text-slate-500">{t('patient.settings.helpCenterHint')}</p>
-                    </div>
-                  </div>
-                  <button type="button" onClick={() => setSupportModal(null)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100" aria-label={t('shared.close')}>
-                    <X className="h-5 w-5" />
-                  </button>
-                </div>
-                <div className="p-6 space-y-3">
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <div key={n} className="rounded-xl border border-slate-100 bg-slate-50 p-4">
-                      <div className="text-sm font-bold text-slate-900">❓ {t(`patient.settings.faq.q${n}`)}</div>
-                      <div className="mt-1 text-sm text-slate-500">{t(`patient.settings.faq.a${n}`)}</div>
-                    </div>
-                  ))}
-                </div>
-                <div className="border-t border-slate-100 px-6 py-4">
-                  <button type="button" onClick={() => setSupportModal(null)} className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
-                    {t('shared.close')}
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-        </div>,
-        document.body
+          {infoList([
+            { label: t('patient.settings.email'), value: 'support@ceenaix.com' },
+            { label: t('patient.settings.responseTime'), value: t('patient.settings.within24h') },
+            { label: t('patient.settings.hours'), value: t('patient.settings.sundayToThursday') },
+          ])}
+          <p className="mb-3.5 text-sm leading-normal text-slate-600">{t('patient.settings.emailSupportTip')}</p>
+        </BottomSheet>
+      ) : null}
+      {supportModal === 'bug' ? (
+        <BottomSheet
+          title={t('patient.settings.reportBug')}
+          subtitle={t('patient.settings.reportBugHint')}
+          onClose={() => setSupportModal(null)}
+          closeLabel={t('shared.close')}
+          footer={
+            <div className="grid grid-cols-2 gap-2.5">
+              <button type="button" onClick={() => setSupportModal(null)} className={ui.btnSecondary}>
+                {t('shared.cancel')}
+              </button>
+              <a
+                href={`mailto:bugs@ceenaix.com?subject=Bug Report — CeenAiX Patient Portal&body=Account: ${profile?.email ?? ''}%0D%0A%0D%0APage where bug occurred:%0D%0A%0D%0ASteps to reproduce:%0D%0A1. %0D%0A2. %0D%0A3. %0D%0A%0D%0AExpected behavior:%0D%0A%0D%0AActual behavior:%0D%0A`}
+                className={ui.btnPrimary}
+                onClick={() => setSupportModal(null)}
+              >
+                {t('patient.settings.sendBugReport')}
+              </a>
+            </div>
+          }
+        >
+          {infoList([
+            { label: t('patient.settings.reportTo'), value: 'bugs@ceenaix.com' },
+            { label: t('patient.settings.responseTime'), value: t('patient.settings.within48h') },
+          ])}
+          <p className="mb-3.5 text-sm leading-normal text-slate-600">{t('patient.settings.bugTip')}</p>
+        </BottomSheet>
+      ) : null}
+      {supportModal === 'help' ? (
+        <BottomSheet
+          title={t('patient.settings.helpCenter')}
+          subtitle={t('patient.settings.helpCenterHint')}
+          onClose={() => setSupportModal(null)}
+          closeLabel={t('shared.close')}
+          footer={
+            <button type="button" onClick={() => setSupportModal(null)} className={`${ui.btnSecondary} w-full`}>
+              {t('shared.close')}
+            </button>
+          }
+        >
+          {[1, 2, 3, 4, 5].map((n) => (
+            <div key={n} className="my-2.5 rounded-[14px] border border-[#EEF2F6] bg-slate-50 px-3.5 py-3">
+              <b className={`block ${ui.rowTitle}`}>{t(`patient.settings.faq.q${n}`)}</b>
+              <p className="mt-1 text-sm leading-normal text-slate-500">{t(`patient.settings.faq.a${n}`)}</p>
+            </div>
+          ))}
+        </BottomSheet>
       ) : null}
     </>
   );

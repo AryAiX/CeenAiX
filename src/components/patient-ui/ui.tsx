@@ -35,6 +35,8 @@ export const ui = {
   sectionTitle: 'text-[17px] font-bold text-slate-900',
   /** Title of a row, small card or empty state (one step above body text, so it never towers over a 14px button label). */
   itemTitle: 'text-[15px] font-bold leading-snug text-slate-900',
+  /** Row / item title on Insurance and Settings (rezhina 2026-12-03: every item title 16/700, values 14/600, meta 13). */
+  rowTitle: 'text-base font-bold leading-snug text-slate-900',
   link: 'text-sm font-semibold text-[#0A6A96] hover:text-[#08587D]',
 };
 
@@ -78,6 +80,12 @@ export const medicationsUi = withMainButtons(
 export const labResultsUi = withMainButtons(
   'from-[#7C4DE6] to-[#4C2A9E] hover:from-[#6E3FD8] hover:to-[#40238A]',
   'shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_8px_18px_-8px_rgba(76,42,158,0.75)]',
+);
+
+/** Insurance: navy main buttons (Download Insurance Card), approved demo 2026-12-03. */
+export const insuranceUi = withMainButtons(
+  'from-[#2A5190] to-[#1E3A5F] hover:from-[#24487F] hover:to-[#18304F]',
+  'shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_8px_16px_-8px_rgba(30,58,95,0.7)]',
 );
 
 export type StatusTone = 'green' | 'grey' | 'red' | 'amber' | 'teal' | 'violet' | 'blue';
