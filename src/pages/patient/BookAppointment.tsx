@@ -1089,7 +1089,7 @@ export const BookAppointment: React.FC = () => {
                             : 'cursor-not-allowed border-slate-100 bg-slate-50 text-slate-300'
                       }`}
                     >
-                      <span className={`text-xs font-semibold ${selected ? 'text-white/80' : available ? 'text-slate-500' : ''}`}>
+                      <span className={`text-[13px] font-semibold ${selected ? 'text-white/80' : available ? 'text-slate-500' : ''}`}>
                         {date.toLocaleDateString(locale, dtOpts({ weekday: 'short' }))}
                       </span>
                       <span className="text-xl font-bold">{date.toLocaleDateString(locale, dtOpts({ day: 'numeric' }))}</span>

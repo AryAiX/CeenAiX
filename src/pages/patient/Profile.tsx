@@ -114,7 +114,7 @@ const SectionAction = ({
     <span>{label}</span>
     {badge ? (
       <span
-        className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+        className={`rounded-full px-2 py-0.5 text-[13px] font-bold ${
           variant === 'desktop' ? 'bg-white/25 text-white' : 'bg-orange-50 text-orange-700'
         }`}
       >
@@ -160,8 +160,8 @@ const ProfileSection = ({
           <Icon className="h-[18px] w-[18px]" />
         </span>
         <span className="min-w-0">
-          <span className="block text-[15px] font-bold leading-tight tracking-[-0.01em]">{title}</span>
-          <span className="mt-0.5 block truncate text-[12.5px] font-normal leading-tight text-white/85">{subtitle}</span>
+          <span className="block text-[17px] font-bold leading-tight tracking-[-0.01em]">{title}</span>
+          <span className="mt-0.5 block truncate text-[13px] font-normal leading-tight text-white/85">{subtitle}</span>
         </span>
         <span className="grid h-[26px] w-[26px] place-items-center rounded-full bg-white/20">
           <ChevronDown className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`} />
@@ -175,8 +175,8 @@ const ProfileSection = ({
         <Icon className="h-6 w-6" />
       </span>
       <div className="min-w-0">
-        <h3 className="text-lg font-bold tracking-[-0.01em]">{title}</h3>
-        <p className="mt-0.5 text-[15px] text-white/85">{subtitle}</p>
+        <h3 className="text-[17px] font-bold tracking-[-0.01em]">{title}</h3>
+        <p className="mt-0.5 text-sm text-white/85">{subtitle}</p>
       </div>
       {action ? action('desktop') : null}
     </div>
@@ -235,12 +235,12 @@ const SummaryTile = ({
     onClick={onClick}
     className={`rounded-xl border bg-gradient-to-br px-3 py-2 text-start lg:px-3.5 lg:py-[11px] transition ${TILE_TONE[tone].box} ${
       wide
-        ? 'col-span-2 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 lg:col-span-1'
-        : 'lg:grid lg:grid-cols-[auto_minmax(0,1fr)] lg:items-center lg:gap-x-3'
+        ? 'col-span-2 grid grid-cols-[auto_minmax(min-content,1fr)] items-center gap-x-3 lg:col-span-1'
+        : 'lg:grid lg:grid-cols-[auto_minmax(min-content,1fr)] lg:items-center lg:gap-x-3'
     }`}
   >
     <small
-      className={`mb-0.5 flex items-center text-[11px] font-semibold uppercase tracking-[0.03em] ${TILE_TONE[tone].label} ${
+      className={`mb-0.5 flex items-center text-[13px] font-semibold uppercase tracking-[0.03em] ${TILE_TONE[tone].label} ${
         wide ? 'mb-0' : 'lg:mb-0'
       }`}
     >
@@ -248,8 +248,8 @@ const SummaryTile = ({
       {showPencil ? <Pencil className="ms-1.5 h-3 w-3 shrink-0" aria-hidden="true" /> : null}
     </small>
     <span className={`min-w-0 ${wide ? 'text-end' : 'lg:text-end'}`}>
-      <b className="block break-words text-sm font-bold leading-[1.3] text-gray-900 lg:text-[15px]">{value}</b>
-      {sub ? <span className="mt-px block text-xs text-gray-600 lg:text-[13px]">{sub}</span> : null}
+      <b className="block break-words text-sm font-semibold leading-[1.3] text-gray-900">{value}</b>
+      {sub ? <span className="mt-px block text-[13px] text-gray-600">{sub}</span> : null}
     </span>
   </button>
 );
@@ -321,7 +321,7 @@ const UploadTile = ({
             </span>
           </span>
           <b className="text-sm font-bold text-slate-900">{title}</b>
-          <span className="max-w-[220px] text-xs leading-[1.45] text-slate-500">{hint}</span>
+          <span className="max-w-[220px] text-[13px] leading-[1.45] text-slate-500">{hint}</span>
         </>
       )}
     </button>
@@ -855,7 +855,7 @@ export const Profile: React.FC = () => {
         <small className="text-[13px] font-semibold text-slate-600">{label}</small>
         <Link
           to="/patient/records"
-          className="inline-flex shrink-0 items-center gap-0.5 text-[13px] font-bold text-blue-700 hover:underline"
+          className="inline-flex shrink-0 items-center gap-0.5 text-sm font-semibold text-blue-700 hover:underline"
         >
           {t('patient.profile.manageInMyHealth')}
           <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
@@ -914,7 +914,7 @@ export const Profile: React.FC = () => {
         ) : null}
       </div>
       <div className="min-w-0">
-        <h2 className="break-words text-lg font-bold leading-tight tracking-[-0.01em] text-slate-900 lg:text-xl">
+        <h2 className="break-words text-[17px] font-bold leading-tight tracking-[-0.01em] text-slate-900">
           {personalInfo.fullName || t('patient.profile.addYourName')}
         </h2>
         <p className="mt-1 text-[13px] font-medium text-gray-500">
@@ -972,7 +972,7 @@ export const Profile: React.FC = () => {
           key={id}
           type="button"
           onClick={() => scrollToSection(id)}
-          className="flex h-[46px] w-full items-center gap-2.5 rounded-xl px-2 text-start text-[15px] font-semibold text-slate-800 transition hover:bg-slate-50"
+          className="flex h-[46px] w-full items-center gap-2.5 rounded-xl px-2 text-start text-base font-bold text-slate-800 transition hover:bg-slate-50"
         >
           <span className={`grid h-[30px] w-[30px] shrink-0 place-items-center rounded-lg bg-gradient-to-r text-white ${SECTION_GRADIENT[id]}`}>
             <Icon className="h-4 w-4" />
@@ -1315,7 +1315,7 @@ export const Profile: React.FC = () => {
 
                 {familyMembers.length > 0 && (
                   <div className="mt-12 pt-8 border-t-2 border-gray-100">
-                    <h4 className="font-bold text-gray-900 mb-6 text-lg flex items-center gap-2">
+                    <h4 className="font-bold text-gray-900 mb-6 text-[17px] flex items-center gap-2">
                       <Users className="w-5 h-5 text-orange-600" />
                       {t('patient.profile.familyListTitle')}
                     </h4>
@@ -1332,10 +1332,10 @@ export const Profile: React.FC = () => {
                                 )}
                               </div>
                               <div>
-                                <h4 className="font-bold text-gray-900 text-lg">{member.name}</h4>
+                                <h4 className="font-bold text-gray-900 text-base">{member.name}</h4>
                                 <p className="text-sm text-orange-600 font-medium">{relationshipLabel(member.relationship)}</p>
                                 {member.dateOfBirth && (
-                                  <p className="text-xs text-gray-500 mt-1">{member.dateOfBirth}</p>
+                                  <p className="text-[13px] text-gray-500 mt-1">{member.dateOfBirth}</p>
                                 )}
                               </div>
                             </div>
@@ -1356,7 +1356,7 @@ export const Profile: React.FC = () => {
 
                 {showAddFamily && (
                   <div className="mt-6 p-6 bg-gradient-to-br from-orange-50 to-amber-50 rounded-2xl border-2 border-orange-200">
-                    <h4 className="font-bold text-gray-900 mb-5 text-lg">{t('patient.profile.addFamilyTitle')}</h4>
+                    <h4 className="font-bold text-gray-900 mb-5 text-[17px]">{t('patient.profile.addFamilyTitle')}</h4>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                       <div>
                         <label className="block text-sm font-semibold text-gray-700 mb-2">{t('patient.profile.name')}</label>

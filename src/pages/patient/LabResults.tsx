@@ -571,7 +571,7 @@ export const PatientLabResults: React.FC = () => {
           </div>
           <div className="mt-1 flex justify-between gap-2">
             {zones.map((zone, zIdx) => (
-              <span key={`${item.id}-zonelabel-${zIdx}`} className="text-xs font-semibold" style={{ color: zone.color }}>
+              <span key={`${item.id}-zonelabel-${zIdx}`} className="text-[13px] font-semibold" style={{ color: zone.color }}>
                 {zone.label}
               </span>
             ))}
@@ -690,7 +690,7 @@ export const PatientLabResults: React.FC = () => {
                     className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-0.5 px-4 py-3 text-start transition hover:bg-[#FAFBFC] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-[#D3ECF7] md:grid-cols-[minmax(0,1fr)_150px_150px_112px_24px] md:gap-3"
                   >
                     <span className="min-w-0">
-                      <b className="block text-[15px] font-bold text-slate-900">{item.test_name}</b>
+                      <b className="block text-base font-bold text-slate-900">{item.test_name}</b>
                       {reference ? (
                         <span className="block text-[13px] text-slate-500">
                           {t('patientUi.labs.reference', { range: '' })}
@@ -702,7 +702,7 @@ export const PatientLabResults: React.FC = () => {
                       {item.numeric_value != null || (item.result_value ?? '').trim() !== '' ? (
                         <span className="whitespace-nowrap text-base font-extrabold text-slate-900" dir="ltr">
                           {item.numeric_value ?? item.result_value}
-                          {item.result_unit ? <small className="ms-1 text-xs font-semibold text-slate-500">{item.result_unit}</small> : null}
+                          {item.result_unit ? <small className="ms-1 text-[13px] font-semibold text-slate-500">{item.result_unit}</small> : null}
                         </span>
                       ) : subTests.length === 0 ? (
                         <span className="text-sm text-slate-500">{t('patient.labResults.noResultYet')}</span>
@@ -748,7 +748,7 @@ export const PatientLabResults: React.FC = () => {
                       {item.patient_explanation ? <p className="text-sm text-slate-600">{item.patient_explanation}</p> : null}
                       {item.doctor_comment ? (
                         <div className="rounded-[14px] border border-[#EEF2F6] bg-[#FAF8FF] px-3 py-2.5 text-sm text-slate-700">
-                          <small className="mb-0.5 block text-xs font-bold uppercase tracking-[0.05em] text-[#5B33B6]">
+                          <small className="mb-0.5 block text-[13px] font-bold uppercase tracking-[0.05em] text-[#5B33B6]">
                             {t('patient.labResults.doctorNoteTitle')}
                           </small>
                           "{item.doctor_comment}"
@@ -869,7 +869,7 @@ export const PatientLabResults: React.FC = () => {
                 key={insight.title}
                 className="rounded-2xl border border-[#EEF2F6] bg-white p-3.5 shadow-[0_6px_14px_-10px_rgba(15,23,42,0.2)]"
               >
-                <b className="mb-1 flex items-start gap-2 text-[15px] font-bold text-slate-900">
+                <b className="mb-1 flex items-start gap-2 text-base font-bold text-slate-900">
                   <i className="mt-[7px] h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: insight.dot }} />
                   {plain(insight.title)}
                 </b>
@@ -948,7 +948,7 @@ export const PatientLabResults: React.FC = () => {
                     className="grid w-full grid-cols-[minmax(0,1fr)_20px] items-center gap-3 px-4 py-3.5 text-start transition hover:bg-[#FAFBFC] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-[#D3ECF7]"
                   >
                     <span className="min-w-0">
-                      <b className="block text-[15px] font-bold text-slate-900">
+                      <b className="block text-base font-bold text-slate-900">
                         {order.labName ?? t('patient.labResults.orderedByFallback')}
                       </b>
                       <span className="block text-[13px] text-slate-500">{visitLine(order)}</span>
@@ -988,7 +988,7 @@ export const PatientLabResults: React.FC = () => {
                                 {renderValue(item) || '—'}
                               </b>
                               {item.reference_text ? (
-                                <span className="block whitespace-nowrap text-xs text-slate-500" dir="ltr">
+                                <span className="block whitespace-nowrap text-[13px] text-slate-500" dir="ltr">
                                   {item.reference_text}
                                 </span>
                               ) : null}
@@ -1143,7 +1143,7 @@ export const PatientLabResults: React.FC = () => {
                   {order.parentItems.map((item) => (
                     <div key={item.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 px-4 py-3">
                       <span className="min-w-0">
-                        <b className="block text-[15px] font-bold text-slate-900">{item.test_name}</b>
+                        <b className="block text-base font-bold text-slate-900">{item.test_name}</b>
                         {item.description ? <span className="block text-[13px] text-slate-500">{item.description}</span> : null}
                         <span className="block text-[13px] text-slate-500">
                           {[
@@ -1157,7 +1157,7 @@ export const PatientLabResults: React.FC = () => {
                             .join(' · ')}
                         </span>
                         {item.fasting_required ? (
-                          <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#F3EEFE] px-2 py-0.5 text-xs font-bold text-[#5B33B6]">
+                          <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#F3EEFE] px-2 py-0.5 text-[13px] font-bold text-[#5B33B6]">
                             <Clock className="h-3 w-3" />
                             {t('patientUi.labs.fastingRequired')}
                           </span>
@@ -1451,7 +1451,7 @@ export const PatientLabResults: React.FC = () => {
               className="grid grid-cols-1 items-center gap-3 px-4 py-3.5 lg:grid-cols-[minmax(0,1fr)_auto]"
             >
               <span className="min-w-0">
-                <b className="block text-[15px] font-bold text-slate-900">
+                <b className="block text-base font-bold text-slate-900">
                   {t('patientUi.labs.reportRowTitle', {
                     labName: order.labName ?? t('patient.labResults.orderedByFallback'),
                   })}
@@ -1518,7 +1518,7 @@ export const PatientLabResults: React.FC = () => {
       {error ? (
         <div className="mb-4 rounded-[14px] border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
           <p>{t('patient.labResults.loadError')}</p>
-          <p className="mt-1 text-xs text-red-800/80">{error}</p>
+          <p className="mt-1 text-[13px] text-red-800/80">{error}</p>
           <button type="button" onClick={() => void refetch()} className="mt-2 font-semibold text-red-800 underline">
             {t('shared.retry', { defaultValue: 'Retry' })}
           </button>
@@ -1534,7 +1534,7 @@ export const PatientLabResults: React.FC = () => {
         <div className="mb-3 flex flex-wrap items-center gap-3.5 rounded-[20px] border border-[#E4DBFB] bg-[linear-gradient(135deg,#F7F4FE,#fff_70%)] px-4 py-3.5 shadow-[0_6px_16px_-10px_rgba(110,63,216,0.3)] md:mb-4">
           <ToneIcon name="clock" hue="violet" size={44} />
           <div className="min-w-[200px] flex-1">
-            <b className="block text-[15px] font-bold text-slate-900">
+            <b className="block text-base font-bold text-slate-900">
               {upcomingAlertDue
                 ? t('patientUi.labs.alertTitle', { date: upcomingAlertDue })
                 : plain(t('patient.labResults.statOrderedPending'))}
@@ -1697,7 +1697,7 @@ export const PatientLabResults: React.FC = () => {
                   : (item.result_value ?? '—');
               return (
                 <div key={item.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-0.5 py-2.5">
-                  <b className="text-[15px] font-bold text-slate-900">{item.test_name}</b>
+                  <b className="text-base font-bold text-slate-900">{item.test_name}</b>
                   <StatusPill tone={statusTone(labItemDisplayStatus(item))} dot={false}>
                     {statusLabel(item)}
                   </StatusPill>
@@ -1713,7 +1713,7 @@ export const PatientLabResults: React.FC = () => {
           </div>
           {previewOrder.overall_comment ? (
             <div className="my-3 rounded-[14px] border border-[#EEF2F6] bg-[#FAF8FF] px-3 py-2.5 text-sm text-slate-700">
-              <small className="mb-0.5 block text-xs font-bold uppercase tracking-[0.05em] text-[#5B33B6]">
+              <small className="mb-0.5 block text-[13px] font-bold uppercase tracking-[0.05em] text-[#5B33B6]">
                 {t('patient.labResults.doctorNoteTitle')}
               </small>
               "{previewOrder.overall_comment}"

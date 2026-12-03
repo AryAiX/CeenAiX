@@ -698,7 +698,7 @@ export const PatientAIChat: React.FC = () => {
       <button
         type="button"
         onClick={() => void withdrawAiDataConsent().catch(() => setSendError(t('ai.consent.saveError')))}
-        className="text-[13px] font-semibold text-[#5EEAD4] underline ailt:text-[#0F766E]"
+        className="text-sm font-semibold text-[#5EEAD4] underline ailt:text-[#0F766E]"
       >
         {t('ai.consent.withdraw')}
       </button>
@@ -749,7 +749,7 @@ export const PatientAIChat: React.FC = () => {
             <BotFace className="h-5 w-5 drop-shadow-[0_1.5px_1.5px_rgba(10,53,88,0.5)] sm:h-6 sm:w-6" />
           </span>
           <div className="contents sm:block sm:min-w-0 sm:flex-1">
-            <h1 className="col-start-2 row-start-1 whitespace-nowrap text-lg font-bold leading-tight">{t('patient.aiChat.heroBrand')}</h1>
+            <h1 className="col-start-2 row-start-1 whitespace-nowrap text-[22px] font-bold leading-tight tracking-[-0.02em] lg:text-[26px]">{t('patient.aiChat.heroBrand')}</h1>
             <p className="col-span-2 col-start-2 row-start-2 mt-0.5 flex items-center gap-1.5 text-[13px] text-[#5EEAD4] ailt:text-[#0F766E]">
               <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-[#22D3EE] ailt:bg-[#06B6D4]" aria-hidden />
               {t('patient.aiChat.heroSubtitle')}
@@ -761,7 +761,7 @@ export const PatientAIChat: React.FC = () => {
               type="button"
               onClick={() => setIsHistoryOpen((value) => !value)}
               aria-expanded={isHistoryOpen}
-              className="me-0.5 inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/15 bg-white/5 px-2 text-[13px] font-semibold text-white/85 transition hover:bg-white/10 sm:me-0 sm:min-h-10 sm:rounded-[14px] sm:px-4 sm:text-sm ailt:border-slate-300 ailt:bg-white ailt:text-slate-900 ailt:hover:bg-slate-50"
+              className="me-0.5 inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/15 bg-white/5 px-2 text-sm font-semibold text-white/85 transition hover:bg-white/10 sm:me-0 sm:min-h-10 sm:rounded-[14px] sm:px-4 sm:text-sm ailt:border-slate-300 ailt:bg-white ailt:text-slate-900 ailt:hover:bg-slate-50"
             >
               {/* On a phone the label stays "Chats": the panel is full screen there and has its own close button. */}
               {isHistoryOpen ? (
@@ -917,10 +917,10 @@ export const PatientAIChat: React.FC = () => {
                 {showStarterOptions && aiConsentGiven ? (
                   <>
                     <div className="mb-3 text-center sm:mb-4 sm:mt-1">
-                      <h2 className="text-[17px] font-bold sm:text-[22px]">
+                      <h2 className="text-[17px] font-bold">
                         {firstName ? t('patient.aiChat.greeting', { name: firstName }) : t('patient.aiChat.greetingNoName')}
                       </h2>
-                      <p className="mt-0.5 text-sm text-white/70 sm:mt-1 sm:text-[15px] ailt:text-slate-500">{t('patient.aiChat.howCanHelp')}</p>
+                      <p className="mt-0.5 text-sm text-white/70 sm:mt-1 ailt:text-slate-500">{t('patient.aiChat.howCanHelp')}</p>
                     </div>
 
                     <div className="mb-3 flex items-start gap-2.5 rounded-[14px] border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-[13px] leading-normal text-[#FDE68A] sm:mb-3.5 sm:px-3.5 sm:py-3 ailt:border-[#FDE68A] ailt:bg-[#FFFBEB] ailt:text-[#92400E]">
@@ -983,7 +983,7 @@ export const PatientAIChat: React.FC = () => {
                           key={`${pill}-${index}`}
                           type="button"
                           onClick={() => void handleSendMessage({ submittedMessage: pill })}
-                          className="flex min-h-[52px] items-center justify-between gap-2.5 rounded-[14px] border border-teal-500/30 bg-[#134E4A]/20 py-2 pe-2.5 ps-3 text-start text-sm font-medium leading-snug text-[#99F6E4] transition hover:bg-[#134E4A]/30 hover:shadow-[0_10px_15px_-3px_rgba(20,184,166,0.1)] sm:min-h-[44px] sm:py-2.5 sm:pe-3 sm:ps-3.5 ailt:border-[#99F6E4] ailt:bg-[#F0FDFA] ailt:text-[#115E59] ailt:hover:bg-[#CCFBF1]"
+                          className="flex min-h-[52px] items-center justify-between gap-2.5 rounded-[14px] border border-teal-500/30 bg-[#134E4A]/20 py-2 pe-2.5 ps-3 text-start text-sm font-semibold leading-snug text-[#99F6E4] transition hover:bg-[#134E4A]/30 hover:shadow-[0_10px_15px_-3px_rgba(20,184,166,0.1)] sm:min-h-[44px] sm:py-2.5 sm:pe-3 sm:ps-3.5 ailt:border-[#99F6E4] ailt:bg-[#F0FDFA] ailt:text-[#115E59] ailt:hover:bg-[#CCFBF1]"
                         >
                           <span>{pill}</span>
                           <ArrowRight className="h-4 w-4 shrink-0 text-[#5EEAD4] rtl:rotate-180 ailt:text-[#0D9488]" aria-hidden />
@@ -1248,7 +1248,7 @@ export const PatientAIChat: React.FC = () => {
                         type="button"
                         onClick={() => handleRemovePendingFile(file.name)}
                         aria-label={`${t('messaging.removeAttachment')}: ${file.name}`}
-                        className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full bg-white/10 px-2.5 text-[13px] font-semibold text-white/85 transition hover:bg-white/20 ailt:border ailt:border-slate-200 ailt:bg-white ailt:text-slate-900"
+                        className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full bg-white/10 px-2.5 text-sm font-semibold text-white/85 transition hover:bg-white/20 ailt:border ailt:border-slate-200 ailt:bg-white ailt:text-slate-900"
                       >
                         {file.name}
                         <X className="h-3 w-3" aria-hidden />

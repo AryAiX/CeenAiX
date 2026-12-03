@@ -764,7 +764,7 @@ export const PatientPrescriptions: React.FC = () => {
       <article key={item.id} className={`${BOX} mb-3 p-3.5 md:p-4`} data-testid="medicine-card">
         <div className="flex flex-col gap-1.5 md:flex-row md:items-start md:justify-between md:gap-3">
           <div className="min-w-0">
-            <h3 className="text-base font-bold leading-snug text-slate-900 md:text-[17px]">
+            <h3 className="text-base font-bold leading-snug text-slate-900">
               {formIcon(item.dosageForm)}
               {medicineName(item)}
               {item.dosage ? (
@@ -776,8 +776,8 @@ export const PatientPrescriptions: React.FC = () => {
                 </>
               ) : null}
             </h3>
-            <p className="mt-px text-[13px] text-slate-600 md:text-sm">{detailLine}</p>
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 md:mt-2 md:text-[13px]">
+            <p className="mt-px text-sm text-slate-600">{detailLine}</p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-slate-500 md:mt-2">
               <span
                 aria-hidden="true"
                 className="grid h-7 w-7 shrink-0 place-items-center rounded-[9px] bg-gradient-to-br from-[#0A3558] via-[#0078A8] to-[#00B4CC] text-[11px] font-bold text-white"
@@ -1045,12 +1045,12 @@ export const PatientPrescriptions: React.FC = () => {
                     key={`${row.item.id}-${doseIndex}`}
                     className="grid grid-cols-[52px_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-3.5 py-3 md:grid-cols-[64px_minmax(0,1fr)_auto] md:px-4"
                   >
-                    <span className="text-[15px] font-bold leading-tight text-slate-800" dir="ltr">
+                    <span className="text-base font-bold leading-tight text-slate-800" dir="ltr">
                       {clock}
-                      <small className="block text-xs font-semibold text-slate-400">{meridiem}</small>
+                      <small className="block text-[13px] font-semibold text-slate-400">{meridiem}</small>
                     </span>
                     <span className="min-w-0">
-                      <b className="text-[15px] font-bold text-slate-900">
+                      <b className="text-base font-bold text-slate-900">
                         {medicineName(row.item)} {row.item.dosage ?? ''}
                       </b>
                       <span className="block text-[13px] text-slate-500">
@@ -1194,7 +1194,7 @@ export const PatientPrescriptions: React.FC = () => {
                         <span className="text-lg font-extrabold" dir="ltr">
                           {clock} {meridiem}
                         </span>
-                        <small className="ms-2 text-xs font-semibold text-slate-400 md:ms-0 md:block">
+                        <small className="ms-2 text-[13px] font-semibold text-slate-400 md:ms-0 md:block">
                           {t(SLOT_SHORT_KEY[reminder.slot])}
                         </small>
                       </>
@@ -1202,7 +1202,7 @@ export const PatientPrescriptions: React.FC = () => {
                   </span>
                   <span className="min-w-0">
                     <span className="flex flex-wrap items-center gap-2">
-                      <b className={`text-[15px] font-bold ${isPaused ? 'text-slate-400' : 'text-slate-900'}`}>
+                      <b className={`text-base font-bold ${isPaused ? 'text-slate-400' : 'text-slate-900'}`}>
                         {medicineName(reminder.row.item)} {reminder.row.item.dosage ?? ''}
                       </b>
                       <StatusPill tone={isPaused ? 'grey' : 'green'}>
@@ -1312,7 +1312,7 @@ export const PatientPrescriptions: React.FC = () => {
                       }`}
                       style={{ height: `${Math.max(6, (day.percent / 100) * 90)}px` }}
                     />
-                    <span className="text-xs font-semibold text-slate-500">{day.label}</span>
+                    <span className="text-[13px] font-semibold text-slate-500">{day.label}</span>
                   </div>
                 ))}
               </div>
@@ -1358,7 +1358,7 @@ export const PatientPrescriptions: React.FC = () => {
             >
               <span className="min-w-0">
                 <span className="flex flex-wrap items-center gap-2">
-                  <b className="text-[15px] font-bold text-slate-900">
+                  <b className="text-base font-bold text-slate-900">
                     {formIcon(item.dosageForm)}
                     {medicineName(item)} {item.dosage ?? ''}
                   </b>
@@ -1473,14 +1473,14 @@ export const PatientPrescriptions: React.FC = () => {
                 </text>
               </svg>
               <div className="grid min-w-0 flex-1 gap-2">
-                <div className="flex items-center gap-2 rounded-xl border border-[#EEF2F6] bg-[#FAFBFC] px-2.5 py-2 text-[13px] leading-snug md:text-sm">
+                <div className="flex items-center gap-2 rounded-xl border border-[#EEF2F6] bg-[#FAFBFC] px-2.5 py-2 text-sm leading-snug">
                   <i className={`h-2.5 w-2.5 shrink-0 rounded-full ${hasCoverage ? 'bg-[#1D4ED8]' : 'bg-slate-300'}`} />
                   <span className="min-w-0 flex-1">
                     {hasCoverage ? t('patientUi.meds.planCovers', { name: planName }) : planName}
                   </span>
                   <b>{digits(Math.round(coveredPercent))}%</b>
                 </div>
-                <div className="flex items-center gap-2 rounded-xl border border-[#EEF2F6] bg-[#FAFBFC] px-2.5 py-2 text-[13px] leading-snug md:text-sm">
+                <div className="flex items-center gap-2 rounded-xl border border-[#EEF2F6] bg-[#FAFBFC] px-2.5 py-2 text-sm leading-snug">
                   <i className={`h-2.5 w-2.5 shrink-0 rounded-full ${hasCoverage ? 'bg-[#D97706]' : 'bg-slate-300'}`} />
                   <span className="min-w-0 flex-1">{t('patient.prescriptions.youPay')}</span>
                   <b>{digits(Math.round(patientPercent))}%</b>
@@ -1501,7 +1501,7 @@ export const PatientPrescriptions: React.FC = () => {
                 <div className="divide-y divide-slate-100 md:hidden">
                   {activeLineItems.map(({ item }) => (
                     <div key={item.id} className="grid grid-cols-2 gap-x-2.5 gap-y-1 py-2.5 text-[13px]">
-                      <b className="col-span-2 text-[15px] font-bold text-slate-900">
+                      <b className="col-span-2 text-base font-bold text-slate-900">
                         {medicineName(item)} {item.dosage ?? ''}
                       </b>
                       <span>
@@ -1528,7 +1528,7 @@ export const PatientPrescriptions: React.FC = () => {
                 </div>
                 <table className="hidden w-full border-collapse text-sm md:table">
                   <thead>
-                    <tr className="text-start text-xs font-bold uppercase tracking-[0.04em] text-slate-500">
+                    <tr className="text-start text-[13px] font-bold uppercase tracking-[0.04em] text-slate-500">
                       <th className="rounded-s-[10px] bg-slate-50 px-3 py-2.5 text-start">{t('patient.prescriptions.coverageMedication')}</th>
                       <th className="bg-slate-50 px-3 py-2.5 text-start">{t('patient.prescriptions.coverageFullPrice')}</th>
                       <th className="bg-slate-50 px-3 py-2.5 text-start">{t('patient.prescriptions.coveragePlanCovers')}</th>
@@ -1636,7 +1636,7 @@ export const PatientPrescriptions: React.FC = () => {
       {error ? (
         <div className="mb-4 rounded-[14px] border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
           <p>{t('patient.prescriptions.loadError')}</p>
-          <p className="mt-1 text-xs text-red-800/80">{error}</p>
+          <p className="mt-1 text-[13px] text-red-800/80">{error}</p>
           <button type="button" onClick={() => void refetch()} className="mt-2 font-semibold text-red-800 underline">
             {t('shared.retry', { defaultValue: 'Retry' })}
           </button>
@@ -1833,7 +1833,7 @@ export const PatientPrescriptions: React.FC = () => {
               return (
                 <div key={med.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3">
                   <span className="min-w-0">
-                    <b className="text-[15px] font-bold text-slate-900" dir="auto">
+                    <b className="text-base font-bold text-slate-900" dir="auto">
                       {formIcon(null)}
                       {med.medication_name}
                       {med.dosage ? ` ${med.dosage}` : ''}
@@ -1932,7 +1932,7 @@ export const PatientPrescriptions: React.FC = () => {
               {pharmacyList.map((pharmacy) => (
                 <div key={pharmacy.id} className="flex items-center justify-between gap-3 py-3">
                   <span className="min-w-0">
-                    <b className="block text-[15px] font-bold text-slate-900">{pharmacy.name}</b>
+                    <b className="block text-base font-bold text-slate-900">{pharmacy.name}</b>
                     <span className="text-[13px] text-slate-500">{pharmacy.city ? `${pharmacy.city}, UAE` : 'UAE'}</span>
                   </span>
                   <button

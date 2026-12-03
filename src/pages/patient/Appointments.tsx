@@ -612,7 +612,7 @@ export const PatientAppointments: React.FC = () => {
             {reasons.length > 0 ? (
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {reasons.map((reason) => (
-                  <span key={reason} className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+                  <span key={reason} className="rounded-full bg-slate-100 px-2 py-0.5 text-[13px] font-semibold text-slate-700">
                     {reason}
                   </span>
                 ))}
@@ -709,7 +709,7 @@ export const PatientAppointments: React.FC = () => {
                   setMoreOptionsId(null);
                   item.onClick();
                 }}
-                className={`flex min-h-[44px] items-center gap-2 rounded-[14px] border border-slate-200 bg-white px-2.5 text-start text-[13px] font-semibold leading-tight transition hover:bg-slate-50 ${
+                className={`flex min-h-[44px] items-center gap-2 rounded-[14px] border border-slate-200 bg-white px-2.5 text-start text-sm font-semibold leading-tight transition hover:bg-slate-50 ${
                   item.danger ? 'text-[#B42318]' : 'text-slate-900'
                 }`}
               >
@@ -821,9 +821,9 @@ export const PatientAppointments: React.FC = () => {
               active ? 'bg-slate-800 text-white shadow-sm' : 'text-slate-600 hover:bg-white/70'
             }`}
           >
-            <span className="w-full truncate text-center text-[13px] font-semibold leading-tight">{t(opt.labelKey)}</span>
+            <span className="w-full truncate text-center text-sm font-semibold leading-tight">{t(opt.labelKey)}</span>
             {/* Every tab shows its count (0 included) so all four labels sit on the same line. */}
-            <span className={`text-xs font-bold leading-tight ${active ? 'text-white/75' : opt.count > 0 ? 'text-slate-500' : 'text-slate-400'}`}>
+            <span className={`text-[13px] font-bold leading-tight ${active ? 'text-white/75' : opt.count > 0 ? 'text-slate-500' : 'text-slate-400'}`}>
               {formatLocaleDigits(opt.count, i18n.language)}
             </span>
           </button>
@@ -856,7 +856,7 @@ export const PatientAppointments: React.FC = () => {
           <SlidersHorizontal className="h-5 w-5" />
           <span className="hidden sm:inline">{t('patientUi.appointments.filters', { defaultValue: 'Filters' })}</span>
           {activeFilterChips.length > 0 ? (
-            <span className="absolute -end-1.5 -top-1.5 grid h-5 min-w-[20px] place-items-center rounded-full bg-teal-600 px-1 text-xs font-bold text-white">
+            <span className="absolute -end-1.5 -top-1.5 grid h-5 min-w-[20px] place-items-center rounded-full bg-teal-600 px-1 text-[13px] font-bold text-white">
               {formatLocaleDigits(activeFilterChips.length, i18n.language)}
             </span>
           ) : null}
@@ -900,14 +900,14 @@ export const PatientAppointments: React.FC = () => {
     <div className="space-y-5 pb-4">
       <section>
         <p className="mb-2 text-sm font-semibold text-slate-900">{t('patient.appointments.filterType')}</p>
-        <div className="grid grid-cols-3 gap-1 rounded-[14px] bg-slate-100 p-1">
+        <div className="flex gap-1 rounded-[14px] bg-slate-100 p-1">
           {typeOptions.map((opt) => (
             <button
               key={opt.value}
               type="button"
               aria-pressed={typeFilter === opt.value}
               onClick={() => setTypeFilter(opt.value)}
-              className={`min-h-[40px] rounded-[11px] px-2 text-sm font-semibold transition ${
+              className={`min-h-[40px] flex-auto whitespace-nowrap rounded-[11px] px-2 text-sm font-semibold transition ${
                 typeFilter === opt.value ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
               }`}
             >
@@ -1129,7 +1129,7 @@ export const PatientAppointments: React.FC = () => {
           <div className="flex items-center justify-between p-6 border-b border-gray-200">
             <div className="flex items-center gap-3">
               <AlertCircle className="h-5 w-5 text-red-500" />
-              <h2 className="text-[17px] font-semibold text-gray-900">{t('patient.appointments.cancelModalTitle')}</h2>
+              <h2 className="text-[17px] font-bold text-gray-900">{t('patient.appointments.cancelModalTitle')}</h2>
             </div>
             <button
               type="button"
@@ -1167,7 +1167,7 @@ export const PatientAppointments: React.FC = () => {
                     key={reason.value}
                     type="button"
                     onClick={() => setCancelReason(reason.value)}
-                    className={`px-3 py-2 rounded-lg border text-sm font-medium text-left transition-colors ${
+                    className={`px-3 py-2 rounded-lg border text-sm font-semibold text-start transition-colors ${
                       cancelReason === reason.value
                         ? 'border-teal-500 bg-teal-50 text-teal-700'
                         : 'border-gray-200 bg-white text-gray-700 hover:border-teal-300 hover:bg-teal-50/40'
@@ -1208,7 +1208,7 @@ export const PatientAppointments: React.FC = () => {
             <button
               type="button"
               onClick={resetCancelModal}
-              className="w-full sm:flex-1 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-medium transition-colors"
+              className="w-full sm:flex-1 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-sm font-semibold transition-colors"
             >
               {t('patient.appointments.cancelKeepAppointment')}
             </button>
@@ -1225,7 +1225,7 @@ export const PatientAppointments: React.FC = () => {
                 await handleCancelAppointment(cancellingAppointmentId, reason);
                 resetCancelModal();
               }}
-              className="w-full sm:flex-1 px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className="w-full sm:flex-1 px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {isBusy ? (
                 <>
@@ -1305,7 +1305,7 @@ export const PatientAppointments: React.FC = () => {
           <div className="flex items-center justify-between p-6 border-b border-gray-200">
             <div className="flex items-center gap-3">
               <ClipboardList className="h-5 w-5 text-teal-600" />
-              <h2 className="text-[17px] font-semibold text-gray-900">Pre-Visit Intake Summary</h2>
+              <h2 className="text-[17px] font-bold text-gray-900">Pre-Visit Intake Summary</h2>
             </div>
             <button
               type="button"
@@ -1336,7 +1336,7 @@ export const PatientAppointments: React.FC = () => {
                   </span>
                 </div>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${isTeleconsult ? 'border-violet-300 bg-violet-100 text-violet-700' : 'border-teal-300 bg-teal-100 text-teal-700'}`}>
+                  <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[13px] font-semibold ${isTeleconsult ? 'border-violet-300 bg-violet-100 text-violet-700' : 'border-teal-300 bg-teal-100 text-teal-700'}`}>
                     {isTeleconsult ? <Video className="h-3 w-3" /> : null}
                     {isTeleconsult ? t('patient.appointments.filterTeleconsult') : t('patient.appointments.filterInPerson')}
                   </span>
@@ -1345,14 +1345,14 @@ export const PatientAppointments: React.FC = () => {
             </div>
 
             <div>
-              <h3 className="mb-2 text-sm font-semibold text-gray-900">Reason for Visit</h3>
+              <h3 className="mb-2 text-base font-bold text-gray-900">Reason for Visit</h3>
               <div className="rounded-lg border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900">
                 {appointment.chief_complaint ?? <span className="text-teal-500 italic">No reason provided</span>}
               </div>
             </div>
 
             <div>
-              <h3 className="mb-2 text-sm font-semibold text-gray-900">Additional Notes</h3>
+              <h3 className="mb-2 text-base font-bold text-gray-900">Additional Notes</h3>
               <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
                 {appointment.notes
                   ? <span className="whitespace-pre-wrap">{appointment.notes}</span>
@@ -1362,7 +1362,7 @@ export const PatientAppointments: React.FC = () => {
 
             {preVisitAssessment ? (
               <div>
-                <h3 className="mb-2 text-sm font-semibold text-gray-900">Pre-Visit Assessment</h3>
+                <h3 className="mb-2 text-base font-bold text-gray-900">Pre-Visit Assessment</h3>
                 <div className="rounded-lg border border-gray-200 bg-white px-4 py-3 space-y-3">
                   <div className="flex items-center gap-2">
                     <ClipboardList className="h-4 w-4 text-teal-600" />
@@ -1381,7 +1381,7 @@ export const PatientAppointments: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => { navigate(`/patient/pre-visit/${preVisitAssessment.id}`); closeIntakeModal(); }}
-                          className="rounded-lg border border-teal-200 bg-white px-3 py-1.5 text-xs font-semibold text-teal-700 transition hover:bg-teal-50"
+                          className="rounded-lg border border-teal-200 bg-white px-3 py-1.5 text-sm font-semibold text-teal-700 transition hover:bg-teal-50"
                         >
                           ✏️ Edit Intake Form
                         </button>
@@ -1396,7 +1396,7 @@ export const PatientAppointments: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => { navigate(`/patient/pre-visit/${preVisitAssessment.id}`); closeIntakeModal(); }}
-                        className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-teal-700"
+                        className="rounded-lg bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-teal-700"
                       >
                         Complete Intake Form
                       </button>
@@ -1411,14 +1411,14 @@ export const PatientAppointments: React.FC = () => {
             <button
               type="button"
               onClick={closeIntakeModal}
-              className="flex-1 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-medium text-sm transition-colors"
+              className="flex-1 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-semibold text-sm transition-colors"
             >
               Close
             </button>
             <button
               type="button"
               onClick={() => { navigate(`/patient/messages?doctor=${appointment.doctor_id}`); closeIntakeModal(); }}
-              className="flex-1 px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg font-medium text-sm transition-colors flex items-center justify-center gap-2"
+              className="flex-1 px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg font-semibold text-sm transition-colors flex items-center justify-center gap-2"
             >
               <MessageSquare className="h-4 w-4" />
               Message Doctor
@@ -1543,8 +1543,8 @@ export const PatientAppointments: React.FC = () => {
         {error || doctorProfilesError ? (
           <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="alert">
             <p>{t('patient.appointments.loadError')}</p>
-            {error ? <p className="mt-1 text-xs text-amber-900/80">{error}</p> : null}
-            {doctorProfilesError ? <p className="mt-1 text-xs text-amber-900/80">{doctorProfilesError}</p> : null}
+            {error ? <p className="mt-1 text-[13px] text-amber-900/80">{error}</p> : null}
+            {doctorProfilesError ? <p className="mt-1 text-[13px] text-amber-900/80">{doctorProfilesError}</p> : null}
             <button type="button" onClick={() => void refetch()} className="mt-2 font-semibold text-amber-900 underline">
               {t('shared.retry', { defaultValue: 'Retry' })}
             </button>

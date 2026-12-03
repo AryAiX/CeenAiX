@@ -42,7 +42,7 @@ const BoxHeader = ({ icon, title, hint }: { icon: React.ReactNode; title: string
       </span>
       <h2 className={ui.sectionTitle}>{title}</h2>
     </div>
-    <p className="mt-1 text-[13.5px] leading-[1.45] text-slate-500 lg:ps-[42px]">{hint}</p>
+    <p className="mt-1 text-sm leading-[1.45] text-slate-500 lg:ps-[42px]">{hint}</p>
   </div>
 );
 
@@ -228,7 +228,7 @@ export const PatientNotifications: React.FC = () => {
             <Calendar className="h-5 w-5" />
           </span>
           <span className="min-w-0 flex-1">
-            <b className="block text-[15px] font-bold leading-[1.3] [text-wrap:balance]">{item.title}</b>
+            <b className="block text-base font-bold leading-[1.3] [text-wrap:balance]">{item.title}</b>
             <span className="block truncate text-sm text-teal-100">{item.body}</span>
             <em className="mt-1.5 inline-flex items-center gap-[5px] rounded-lg bg-white px-2.5 py-0.5 text-[13px] font-bold not-italic text-slate-900">
               <Clock className="h-[13px] w-[13px]" />
@@ -251,7 +251,7 @@ export const PatientNotifications: React.FC = () => {
       >
         <ToneIcon name={style.icon} hue={style.hue} size={40} flat />
         <span className="min-w-0 flex-1">
-          <b className="block text-[15px] font-bold leading-[1.3] text-slate-900">{item.title}</b>
+          <b className="block text-base font-bold leading-[1.3] text-slate-900">{item.title}</b>
           <span className="mt-0.5 block text-sm leading-[1.45] text-slate-600">{item.body}</span>
           <em className="mt-1.5 inline-flex items-center gap-[5px] text-[13px] font-semibold not-italic text-slate-500">
             <Clock className="h-[13px] w-[13px]" />
@@ -298,12 +298,12 @@ export const PatientNotifications: React.FC = () => {
         role="tab"
         aria-selected={active}
         onClick={() => setNotificationFilter(option.value)}
-        className={`min-h-[48px] flex-auto whitespace-nowrap rounded-[11px] px-2.5 text-[13px] font-semibold transition ${
+        className={`min-h-[48px] flex-auto whitespace-nowrap rounded-[11px] px-2.5 text-sm font-semibold transition ${
           active ? 'bg-slate-800 text-white shadow-sm' : 'text-slate-600 hover:bg-white/70'
         }`}
       >
         {option.label}{' '}
-        <span className={`ms-0.5 text-xs font-bold ${active ? 'text-white/75' : 'text-slate-500'}`}>
+        <span className={`ms-0.5 text-[13px] font-bold ${active ? 'text-white/75' : 'text-slate-500'}`}>
           {digits(countFor(option.value))}
         </span>
       </button>
@@ -382,7 +382,7 @@ export const PatientNotifications: React.FC = () => {
             ) : null}
           </div>
           {notification.body ? (
-            <p className="mt-[3px] text-[15px] leading-normal text-slate-700">{notification.body}</p>
+            <p className="mt-[3px] text-sm leading-normal text-slate-700">{notification.body}</p>
           ) : null}
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             <span className="flex items-center gap-[5px] text-[13px] font-semibold text-slate-600">
@@ -391,7 +391,7 @@ export const PatientNotifications: React.FC = () => {
               {tag ? (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700">{tag}</span>
+                  <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[13px] font-bold text-slate-700">{tag}</span>
                 </>
               ) : null}
             </span>

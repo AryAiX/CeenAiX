@@ -182,7 +182,7 @@ export const PatientAppointmentDetail = () => {
     return (
       <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center shadow-sm">
         <Calendar className="mx-auto mb-4 h-12 w-12 text-slate-300" />
-        <h1 className="text-xl font-bold text-slate-900">{t('patient.appointmentDetail.notFoundTitle', { defaultValue: 'Appointment not found' })}</h1>
+        <h1 className={ui.itemTitle}>{t('patient.appointmentDetail.notFoundTitle', { defaultValue: 'Appointment not found' })}</h1>
         <p className="mt-2 text-sm text-slate-500">{t('patient.appointmentDetail.notFoundBody', { defaultValue: 'This appointment may have been removed or you may not have access to it.' })}</p>
         <button type="button" onClick={() => navigate('/patient/appointments')} className="mt-6 rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white">
           {t('patient.appointments.title', { defaultValue: 'Appointments' })}
@@ -323,13 +323,13 @@ export const PatientAppointmentDetail = () => {
             </DetailRow>
 
             <DetailRow lead={<InitialsAvatar name={doctorName} seed={appointment.doctor_id} size={60} muted={!isUpcoming} />}>
-              <h1 className="truncate text-[17px] font-bold text-slate-900">{doctorName}</h1>
+              <h1 className={`truncate ${ui.itemTitle}`}>{doctorName}</h1>
               <p className="truncate text-sm text-slate-600">{doctor?.specialty ?? t('shared.careVisit', { defaultValue: 'Care visit' })}</p>
             </DetailRow>
 
             {!isTeleconsult ? (
               <DetailRow lead={<ToneIcon name="pin" hue="teal" size={40} />}>
-                <p className="text-[15px] font-semibold text-slate-900">{facilityLabel}</p>
+                <p className={ui.itemTitle}>{facilityLabel}</p>
               </DetailRow>
             ) : null}
 
@@ -364,7 +364,7 @@ export const PatientAppointmentDetail = () => {
                 key={tile.key}
                 type="button"
                 onClick={tile.onClick}
-                className="flex min-h-[92px] flex-col items-center justify-center gap-2 rounded-[14px] border border-slate-200 bg-white px-1 py-3 text-center text-[13px] font-semibold leading-tight text-slate-900 outline-none transition hover:border-teal-200 hover:bg-[#FBFEFE] focus-visible:ring-[3px] focus-visible:ring-teal-200"
+                className="flex min-h-[92px] flex-col items-center justify-center gap-2 rounded-[14px] border border-slate-200 bg-white px-1 py-3 text-center text-sm font-semibold leading-tight text-slate-900 outline-none transition hover:border-teal-200 hover:bg-[#FBFEFE] focus-visible:ring-[3px] focus-visible:ring-teal-200"
               >
                 <ToneIcon name={tile.icon} hue={tile.hue} size={40} />
                 <span>{tile.label}</span>
@@ -455,7 +455,7 @@ export const PatientAppointmentDetail = () => {
                     [t('doctor.appointmentDetail.plan', { defaultValue: 'Plan' }), data.consultationNote.plan],
                   ].map(([label, value]) => value ? (
                     <div key={label}>
-                      <h3 className="font-semibold text-slate-900">{label}</h3>
+                      <h3 className={ui.itemTitle}>{label}</h3>
                       <p className="mt-1 whitespace-pre-wrap">{value}</p>
                     </div>
                   ) : null)}
@@ -475,7 +475,7 @@ export const PatientAppointmentDetail = () => {
                     <div key={prescription.id} className="rounded-2xl border border-slate-100 p-3">
                       <div className="mb-2 flex items-center justify-between gap-3">
                         <span className="font-semibold text-slate-900">{prescription.status}</span>
-                        <span className="text-xs text-slate-500">{new Date(prescription.prescribed_at).toLocaleDateString(locale, dtOpts({ month: 'short', day: 'numeric', year: 'numeric' }))}</span>
+                        <span className="text-[13px] text-slate-500">{new Date(prescription.prescribed_at).toLocaleDateString(locale, dtOpts({ month: 'short', day: 'numeric', year: 'numeric' }))}</span>
                       </div>
                       <div className="space-y-2">
                         {prescription.items.map((item) => (
@@ -503,7 +503,7 @@ export const PatientAppointmentDetail = () => {
                     <div key={labOrder.id} className="rounded-2xl border border-slate-100 p-3">
                       <div className="mb-2 flex items-center justify-between gap-3">
                         <span className="font-semibold text-slate-900">{labOrder.lab_order_code ?? t('patient.appointmentDetail.labOrder', { defaultValue: 'Lab order' })}</span>
-                        <span className="text-xs font-semibold text-slate-600">{labOrder.status}</span>
+                        <span className="text-[13px] font-semibold text-slate-600">{labOrder.status}</span>
                       </div>
                       <div className="space-y-2">
                         {labOrder.items.map((item) => (

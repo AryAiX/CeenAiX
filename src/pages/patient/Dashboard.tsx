@@ -448,7 +448,7 @@ export const PatientDashboard: React.FC = () => {
       {dashboardError ? (
         <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="alert">
           <p>{t('patient.dashboard.loadError')}</p>
-          <p className="mt-1 text-xs text-amber-900/80">{dashboardError}</p>
+          <p className="mt-1 text-[13px] text-amber-900/80">{dashboardError}</p>
           <button
             type="button"
             onClick={() => void refetchDashboard()}
@@ -518,18 +518,18 @@ export const PatientDashboard: React.FC = () => {
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-base text-slate-600">{localCopy.greeting},</p>
-            <h1 className="break-words text-[26px] font-bold leading-tight tracking-[-0.02em] text-slate-900">{displayName}</h1>
+            <h1 className={`break-words ${ui.pageTitle}`}>{displayName}</h1>
             <p className="mt-1 break-words text-sm text-slate-600">
               {todayLabel} · {profile?.city?.trim() || localCopy.dateLocation}
             </p>
           </div>
           {SHOW_HEALTH_SCORE ? (
             <div className="hidden rounded-xl border border-slate-100 bg-white px-5 py-3 text-center shadow-sm sm:block">
-              <p className="text-xs font-medium tracking-wide text-slate-500">{localCopy.healthScore}</p>
+              <p className="text-[13px] font-medium tracking-wide text-slate-500">{localCopy.healthScore}</p>
               <span className="text-3xl font-bold text-[#0A6A96]">
                 {healthScoreValue === null ? localCopy.noData : formatLocaleDigits(healthScoreValue, i18n.language)}
               </span>
-              {scoreBand ? <p className={`mt-0.5 text-xs font-semibold ${scoreBand.className}`}>{scoreBand.label}</p> : null}
+              {scoreBand ? <p className={`mt-0.5 text-[13px] font-semibold ${scoreBand.className}`}>{scoreBand.label}</p> : null}
             </div>
           ) : null}
         </div>
@@ -571,7 +571,7 @@ export const PatientDashboard: React.FC = () => {
             className="grid min-h-[100px] content-center justify-items-center gap-2 rounded-[20px] border border-slate-900/[0.04] bg-white px-0.5 py-3 text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.05),0_10px_22px_-12px_rgba(15,23,42,0.24)] transition active:translate-y-0.5"
           >
             <ToneIcon name={action.icon} hue={action.hue} size={52} />
-            <span className="whitespace-nowrap text-[12.5px] font-semibold leading-tight tracking-[-0.01em] sm:text-sm">
+            <span className="whitespace-nowrap text-sm font-semibold leading-tight tracking-[-0.01em]">
               {action.label}
             </span>
           </button>
@@ -737,7 +737,7 @@ export const PatientDashboard: React.FC = () => {
                 ) : (
                   <span />
                 )}
-                <span className="flex gap-2.5 whitespace-nowrap text-xs text-slate-600">
+                <span className="flex gap-2.5 whitespace-nowrap text-[13px] text-slate-600">
                   <span className="inline-flex items-center gap-1">
                     <i className="inline-block h-[3px] w-3.5 rounded bg-[#7C5CDB]" />
                     {isArabic ? 'نتائجك' : 'Your results'}
@@ -837,7 +837,7 @@ export const PatientDashboard: React.FC = () => {
                 ) : (
                   <span />
                 )}
-                <span className="flex gap-2.5 whitespace-nowrap text-xs text-slate-600">
+                <span className="flex gap-2.5 whitespace-nowrap text-[13px] text-slate-600">
                   <span className="inline-flex items-center gap-1">
                     <i className="inline-block h-[3px] w-3.5 rounded bg-[#E5484D]" />
                     {isArabic ? 'انقباضي' : 'Systolic'}
@@ -1203,7 +1203,7 @@ export const PatientDashboard: React.FC = () => {
                       type="button"
                       onClick={() => navigate(`/patient/messages?doctor=${member.doctorId}`)}
                       aria-label={`${localCopy.messageShort} ${member.doctorName}`}
-                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 bg-gradient-to-b from-[#0E8FC2] to-[#0A6A96] text-[13px] font-semibold text-white transition hover:brightness-105"
+                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 bg-gradient-to-b from-[#0E8FC2] to-[#0A6A96] text-sm font-semibold text-white transition hover:brightness-105"
                     >
                       <MessageSquare className="h-3.5 w-3.5" />
                       {localCopy.messageShort}
@@ -1212,7 +1212,7 @@ export const PatientDashboard: React.FC = () => {
                       type="button"
                       onClick={() => navigate(`/patient/appointments/book?doctor=${member.doctorId}`)}
                       aria-label={`${localCopy.bookApptShort} ${member.doctorName}`}
-                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 border border-teal-200 bg-white text-[13px] font-semibold text-teal-700 transition hover:bg-teal-50"
+                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 border border-teal-200 bg-white text-sm font-semibold text-teal-700 transition hover:bg-teal-50"
                     >
                       <Calendar className="h-3.5 w-3.5" />
                       {localCopy.bookApptShort}
@@ -1341,7 +1341,7 @@ export const PatientDashboard: React.FC = () => {
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-50">
                   <Heart className="h-4 w-4 text-rose-500" />
                 </div>
-                <h2 className="text-sm font-semibold text-slate-900">
+                <h2 className="text-[17px] font-bold text-slate-900">
                   {isArabic ? 'إضافة قراءة ضغط الدم' : 'Add Blood Pressure Reading'}
                 </h2>
               </div>
@@ -1356,7 +1356,7 @@ export const PatientDashboard: React.FC = () => {
 
             <div className="space-y-4">
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                <label className="mb-1.5 block text-[13px] font-semibold text-slate-700">
                   {isArabic ? 'الضغط الانقباضي (mmHg)' : 'Systolic (mmHg)'}
                 </label>
                 <input
@@ -1370,7 +1370,7 @@ export const PatientDashboard: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                <label className="mb-1.5 block text-[13px] font-semibold text-slate-700">
                   {isArabic ? 'الضغط الانبساطي (mmHg)' : 'Diastolic (mmHg)'}
                 </label>
                 <input
@@ -1384,7 +1384,7 @@ export const PatientDashboard: React.FC = () => {
                 />
               </div>
               {bpValidationError || bpSaveError ? (
-                <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700" role="alert">
+                <p className="rounded-lg bg-rose-50 px-3 py-2 text-[13px] font-medium text-rose-700" role="alert">
                   {bpValidationError === 'systolicRange'
                     ? isArabic
                       ? `أدخل ضغطاً انقباضياً بين ${formatLocaleDigits(BP_LIMITS.systolicMin, i18n.language)} و${formatLocaleDigits(BP_LIMITS.systolicMax, i18n.language)}.`
