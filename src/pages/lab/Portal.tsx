@@ -1004,10 +1004,8 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
 
 const LAB_PRIORITIES: LabPriority[] = ['STAT', 'Urgent', 'Routine'];
 const LAB_STATUS_OPTIONS = ['Received', 'Accessioned', 'In Progress', 'Resulted', 'Pending Verify', 'Verified', 'Released', 'NABIDH Submitted'] as const;
-const LAB_DEPARTMENTS = ['Chemistry', 'Haematology', 'Microbiology', 'Immunology', 'Coagulation', 'Urinalysis'] as const;
 
 type LabStatusFilter = (typeof LAB_STATUS_OPTIONS)[number];
-type LabDepartmentFilter = (typeof LAB_DEPARTMENTS)[number];
 
 const sampleMatchesStatusFilter = (sample: LabPortalSample, statuses: Set<LabStatusFilter>) => {
   if (statuses.size === 0) return true;
@@ -1019,31 +1017,15 @@ const sampleMatchesStatusFilter = (sample: LabPortalSample, statuses: Set<LabSta
   return false;
 };
 
-const sampleMatchesDepartment = (sample: LabPortalSample, departments: Set<LabDepartmentFilter>) => {
-  if (departments.size === 0) return true;
-  const haystack = sample.testNames.join(' ').toLowerCase();
-  const map: Array<[LabDepartmentFilter, string[]]> = [
-    ['Chemistry', ['k+', 'na+', 'cl-', 'creatinine', 'glucose', 'lipid', 'hba1c', 'urea', 'cholesterol']],
-    ['Haematology', ['cbc', 'hb', 'hemoglobin', 'haematology']],
-    ['Microbiology', ['culture', 'gram', 'sensitivity', 'microbiology']],
-    ['Immunology', ['tsh', 'troponin', 'bnp', 'd-dimer', 'cortisol']],
-    ['Coagulation', ['pt', 'aptt', 'inr', 'fibrinogen']],
-    ['Urinalysis', ['urinalysis', 'urine']],
-  ];
-  for (const dept of departments) {
-    const keywords = map.find(([key]) => key === dept)?.[1] ?? [];
-    if (keywords.some((kw) => haystack.includes(kw))) return true;
-  }
-  return false;
-};
+// QA-398: the department filter guessed departments from test names. All were ticked at
+// the start, so a test matching no keyword (Vitamin D, Ferritin, LFT…) never showed, and
+// "hb" put HbA1c under Haematology. There is no department data, so it is removed for now.
 
 const LabQueueFilterSidebar = ({
   priority,
   setPriority,
   statuses,
   setStatuses,
-  departments,
-  setDepartments,
   onApply,
   onReset,
   searchQuery,
@@ -1053,8 +1035,6 @@ const LabQueueFilterSidebar = ({
   setPriority: (next: 'all' | LabPriority) => void;
   statuses: Set<LabStatusFilter>;
   setStatuses: (next: Set<LabStatusFilter>) => void;
-  departments: Set<LabDepartmentFilter>;
-  setDepartments: (next: Set<LabDepartmentFilter>) => void;
   onApply: () => void;
   onReset: () => void;
   searchQuery: string;
@@ -1065,12 +1045,6 @@ const LabQueueFilterSidebar = ({
     if (next.has(status)) next.delete(status);
     else next.add(status);
     setStatuses(next);
-  };
-  const toggleDept = (dept: LabDepartmentFilter) => {
-    const next = new Set(departments);
-    if (next.has(dept)) next.delete(dept);
-    else next.add(dept);
-    setDepartments(next);
   };
 
   return (
@@ -1132,23 +1106,6 @@ const LabQueueFilterSidebar = ({
           </div>
         </div>
 
-        <div>
-          <div className="mb-2 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">DEPARTMENT</div>
-          <div className="space-y-1">
-            {LAB_DEPARTMENTS.map((dept) => (
-              <label key={dept} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50">
-                <input
-                  type="checkbox"
-                  checked={departments.has(dept)}
-                  onChange={() => toggleDept(dept)}
-                  className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-                />
-                <span>{dept}</span>
-              </label>
-            ))}
-          </div>
-        </div>
-
         <div className="grid grid-cols-2 gap-2 pt-2">
           <button type="button" onClick={onApply} className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-700">Apply</button>
           <button type="button" onClick={onReset} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">Reset</button>
@@ -1165,7 +1122,6 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
   const [statuses, setStatuses] = useState<Set<LabStatusFilter>>(new Set([
     'Received', 'Accessioned', 'In Progress', 'Resulted', 'Pending Verify', 'Verified', 'Released',
   ]));
-  const [departments, setDepartments] = useState<Set<LabDepartmentFilter>>(new Set(LAB_DEPARTMENTS));
   const [searchQuery, setSearchQuery] = useState('');
   const [pageSize, setPageSize] = useState(25);
   const [selectedSampleIds, setSelectedSampleIds] = useState<Set<string>>(new Set());
@@ -1180,14 +1136,13 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
     return allSamples.filter((sample) => {
       if (priority !== 'all' && sample.priority !== priority) return false;
       if (!sampleMatchesStatusFilter(sample, statuses)) return false;
-      if (!sampleMatchesDepartment(sample, departments)) return false;
       if (searchQuery) {
         const haystack = `${sample.orderCode} ${sample.patientName} ${sample.doctorName}`.toLowerCase();
         if (!haystack.includes(searchQuery.toLowerCase())) return false;
       }
       return true;
     });
-  }, [allSamples, priority, statuses, departments, searchQuery]);
+  }, [allSamples, priority, statuses, searchQuery]);
 
   const visible = filtered.slice(0, pageSize);
   // QA-396: only rows the database will really release (same rule as lab_release_order).
@@ -1223,13 +1178,10 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
         setPriority={setPriority}
         statuses={statuses}
         setStatuses={setStatuses}
-        departments={departments}
-        setDepartments={setDepartments}
         onApply={() => undefined}
         onReset={() => {
           setPriority('all');
           setStatuses(new Set(['Received', 'Accessioned', 'In Progress', 'Resulted', 'Pending Verify', 'Verified', 'Released']));
-          setDepartments(new Set(LAB_DEPARTMENTS));
           setSearchQuery('');
         }}
         searchQuery={searchQuery}
