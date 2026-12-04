@@ -2520,6 +2520,24 @@
         "toMonitor_other": "{{count}} تحتاج للمتابعة",
         "reportsLastVisit": "آخر زيارة {{when}}"
       }
+    },
+    "imaging": {
+      "tabsLabel": "أقسام التصوير",
+      "notReleased": "لم يصدر التقرير بعد",
+      "boxes": {
+        "since": "منذ {{month}}",
+        "newest": "الأحدث {{date}}",
+        "followUp": "متابعة: {{name}}",
+        "followUpMore": "متابعة: {{name}} +{{count}}",
+        "nextOn": "التالي في {{date}}",
+        "reportsPending_zero": "{{count}} تقرير قيد الانتظار",
+        "reportsPending_few": "{{count}} تقارير قيد الانتظار",
+        "reportsPending_many": "{{count}} تقريرًا قيد الانتظار",
+        "reportsPending_one": "تقرير واحد قيد الانتظار",
+        "reportsPending_two": "تقريران قيد الانتظار",
+        "reportsPending_other": "{{count}} تقرير قيد الانتظار",
+        "noStudyOpen": "لا توجد دراسة مفتوحة"
+      }
     }
   }
 }

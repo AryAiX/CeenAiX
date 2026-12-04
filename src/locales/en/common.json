@@ -2453,6 +2453,20 @@
         "toMonitor_other": "{{count}} to monitor",
         "reportsLastVisit": "Last visit {{when}}"
       }
+    },
+    "imaging": {
+      "tabsLabel": "Imaging sections",
+      "notReleased": "Report not released yet",
+      "boxes": {
+        "since": "Since {{month}}",
+        "newest": "Newest {{date}}",
+        "followUp": "Follow-up: {{name}}",
+        "followUpMore": "Follow-up: {{name}} +{{count}}",
+        "nextOn": "Next on {{date}}",
+        "reportsPending_one": "{{count}} report pending",
+        "reportsPending_other": "{{count}} reports pending",
+        "noStudyOpen": "No study open"
+      }
     }
   }
 }

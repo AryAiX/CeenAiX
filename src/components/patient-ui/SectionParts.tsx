@@ -55,6 +55,9 @@ const STRIP_TONE = {
   /** CeenAiX ocean blue, for pages with no section colour of their own (My Health, approved demo v16). */
   ocean:
     'bg-[linear-gradient(180deg,#F4FAFD_0%,#fff_100%)] before:bg-[linear-gradient(90deg,rgba(10,106,150,0)_4px,#0A6A96_24px,#0A6A96_calc(100%-24px),rgba(10,106,150,0)_calc(100%-4px))]',
+  /** Imaging & Scans bluish indigo (rezhina 2026-12-04, colour B). */
+  indigo:
+    'bg-[linear-gradient(180deg,#F6F7FE_0%,#fff_100%)] before:bg-[linear-gradient(90deg,rgba(63,79,214,0)_4px,#3F4FD6_24px,#3F4FD6_calc(100%-24px),rgba(63,79,214,0)_calc(100%-4px))]',
 } as const;
 
 export type StripTone = keyof typeof STRIP_TONE;
@@ -491,9 +494,41 @@ export type LineMarkName =
   | 'pin'
   | 'bell'
   | 'search'
-  | 'inbox';
+  | 'inbox'
+  | 'layers'
+  | 'eye'
+  | 'fileCheck'
+  | 'flag'
+  | 'image';
 
 const LINE_PATHS: Record<LineMarkName, ReactNode> = {
+  // Imaging & Scans (approved demo v9, 2026-12-04).
+  layers: (
+    <>
+      <path d="m12 2 9 5-9 5-9-5z" />
+      <path d="m3 12 9 5 9-5M3 17l9 5 9-5" />
+    </>
+  ),
+  eye: (
+    <>
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
+  fileCheck: (
+    <>
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <path d="M14 2v6h6M9 15l2 2 4-4" />
+    </>
+  ),
+  flag: <path d="M4 22V4a1 1 0 0 1 .6-.9C6 2.4 7.6 2 9 2c3 0 4 2 7 2 1.4 0 2.6-.3 3.4-.6a.5.5 0 0 1 .6.5V14a.6.6 0 0 1-.4.6c-.9.3-2.2.4-3.6.4-3 0-4-2-7-2-1.9 0-3.5.5-5 1" />,
+  image: (
+    <>
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <circle cx="9" cy="9" r="2" />
+      <path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21" />
+    </>
+  ),
   bell: <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0" />,
   search: <path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3" />,
   inbox: <path d="M22 12h-6l-2 3h-4l-2-3H2M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />,
@@ -582,6 +617,8 @@ const MARK_TONE = {
   teal: 'text-[#0F766E]',
   sky: 'text-[#1E6FD9]',
   ocean: 'text-[#0A6A96]',
+  /** Imaging & Scans bluish indigo. */
+  indigo: 'text-[#3F4FD6]',
 } as const;
 
 export type LineMarkTone = keyof typeof MARK_TONE;
