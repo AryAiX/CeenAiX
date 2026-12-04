@@ -1,4 +1,4 @@
-import type { LabPortalCriticalValue, LabPortalData } from '../../hooks';
+import type { LabPortalCriticalValue, LabPortalData, LabPortalSample } from '../../hooks';
 
 /** Test data for the lab portal pages (made-up names only). */
 export const labCriticalValue = (overrides: Partial<LabPortalCriticalValue> = {}): LabPortalCriticalValue => ({
@@ -9,6 +9,7 @@ export const labCriticalValue = (overrides: Partial<LabPortalCriticalValue> = {}
   notifiedInMinutes: null,
   status: 'pending',
   observedAt: '2026-12-04T05:45:00.000Z',
+  labOrderItemId: null,
   ...overrides,
 });
 
@@ -46,3 +47,69 @@ export const labPortalData = (overrides: Partial<LabPortalData> = {}): LabPortal
   },
   ...overrides,
 });
+
+type SampleTest = LabPortalSample['tests'][number];
+
+export const labSampleTest = (overrides: Partial<SampleTest> = {}): SampleTest => ({
+  itemId: 'item-1',
+  testName: 'Potassium',
+  loincCode: null,
+  specimen: null,
+  targetTat: null,
+  referenceText: null,
+  referenceMin: null,
+  referenceMax: null,
+  resultValue: '4.2',
+  resultUnit: 'mmol/L',
+  flag: null,
+  isAbnormal: false,
+  status: 'resulted',
+  statusCategory: 'normal',
+  ...overrides,
+});
+
+/** A sample whose tests all have results and that is not released yet. */
+export const labSample = (overrides: Partial<LabPortalSample> = {}): LabPortalSample => {
+  const tests = overrides.tests ?? [labSampleTest({ itemId: `${overrides.id ?? 'sample-1'}-item` })];
+  const resulted = tests.filter((test) => test.status === 'resulted' || test.status === 'reviewed').length;
+  return {
+    id: 'sample-1',
+    orderCode: 'LAB-20261204-0001',
+    patientId: 'patient-1',
+    patientName: 'Test Patient One',
+    patientAge: 40,
+    patientGender: 'female',
+    bloodType: null,
+    insurancePlan: null,
+    doctorName: 'Dr Test',
+    doctorSpecialty: null,
+    doctorDhaLicense: null,
+    clinicName: 'Test Clinic',
+    firstTestName: tests[0]?.testName ?? 'Test',
+    testNames: tests.map((test) => test.testName),
+    priority: 'Routine',
+    status: 'resulted',
+    orderedAt: '2026-12-04T04:00:00.000Z',
+    collectedAt: '2026-12-04T04:30:00.000Z',
+    receivedAt: '2026-12-04T04:45:00.000Z',
+    dueBy: null,
+    releasedAt: null,
+    tatMinutes: 60,
+    criticalValue: null,
+    pendingTestCount: tests.length - resulted,
+    resultedTestCount: resulted,
+    totalTestCount: tests.length,
+    nabidhReference: null,
+    totalCostAed: null,
+    clinicalNotes: null,
+    specimenSummary: null,
+    fastingInstructions: null,
+    preauthStatus: null,
+    technicianName: null,
+    technicianInitials: null,
+    sourceLabel: null,
+    rejectionReason: null,
+    ...overrides,
+    tests,
+  };
+};

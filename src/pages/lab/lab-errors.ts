@@ -3,8 +3,12 @@ import type { TFunction } from 'i18next';
 /**
  * Plain, translated messages for lab saves. The raw error goes to the console only.
  * QA-383: reasons from lab_mark_critical_value_notified.
+ * QA-396: reasons from lab_release_order.
  */
 const KNOWN_REASONS: Array<{ match: string; key: string }> = [
+  { match: 'Tell the doctor about the critical value', key: 'lab.errors.criticalBeforeRelease' },
+  { match: 'already been reviewed by the doctor', key: 'lab.errors.orderReviewed' },
+  { match: 'do not have results yet', key: 'lab.errors.testsNotResulted' },
   { match: 'already been marked as notified', key: 'lab.errors.criticalAlreadyNotified' },
   { match: 'Say who was told', key: 'lab.errors.notifiedToRequired' },
   { match: 'too long', key: 'lab.errors.notifiedToTooLong' },

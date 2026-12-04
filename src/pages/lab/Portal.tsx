@@ -36,6 +36,8 @@ import type {
 } from '../../hooks';
 import { CriticalNotifyDialog } from './CriticalNotifyDialog';
 import { summarizeNabidh } from './dashboard-figures';
+import { pendingCriticalItemIds, releaseBlock } from './queue-release';
+import { ReleaseConfirmDialog } from './ReleaseConfirmDialog';
 
 // ============================================================================
 // Types
@@ -1188,8 +1190,13 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [pageSize, setPageSize] = useState(25);
   const [selectedSampleIds, setSelectedSampleIds] = useState<Set<string>>(new Set());
-  const [bulkBusy, setBulkBusy] = useState(false);
+  const [releaseDialogSamples, setReleaseDialogSamples] = useState<LabPortalSample[] | null>(null);
   const [toolbarError, setToolbarError] = useState<string | null>(null);
+  const { t } = useTranslation();
+  const criticalItemIds = useMemo(
+    () => pendingCriticalItemIds(context.data?.criticalValues ?? []),
+    [context.data?.criticalValues]
+  );
 
   const filtered = useMemo(() => {
     return allSamples.filter((sample) => {
@@ -1205,14 +1212,13 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
   }, [allSamples, priority, statuses, departments, searchQuery]);
 
   const visible = filtered.slice(0, pageSize);
+  // QA-396: only rows the database will really release (same rule as lab_release_order).
   const releasableSelected = useMemo(
     () =>
       visible.filter(
-        (sample) =>
-          selectedSampleIds.has(sample.id) &&
-          (sample.status === 'resulted' || sample.status === 'reviewed')
+        (sample) => selectedSampleIds.has(sample.id) && releaseBlock(sample, criticalItemIds) === null
       ),
-    [visible, selectedSampleIds]
+    [visible, selectedSampleIds, criticalItemIds]
   );
 
   const toggleSampleSelected = (sampleId: string) => {
@@ -1261,27 +1267,10 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
     );
   };
 
-  const handleBulkRelease = async () => {
-    if (releasableSelected.length === 0) {
-      setToolbarError(
-        'Select at least one sample with status Verified or Resulted to release.'
-      );
-      return;
-    }
+  const handleBulkRelease = () => {
+    if (releasableSelected.length === 0) return;
     setToolbarError(null);
-    setBulkBusy(true);
-    try {
-      for (const sample of releasableSelected) {
-        await context.actions.releaseOrder(sample.id);
-      }
-      setSelectedSampleIds(new Set());
-    } catch (error) {
-      setToolbarError(
-        error instanceof Error ? error.message : 'Bulk release failed.'
-      );
-    } finally {
-      setBulkBusy(false);
-    }
+    setReleaseDialogSamples(releasableSelected);
   };
 
   return (
@@ -1314,18 +1303,11 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
               Import Samples
             </button>
             <button type="button"
-              onClick={() => void handleBulkRelease()}
-              disabled={bulkBusy || releasableSelected.length === 0}
-              title={
-                releasableSelected.length === 0
-                  ? 'Select rows with status Resulted or Reviewed to release.'
-                  : `Release ${releasableSelected.length} selected sample(s).`
-              }
+              onClick={handleBulkRelease}
+              disabled={releasableSelected.length === 0}
               className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:border-indigo-200 hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {bulkBusy
-                ? 'Releasing…'
-                : `Bulk Release (${releasableSelected.length})`}
+              {t('lab.release.bulkButton', { count: releasableSelected.length })}
             </button>
             <button type="button"
               onClick={handleExportCsv}
@@ -1399,6 +1381,7 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
                       : isUrgent
                       ? 'text-amber-500'
                       : 'text-slate-300';
+                    const block = releaseBlock(sample, criticalItemIds);
                     const insurancePillColor = insurancePillClass(sample.insurancePlan);
                     const bloodPosNeg = bloodTypeColor(sample.bloodType);
                     return (
@@ -1406,11 +1389,19 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
                         <td className="px-3 py-3">
                           <input
                             type="checkbox"
-                            checked={selectedSampleIds.has(sample.id)}
+                            checked={selectedSampleIds.has(sample.id) && block === null}
+                            disabled={block !== null}
                             onChange={() => toggleSampleSelected(sample.id)}
                             aria-label={`Select sample ${sample.orderCode}`}
-                            className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                            aria-describedby={block ? `release-block-${sample.id}` : undefined}
+                            title={block ? t(`lab.release.block.${block}`) : undefined}
+                            className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-40"
                           />
+                          {block ? (
+                            <span id={`release-block-${sample.id}`} className="sr-only">
+                              {t(`lab.release.block.${block}`)}
+                            </span>
+                          ) : null}
                         </td>
                         <td className="relative px-3 py-3">
                           <span className={`absolute left-0 top-0 h-full w-1 ${indicatorClass}`} aria-hidden="true" />
@@ -1494,6 +1485,22 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
           </div>
         </div>
       </div>
+      {releaseDialogSamples ? (
+        <ReleaseConfirmDialog
+          samples={releaseDialogSamples}
+          release={context.actions.releaseOrder}
+          onClose={(releasedIds) => {
+            setReleaseDialogSamples(null);
+            if (releasedIds.length > 0) {
+              setSelectedSampleIds((current) => {
+                const next = new Set(current);
+                releasedIds.forEach((id) => next.delete(id));
+                return next;
+              });
+            }
+          }}
+        />
+      ) : null}
     </div>
   );
 };

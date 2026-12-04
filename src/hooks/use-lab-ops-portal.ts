@@ -220,6 +220,8 @@ export interface LabPortalCriticalValue {
   notifiedInMinutes: number | null;
   status: 'pending' | 'notified';
   observedAt: string;
+  /** QA-386: the lab order item (result) it came from; null for older rows. */
+  labOrderItemId: string | null;
 }
 
 export interface LabPortalTopMetric {
@@ -493,6 +495,8 @@ interface CriticalValueRow {
   notified_in_minutes: number | null;
   status: 'pending' | 'notified';
   observed_at: string;
+  /** QA-386: the result this critical value came from (null for older rows). */
+  lab_order_item_id?: string | null;
 }
 
 interface TopMetricRow {
@@ -928,6 +932,7 @@ export function useLabOpsPortal(userId: string | null | undefined) {
       notifiedInMinutes: row.notified_in_minutes,
       status: row.status,
       observedAt: row.observed_at,
+      labOrderItemId: row.lab_order_item_id ?? null,
     }));
 
     const topMetrics = ((topMetricsData ?? []) as TopMetricRow[]).map((row) => ({
@@ -992,6 +997,23 @@ export function useLabOpsPortal(userId: string | null | undefined) {
   }, [memoizedUserId]);
 }
 
+/** Shown when the database returns no row: nothing was released. */
+export const LAB_ORDER_NOT_RELEASED_MESSAGE = 'The order was not released.';
+
+/**
+ * QA-396: releases an order's results to the patient (the database notifies the
+ * patient once). The database refuses while a critical value on the order is still
+ * pending. It returns the order; no row, or no release time, means nothing was released.
+ */
+export async function releaseLabOrder(orderId: string): Promise<void> {
+  const { data, error } = await supabase.rpc('lab_release_order', { target_order_id: orderId });
+  if (error) throw new Error(error.message || LAB_ORDER_NOT_RELEASED_MESSAGE);
+  const saved = data as { id?: string; results_released_at?: string | null } | null;
+  if (!saved || saved.id !== orderId || !saved.results_released_at) {
+    throw new Error(LAB_ORDER_NOT_RELEASED_MESSAGE);
+  }
+}
+
 /** Same limit as the database (QA-383). */
 export const LAB_CRITICAL_NOTIFIED_TO_MAX_LENGTH = 200;
 
@@ -1054,8 +1076,7 @@ export function useLabOpsActions(onChange: () => void) {
 
   const releaseOrder = useCallback(
     async (orderId: string) => {
-      const { error } = await supabase.rpc('lab_release_order', { target_order_id: orderId });
-      if (error) throw error;
+      await releaseLabOrder(orderId);
       onChange();
     },
     [onChange],

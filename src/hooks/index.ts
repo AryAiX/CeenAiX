@@ -84,7 +84,9 @@ export type { LabDashboardData, LabWorklistItem, LabOrderActions, LabOrderDetail
 export {
   LAB_CRITICAL_NOTIFIED_TO_MAX_LENGTH,
   LAB_CRITICAL_VALUE_NOT_SAVED_MESSAGE,
+  LAB_ORDER_NOT_RELEASED_MESSAGE,
   markLabCriticalValueNotified,
+  releaseLabOrder,
   useLabOpsActions,
   useLabOpsPortal,
 } from './use-lab-ops-portal';

@@ -3435,7 +3435,10 @@
       "notifiedToTooLong": "The name is too long (200 characters at most).",
       "noPermission": "You don't have permission to make this change.",
       "notFound": "This item was not found. Refresh the page.",
-      "saveFailed": "Could not save the change. Try again."
+      "saveFailed": "Could not save the change. Try again.",
+      "criticalBeforeRelease": "Tell the doctor about the critical value on this order first.",
+      "orderReviewed": "This order was already reviewed by the doctor.",
+      "testsNotResulted": "Some tests on this order don't have results yet."
     },
     "nabidhCard": {
       "title": "NABIDH submissions",
@@ -3445,6 +3448,23 @@
       "labNone": "Lab: nothing to send yet",
       "radiologyNone": "Radiology: nothing to send yet",
       "totalLine": "Total {{total}} · Pending {{pending}} · Failed {{failed}}"
+    },
+    "release": {
+      "bulkButton": "Release selected ({{count}})",
+      "title": "Release results to patients",
+      "body": "These results will be sent to the patients, and each patient will be notified.",
+      "cancel": "Cancel",
+      "confirm": "Release",
+      "releasing": "Releasing…",
+      "close": "Close",
+      "summary": "Released {{released}} of {{total}}.",
+      "notReleased": "Not released:",
+      "block": {
+        "released": "Already released",
+        "reviewed": "Already reviewed by the doctor",
+        "notReady": "Not all tests have results yet",
+        "criticalPending": "Tell the doctor about the critical value first"
+      }
     }
   },
   "pharmacy": {
