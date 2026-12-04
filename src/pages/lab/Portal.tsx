@@ -35,6 +35,7 @@ import type {
   NabidhStatus,
 } from '../../hooks';
 import { CriticalNotifyDialog } from './CriticalNotifyDialog';
+import { summarizeNabidh } from './dashboard-figures';
 
 // ============================================================================
 // Types
@@ -765,6 +766,8 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
   ];
 
   const navigate = useNavigate();
+  const { t } = useTranslation();
+  const nabidh = summarizeNabidh(data?.nabidhEvents ?? []);
 
   return (
     <div className="space-y-4">
@@ -951,12 +954,25 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
           </SectionCard>
 
           <SectionCard>
-            <div className="mb-2 text-[10px] font-bold uppercase tracking-[0.22em] text-slate-400">🇦🇪 NABIDH HIE · FHIR R4</div>
-            <p className="text-[11px] font-semibold text-emerald-700">Connected · synced 12s ago</p>
+            {/* QA-387: "Connected · synced 12s ago" was fixed text (no live NABIDH link from the lab portal). */}
+            <h3 className="mb-1 text-[10px] font-bold uppercase tracking-[0.22em] text-slate-400 rtl:tracking-normal">{t('lab.nabidhCard.title')}</h3>
+            <p className="text-[11px] text-slate-500">{t('lab.nabidhCard.recordedNote')}</p>
             <div className="mt-3 space-y-2 text-[11px]">
-              <div>🧪 Lab {data?.metrics.nabidhSubmitted ?? 0}/{(data?.metrics.nabidhSubmitted ?? 0) + (data?.metrics.nabidhPending ?? 0)} ({data?.metrics.nabidhSubmitted && data?.metrics.nabidhPending ? Math.round((data.metrics.nabidhSubmitted / ((data.metrics.nabidhSubmitted ?? 0) + (data.metrics.nabidhPending ?? 0))) * 100) : 0}%)</div>
-              <div>🩻 Radiology {data?.metrics.nabidhSubmitted ?? 0}/{(data?.metrics.nabidhSubmitted ?? 0) + (data?.metrics.nabidhPending ?? 0)} ({data?.metrics.nabidhSubmitted && data?.metrics.nabidhPending ? Math.round((data.metrics.nabidhSubmitted / ((data.metrics.nabidhSubmitted ?? 0) + (data.metrics.nabidhPending ?? 0))) * 100) : 0}%)</div>
-              <div>Total: {(data?.metrics.nabidhSubmitted ?? 0) + (data?.metrics.nabidhPending ?? 0)} · {data?.metrics.nabidhPending ?? 0} pending</div>
+              {(['lab', 'radiology'] as const).map((department) => {
+                const figures = nabidh[department];
+                return (
+                  <div key={department}>
+                    {figures.total === 0
+                      ? t(`lab.nabidhCard.${department}None`)
+                      : t(`lab.nabidhCard.${department}Line`, {
+                          submitted: figures.submitted,
+                          total: figures.total,
+                          percent: figures.percent ?? 0,
+                        })}
+                  </div>
+                );
+              })}
+              <div>{t('lab.nabidhCard.totalLine', { total: nabidh.total, pending: nabidh.pending, failed: nabidh.failed })}</div>
             </div>
             <button type="button" disabled title="Bulk NABIDH submit — coming soon" className="mt-3 w-full cursor-not-allowed rounded-xl bg-violet-100 px-3 py-2 text-[11px] font-bold text-violet-700 opacity-80">
               📤 Submit All Pending

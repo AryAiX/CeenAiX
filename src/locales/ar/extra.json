@@ -3582,6 +3582,15 @@
       "noPermission": "ليست لديك صلاحية لإجراء هذا التغيير.",
       "notFound": "لم يتم العثور على هذا العنصر. حدّث الصفحة.",
       "saveFailed": "تعذّر حفظ التغيير. حاول مرة أخرى."
+    },
+    "nabidhCard": {
+      "title": "إرسالات نابض (NABIDH)",
+      "recordedNote": "الحالة كما سُجّلت في CeenAiX.",
+      "labLine": "المختبر: أُرسل {{submitted}} من {{total}} ({{percent}}٪)",
+      "radiologyLine": "الأشعة: أُرسل {{submitted}} من {{total}} ({{percent}}٪)",
+      "labNone": "المختبر: لا شيء للإرسال بعد",
+      "radiologyNone": "الأشعة: لا شيء للإرسال بعد",
+      "totalLine": "الإجمالي {{total}} · قيد الانتظار {{pending}} · فشل {{failed}}"
     }
   },
   "pharmacy": {

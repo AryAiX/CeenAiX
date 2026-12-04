@@ -3436,6 +3436,15 @@
       "noPermission": "You don't have permission to make this change.",
       "notFound": "This item was not found. Refresh the page.",
       "saveFailed": "Could not save the change. Try again."
+    },
+    "nabidhCard": {
+      "title": "NABIDH submissions",
+      "recordedNote": "Status as recorded in CeenAiX.",
+      "labLine": "Lab: {{submitted}} of {{total}} sent ({{percent}}%)",
+      "radiologyLine": "Radiology: {{submitted}} of {{total}} sent ({{percent}}%)",
+      "labNone": "Lab: nothing to send yet",
+      "radiologyNone": "Radiology: nothing to send yet",
+      "totalLine": "Total {{total}} · Pending {{pending}} · Failed {{failed}}"
     }
   },
   "pharmacy": {
