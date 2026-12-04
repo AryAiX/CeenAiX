@@ -3477,7 +3477,12 @@
     },
     "queue": {
       "showing": "Showing {{shown}} of {{total}}",
-      "showMore": "Show more ({{remaining}} left)"
+      "showMore": "Show more ({{remaining}} left)",
+      "received": "Received: {{time}}",
+      "notAssigned": "Not assigned"
+    },
+    "common": {
+      "notRecorded": "Not recorded"
     }
   },
   "pharmacy": {

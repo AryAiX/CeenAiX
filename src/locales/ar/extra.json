@@ -3623,7 +3623,12 @@
     },
     "queue": {
       "showing": "يُعرض {{shown}} من {{total}}",
-      "showMore": "عرض المزيد (متبقٍ {{remaining}})"
+      "showMore": "عرض المزيد (متبقٍ {{remaining}})",
+      "received": "الاستلام: {{time}}",
+      "notAssigned": "غير مُسند"
+    },
+    "common": {
+      "notRecorded": "غير مسجّل"
     }
   },
   "pharmacy": {

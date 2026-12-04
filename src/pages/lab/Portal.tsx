@@ -1130,7 +1130,7 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
       if (priority !== 'all' && sample.priority !== priority) return false;
       if (statuses.size > 0 && !statuses.has(sampleStage(sample))) return false;
       if (searchQuery) {
-        const haystack = `${sample.orderCode} ${sample.patientName} ${sample.doctorName}`.toLowerCase();
+        const haystack = `${sample.orderCode} ${sample.patientName} ${sample.doctorName ?? ''}`.toLowerCase();
         if (!haystack.includes(searchQuery.toLowerCase())) return false;
       }
       return true;
@@ -1259,11 +1259,6 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
                       : isUrgent
                       ? 'bg-amber-400'
                       : 'bg-transparent';
-                    const barcodeColor = isCritical || isStat
-                      ? 'text-red-500'
-                      : isUrgent
-                      ? 'text-amber-500'
-                      : 'text-slate-300';
                     const block = releaseBlock(sample, criticalItemIds);
                     const insurancePillColor = insurancePillClass(sample.insurancePlan);
                     const bloodPosNeg = bloodTypeColor(sample.bloodType);
@@ -1289,7 +1284,6 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
                         <td className="relative px-3 py-3">
                           <span className={`absolute left-0 top-0 h-full w-1 ${indicatorClass}`} aria-hidden="true" />
                           <div className="font-['DM_Mono'] text-xs font-bold text-slate-700">{sample.orderCode}</div>
-                          <div className={`font-['DM_Mono'] text-[11px] tracking-widest ${barcodeColor}`}>▐▌▌▐▐▌▌▐</div>
                           {sample.insurancePlan ? (
                             <span className={`mt-1 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ring-1 ${insurancePillColor}`}>
                               {sample.insurancePlan}
@@ -1306,8 +1300,8 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
                           </div>
                         </td>
                         <td className="px-3 py-3">
-                          <div className="font-semibold text-slate-700">{sample.doctorName}</div>
-                          <div className="text-xs text-slate-500">{sample.clinicName}</div>
+                          <div className="font-semibold text-slate-700">{sample.doctorName ?? t('lab.common.notRecorded')}</div>
+                          {sample.clinicName ? <div className="text-xs text-slate-500">{sample.clinicName}</div> : null}
                         </td>
                         <td className="px-3 py-3">
                           <div className="font-['DM_Mono'] text-xs font-bold text-indigo-600">{sample.testNames.length}</div>
@@ -1328,29 +1322,19 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
                         </td>
                         <td className="px-3 py-3 text-xs text-slate-500">
                           <div>{formatDateShort(sample.orderedAt)} · {formatTimeShort(sample.orderedAt)}</div>
-                          <div>Rcvd: {formatTimeShort(sample.receivedAt)}</div>
+                          <div>{t('lab.queue.received', { time: sample.receivedAt ? formatTimeShort(sample.receivedAt) : t('lab.common.notRecorded') })}</div>
                         </td>
                         <td className="px-3 py-3 text-xs text-slate-500">
-                          <div className={`font-semibold ${
-                            (sample.tatMinutes ?? 0) > 240
-                              ? 'text-red-600'
-                              : (sample.tatMinutes ?? 0) > 180
-                              ? 'text-amber-600'
-                              : 'text-emerald-600'
-                          }`}>
-                            {formatTat(sample.tatMinutes)}
-                          </div>
-                          <div>Target: &lt;4h</div>
+                          {/* QA-401: no fixed "Target: <4h" or colour limits (no target is stored for the lab). */}
+                          <div className="font-semibold text-slate-700">{formatTat(sample.tatMinutes)}</div>
                         </td>
                         <td className="px-3 py-3">
-                          <div className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold ${
-                            sample.technicianInitials && sample.technicianInitials !== 'U'
-                              ? 'bg-indigo-100 text-indigo-700'
-                              : 'bg-slate-100 text-slate-500'
-                          }`}>
-                            {sample.technicianInitials ?? 'U'}
-                          </div>
-                          <div className="mt-1 text-[10px] text-slate-500">{sample.technicianName ?? 'Unassigned'}</div>
+                          {sample.technicianInitials ? (
+                            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-100 text-xs font-bold text-indigo-700" aria-hidden="true">
+                              {sample.technicianInitials}
+                            </div>
+                          ) : null}
+                          <div className="mt-1 text-[10px] text-slate-500">{sample.technicianName ?? t('lab.queue.notAssigned')}</div>
                         </td>
                         <td className="px-3 py-3">
                           <div className="flex justify-end gap-2">
@@ -1603,9 +1587,9 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
                 </div>
                 <div className="rounded-xl bg-slate-50/80 p-4 ring-1 ring-slate-100">
                   <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">DOCTOR</div>
-                  <div className="mt-2 text-base font-bold text-slate-900">{sample.doctorName}</div>
+                  <div className="mt-2 text-base font-bold text-slate-900">{sample.doctorName ?? '—'}</div>
                   <div className="text-sm text-slate-600">
-                    {sample.doctorSpecialty ?? 'Clinician'} · {sample.clinicName}
+                    {[sample.doctorSpecialty ?? 'Clinician', sample.clinicName].filter(Boolean).join(' · ')}
                   </div>
                   {sample.doctorDhaLicense ? (
                     <div className="mt-1 text-xs font-semibold text-emerald-700">DHA: {sample.doctorDhaLicense} ✅</div>
@@ -1717,7 +1701,7 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
                             <div class="bars">▐▌▌▐▐▌▌▐▐▌▌▐</div>
                             <dl>
                               <dt>Patient</dt><dd>${sample.patientName}</dd>
-                              <dt>Doctor</dt><dd>${sample.doctorName}</dd>
+                              <dt>Doctor</dt><dd>${sample.doctorName ?? '—'}</dd>
                               <dt>Priority</dt><dd>${sample.priority}</dd>
                               <dt>Tests</dt><dd>${sample.testNames.join(', ')}</dd>
                               <dt>Specimen</dt><dd>${sample.specimenSummary ?? '—'}</dd>
@@ -1737,7 +1721,7 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
                   href={`mailto:?subject=${encodeURIComponent(
                     `Re: lab order ${sample.orderCode} for ${sample.patientName}`
                   )}&body=${encodeURIComponent(
-                    `Dr. ${sample.doctorName},\n\nRegarding lab order ${sample.orderCode} for ${sample.patientName}.\n\n`
+                    `${sample.doctorName ? `Dr. ${sample.doctorName}` : 'Doctor'},\n\nRegarding lab order ${sample.orderCode} for ${sample.patientName}.\n\n`
                   )}`}
                   className="inline-flex items-center rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
                 >
@@ -1946,8 +1930,8 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
             </SectionCard>
             <SectionCard>
               <div className="mb-2 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">REQUESTING DOCTOR</div>
-              <p className="font-bold text-slate-900">{selected.doctorName}</p>
-              <p className="text-sm text-slate-600">{selected.doctorSpecialty ?? 'Clinician'} · {selected.clinicName}</p>
+              <p className="font-bold text-slate-900">{selected.doctorName ?? '—'}</p>
+              <p className="text-sm text-slate-600">{[selected.doctorSpecialty ?? 'Clinician', selected.clinicName].filter(Boolean).join(' · ')}</p>
               {selected.doctorDhaLicense ? <p className="mt-1 text-xs text-emerald-700">{selected.doctorDhaLicense} ✅</p> : null}
               {selected.clinicalNotes ? (
                 <p className="mt-3 rounded-lg bg-blue-50 p-3 text-xs text-blue-900">{selected.clinicalNotes}</p>

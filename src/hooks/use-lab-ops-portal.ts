@@ -71,10 +71,12 @@ export interface LabPortalSample {
   patientGender: string | null;
   bloodType: string | null;
   insurancePlan: string | null;
-  doctorName: string;
+  /** QA-401: null when unknown (was "Ordering clinician"). */
+  doctorName: string | null;
   doctorSpecialty: string | null;
   doctorDhaLicense: string | null;
-  clinicName: string;
+  /** QA-401: null when unknown (was a made-up "Dubai Care Clinic" / "{city} Clinic"). */
+  clinicName: string | null;
   firstTestName: string;
   tests: LabPortalSampleTest[];
   testNames: string[];
@@ -82,6 +84,7 @@ export interface LabPortalSample {
   status: LabOrderStatus;
   orderedAt: string;
   collectedAt: string | null;
+  /** QA-401: the recorded receive time only (was the collection or order time when missing). */
   receivedAt: string | null;
   dueBy: string | null;
   releasedAt: string | null;
@@ -761,10 +764,10 @@ export function useLabOpsPortal(userId: string | null | undefined) {
         patientGender: order.patient_gender ?? patient?.gender ?? null,
         bloodType: order.blood_type,
         insurancePlan: order.insurance_plan,
-        doctorName: doctor?.full_name ?? 'Ordering clinician',
+        doctorName: doctor?.full_name ?? null,
         doctorSpecialty: order.doctor_specialty,
         doctorDhaLicense: order.doctor_dha_license,
-        clinicName: order.clinic_name ?? (doctor?.city ? `${doctor.city} Clinic` : 'Dubai Care Clinic'),
+        clinicName: order.clinic_name ?? null,
         firstTestName: items[0]?.test_name ?? 'Diagnostic panel',
         tests: items.map((item) => ({
           itemId: item.id,
@@ -787,7 +790,7 @@ export function useLabOpsPortal(userId: string | null | undefined) {
         status: order.status,
         orderedAt: order.ordered_at,
         collectedAt: order.sample_collection_at,
-        receivedAt: order.sample_received_at ?? order.sample_collection_at ?? order.ordered_at,
+        receivedAt: order.sample_received_at,
         dueBy: order.due_by,
         releasedAt: order.results_released_at,
         tatMinutes: minutesBetween(order.sample_collection_at ?? order.ordered_at, order.results_released_at ?? new Date().toISOString()),

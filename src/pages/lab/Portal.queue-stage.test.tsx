@@ -71,7 +71,9 @@ describe('Lab queue status (QA-399)', () => {
     expect(statusOf(page, 'resulted')).toBe('Resulted');
     expect(statusOf(page, 'released')).toBe('Released');
     expect(statusOf(page, 'reviewed')).toBe('Reviewed by doctor');
-    expect(page).not.toHaveTextContent(/Received|Accessioned|Pending Verify/);
+    for (const id of ['ordered', 'collected', 'processing', 'resulted', 'released', 'reviewed']) {
+      expect(statusOf(page, id)).not.toMatch(/Received|Accessioned|Pending Verify|Verified/);
+    }
   });
 
   it('filters by the real stage', () => {
