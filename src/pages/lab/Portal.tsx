@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Activity,
@@ -1006,6 +1006,8 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
 
 const LAB_PRIORITIES: LabPriority[] = ['STAT', 'Urgent', 'Routine'];
 const LAB_QUEUE_PAGE_SIZE = 50;
+/** Samples the results page lists (and can open from the queue). */
+const RESULTS_PAGE_STATUSES: ReadonlyArray<LabPortalSample['status']> = ['collected', 'processing', 'resulted'];
 // QA-399: the stage filter matches the real stage (the "Resulted" option matched nothing,
 // "Released" matched reviewed orders, and "NABIDH Submitted" matched any order with a reference).
 type LabStatusFilter = SampleStage;
@@ -1019,7 +1021,6 @@ const LabQueueFilterSidebar = ({
   setPriority,
   statuses,
   setStatuses,
-  onApply,
   onReset,
   searchQuery,
   setSearchQuery,
@@ -1028,7 +1029,6 @@ const LabQueueFilterSidebar = ({
   setPriority: (next: 'all' | LabPriority) => void;
   statuses: Set<LabStatusFilter>;
   setStatuses: (next: Set<LabStatusFilter>) => void;
-  onApply: () => void;
   onReset: () => void;
   searchQuery: string;
   setSearchQuery: (next: string) => void;
@@ -1055,13 +1055,7 @@ const LabQueueFilterSidebar = ({
             className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-2 text-xs text-slate-700 outline-none focus:border-indigo-300 focus:bg-white"
           />
         </div>
-        <button type="button"
-          disabled
-          title="Scan barcode — coming soon"
-          className="w-full cursor-not-allowed rounded-lg bg-indigo-600/60 px-3 py-2 text-xs font-bold text-white opacity-70"
-        >
-          Scan Barcode
-        </button>
+        {/* QA-402: disabled "Scan Barcode" removed (did nothing). Removed for now. */}
       </div>
 
       <div className="space-y-5">
@@ -1100,9 +1094,9 @@ const LabQueueFilterSidebar = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 pt-2">
-          <button type="button" onClick={onApply} className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-700">Apply</button>
-          <button type="button" onClick={onReset} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">Reset</button>
+        {/* QA-402: "Apply" removed: filters already apply as you change them. */}
+        <div className="pt-2">
+          <button type="button" onClick={onReset} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">Reset</button>
         </div>
       </div>
     </aside>
@@ -1180,7 +1174,6 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
           setStatuses(next);
           resetLimit();
         }}
-        onApply={() => undefined}
         onReset={() => {
           setPriority('all');
           setStatuses(new Set(SAMPLE_STAGES));
@@ -1197,12 +1190,7 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <div className="flex flex-col gap-2 border-b border-slate-200 bg-white px-4 py-3">
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button"
-              onClick={() => navigate('/lab/results/entry')}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:border-indigo-200 hover:bg-indigo-50"
-            >
-              Import Samples
-            </button>
+            {/* QA-402: "Import Samples" removed (it only opened the results page). Removed for now. */}
             <button type="button"
               onClick={handleBulkRelease}
               disabled={releasableSelected.length === 0}
@@ -1337,14 +1325,18 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
                           <div className="mt-1 text-[10px] text-slate-500">{sample.technicianName ?? t('lab.queue.notAssigned')}</div>
                         </td>
                         <td className="px-3 py-3">
-                          <div className="flex justify-end gap-2">
-                            <button type="button"
-                              onClick={() => navigate('/lab/results')}
-                              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
-                            >
-                              View
-                            </button>
-                          </div>
+                          {/* QA-402: "View" opens this sample on the results page (it opened the list on its first sample). */}
+                          {RESULTS_PAGE_STATUSES.includes(sample.status) ? (
+                            <div className="flex justify-end gap-2">
+                              <button type="button"
+                                onClick={() => navigate(`/lab/results?order=${encodeURIComponent(sample.id)}`)}
+                                aria-label={t('lab.queue.viewSample', { code: sample.orderCode })}
+                                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                              >
+                                {t('lab.queue.view')}
+                              </button>
+                            </div>
+                          ) : null}
                         </td>
                       </tr>
                     );
@@ -1765,8 +1757,10 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
 
 const LabResultsPage = ({ context }: { context: LabPageContext }) => {
   const samples = context.data?.samples ?? [];
-  const candidates = samples.filter((s) => s.status === 'resulted' || s.status === 'processing' || s.status === 'collected');
-  const [selectedId, setSelectedId] = useState<string | null>(candidates[0]?.id ?? null);
+  const candidates = samples.filter((s) => RESULTS_PAGE_STATUSES.includes(s.status));
+  // QA-402: the queue's "View" opens a sample with ?order=<id>.
+  const [searchParams] = useSearchParams();
+  const [selectedId, setSelectedId] = useState<string | null>(() => searchParams.get('order') ?? candidates[0]?.id ?? null);
   const selected = candidates.find((s) => s.id === selectedId) ?? candidates[0];
   const [instrument, setInstrument] = useState('Roche Cobas 6000');
   const [resultDrafts, setResultDrafts] = useState<Record<string, string>>({});

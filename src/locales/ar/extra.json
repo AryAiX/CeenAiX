@@ -3625,7 +3625,9 @@
       "showing": "يُعرض {{shown}} من {{total}}",
       "showMore": "عرض المزيد (متبقٍ {{remaining}})",
       "received": "الاستلام: {{time}}",
-      "notAssigned": "غير مُسند"
+      "notAssigned": "غير مُسند",
+      "view": "عرض",
+      "viewSample": "عرض العينة {{code}}"
     },
     "common": {
       "notRecorded": "غير مسجّل"

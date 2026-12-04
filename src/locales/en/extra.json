@@ -3479,7 +3479,9 @@
       "showing": "Showing {{shown}} of {{total}}",
       "showMore": "Show more ({{remaining}} left)",
       "received": "Received: {{time}}",
-      "notAssigned": "Not assigned"
+      "notAssigned": "Not assigned",
+      "view": "View",
+      "viewSample": "View sample {{code}}"
     },
     "common": {
       "notRecorded": "Not recorded"
