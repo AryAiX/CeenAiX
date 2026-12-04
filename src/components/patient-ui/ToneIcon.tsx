@@ -315,10 +315,11 @@ const HUE_CLASS: Record<ToneHue, string> = {
   red: 'bg-[linear-gradient(150deg,#FFF5F4_0%,#FAD4CF_100%)] shadow-[inset_0_1.5px_0_rgba(255,255,255,.95),inset_0_0_0_1px_rgba(15,23,42,.04),0_8px_14px_-7px_rgba(180,35,24,.22)]',
 };
 
-export type ToneSize = 28 | 36 | 40 | 44 | 48 | 52 | 56;
+export type ToneSize = 28 | 32 | 36 | 40 | 44 | 48 | 52 | 56;
 
 const SIZE_CLASS: Record<ToneSize, { box: string; svg: number }> = {
   28: { box: 'h-7 w-7 rounded-lg', svg: 16 },
+  32: { box: 'h-8 w-8 rounded-[10px]', svg: 18 },
   36: { box: 'h-9 w-9 rounded-[11px]', svg: 20 },
   40: { box: 'h-10 w-10 rounded-xl', svg: 23 },
   44: { box: 'h-11 w-11 rounded-[14px]', svg: 25 },
@@ -346,7 +347,7 @@ export const ToneIcon = ({
     <span
       aria-hidden="true"
       className={`grid shrink-0 place-items-center ${box} ${HUE_CLASS[hue]} ${
-        flat ? '!rounded-xl !shadow-[inset_0_0_0_1px_rgba(15,23,42,.05)]' : ''
+        flat ? `${size === 32 ? '' : '!rounded-xl '}!shadow-[inset_0_0_0_1px_rgba(15,23,42,.05)]` : ''
       } ${className}`}
     >
       <svg

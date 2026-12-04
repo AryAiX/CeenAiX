@@ -275,7 +275,7 @@ export const PatientNotifications: React.FC = () => {
       />
       {liveAttentionItems.length === 0 ? (
         <div className="flex items-start gap-3 rounded-2xl bg-slate-50 p-3.5 ring-1 ring-inset ring-[#E8EDF3]">
-          <ToneIcon name="bell" hue="navy" size={40} flat />
+          <ToneIcon name="bell" hue="navy" size={32} flat />
           <div>
             <b className="block text-base font-bold text-slate-900">
               {t('patientUi.notifications.allCaughtUp', { defaultValue: "You're all caught up" })}
