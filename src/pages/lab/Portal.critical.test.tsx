@@ -27,8 +27,8 @@ const renderDashboard = () =>
     </MemoryRouter>
   );
 
-const openDialog = () => {
-  fireEvent.click(screen.getByRole('button', { name: 'Mark Doctor Notified' }));
+const openDialog = (buttonName = 'Mark Doctor Notified') => {
+  fireEvent.click(screen.getByRole('button', { name: buttonName }));
   return screen.getByRole('dialog');
 };
 
@@ -120,7 +120,8 @@ describe('Lab dashboard: Mark Doctor Notified (QA-383)', () => {
   it('shows the dialog in Arabic, with logical classes only', async () => {
     await i18n.changeLanguage('ar');
     renderDashboard();
-    const dialog = openDialog();
+    // QA-384: the banner button is translated too.
+    const dialog = openDialog('تسجيل إبلاغ الطبيب');
 
     expect(within(dialog).getByRole('heading', { name: 'تسجيل إبلاغ الطبيب' })).toBeInTheDocument();
     expect(within(dialog).getByLabelText('من الذي تم إبلاغه؟')).toBeInTheDocument();

@@ -3561,7 +3561,18 @@
       "required": "مطلوب. يُحفظ مع اسمك والوقت.",
       "cancel": "إلغاء",
       "confirm": "تأكيد الإبلاغ",
-      "saving": "جارٍ الحفظ…"
+      "saving": "جارٍ الحفظ…",
+      "bannerTitle": "قيم حرجة — لم يُبلَّغ الطبيب بعد",
+      "waitingCount_zero": "لا قيم بانتظار الإبلاغ",
+      "waitingCount_one": "قيمة واحدة بانتظار الإبلاغ",
+      "waitingCount_two": "قيمتان بانتظار الإبلاغ",
+      "waitingCount_few": "{{count}} قيم بانتظار الإبلاغ",
+      "waitingCount_many": "{{count}} قيمة بانتظار الإبلاغ",
+      "waitingCount_other": "{{count}} قيمة بانتظار الإبلاغ",
+      "labelFound": "وقت الرصد",
+      "foundAt": "{{time}} · {{ago}}",
+      "markNotified": "تسجيل إبلاغ الطبيب",
+      "openQueue": "فتح في قائمة الانتظار"
     },
     "errors": {
       "criticalAlreadyNotified": "سبق تسجيل الإبلاغ عن هذه القيمة الحرجة. حدّث الصفحة لرؤيته.",

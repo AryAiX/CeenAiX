@@ -3419,7 +3419,14 @@
       "required": "Required. Saved with your name and the time.",
       "cancel": "Cancel",
       "confirm": "Mark as notified",
-      "saving": "Saving…"
+      "saving": "Saving…",
+      "bannerTitle": "Critical values — doctor not told yet",
+      "waitingCount_one": "{{count}} waiting",
+      "waitingCount_other": "{{count}} waiting",
+      "labelFound": "Found",
+      "foundAt": "{{time}} · {{ago}}",
+      "markNotified": "Mark Doctor Notified",
+      "openQueue": "Open in queue"
     },
     "errors": {
       "criticalAlreadyNotified": "This critical value was already marked as notified. Refresh the page to see it.",

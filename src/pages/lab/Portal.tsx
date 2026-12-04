@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   Activity,
   Bell,
@@ -20,6 +21,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../../lib/auth-context';
+import { formatClinicTime } from '../../lib/clinic-booking-time';
+import { formatRelativeTime } from '../../lib/i18n-ui';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import { useLabOpsActions, useLabOpsPortal } from '../../hooks';
 import type {
@@ -588,6 +591,13 @@ const ProgressMeter = ({ value, tone = 'accent-indigo-500' }: { value: number; t
 // CRITICAL VALUE BANNER (Dashboard)
 // ============================================================================
 
+/**
+ * QA-384: the banner showed a fixed doctor ("Dr. Maryam Al Sayed · Al Zahra Clinic") and a
+ * fixed reference range ("3.5–5.0 mEq/L") for every patient, "N min ago" from the wrong field
+ * (0 for a pending value), only the first value, and an already-notified value under
+ * "UNNOTIFIED" when nothing was pending. It now lists every value still waiting, oldest
+ * first, with the time it was found (Dubai time) and how long ago; nothing when none wait.
+ */
 const CriticalBanner = ({
   data,
   actions,
@@ -595,66 +605,90 @@ const CriticalBanner = ({
   data: LabPortalData | null;
   actions: LabPageContext['actions'];
 }) => {
-  const critical = data?.criticalValues.find((c) => c.status === 'pending') ?? data?.criticalValues[0];
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  if (!critical) return null;
-  const observed = formatTimeShort(critical.observedAt);
-  const isAlreadyNotified = critical.status === 'notified';
+  const { t, i18n } = useTranslation();
+  const [dialogValueId, setDialogValueId] = useState<string | null>(null);
+  const pending = (data?.criticalValues ?? [])
+    .filter((value) => value.status === 'pending')
+    .sort((left, right) => left.observedAt.localeCompare(right.observedAt));
+  if (pending.length === 0) return null;
+  const dialogValue = pending.find((value) => value.id === dialogValueId) ?? null;
 
   return (
-    <div className="rounded-2xl border border-red-200 bg-gradient-to-r from-red-50 to-rose-50 p-5 shadow-sm">
+    <section
+      aria-labelledby="lab-critical-banner-title"
+      className="rounded-2xl border border-red-200 bg-gradient-to-r from-red-50 to-rose-50 p-5 shadow-sm rtl:bg-gradient-to-l"
+    >
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
-          <div className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.18em] text-red-700">
-            <span>🔴</span>
-            <span>CRITICAL VALUE — UNNOTIFIED</span>
-          </div>
+          <h2
+            id="lab-critical-banner-title"
+            className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.18em] text-red-700 rtl:tracking-normal"
+          >
+            <span aria-hidden="true">🔴</span>
+            <span>{t('lab.critical.bannerTitle')}</span>
+          </h2>
           <p className="mt-1 text-sm font-semibold text-red-700">DHA requires notification within 60 minutes</p>
         </div>
-        <div className="rounded-xl bg-white px-3 py-2 font-['DM_Mono'] text-sm font-bold text-red-700 ring-1 ring-red-200">
-          {observed}
+        <div className="rounded-xl bg-white px-3 py-2 text-sm font-bold text-red-700 ring-1 ring-red-200">
+          {t('lab.critical.waitingCount', { count: pending.length })}
         </div>
       </div>
 
-      <div className="mt-4 grid gap-3 md:grid-cols-3 xl:grid-cols-6">
-        {[
-          ['Patient', critical.patientName],
-          ['Test', critical.testName],
-          ['Value', critical.valueLabel],
-          ['Reference', '3.5–5.0 mEq/L'],
-          ['Doctor', 'Dr. Maryam Al Sayed · Al Zahra Clinic'],
-          ['Resulted', `${observed} · ${critical.notifiedInMinutes ?? 0} min ago`],
-        ].map(([label, value]) => (
-          <div key={String(label)} className="rounded-xl bg-white/85 p-3 ring-1 ring-red-100">
-            <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-red-400">{label}</div>
-            <div className="mt-1 text-sm font-bold text-red-950">{value}</div>
-          </div>
+      <div className="mt-4 space-y-3">
+        {pending.map((value) => (
+          <article
+            key={value.id}
+            aria-label={value.patientName}
+            className="rounded-xl bg-white/85 p-3 ring-1 ring-red-100"
+          >
+            <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {[
+                [t('lab.critical.labelPatient'), value.patientName],
+                [t('lab.critical.labelTest'), value.testName],
+                [t('lab.critical.labelValue'), value.valueLabel],
+                [
+                  t('lab.critical.labelFound'),
+                  t('lab.critical.foundAt', {
+                    time: formatClinicTime(value.observedAt, i18n.language),
+                    ago: formatRelativeTime(t, value.observedAt),
+                  }),
+                ],
+              ].map(([label, text]) => (
+                <div key={label}>
+                  <dt className="text-[10px] font-bold uppercase tracking-[0.16em] text-red-400 rtl:tracking-normal">{label}</dt>
+                  <dd className="mt-1 text-sm font-bold text-red-950">{text}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="mt-3">
+              <button
+                type="button"
+                onClick={() => setDialogValueId(value.id)}
+                className="rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-red-700"
+              >
+                {t('lab.critical.markNotified')}
+              </button>
+            </div>
+          </article>
         ))}
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-2">
-        <button type="button"
-          onClick={() => setIsDialogOpen(true)}
-          disabled={isAlreadyNotified}
-          className="rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:bg-emerald-600 disabled:opacity-90"
-        >
-          {isAlreadyNotified ? '✅ Doctor notified' : 'Mark Doctor Notified'}
-        </button>
+      <div className="mt-4">
         <a
           href="/lab/queue"
           className="inline-flex items-center rounded-xl border border-red-200 bg-white px-4 py-2 text-sm font-bold text-red-700 hover:bg-red-50"
         >
-          Open in queue
+          {t('lab.critical.openQueue')}
         </a>
       </div>
-      {isDialogOpen ? (
+      {dialogValue ? (
         <CriticalNotifyDialog
-          critical={critical}
-          onConfirm={(notifiedTo) => actions.markCriticalValueNotified(critical.id, notifiedTo)}
-          onClose={() => setIsDialogOpen(false)}
+          critical={dialogValue}
+          onConfirm={(notifiedTo) => actions.markCriticalValueNotified(dialogValue.id, notifiedTo)}
+          onClose={() => setDialogValueId(null)}
         />
       ) : null}
-    </div>
+    </section>
   );
 };
 
