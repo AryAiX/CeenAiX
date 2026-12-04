@@ -3611,6 +3611,15 @@
         "notReady": "لم تكتمل نتائج كل الفحوصات بعد",
         "criticalPending": "أبلِغ الطبيب بالقيمة الحرجة أولًا"
       }
+    },
+    "stage": {
+      "ordered": "مطلوب",
+      "collected": "تم جمع العينة",
+      "processing": "قيد المعالجة",
+      "resulted": "صدرت النتيجة",
+      "released": "أُرسلت للمريض",
+      "reviewed": "راجعها الطبيب",
+      "criticalPending": "حرجة — لم يُبلَّغ الطبيب"
     }
   },
   "pharmacy": {

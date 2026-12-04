@@ -3465,6 +3465,15 @@
         "notReady": "Not all tests have results yet",
         "criticalPending": "Tell the doctor about the critical value first"
       }
+    },
+    "stage": {
+      "ordered": "Ordered",
+      "collected": "Collected",
+      "processing": "Processing",
+      "resulted": "Resulted",
+      "released": "Released",
+      "reviewed": "Reviewed by doctor",
+      "criticalPending": "Critical — doctor not told"
     }
   },
   "pharmacy": {

@@ -37,6 +37,7 @@ import type {
 import { CriticalNotifyDialog } from './CriticalNotifyDialog';
 import { summarizeNabidh } from './dashboard-figures';
 import { pendingCriticalItemIds, releaseBlock } from './queue-release';
+import { SAMPLE_STAGES, sampleStage, sampleStageBadge, type SampleStage } from './sample-stage';
 import { ReleaseConfirmDialog } from './ReleaseConfirmDialog';
 
 // ============================================================================
@@ -101,11 +102,12 @@ const sampleStatusBadge: Record<LabPortalSample['status'], string> = {
 
 const sampleStatusLabel = (status: LabPortalSample['status'], hasCritical: boolean) => {
   if (hasCritical) return 'CRITICAL UNNOTIFIED';
-  if (status === 'ordered') return 'Received';
-  if (status === 'collected') return 'Accessioned';
-  if (status === 'processing') return 'In Progress';
-  if (status === 'resulted') return 'Pending Verify';
-  if (status === 'reviewed') return 'Verified';
+  // QA-399: real status names ("Ordered" was shown as "Received", "Collected" as "Accessioned").
+  if (status === 'ordered') return 'Ordered';
+  if (status === 'collected') return 'Collected';
+  if (status === 'processing') return 'Processing';
+  if (status === 'resulted') return 'Resulted';
+  if (status === 'reviewed') return 'Reviewed';
   return String(status);
 };
 
@@ -1003,19 +1005,9 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
 // ============================================================================
 
 const LAB_PRIORITIES: LabPriority[] = ['STAT', 'Urgent', 'Routine'];
-const LAB_STATUS_OPTIONS = ['Received', 'Accessioned', 'In Progress', 'Resulted', 'Pending Verify', 'Verified', 'Released', 'NABIDH Submitted'] as const;
-
-type LabStatusFilter = (typeof LAB_STATUS_OPTIONS)[number];
-
-const sampleMatchesStatusFilter = (sample: LabPortalSample, statuses: Set<LabStatusFilter>) => {
-  if (statuses.size === 0) return true;
-  // Match against the underlying lifecycle status, not the critical override.
-  const baseLabel = sampleStatusLabel(sample.status, false);
-  if (statuses.has(baseLabel as LabStatusFilter)) return true;
-  if (sample.nabidhReference && statuses.has('NABIDH Submitted')) return true;
-  if (baseLabel === 'Verified' && statuses.has('Released')) return true;
-  return false;
-};
+// QA-399: the stage filter matches the real stage (the "Resulted" option matched nothing,
+// "Released" matched reviewed orders, and "NABIDH Submitted" matched any order with a reference).
+type LabStatusFilter = SampleStage;
 
 // QA-398: the department filter guessed departments from test names. All were ticked at
 // the start, so a test matching no keyword (Vitamin D, Ferritin, LFT…) never showed, and
@@ -1040,6 +1032,7 @@ const LabQueueFilterSidebar = ({
   searchQuery: string;
   setSearchQuery: (next: string) => void;
 }) => {
+  const { t } = useTranslation();
   const toggleStatus = (status: LabStatusFilter) => {
     const next = new Set(statuses);
     if (next.has(status)) next.delete(status);
@@ -1092,7 +1085,7 @@ const LabQueueFilterSidebar = ({
         <div>
           <div className="mb-2 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">STATUS</div>
           <div className="space-y-1">
-            {LAB_STATUS_OPTIONS.map((status) => (
+            {SAMPLE_STAGES.map((status) => (
               <label key={status} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50">
                 <input
                   type="checkbox"
@@ -1100,7 +1093,7 @@ const LabQueueFilterSidebar = ({
                   onChange={() => toggleStatus(status)}
                   className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
                 />
-                <span>{status}</span>
+                <span>{t(`lab.stage.${status}`)}</span>
               </label>
             ))}
           </div>
@@ -1119,9 +1112,7 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
   const navigate = useNavigate();
   const allSamples = useMemo(() => context.data?.samples ?? [], [context.data?.samples]);
   const [priority, setPriority] = useState<'all' | LabPriority>('all');
-  const [statuses, setStatuses] = useState<Set<LabStatusFilter>>(new Set([
-    'Received', 'Accessioned', 'In Progress', 'Resulted', 'Pending Verify', 'Verified', 'Released',
-  ]));
+  const [statuses, setStatuses] = useState<Set<LabStatusFilter>>(() => new Set(SAMPLE_STAGES));
   const [searchQuery, setSearchQuery] = useState('');
   const [pageSize, setPageSize] = useState(25);
   const [selectedSampleIds, setSelectedSampleIds] = useState<Set<string>>(new Set());
@@ -1135,7 +1126,7 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
   const filtered = useMemo(() => {
     return allSamples.filter((sample) => {
       if (priority !== 'all' && sample.priority !== priority) return false;
-      if (!sampleMatchesStatusFilter(sample, statuses)) return false;
+      if (statuses.size > 0 && !statuses.has(sampleStage(sample))) return false;
       if (searchQuery) {
         const haystack = `${sample.orderCode} ${sample.patientName} ${sample.doctorName}`.toLowerCase();
         if (!haystack.includes(searchQuery.toLowerCase())) return false;
@@ -1181,7 +1172,7 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
         onApply={() => undefined}
         onReset={() => {
           setPriority('all');
-          setStatuses(new Set(['Received', 'Accessioned', 'In Progress', 'Resulted', 'Pending Verify', 'Verified', 'Released']));
+          setStatuses(new Set(SAMPLE_STAGES));
           setSearchQuery('');
         }}
         searchQuery={searchQuery}
@@ -1246,7 +1237,9 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
                 </thead>
                 <tbody className="divide-y divide-slate-100 bg-white">
                   {visible.map((sample) => {
-                    const isCritical = !!sample.criticalValue;
+                    // QA-399: flagged only while the doctor has not been told (was: any critical result, forever).
+                    const isCritical = sample.tests.some((test) => criticalItemIds.has(test.itemId));
+                    const stage = sampleStage(sample);
                     const isStat = sample.priority === 'STAT';
                     const isUrgent = sample.priority === 'Urgent';
                     const rowBgClass = isCritical || isStat
@@ -1319,9 +1312,12 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
                           </Pill>
                         </td>
                         <td className="px-3 py-3">
-                          <Pill className={isCritical ? 'bg-red-100 text-red-700 ring-red-200' : sampleStatusBadge[sample.status]}>
-                            {isCritical ? '⚠️ CRITICAL UNNOTIFIED' : sampleStatusLabel(sample.status, false)}
-                          </Pill>
+                          <Pill className={sampleStageBadge[stage]}>{t(`lab.stage.${stage}`)}</Pill>
+                          {isCritical ? (
+                            <div className="mt-1">
+                              <Pill className="bg-red-100 text-red-700 ring-red-200">⚠️ {t('lab.stage.criticalPending')}</Pill>
+                            </div>
+                          ) : null}
                         </td>
                         <td className="px-3 py-3 text-xs text-slate-500">
                           <div>{formatDateShort(sample.orderedAt)} · {formatTimeShort(sample.orderedAt)}</div>
