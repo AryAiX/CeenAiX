@@ -245,6 +245,8 @@ export const PatientDashboard: React.FC = () => {
             details: 'التفاصيل',
             directions: 'الاتجاهات',
             bookApptShort: 'حجز موعد',
+            bookPhoneShort: 'حجز موعد',
+            bookDesktop: 'حجز موعد',
             messageShort: 'رسالة',
             labsShort: 'نتائج المختبر',
             aiAssistantShort: 'مساعد AI',
@@ -300,6 +302,8 @@ export const PatientDashboard: React.FC = () => {
             details: 'Details',
             directions: 'Directions',
             bookApptShort: 'Book Appt',
+            bookPhoneShort: 'Book',
+            bookDesktop: 'Book Appointment',
             messageShort: 'Message',
             labsShort: 'Lab Results',
             aiAssistantShort: 'AI Assistant',
@@ -373,13 +377,39 @@ export const PatientDashboard: React.FC = () => {
             defaultValue: 'In {{value}} days',
           });
 
+  // Shared by the phone and desktop layouts of the Next Appointment card.
+  const nextAppointmentDate = nextAppointment ? new Date(nextAppointment.scheduledAt) : new Date();
+  const nextAppointmentTime = nextAppointmentDate.toLocaleTimeString(locale, dtOpts({ hour: 'numeric', minute: '2-digit' }));
+  const nextAppointmentSpecialty = nextAppointment?.specialty ?? t('shared.careVisit');
+  const nextAppointmentStatusTone = nextAppointment?.status === 'confirmed' ? 'green' : 'teal';
+  const nextAppointmentPlace =
+    nextAppointment?.type === 'virtual'
+      ? t('patient.appointments.filterTeleconsult')
+      : `${t('patient.appointments.filterInPerson')} · ${
+          nextAppointment?.doctorCity || profile?.city?.trim() || localCopy.dateLocation
+        }`;
+  const nextAppointmentCoverage = insurance?.isActive
+    ? isArabic
+      ? 'يشمله التأمين'
+      : 'Covered by insurance'
+    : isArabic
+      ? 'قد يتطلب موافقة مسبقة'
+      : 'Coverage requires confirmation';
+
   const [directionsOpen, setDirectionsOpen] = useState(false);
   const completion = profileCompletion(profile, patientProfile);
   const firstMissing = completion.missing[0] ?? null;
   const avatarInitial = (displayName.trim()[0] ?? '?').toUpperCase();
 
-  const quickActions: Array<{ icon: ToneIconName; hue: ToneHue; label: string; to: string }> = [
-    { icon: 'calendar', hue: 'teal', label: localCopy.bookApptShort, to: '/patient/appointments/book' },
+  // Phone shows a shorter label where one is set (rezhina 2026-12-04: "Book" on iPhone, "Book Appointment" in full on desktop).
+  const quickActions: Array<{ icon: ToneIconName; hue: ToneHue; label: string; phoneLabel?: string; to: string }> = [
+    {
+      icon: 'calendar',
+      hue: 'teal',
+      label: localCopy.bookDesktop,
+      phoneLabel: localCopy.bookPhoneShort,
+      to: '/patient/appointments/book',
+    },
     { icon: 'chat', hue: 'sky', label: localCopy.messageShort, to: '/patient/messages' },
     { icon: 'lab', hue: 'violet', label: localCopy.labsShort, to: '/patient/lab-results' },
     { icon: 'bot', hue: 'slate', label: localCopy.aiAssistantShort, to: '/patient/ai-chat' },
@@ -572,7 +602,14 @@ export const PatientDashboard: React.FC = () => {
           >
             <ToneIcon name={action.icon} hue={action.hue} size={52} />
             <span className="whitespace-nowrap text-sm font-semibold leading-tight tracking-[-0.01em]">
-              {action.label}
+              {action.phoneLabel ? (
+                <>
+                  <span className="lg:hidden">{action.phoneLabel}</span>
+                  <span className="hidden lg:inline">{action.label}</span>
+                </>
+              ) : (
+                action.label
+              )}
             </span>
           </button>
         ))}
@@ -592,70 +629,54 @@ export const PatientDashboard: React.FC = () => {
             <Skeleton className="h-52 w-full rounded-[20px]" />
           ) : nextAppointment ? (
             <div className={`${ui.card} relative isolate overflow-hidden px-3.5 py-3 lg:px-4 lg:py-3`}>
-              {/* Same soft Appointments tint as the Appointments list cards: edge to edge at the top, then white. */}
-              <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-24 bg-gradient-to-b from-[#E3FAF5] to-transparent lg:h-16" />
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <span className="text-[13px] font-bold uppercase tracking-[0.03em] text-teal-600">{nextAppointmentWhen}</span>
-                <StatusPill tone={nextAppointment.status === 'confirmed' ? 'green' : 'teal'}>
-                  {appointmentStatusLabel(t, nextAppointment.status)}
-                </StatusPill>
-              </div>
-              {/* Phone: stacked. Desktop: date, doctor and visit facts on one row, compact buttons below. */}
-              <div className="lg:flex lg:items-center lg:gap-6">
-              <div className="flex items-center gap-3.5 lg:min-w-0 lg:shrink-0">
-                <DateTile date={new Date(nextAppointment.scheduledAt)} language={i18n.language} size="md" />
-                <div className="min-w-0">
-                  <div className="text-lg font-bold leading-tight tracking-[-0.01em] text-slate-900">
-                    {new Date(nextAppointment.scheduledAt).toLocaleTimeString(
-                      locale,
-                      dtOpts({ hour: 'numeric', minute: '2-digit' })
-                    )}
+              {/* Desktop keeps the soft Appointments tint at the top. Phone uses the slim Appointments-list card (no tint). */}
+              <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 hidden h-16 bg-gradient-to-b from-[#E3FAF5] to-transparent lg:block" />
+
+              {/* Phone (rezhina 2026-12-04, Dashboard demo round 1 A): the same slim card as the Appointments list, about a third shorter. */}
+              <div className="flex items-start gap-3 lg:hidden">
+                <DateTile date={nextAppointmentDate} language={i18n.language} size="sm" edge="dark" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <p className="text-[17px] font-bold leading-tight text-slate-900">{nextAppointmentTime}</p>
+                    <span className="ms-auto shrink-0">
+                      <StatusPill tone={nextAppointmentStatusTone}>{appointmentStatusLabel(t, nextAppointment.status)}</StatusPill>
+                    </span>
                   </div>
-                  <div className="mt-0.5 truncate text-base font-semibold text-slate-900">{nextAppointment.doctorName}</div>
-                  <div className="truncate text-sm text-slate-600">{nextAppointment.specialty ?? t('shared.careVisit')}</div>
+                  <p className="mt-0.5 truncate text-sm text-slate-600">
+                    <b className="font-semibold text-slate-900">{nextAppointment.doctorName}</b>
+                    {' · '}
+                    {nextAppointmentSpecialty}
+                  </p>
+                  <p className="mt-0.5 truncate text-[13px] text-slate-500">
+                    <span className="font-semibold text-teal-700">{nextAppointmentWhen}</span>
+                    {' · '}
+                    {nextAppointment.type === 'virtual' ? (
+                      <Video className="me-1 inline h-3.5 w-3.5 -translate-y-px" aria-hidden="true" />
+                    ) : (
+                      <MapPin className="me-1 inline h-3.5 w-3.5 -translate-y-px" aria-hidden="true" />
+                    )}
+                    {nextAppointmentPlace}
+                  </p>
+                  <p className="mt-0.5 flex min-w-0 items-center gap-1 text-[13px] text-slate-500">
+                    <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{nextAppointmentCoverage}</span>
+                  </p>
                 </div>
               </div>
-              <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[13px] text-slate-600 lg:mt-0 lg:block lg:min-w-0 lg:flex-1 lg:space-y-1 lg:border-s lg:border-slate-100 lg:ps-6 lg:text-sm">
-                <div className="flex min-w-0 items-center gap-1.5">
-                  {nextAppointment.type === 'virtual' ? (
-                    <Video className="h-3.5 w-3.5 shrink-0" />
-                  ) : (
-                    <MapPin className="h-3.5 w-3.5 shrink-0" />
-                  )}
-                  <span className="truncate">
-                    {nextAppointment.type === 'virtual'
-                      ? t('patient.appointments.filterTeleconsult')
-                      : `${t('patient.appointments.filterInPerson')} · ${
-                          nextAppointment.doctorCity || profile?.city?.trim() || localCopy.dateLocation
-                        }`}
-                  </span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                  <span>
-                    {insurance?.isActive
-                      ? isArabic
-                        ? 'يشمله التأمين'
-                        : 'Covered by insurance'
-                      : isArabic
-                        ? 'قد يتطلب موافقة مسبقة'
-                        : 'Coverage requires confirmation'}
-                  </span>
-                </div>
-              </div>
-              </div>
-              <div className={`mt-3 grid ${nextAppointment.type !== 'virtual' ? 'grid-cols-[1fr_1fr_auto]' : 'grid-cols-2'} gap-2 lg:mt-2.5 lg:flex lg:items-center lg:justify-end lg:border-t lg:border-slate-100 lg:pt-3`}>
+              <div
+                className={`mt-2.5 grid ${nextAppointment.type !== 'virtual' ? 'grid-cols-[1fr_1fr_40px]' : 'grid-cols-2'} gap-2 border-t border-slate-100 pt-2.5 lg:hidden`}
+              >
                 <button
                   type="button"
                   onClick={() => navigate(`/patient/appointments/${nextAppointment.id}`)}
-                  className={`${appointmentUi.btnPrimary} px-3 lg:order-3 lg:px-5`}
+                  className={`${appointmentUi.btnSmallPrimary} whitespace-nowrap`}
                 >
                   {t('patient.appointments.viewDetails', { defaultValue: 'View details' })}
                 </button>
                 <button
                   type="button"
                   onClick={() => navigate(`/patient/appointments/book?reschedule=${nextAppointment.id}`)}
-                  className={`${ui.btnSecondary} px-3 lg:order-2 lg:px-5`}
+                  className={`${ui.btnSmallSecondary} whitespace-nowrap`}
                 >
                   {t('patient.appointments.reschedule')}
                 </button>
@@ -665,12 +686,67 @@ export const PatientDashboard: React.FC = () => {
                     onClick={() => setDirectionsOpen(true)}
                     aria-label={localCopy.directions}
                     title={localCopy.directions}
-                    className={`${appointmentUi.btnGhost} w-11 border border-teal-200 px-0 lg:order-1 lg:me-auto lg:w-auto lg:border-0 lg:px-2`}
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-[14px] border border-[#35746E] bg-white text-teal-700 outline-none transition hover:bg-teal-50 focus-visible:ring-[3px] focus-visible:ring-teal-200"
                   >
                     <MapPin className="h-4 w-4" />
-                    <span className="hidden lg:inline">{localCopy.directions}</span>
                   </button>
                 ) : null}
+              </div>
+
+              {/* Desktop: as before. When + status on top, then date, doctor and visit facts on one row, compact buttons below. */}
+              <div className="mb-2 hidden items-center justify-between gap-2 lg:flex">
+                <span className="text-[13px] font-bold uppercase tracking-[0.03em] text-teal-600">{nextAppointmentWhen}</span>
+                <StatusPill tone={nextAppointmentStatusTone}>{appointmentStatusLabel(t, nextAppointment.status)}</StatusPill>
+              </div>
+              <div className="hidden lg:flex lg:items-center lg:gap-6">
+                <div className="flex min-w-0 shrink-0 items-center gap-3.5">
+                  <DateTile date={nextAppointmentDate} language={i18n.language} size="md" edge="dark" />
+                  <div className="min-w-0">
+                    <div className="text-lg font-bold leading-tight tracking-[-0.01em] text-slate-900">{nextAppointmentTime}</div>
+                    <div className="mt-0.5 truncate text-base font-semibold text-slate-900">{nextAppointment.doctorName}</div>
+                    <div className="truncate text-sm text-slate-600">{nextAppointmentSpecialty}</div>
+                  </div>
+                </div>
+                <div className="min-w-0 flex-1 space-y-1 border-s border-slate-100 ps-6 text-sm text-slate-600">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    {nextAppointment.type === 'virtual' ? (
+                      <Video className="h-3.5 w-3.5 shrink-0" />
+                    ) : (
+                      <MapPin className="h-3.5 w-3.5 shrink-0" />
+                    )}
+                    <span className="truncate">{nextAppointmentPlace}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                    <span>{nextAppointmentCoverage}</span>
+                  </div>
+                </div>
+              </div>
+              <div className="mt-2.5 hidden items-center justify-end gap-2 border-t border-slate-100 pt-3 lg:flex">
+                {nextAppointment.type !== 'virtual' ? (
+                  <button
+                    type="button"
+                    onClick={() => setDirectionsOpen(true)}
+                    className={`${appointmentUi.btnGhost} me-auto px-2`}
+                  >
+                    <MapPin className="h-4 w-4" />
+                    <span>{localCopy.directions}</span>
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => navigate(`/patient/appointments/book?reschedule=${nextAppointment.id}`)}
+                  className={`${ui.btnSecondary} px-5`}
+                >
+                  {t('patient.appointments.reschedule')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate(`/patient/appointments/${nextAppointment.id}`)}
+                  className={`${appointmentUi.btnPrimary} px-5`}
+                >
+                  {t('patient.appointments.viewDetails', { defaultValue: 'View details' })}
+                </button>
               </div>
             </div>
           ) : (
