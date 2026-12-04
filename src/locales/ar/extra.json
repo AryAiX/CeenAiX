@@ -3627,7 +3627,9 @@
       "received": "الاستلام: {{time}}",
       "notAssigned": "غير مُسند",
       "view": "عرض",
-      "viewSample": "عرض العينة {{code}}"
+      "viewSample": "عرض العينة {{code}}",
+      "searchLabel": "البحث في العينات",
+      "searchPlaceholder": "رقم العينة أو المريض أو الطبيب أو الفحص"
     },
     "common": {
       "notRecorded": "غير مسجّل"

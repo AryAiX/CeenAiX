@@ -1006,6 +1006,9 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
 
 const LAB_PRIORITIES: LabPriority[] = ['STAT', 'Urgent', 'Routine'];
 const LAB_QUEUE_PAGE_SIZE = 50;
+const PRIORITY_RANK: Record<LabPriority, number> = { STAT: 0, Urgent: 1, Routine: 2 };
+/** Lower case, one space between words, no spaces at the ends. */
+const normalizeSearchText = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase();
 /** Samples the results page lists (and can open from the queue). */
 const RESULTS_PAGE_STATUSES: ReadonlyArray<LabPortalSample['status']> = ['collected', 'processing', 'resulted'];
 // QA-399: the stage filter matches the real stage (the "Resulted" option matched nothing,
@@ -1047,8 +1050,9 @@ const LabQueueFilterSidebar = ({
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
           <input
-            type="text"
-            placeholder="Search samples..."
+            type="search"
+            aria-label={t('lab.queue.searchLabel')}
+            placeholder={t('lab.queue.searchPlaceholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             maxLength={FORM_FIELD_LIMITS.searchQuery}
@@ -1119,16 +1123,25 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
     [context.data?.criticalValues]
   );
 
+  // QA-403: search also matches test names and ignores extra spaces; STAT first, then Urgent,
+  // then Routine (newest first within each, as loaded).
   const filtered = useMemo(() => {
-    return allSamples.filter((sample) => {
-      if (priority !== 'all' && sample.priority !== priority) return false;
-      if (statuses.size > 0 && !statuses.has(sampleStage(sample))) return false;
-      if (searchQuery) {
-        const haystack = `${sample.orderCode} ${sample.patientName} ${sample.doctorName ?? ''}`.toLowerCase();
-        if (!haystack.includes(searchQuery.toLowerCase())) return false;
-      }
-      return true;
-    });
+    const query = normalizeSearchText(searchQuery);
+    return allSamples
+      .filter((sample) => {
+        if (priority !== 'all' && sample.priority !== priority) return false;
+        if (statuses.size > 0 && !statuses.has(sampleStage(sample))) return false;
+        if (query) {
+          const haystack = normalizeSearchText(
+            [sample.orderCode, sample.patientName, sample.doctorName ?? '', ...sample.testNames].join(' ')
+          );
+          if (!haystack.includes(query)) return false;
+        }
+        return true;
+      })
+      .map((sample, index) => ({ sample, index }))
+      .sort((left, right) => PRIORITY_RANK[left.sample.priority] - PRIORITY_RANK[right.sample.priority] || left.index - right.index)
+      .map(({ sample }) => sample);
   }, [allSamples, priority, statuses, searchQuery]);
 
   const visible = filtered.slice(0, limit);

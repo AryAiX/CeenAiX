@@ -3481,7 +3481,9 @@
       "received": "Received: {{time}}",
       "notAssigned": "Not assigned",
       "view": "View",
-      "viewSample": "View sample {{code}}"
+      "viewSample": "View sample {{code}}",
+      "searchLabel": "Search samples",
+      "searchPlaceholder": "Sample ID, patient, doctor or test"
     },
     "common": {
       "notRecorded": "Not recorded"
