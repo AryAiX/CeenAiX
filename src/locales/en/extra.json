@@ -694,6 +694,8 @@
       "discardBody": "You have unsaved information in this form. Are you sure you want to switch? Your changes will be lost.",
       "saveChanges": "Save Changes",
       "updateSuccess": "Record updated successfully.",
+      "sectionEmpty": {"condition": "No conditions added yet.", "allergy": "No allergies added yet.", "vaccination": "No vaccinations added yet."},
+      "sectionNoMatch": {"condition": "No conditions match your search.", "allergy": "No allergies match your search.", "vaccination": "No vaccinations match your search."},
       "atAGlance": "At a glance",
       "moreCount": "+{{count}} more",
       "noneAdded": "None added yet",

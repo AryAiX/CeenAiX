@@ -464,3 +464,18 @@ body:has(.sheet-backdrop, [data-hide-chatbot]) .chatbot-fab {
     animation: none;
   }
 }
+
+/* My Health: the section heading lights up for a moment after a tap in "At a glance". */
+@keyframes section-flash {
+  0%,
+  35% {
+    box-shadow: inset 0 0 0 100vmax rgba(207, 230, 243, 1);
+  }
+  100% {
+    box-shadow: inset 0 0 0 100vmax rgba(207, 230, 243, 0);
+  }
+}
+
+.section-flash {
+  animation: section-flash 1.5s ease-out;
+}

@@ -4,7 +4,7 @@ import { AlertCircle, Check, ChevronRight, FileText, Info, Plus, Stethoscope, Sy
 import { Skeleton } from '../../components/Skeleton';
 import { BottomSheet } from '../../components/patient-ui/BottomSheet';
 import { PathIcon } from '../../components/patient-ui/PathIcon';
-import { BOX, revealListAfterTap, stripSurface } from '../../components/patient-ui/SectionParts';
+import { BOX, glideTo, stripSurface } from '../../components/patient-ui/SectionParts';
 import { StatusPill, ui, type StatusTone } from '../../components/patient-ui/ui';
 import { usePatientRecords } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
@@ -161,10 +161,24 @@ export const PatientRecords: React.FC = () => {
   const [revealKey, setRevealKey] = useState(0);
   const toolbarRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  // Which section heading lights up after a glance tap (the counter restarts the flash).
+  const [flash, setFlash] = useState<{ id: RecordCategory; n: number } | null>(null);
+  useEffect(() => {
+    // Clear the flash once it has played, so it does not replay when a section re-mounts (filter, search).
+    if (!flash) return;
+    const timer = window.setTimeout(() => setFlash((current) => (current?.n === flash.n ? null : current)), 1600);
+    return () => window.clearTimeout(timer);
+  }, [flash]);
   const pickGlance = (type: RecordCategoryFilter) => {
-    setFilterType(type);
-    setRevealKey((key) => key + 1);
-    revealListAfterTap(() => toolbarRef.current, () => listRef.current);
+    // The top never hides anything: show every type again, then glide to the toolbar or to that type's section.
+    setFilterType('all');
+    if (type === 'all') {
+      setRevealKey((key) => key + 1);
+      glideTo(() => toolbarRef.current);
+      return;
+    }
+    setFlash((prev) => ({ id: type, n: (prev?.n ?? 0) + 1 }));
+    glideTo(() => document.getElementById(`records-sec-${type}`));
   };
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest' | 'alphabetical'>('newest');
   const [searchQuery, setSearchQuery] = useState('');
@@ -957,15 +971,17 @@ export const PatientRecords: React.FC = () => {
               type="button"
               onClick={() => pickGlance('all')}
               aria-pressed={filterType === 'all'}
-              className={`group -me-2 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border pe-2 ps-2.5 ${GLANCE_LABEL} transition focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] ${
-                filterType === 'all' ? 'border-transparent bg-[#E8F4FA]' : 'border-transparent hover:bg-white/70'
+              className={`group -me-1.5 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl pe-3 ps-3.5 ${GLANCE_LABEL} transition focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] ${
+                filterType === 'all' ? 'bg-[#CFE6F3] !text-[#0A3558]' : 'hover:bg-white/70'
               }`}
             >
               {t('patient.records.totalEntries')}
               {countPill(totalRecords, filterType === 'all')}
               <ChevronRight
                 aria-hidden="true"
-                className="h-4 w-4 text-slate-400 transition group-hover:text-[#0A6A96] rtl:rotate-180"
+                className={`h-4 w-4 transition group-hover:text-[#0A6A96] rtl:rotate-180 ${
+                  filterType === 'all' ? 'text-[#0A6A96]' : 'text-slate-400'
+                }`}
               />
             </button>
           </div>
@@ -1024,7 +1040,7 @@ export const PatientRecords: React.FC = () => {
         </section>
 
         {/* Toolbar: search, type filter, sort, count and the three Add buttons in one white box. */}
-        <div ref={toolbarRef} className={`${BOX} scroll-mt-20 p-3.5 md:p-4`}>
+        <div ref={toolbarRef} className={`${BOX} scroll-mt-3 p-3.5 md:p-4`}>
           <div className="flex flex-col gap-2 md:flex-row md:items-center">
             <label className="relative flex min-w-0 flex-1 items-center">
               <PathIcon name="search" size={16} className="pointer-events-none absolute start-3 text-slate-400" />
@@ -1122,7 +1138,7 @@ export const PatientRecords: React.FC = () => {
             <Skeleton className="h-24 w-full rounded-[20px]" />
             <Skeleton className="h-24 w-full rounded-[20px]" />
           </div>
-        ) : sortedRecords.length === 0 ? (
+        ) : totalRecords === 0 ? (
           <div
             className={`${BOX} flex min-h-[220px] flex-col items-center justify-center gap-1.5 px-4 py-7 text-center md:px-5`}
           >
@@ -1139,8 +1155,43 @@ export const PatientRecords: React.FC = () => {
             </button>
           </div>
         ) : (
-          <div data-testid="records-list" className={`${BOX} px-4 py-1 md:px-5`}>
-            {sortedRecords.map((record) => {
+          <div data-testid="records-list" className="space-y-3">
+            {glanceTypes
+              .filter((type) => filterType === 'all' || filterType === type.id)
+              .map((type) => {
+                const rows = sortedRecords.filter((record) => record.category === type.id);
+                const flashing = flash?.id === type.id;
+                return (
+                  <section
+                    key={type.id}
+                    id={`records-sec-${type.id}`}
+                    data-testid={`records-section-${type.id}`}
+                    aria-labelledby={`records-sec-${type.id}-title`}
+                    className={`${BOX} scroll-mt-3 overflow-hidden`}
+                  >
+                    <div
+                      key={flashing && flash ? `flash-${flash.n}` : 'still'}
+                      className={`flex items-center gap-2 border-b border-[#EEF2F6] bg-[linear-gradient(180deg,#F4FAFD_0%,#fff_100%)] px-4 py-3 md:px-5 ${
+                        flashing ? 'section-flash' : ''
+                      }`}
+                    >
+                      <TypeIcon category={type.id} className="h-[18px] w-[18px]" />
+                      <h2 id={`records-sec-${type.id}-title`} className={ui.sectionTitle}>
+                        {type.label}
+                      </h2>
+                      <span className="inline-flex h-[22px] min-w-[24px] items-center justify-center rounded-full bg-[#F1F5F9] px-[7px] text-[13px] font-bold text-slate-600">
+                        {digits(rows.length)}
+                      </span>
+                    </div>
+                    {rows.length === 0 ? (
+                      <p className="px-4 py-4 text-sm text-slate-500 md:px-5">
+                        {type.names.length > 0
+                          ? t(`patient.records.sectionNoMatch.${type.id}`)
+                          : t(`patient.records.sectionEmpty.${type.id}`)}
+                      </p>
+                    ) : (
+                      <div className="px-4 py-1 md:px-5">
+            {rows.map((record) => {
               const tone = statusTone(record.category, record.statusLabel);
               const status = (
                 <StatusPill tone={tone} dot={false}>
@@ -1168,17 +1219,9 @@ export const PatientRecords: React.FC = () => {
               return (
                 <div key={record.id} className="border-t border-[#EEF2F6] py-3.5 first:border-t-0">
                   <div className="flex items-start gap-3">
-                    <span
-                      className={`grid h-9 w-9 shrink-0 place-items-center rounded-[11px] ${TYPE_LOOK[record.category].tile}`}
-                    >
-                      <TypeIcon category={record.category} className="h-[18px] w-[18px]" />
-                    </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <h3 className={`${ui.itemTitle} min-w-0 break-words`}>{record.title}</h3>
-                        <StatusPill tone="grey" dot={false}>
-                          {recordCategoryLabel(record.category)}
-                        </StatusPill>
                         <span className="md:hidden">{status}</span>
                       </div>
                       {record.subtitle ? <p className="mt-0.5 text-sm text-slate-700">{record.subtitle}</p> : null}
@@ -1199,7 +1242,7 @@ export const PatientRecords: React.FC = () => {
                     </span>
                   </div>
                   {record.description ? (
-                    <p className="mt-2 rounded-xl bg-slate-50 px-3 py-2 text-sm leading-snug text-slate-600 md:ms-12">
+                    <p className="mt-2 rounded-xl bg-slate-50 px-3 py-2 text-sm leading-snug text-slate-600">
                       {record.description}
                     </p>
                   ) : null}
@@ -1207,6 +1250,11 @@ export const PatientRecords: React.FC = () => {
                 </div>
               );
             })}
+                      </div>
+                    )}
+                  </section>
+                );
+              })}
           </div>
         )}
         </div>

@@ -101,6 +101,17 @@ export const revealListAfterTap = (getAnchor: () => HTMLElement | null, getList:
   });
 };
 
+/** Glide so `getTarget()` sits at the top of the screen (minus its scroll-margin); instant with reduced motion. */
+export const glideTo = (getTarget: () => HTMLElement | null) => {
+  if (typeof window === 'undefined') return;
+  window.requestAnimationFrame(() => {
+    const target = getTarget();
+    if (!target) return;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    target.scrollIntoView?.({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  });
+};
+
 export const StatCell = ({ icon, tone, value, label, sub, subTone = 'muted', extra, bar, onClick, testId }: StatCellProps) => (
   <button
     type="button"

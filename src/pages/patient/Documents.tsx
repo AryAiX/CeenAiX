@@ -10,6 +10,7 @@ import {
   Download,
   Eye,
   FileText,
+  FileUp,
   Files,
   FlaskConical,
   Info,
@@ -23,11 +24,12 @@ import {
   Trash2,
   Upload,
   Users,
+  createLucideIcon,
 } from 'lucide-react';
 import { Skeleton } from '../../components/Skeleton';
 import { BottomSheet } from '../../components/patient-ui/BottomSheet';
 import { PathIcon } from '../../components/patient-ui/PathIcon';
-import { BOX, Note, SectionTabs, plain, revealListAfterTap } from '../../components/patient-ui/SectionParts';
+import { BOX, Note, plain, revealListAfterTap } from '../../components/patient-ui/SectionParts';
 import { ui } from '../../components/patient-ui/ui';
 import {
   getPatientDocumentSignedUrl,
@@ -67,6 +69,15 @@ const PHARMACY_DONE: Partial<Record<PatientPharmacyWorkflowStatus, true>> = { di
  * Category colours in the page (approved demo v16, the colour rule): lab reports violet, prescriptions amber (Medications),
  * insurance navy, uploads and the rest ocean blue. The PDF keeps its own `categoryColor`, so downloads look the same as before.
  */
+// Lucide's "id-card" drawing (this lucide version does not ship it yet).
+const IdCard = createLucideIcon('IdCard', [
+  ['path', { d: 'M16 10h2', key: 'id1' }],
+  ['path', { d: 'M16 14h2', key: 'id2' }],
+  ['path', { d: 'M6.17 15a3 3 0 0 1 5.66 0', key: 'id3' }],
+  ['circle', { cx: '9', cy: '11', r: '2', key: 'id4' }],
+  ['rect', { x: '2', y: '5', width: '20', height: '14', rx: '2', key: 'id5' }],
+]);
+
 const CATEGORY_LOOK: Record<string, { color: string; tint: string }> = {
   'lab-report': { color: '#6E3FD8', tint: '#F3EEFE' },
   prescription: { color: '#C2650C', tint: '#FFF4E5' },
@@ -609,7 +620,7 @@ export const PatientDocuments = () => {
 
   // The four number buttons ("Mix 1", her pick): name, then the number in a pill; the one you tapped stays highlighted.
   const numberButtons: Array<{
-    id: 'all' | 'lab-report' | 'prescription' | 'pending';
+    id: 'all' | 'lab-report' | 'prescription' | 'insurance' | 'upload' | 'pending';
     label: string;
     value: number;
     icon: ReactNode;
@@ -646,6 +657,28 @@ export const PatientDocuments = () => {
       on: !showPendingOnly && category === 'prescription',
       onClick: () => {
         setCategory('prescription');
+        setShowPendingOnly(false);
+      },
+    },
+    {
+      id: 'insurance',
+      label: t('patient.documents.categoryInsurance'),
+      value: categories.find((item) => item.id === 'insurance')?.count ?? 0,
+      icon: <IdCard aria-hidden="true" className="h-[15px] w-[15px] text-[#1E3A8A]" />,
+      on: !showPendingOnly && category === 'insurance',
+      onClick: () => {
+        setCategory('insurance');
+        setShowPendingOnly(false);
+      },
+    },
+    {
+      id: 'upload',
+      label: t('patient.documents.categoryUploads'),
+      value: categories.find((item) => item.id === 'upload')?.count ?? 0,
+      icon: <FileUp aria-hidden="true" className="h-[15px] w-[15px] text-[#0A6A96]" />,
+      on: !showPendingOnly && category === 'upload',
+      onClick: () => {
+        setCategory('upload');
         setShowPendingOnly(false);
       },
     },
@@ -760,7 +793,8 @@ export const PatientDocuments = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 xl:grid-cols-4 xl:gap-2.5">
+      {/* Six buttons (round 18): they are the only category filter, so nothing hides at the end of a bar. Phone 2x3, website 3x2 rows. */}
+      <div className="grid grid-cols-2 gap-2 xl:grid-cols-3 xl:gap-2.5">
         {numberButtons.map((item) => {
           const amber = item.id === 'pending' && item.value > 0;
           return (
@@ -773,18 +807,18 @@ export const PatientDocuments = () => {
                 revealListAfterTap(() => findBoxRef.current, () => listRef.current);
               }}
               aria-pressed={item.on}
-              className={`group relative flex min-w-0 flex-col items-start gap-2 rounded-2xl border px-3 py-2.5 text-start shadow-[0_1px_2px_rgba(15,23,42,0.05),0_4px_12px_-6px_rgba(15,23,42,0.16)] transition focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] xl:gap-3 xl:px-4 xl:py-3.5 ${
+              className={`group relative flex min-w-0 flex-col items-start gap-2 rounded-2xl border px-3 py-2.5 text-start shadow-[0_1px_2px_rgba(15,23,42,0.05),0_4px_12px_-6px_rgba(15,23,42,0.16)] transition focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] xl:min-h-[56px] xl:flex-row xl:items-center xl:gap-2.5 xl:py-2.5 xl:pe-10 xl:ps-4 ${
                 item.on
                   ? 'border-[#0A6A96] bg-[#E8F4FA] shadow-[0_0_0_1px_#0A6A96]'
                   : 'border-[#D3DCE8] bg-white hover:border-[#A9CCDF]'
               }`}
             >
-              <span className="flex w-full min-w-0 items-center gap-1.5 text-sm font-semibold text-slate-900 xl:pe-5">
+              <span className="flex w-full min-w-0 items-center gap-1.5 text-sm font-semibold text-slate-900 xl:w-auto xl:flex-1">
                 {item.icon}
                 <span className="truncate">{item.label}</span>
               </span>
               <span
-                className={`inline-flex h-[26px] min-w-[30px] items-center justify-center rounded-full px-[9px] text-base font-extrabold leading-none xl:h-[30px] xl:min-w-[34px] xl:px-2.5 xl:text-lg ${
+                className={`inline-flex h-[26px] min-w-[30px] shrink-0 items-center justify-center rounded-full px-[9px] text-base font-extrabold leading-none xl:h-[30px] xl:min-w-[34px] xl:px-2.5 xl:text-lg ${
                   item.on
                     ? 'bg-white text-[#0A3558]'
                     : amber
@@ -798,27 +832,15 @@ export const PatientDocuments = () => {
               </span>
               <ChevronRight
                 aria-hidden="true"
-                className="absolute end-3 top-[15px] hidden h-4 w-4 text-slate-400 transition group-hover:text-[#0A6A96] rtl:rotate-180 xl:block"
+                className="absolute end-3 top-1/2 hidden h-4 w-4 -translate-y-1/2 text-slate-400 transition group-hover:text-[#0A6A96] rtl:rotate-180 xl:block"
               />
             </button>
           );
         })}
       </div>
 
-      {/* Find box: category tabs (the grey bar), then search, sort and grid/list. */}
+      {/* Find box: search, sort and grid/list (the six buttons above pick the category). */}
       <div ref={findBoxRef} className={`${BOX} scroll-mt-20 p-3.5 md:p-4`}>
-        <SectionTabs
-          tabs={categories.map((item) => ({ id: item.id, label: item.label, count: item.count }))}
-          active={showPendingOnly ? ('' as typeof category) : category}
-          onChange={(id) => {
-            setCategory(id);
-            setShowPendingOnly(false);
-          }}
-          label={t('patient.documents.categoryLabel')}
-          formatCount={digits}
-          moreLabel={t('patientUi.sections.moreTabs')}
-          earlierLabel={t('patientUi.sections.earlierTabs')}
-        />
         <div className="flex flex-col gap-2 md:flex-row md:items-center">
           <label className="relative flex min-w-0 flex-1 items-center">
             <PathIcon name="search" size={16} className="pointer-events-none absolute start-3 text-slate-400" />

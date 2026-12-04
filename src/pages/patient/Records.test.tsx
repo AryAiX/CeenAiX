@@ -118,11 +118,15 @@ describe('PatientRecords', () => {
     expect(list.queryByText('Hypertension')).not.toBeInTheDocument();
     expect(list.getByText('Shellfish')).toBeInTheDocument();
 
-    // Tapping a type in the glance box filters the list, as the number cards did.
+    // The list is grouped by type; a search with no match in a type says so inside that section.
+    expect(within(screen.getByTestId('records-section-condition')).getByText('No conditions match your search.')).toBeInTheDocument();
+
+    // Tapping a type in the glance box no longer hides anything: every section stays, it glides to that one.
     await user.clear(screen.getByPlaceholderText('Search conditions, allergies, or vaccines...'));
     await user.click(glance.getByRole('button', { name: /Vaccinations\s*1/ }));
-    expect(screen.getByText((_, element) => element?.textContent === 'Showing 1 of 3 records')).toBeInTheDocument();
-    expect(within(screen.getByTestId('records-list')).getByText('Influenza')).toBeInTheDocument();
+    expect(screen.getByText((_, element) => element?.textContent === 'Showing 3 of 3 records')).toBeInTheDocument();
+    expect(screen.getByTestId('records-section-condition')).toBeInTheDocument();
+    expect(within(screen.getByTestId('records-section-vaccination')).getByText('Influenza')).toBeInTheDocument();
   });
 
   it('submits a new condition and refetches the records', async () => {
