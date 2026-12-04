@@ -604,8 +604,8 @@ export const PatientDashboard: React.FC = () => {
             <span className="whitespace-nowrap text-sm font-semibold leading-tight tracking-[-0.01em]">
               {action.phoneLabel ? (
                 <>
-                  <span className="lg:hidden">{action.phoneLabel}</span>
-                  <span className="hidden lg:inline">{action.label}</span>
+                  <span className="xl:hidden">{action.phoneLabel}</span>
+                  <span className="hidden xl:inline">{action.label}</span>
                 </>
               ) : (
                 action.label
@@ -628,12 +628,12 @@ export const PatientDashboard: React.FC = () => {
           {dashboardLoading ? (
             <Skeleton className="h-52 w-full rounded-[20px]" />
           ) : nextAppointment ? (
-            <div className={`${ui.card} relative isolate overflow-hidden px-3.5 py-3 lg:px-4 lg:py-3`}>
-              {/* Desktop keeps the soft Appointments tint at the top. Phone uses the slim Appointments-list card (no tint). */}
-              <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 hidden h-16 bg-gradient-to-b from-[#E3FAF5] to-transparent lg:block" />
-
-              {/* Phone (rezhina 2026-12-04, Dashboard demo round 1 A): the same slim card as the Appointments list, about a third shorter. */}
-              <div className="flex items-start gap-3 lg:hidden">
+            <div
+              className={`${ui.card} px-3.5 py-3 xl:grid xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center xl:gap-x-4 xl:px-4`}
+            >
+              {/* rezhina 2026-12-04: the same slim card as the Appointments list, no green wash.
+                  Phone and narrow desktop: buttons under a thin line. Wide desktop: buttons on the right of the same row, about half the old height. */}
+              <div className="flex min-w-0 items-start gap-3">
                 <DateTile date={nextAppointmentDate} language={i18n.language} size="sm" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
@@ -664,19 +664,19 @@ export const PatientDashboard: React.FC = () => {
                 </div>
               </div>
               <div
-                className={`mt-2.5 grid ${nextAppointment.type !== 'virtual' ? 'grid-cols-[1fr_1fr_40px]' : 'grid-cols-2'} gap-2 border-t border-slate-100 pt-2.5 lg:hidden`}
+                className={`mt-2.5 grid ${nextAppointment.type !== 'virtual' ? 'grid-cols-[1fr_1fr_40px]' : 'grid-cols-2'} gap-2 border-t border-slate-100 pt-2.5 xl:mt-0 xl:flex xl:items-center xl:border-0 xl:pt-0`}
               >
                 <button
                   type="button"
                   onClick={() => navigate(`/patient/appointments/${nextAppointment.id}`)}
-                  className={`${appointmentUi.btnSmallPrimary} whitespace-nowrap`}
+                  className={`${appointmentUi.btnSmallPrimary} whitespace-nowrap xl:order-3`}
                 >
                   {t('patient.appointments.viewDetails', { defaultValue: 'View details' })}
                 </button>
                 <button
                   type="button"
                   onClick={() => navigate(`/patient/appointments/book?reschedule=${nextAppointment.id}`)}
-                  className={`${ui.btnSmallSecondary} whitespace-nowrap`}
+                  className={`${ui.btnSmallSecondary} whitespace-nowrap xl:order-2`}
                 >
                   {t('patient.appointments.reschedule')}
                 </button>
@@ -686,68 +686,13 @@ export const PatientDashboard: React.FC = () => {
                     onClick={() => setDirectionsOpen(true)}
                     aria-label={localCopy.directions}
                     title={localCopy.directions}
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-[14px] border border-[#35746E] bg-white text-teal-700 outline-none transition hover:bg-teal-50 focus-visible:ring-[3px] focus-visible:ring-teal-200"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-[14px] border border-[#35746E] xl:order-1 bg-white text-teal-700 outline-none transition hover:bg-teal-50 focus-visible:ring-[3px] focus-visible:ring-teal-200"
                   >
                     <MapPin className="h-4 w-4" />
                   </button>
                 ) : null}
               </div>
 
-              {/* Desktop: as before. When + status on top, then date, doctor and visit facts on one row, compact buttons below. */}
-              <div className="mb-2 hidden items-center justify-between gap-2 lg:flex">
-                <span className="text-[13px] font-bold uppercase tracking-[0.03em] text-teal-600">{nextAppointmentWhen}</span>
-                <StatusPill tone={nextAppointmentStatusTone}>{appointmentStatusLabel(t, nextAppointment.status)}</StatusPill>
-              </div>
-              <div className="hidden lg:flex lg:items-center lg:gap-6">
-                <div className="flex min-w-0 shrink-0 items-center gap-3.5">
-                  <DateTile date={nextAppointmentDate} language={i18n.language} size="md" />
-                  <div className="min-w-0">
-                    <div className="text-lg font-bold leading-tight tracking-[-0.01em] text-slate-900">{nextAppointmentTime}</div>
-                    <div className="mt-0.5 truncate text-base font-semibold text-slate-900">{nextAppointment.doctorName}</div>
-                    <div className="truncate text-sm text-slate-600">{nextAppointmentSpecialty}</div>
-                  </div>
-                </div>
-                <div className="min-w-0 flex-1 space-y-1 border-s border-slate-100 ps-6 text-sm text-slate-600">
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    {nextAppointment.type === 'virtual' ? (
-                      <Video className="h-3.5 w-3.5 shrink-0" />
-                    ) : (
-                      <MapPin className="h-3.5 w-3.5 shrink-0" />
-                    )}
-                    <span className="truncate">{nextAppointmentPlace}</span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                    <span>{nextAppointmentCoverage}</span>
-                  </div>
-                </div>
-              </div>
-              <div className="mt-2.5 hidden items-center justify-end gap-2 border-t border-slate-100 pt-3 lg:flex">
-                {nextAppointment.type !== 'virtual' ? (
-                  <button
-                    type="button"
-                    onClick={() => setDirectionsOpen(true)}
-                    className={`${appointmentUi.btnGhost} me-auto px-2`}
-                  >
-                    <MapPin className="h-4 w-4" />
-                    <span>{localCopy.directions}</span>
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  onClick={() => navigate(`/patient/appointments/book?reschedule=${nextAppointment.id}`)}
-                  className={`${ui.btnSecondary} px-5`}
-                >
-                  {t('patient.appointments.reschedule')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigate(`/patient/appointments/${nextAppointment.id}`)}
-                  className={`${appointmentUi.btnPrimary} px-5`}
-                >
-                  {t('patient.appointments.viewDetails', { defaultValue: 'View details' })}
-                </button>
-              </div>
             </div>
           ) : (
             <div className={`${ui.cardDashed} flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center`}>
