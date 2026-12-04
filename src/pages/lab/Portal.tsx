@@ -1158,27 +1158,6 @@ const LabQueueFilterSidebar = ({
   );
 };
 
-const downloadCsv = (filename: string, rows: ReadonlyArray<ReadonlyArray<string | number | null | undefined>>) => {
-  const escape = (value: string | number | null | undefined) => {
-    if (value === null || value === undefined) return '';
-    const str = String(value);
-    if (str.includes(',') || str.includes('"') || str.includes('\n')) {
-      return `"${str.replace(/"/g, '""')}"`;
-    }
-    return str;
-  };
-  const body = rows.map((row) => row.map(escape).join(',')).join('\n');
-  const blob = new Blob([body], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
-};
-
 const LabQueuePage = ({ context }: { context: LabPageContext }) => {
   const navigate = useNavigate();
   const allSamples = useMemo(() => context.data?.samples ?? [], [context.data?.samples]);
@@ -1191,7 +1170,6 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
   const [pageSize, setPageSize] = useState(25);
   const [selectedSampleIds, setSelectedSampleIds] = useState<Set<string>>(new Set());
   const [releaseDialogSamples, setReleaseDialogSamples] = useState<LabPortalSample[] | null>(null);
-  const [toolbarError, setToolbarError] = useState<string | null>(null);
   const { t } = useTranslation();
   const criticalItemIds = useMemo(
     () => pendingCriticalItemIds(context.data?.criticalValues ?? []),
@@ -1233,43 +1211,8 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
     });
   };
 
-  const handleExportCsv = () => {
-    setToolbarError(null);
-    const header = [
-      'order_code',
-      'patient_name',
-      'doctor_name',
-      'clinic_name',
-      'tests',
-      'priority',
-      'status',
-      'ordered_at',
-      'received_at',
-      'tat_minutes',
-      'technician_name',
-    ];
-    const rows = filtered.map((sample) => [
-      sample.orderCode,
-      sample.patientName,
-      sample.doctorName,
-      sample.clinicName,
-      sample.testNames.join(' | '),
-      sample.priority,
-      sampleStatusLabel(sample.status, false),
-      sample.orderedAt ?? '',
-      sample.receivedAt ?? '',
-      sample.tatMinutes ?? '',
-      sample.technicianName ?? '',
-    ]);
-    downloadCsv(
-      `lab-queue-${new Date().toISOString().slice(0, 10)}.csv`,
-      [header, ...rows]
-    );
-  };
-
   const handleBulkRelease = () => {
     if (releasableSelected.length === 0) return;
-    setToolbarError(null);
     setReleaseDialogSamples(releasableSelected);
   };
 
@@ -1309,21 +1252,9 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
             >
               {t('lab.release.bulkButton', { count: releasableSelected.length })}
             </button>
-            <button type="button"
-              onClick={handleExportCsv}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:border-indigo-200 hover:bg-indigo-50"
-            >
-              Export CSV
-            </button>
+            {/* QA-397: "Export CSV" removed (patient, doctor and clinic for every sample on one click,
+                no formula protection). Removed for now. */}
           </div>
-          {toolbarError ? (
-            <div
-              role="alert"
-              className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-700"
-            >
-              {toolbarError}
-            </div>
-          ) : null}
         </div>
 
         <div className="flex flex-1 overflow-hidden">
