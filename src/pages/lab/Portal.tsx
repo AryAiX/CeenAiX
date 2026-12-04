@@ -1005,6 +1005,7 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
 // ============================================================================
 
 const LAB_PRIORITIES: LabPriority[] = ['STAT', 'Urgent', 'Routine'];
+const LAB_QUEUE_PAGE_SIZE = 50;
 // QA-399: the stage filter matches the real stage (the "Resulted" option matched nothing,
 // "Released" matched reviewed orders, and "NABIDH Submitted" matched any order with a reference).
 type LabStatusFilter = SampleStage;
@@ -1114,7 +1115,8 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
   const [priority, setPriority] = useState<'all' | LabPriority>('all');
   const [statuses, setStatuses] = useState<Set<LabStatusFilter>>(() => new Set(SAMPLE_STAGES));
   const [searchQuery, setSearchQuery] = useState('');
-  const [pageSize, setPageSize] = useState(25);
+  // QA-400: 50 at a time with "Show more" (was 25/50 per page with no next page).
+  const [limit, setLimit] = useState(LAB_QUEUE_PAGE_SIZE);
   const [selectedSampleIds, setSelectedSampleIds] = useState<Set<string>>(new Set());
   const [releaseDialogSamples, setReleaseDialogSamples] = useState<LabPortalSample[] | null>(null);
   const { t } = useTranslation();
@@ -1135,7 +1137,10 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
     });
   }, [allSamples, priority, statuses, searchQuery]);
 
-  const visible = filtered.slice(0, pageSize);
+  const visible = filtered.slice(0, limit);
+  const remaining = Math.max(0, filtered.length - visible.length);
+  // A new filter or search starts again at 50.
+  const resetLimit = () => setLimit(LAB_QUEUE_PAGE_SIZE);
   // QA-396: only rows the database will really release (same rule as lab_release_order).
   const releasableSelected = useMemo(
     () =>
@@ -1166,17 +1171,27 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
     <div className="flex h-full overflow-hidden">
       <LabQueueFilterSidebar
         priority={priority}
-        setPriority={setPriority}
+        setPriority={(next) => {
+          setPriority(next);
+          resetLimit();
+        }}
         statuses={statuses}
-        setStatuses={setStatuses}
+        setStatuses={(next) => {
+          setStatuses(next);
+          resetLimit();
+        }}
         onApply={() => undefined}
         onReset={() => {
           setPriority('all');
           setStatuses(new Set(SAMPLE_STAGES));
           setSearchQuery('');
+          resetLimit();
         }}
         searchQuery={searchQuery}
-        setSearchQuery={setSearchQuery}
+        setSearchQuery={(next) => {
+          setSearchQuery(next);
+          resetLimit();
+        }}
       />
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
@@ -1204,16 +1219,8 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
           <div className="flex-1 overflow-auto">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 text-sm">
               <span className="text-slate-700">
-                Total: <span className="font-bold">{formatNumber(allSamples.length)}</span> samples — showing <span className="font-bold">{visible.length}</span>
+                {t('lab.queue.showing', { shown: visible.length, total: filtered.length })}
               </span>
-              <select
-                value={pageSize}
-                onChange={(e) => setPageSize(Number(e.target.value))}
-                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600"
-              >
-                <option value={25}>Show 25 per page</option>
-                <option value={50}>Show 50 per page</option>
-              </select>
             </div>
 
             <div className="min-w-[1100px]">
@@ -1360,6 +1367,17 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
                   })}
                 </tbody>
               </table>
+              {remaining > 0 ? (
+                <div className="flex justify-center border-t border-slate-100 bg-white px-4 py-3">
+                  <button
+                    type="button"
+                    onClick={() => setLimit((current) => current + LAB_QUEUE_PAGE_SIZE)}
+                    className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 hover:border-indigo-200 hover:bg-indigo-50"
+                  >
+                    {t('lab.queue.showMore', { remaining })}
+                  </button>
+                </div>
+              ) : null}
             </div>
           </div>
         </div>

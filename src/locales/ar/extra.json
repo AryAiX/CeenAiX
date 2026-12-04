@@ -3620,6 +3620,10 @@
       "released": "أُرسلت للمريض",
       "reviewed": "راجعها الطبيب",
       "criticalPending": "حرجة — لم يُبلَّغ الطبيب"
+    },
+    "queue": {
+      "showing": "يُعرض {{shown}} من {{total}}",
+      "showMore": "عرض المزيد (متبقٍ {{remaining}})"
     }
   },
   "pharmacy": {

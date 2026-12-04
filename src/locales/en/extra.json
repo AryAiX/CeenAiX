@@ -3474,6 +3474,10 @@
       "released": "Released",
       "reviewed": "Reviewed by doctor",
       "criticalPending": "Critical — doctor not told"
+    },
+    "queue": {
+      "showing": "Showing {{shown}} of {{total}}",
+      "showMore": "Show more ({{remaining}} left)"
     }
   },
   "pharmacy": {

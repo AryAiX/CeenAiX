@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { supabase } from '../lib/supabase';
 import { useQuery } from './use-query';
 import type { LabOrderStatus, LabOrderUrgency } from '../types';
+import { fetchAllPages, fetchByIdChunks } from '../lib/supabase-batches';
 
 export type LabPriority = 'STAT' | 'Urgent' | 'Routine';
 export type LabDepartment = 'laboratory' | 'radiology';
@@ -633,13 +634,20 @@ export function useLabOpsPortal(userId: string | null | undefined) {
     const orderSelect =
       'id, patient_id, doctor_id, status, ordered_at, assigned_lab_id, lab_order_code, nabidh_reference, sample_collection_at, sample_received_at, results_released_at, rejection_reason, due_by, urgency, total_cost_aed, insurance_plan, blood_type, doctor_dha_license, doctor_specialty, clinic_name, clinical_notes, specimen_summary, fasting_instructions, preauth_status, technician_name, technician_initials, source_label, patient_display_name, patient_age, patient_gender';
 
-    const ordersQuery = supabase
-      .from('lab_orders')
-      .select(orderSelect)
-      .eq('is_deleted', false)
-      .eq('assigned_lab_id', labId)
-      .order('ordered_at', { ascending: false })
-      .limit(150);
+    // QA-400: every active order, page by page (was the newest 150 only).
+    const ordersQuery = fetchAllPages<LabOrderRow>((from, to) =>
+      supabase
+        .from('lab_orders')
+        .select(orderSelect)
+        .eq('is_deleted', false)
+        .eq('assigned_lab_id', labId)
+        .order('ordered_at', { ascending: false })
+        .order('id', { ascending: true })
+        .range(from, to)
+    ).then(
+      ({ rows }) => ({ data: rows, error: null }),
+      (error: unknown) => ({ data: null, error })
+    );
 
     const rejectedOrdersQuery = supabase
       .from('lab_orders')
@@ -704,28 +712,29 @@ export function useLabOpsPortal(userId: string | null | undefined) {
     const rejectedOrders = (rejectedOrderData ?? []) as LabOrderRow[];
     const orderIds = Array.from(new Set([...orders, ...rejectedOrders].map((order) => order.id)));
 
-    let itemRows: LabItemRow[] = [];
-    if (orderIds.length > 0) {
-      const { data, error } = await supabase
-        .from('lab_order_items')
-        .select('id, lab_order_id, test_name, status, status_category, result_value, result_unit, flag, resulted_at, loinc_code, specimen_type, target_tat, reference_text, reference_min_value, reference_max_value, is_abnormal')
-        .in('lab_order_id', orderIds)
-        .order('sort_order', { ascending: true });
-      if (error) throw error;
-      itemRows = (data ?? []) as LabItemRow[];
-    }
+    // QA-400: tests in batches of orders, each batch page by page (no long web address, no 1,000-row cut).
+    const itemRows: LabItemRow[] = await fetchByIdChunks<LabItemRow>(orderIds, async (chunk) => {
+      const { rows } = await fetchAllPages<LabItemRow>((from, to) =>
+        supabase
+          .from('lab_order_items')
+          .select('id, lab_order_id, test_name, status, status_category, result_value, result_unit, flag, resulted_at, loinc_code, specimen_type, target_tat, reference_text, reference_min_value, reference_max_value, is_abnormal')
+          .in('lab_order_id', chunk)
+          .order('sort_order', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to)
+      );
+      return { data: rows, error: null };
+    });
 
     const participantIds = Array.from(
       new Set([...orders, ...rejectedOrders].flatMap((order) => [order.patient_id, order.doctor_id])),
     );
     const profilesById = new Map<string, ProfileRow>();
     if (participantIds.length > 0) {
-      const { data, error } = await supabase
-        .from('user_profiles')
-        .select('user_id, full_name, date_of_birth, gender, city')
-        .in('user_id', participantIds);
-      if (error) throw error;
-      ((data ?? []) as ProfileRow[]).forEach((profile) => profilesById.set(profile.user_id, profile));
+      const profiles = await fetchByIdChunks<ProfileRow>(participantIds, (chunk) =>
+        supabase.from('user_profiles').select('user_id, full_name, date_of_birth, gender, city').in('user_id', chunk)
+      );
+      profiles.forEach((profile) => profilesById.set(profile.user_id, profile));
     }
 
     const itemsByOrder = new Map<string, LabItemRow[]>();
