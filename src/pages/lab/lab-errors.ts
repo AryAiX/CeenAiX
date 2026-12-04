@@ -1,0 +1,24 @@
+import type { TFunction } from 'i18next';
+
+/**
+ * Plain, translated messages for lab saves. The raw error goes to the console only.
+ * QA-383: reasons from lab_mark_critical_value_notified.
+ */
+const KNOWN_REASONS: Array<{ match: string; key: string }> = [
+  { match: 'already been marked as notified', key: 'lab.errors.criticalAlreadyNotified' },
+  { match: 'Say who was told', key: 'lab.errors.notifiedToRequired' },
+  { match: 'too long', key: 'lab.errors.notifiedToTooLong' },
+  { match: 'Only lab members', key: 'lab.errors.noPermission' },
+  { match: 'not found', key: 'lab.errors.notFound' },
+];
+
+const rawText = (error: unknown): string =>
+  error instanceof Error ? error.message : typeof error === 'string' ? error : String(error ?? '');
+
+/** Plain message for a failed save; logs the raw error. */
+export const labActionErrorMessage = (error: unknown, t: TFunction): string => {
+  const raw = rawText(error);
+  console.error('[lab] save failed:', raw);
+  const known = KNOWN_REASONS.find((reason) => raw.includes(reason.match));
+  return t(known ? known.key : 'lab.errors.saveFailed');
+};

@@ -3550,6 +3550,26 @@
       "kpiStudiesOpen": "دراسات نشطة",
       "kpiPending": "قراءات معلّقة",
       "kpiReported": "تقارير اليوم"
+    },
+    "critical": {
+      "notifyTitle": "تسجيل إبلاغ الطبيب",
+      "labelPatient": "المريض",
+      "labelTest": "الفحص",
+      "labelValue": "القيمة",
+      "whoWasTold": "من الذي تم إبلاغه؟",
+      "whoHint": "اكتب الاسم وطريقة الإبلاغ (مثلًا عبر الهاتف).",
+      "required": "مطلوب. يُحفظ مع اسمك والوقت.",
+      "cancel": "إلغاء",
+      "confirm": "تأكيد الإبلاغ",
+      "saving": "جارٍ الحفظ…"
+    },
+    "errors": {
+      "criticalAlreadyNotified": "سبق تسجيل الإبلاغ عن هذه القيمة الحرجة. حدّث الصفحة لرؤيته.",
+      "notifiedToRequired": "اكتب من الذي تم إبلاغه.",
+      "notifiedToTooLong": "الاسم طويل جدًا (٢٠٠ حرف كحدّ أقصى).",
+      "noPermission": "ليست لديك صلاحية لإجراء هذا التغيير.",
+      "notFound": "لم يتم العثور على هذا العنصر. حدّث الصفحة.",
+      "saveFailed": "تعذّر حفظ التغيير. حاول مرة أخرى."
     }
   },
   "pharmacy": {

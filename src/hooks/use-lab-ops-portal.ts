@@ -992,6 +992,38 @@ export function useLabOpsPortal(userId: string | null | undefined) {
   }, [memoizedUserId]);
 }
 
+/** Same limit as the database (QA-383). */
+export const LAB_CRITICAL_NOTIFIED_TO_MAX_LENGTH = 200;
+
+/** Shown when the database returns no row: nothing was saved. */
+export const LAB_CRITICAL_VALUE_NOT_SAVED_MESSAGE = 'The critical value notification was not saved.';
+
+/**
+ * QA-383: "Mark Doctor Notified" updated lab_portal_critical_values directly. The table
+ * is read-only for lab staff, so 0 rows changed, no error came back and nothing was
+ * saved. The database function now checks the lab membership, allows pending -> notified
+ * once, requires who was told and records who / when. It returns the updated row;
+ * no row means nothing was saved.
+ */
+export async function markLabCriticalValueNotified(criticalValueId: string, notifiedTo: string): Promise<void> {
+  const who = notifiedTo.trim();
+  if (!who) {
+    throw new Error('Say who was told about this critical value.');
+  }
+  if (who.length > LAB_CRITICAL_NOTIFIED_TO_MAX_LENGTH) {
+    throw new Error('The name is too long (200 characters at most).');
+  }
+  const { data, error } = await supabase.rpc('lab_mark_critical_value_notified', {
+    p_critical_value_id: criticalValueId,
+    p_notified_to: who,
+  });
+  if (error) throw new Error(error.message || LAB_CRITICAL_VALUE_NOT_SAVED_MESSAGE);
+  const saved = data as { id?: string; status?: string } | null;
+  if (!saved || saved.id !== criticalValueId || saved.status !== 'notified') {
+    throw new Error(LAB_CRITICAL_VALUE_NOT_SAVED_MESSAGE);
+  }
+}
+
 export function useLabOpsActions(onChange: () => void) {
   const claimSample = useCallback(
     async (orderId: string) => {
@@ -1218,25 +1250,10 @@ export function useLabOpsActions(onChange: () => void) {
     [onChange],
   );
 
-  /**
-   * Records that the prescribing doctor has been notified about a critical
-   * lab value. DHA tracks this with a 60-minute SLA from `observed_at`, so we
-   * also compute and persist the actual minutes-to-notification on the row.
-   */
+  /** QA-383: saved by the database function; see markLabCriticalValueNotified. */
   const markCriticalValueNotified = useCallback(
-    async (criticalValueId: string, observedAtIso: string | null) => {
-      const observedAt = observedAtIso ? new Date(observedAtIso) : null;
-      const notifiedInMinutes = observedAt
-        ? Math.max(0, Math.round((Date.now() - observedAt.getTime()) / 60_000))
-        : null;
-      const { error } = await supabase
-        .from('lab_portal_critical_values')
-        .update({
-          status: 'notified',
-          notified_in_minutes: notifiedInMinutes,
-        })
-        .eq('id', criticalValueId);
-      if (error) throw error;
+    async (criticalValueId: string, notifiedTo: string) => {
+      await markLabCriticalValueNotified(criticalValueId, notifiedTo);
       onChange();
     },
     [onChange],

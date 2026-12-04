@@ -31,6 +31,7 @@ import type {
   EquipmentStatus,
   NabidhStatus,
 } from '../../hooks';
+import { CriticalNotifyDialog } from './CriticalNotifyDialog';
 
 // ============================================================================
 // Types
@@ -595,27 +596,11 @@ const CriticalBanner = ({
   actions: LabPageContext['actions'];
 }) => {
   const critical = data?.criticalValues.find((c) => c.status === 'pending') ?? data?.criticalValues[0];
-  const [isSaving, setIsSaving] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
   if (!critical) return null;
   const observed = formatTimeShort(critical.observedAt);
   const isAlreadyNotified = critical.status === 'notified';
 
-  const handleNotify = async () => {
-    setErrorMessage(null);
-    setIsSaving(true);
-    try {
-      await actions.markCriticalValueNotified(critical.id, critical.observedAt);
-    } catch (error) {
-      setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : 'Could not mark this critical value as notified.'
-      );
-    } finally {
-      setIsSaving(false);
-    }
-  };
   return (
     <div className="rounded-2xl border border-red-200 bg-gradient-to-r from-red-50 to-rose-50 p-5 shadow-sm">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
@@ -647,22 +632,13 @@ const CriticalBanner = ({
         ))}
       </div>
 
-      {errorMessage ? (
-        <div className="mt-3 rounded-xl bg-white px-3 py-2 text-xs font-semibold text-red-700 ring-1 ring-red-200" role="alert">
-          {errorMessage}
-        </div>
-      ) : null}
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button"
-          onClick={() => void handleNotify()}
-          disabled={isSaving || isAlreadyNotified}
+          onClick={() => setIsDialogOpen(true)}
+          disabled={isAlreadyNotified}
           className="rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:bg-emerald-600 disabled:opacity-90"
         >
-          {isAlreadyNotified
-            ? '✅ Doctor notified'
-            : isSaving
-              ? 'Recording…'
-              : 'Mark Doctor Notified'}
+          {isAlreadyNotified ? '✅ Doctor notified' : 'Mark Doctor Notified'}
         </button>
         <a
           href="/lab/queue"
@@ -671,6 +647,13 @@ const CriticalBanner = ({
           Open in queue
         </a>
       </div>
+      {isDialogOpen ? (
+        <CriticalNotifyDialog
+          critical={critical}
+          onConfirm={(notifiedTo) => actions.markCriticalValueNotified(critical.id, notifiedTo)}
+          onClose={() => setIsDialogOpen(false)}
+        />
+      ) : null}
     </div>
   );
 };

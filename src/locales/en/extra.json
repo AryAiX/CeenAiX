@@ -3408,6 +3408,26 @@
       "kpiStudiesOpen": "Active studies",
       "kpiPending": "Pending reads",
       "kpiReported": "Reported today"
+    },
+    "critical": {
+      "notifyTitle": "Record that the doctor was told",
+      "labelPatient": "Patient",
+      "labelTest": "Test",
+      "labelValue": "Value",
+      "whoWasTold": "Who was told?",
+      "whoHint": "Write the name and how they were told (for example, by phone).",
+      "required": "Required. Saved with your name and the time.",
+      "cancel": "Cancel",
+      "confirm": "Mark as notified",
+      "saving": "Saving…"
+    },
+    "errors": {
+      "criticalAlreadyNotified": "This critical value was already marked as notified. Refresh the page to see it.",
+      "notifiedToRequired": "Write who was told.",
+      "notifiedToTooLong": "The name is too long (200 characters at most).",
+      "noPermission": "You don't have permission to make this change.",
+      "notFound": "This item was not found. Refresh the page.",
+      "saveFailed": "Could not save the change. Try again."
     }
   },
   "pharmacy": {
