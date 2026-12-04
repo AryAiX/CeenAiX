@@ -634,7 +634,7 @@ export const PatientDashboard: React.FC = () => {
 
               {/* Phone (rezhina 2026-12-04, Dashboard demo round 1 A): the same slim card as the Appointments list, about a third shorter. */}
               <div className="flex items-start gap-3 lg:hidden">
-                <DateTile date={nextAppointmentDate} language={i18n.language} size="sm" edge="dark" />
+                <DateTile date={nextAppointmentDate} language={i18n.language} size="sm" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <p className="text-[17px] font-bold leading-tight text-slate-900">{nextAppointmentTime}</p>
@@ -700,7 +700,7 @@ export const PatientDashboard: React.FC = () => {
               </div>
               <div className="hidden lg:flex lg:items-center lg:gap-6">
                 <div className="flex min-w-0 shrink-0 items-center gap-3.5">
-                  <DateTile date={nextAppointmentDate} language={i18n.language} size="md" edge="dark" />
+                  <DateTile date={nextAppointmentDate} language={i18n.language} size="md" />
                   <div className="min-w-0">
                     <div className="text-lg font-bold leading-tight tracking-[-0.01em] text-slate-900">{nextAppointmentTime}</div>
                     <div className="mt-0.5 truncate text-base font-semibold text-slate-900">{nextAppointment.doctorName}</div>
