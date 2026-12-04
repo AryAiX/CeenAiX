@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, Check, ChevronRight, FileText, Info, Plus, Stethoscope, Syringe, Trash2 } from 'lucide-react';
+import { AlertCircle, Check, ChevronRight, Info, Plus, Stethoscope, Syringe, Trash2 } from 'lucide-react';
 import { Skeleton } from '../../components/Skeleton';
 import { BottomSheet } from '../../components/patient-ui/BottomSheet';
 import { PathIcon } from '../../components/patient-ui/PathIcon';
-import { BOX, glideTo, stripSurface } from '../../components/patient-ui/SectionParts';
+import { BOX, EmptyBox, glideTo, stripSurface } from '../../components/patient-ui/SectionParts';
 import { StatusPill, ui, type StatusTone } from '../../components/patient-ui/ui';
 import { usePatientRecords } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
@@ -954,12 +954,13 @@ export const PatientRecords: React.FC = () => {
 
   return (
     <>
-      <div>
+      <div className={ui.pageHeaderGap}>
         <h1 className={ui.pageTitle}>{t('patient.records.title')}</h1>
-        <p className="mt-0.5 text-sm text-slate-500 md:mt-1 md:text-[15px]">{t('patient.records.subtitle')}</p>
+        <p className={ui.pageSubtitle}>{t('patient.records.subtitle')}</p>
       </div>
 
-      <div className="space-y-3 md:space-y-4">
+      {/* !mt-0: the page frame spaces its children 24px apart; the title block's own 16/18px gap is the rule on every page. */}
+      <div className="!mt-0 space-y-3 md:space-y-4">
         {/* "At a glance" (layout B): Total entries on the right of the title, then one column per type with its first names. Every tap filters, as the four number cards did. */}
         <section
           data-testid="records-glance"
@@ -1139,21 +1140,18 @@ export const PatientRecords: React.FC = () => {
             <Skeleton className="h-24 w-full rounded-[20px]" />
           </div>
         ) : totalRecords === 0 ? (
-          <div
-            className={`${BOX} flex min-h-[220px] flex-col items-center justify-center gap-1.5 px-4 py-7 text-center md:px-5`}
-          >
-            <span className="mb-1 grid h-12 w-12 place-items-center rounded-[14px] bg-[#E8F4FA] text-[#0A6A96]">
-              <FileText aria-hidden="true" className="h-6 w-6" />
-            </span>
-            <b className={ui.itemTitle}>{t('patient.records.noMatchTitle')}</b>
-            <p className="max-w-[380px] text-sm leading-normal text-slate-500 [text-wrap:balance]">
-              {t('patient.records.emptyStateBody')}
-            </p>
-            <button type="button" onClick={() => handleSwitchForm('condition')} className={`${ui.btnPrimary} mt-2.5`}>
-              <Plus aria-hidden="true" className="h-4 w-4" />
-              {t('patient.records.emptyStateCta')}
-            </button>
-          </div>
+          <EmptyBox
+            icon="file"
+            tone="ocean"
+            title={t('patient.records.noMatchTitle')}
+            body={t('patient.records.emptyStateBody')}
+            action={
+              <button type="button" onClick={() => handleSwitchForm('condition')} className={ui.btnPrimary}>
+                <Plus aria-hidden="true" className="h-4 w-4" />
+                {t('patient.records.emptyStateCta')}
+              </button>
+            }
+          />
         ) : (
           <div data-testid="records-list" className="space-y-3">
             {glanceTypes

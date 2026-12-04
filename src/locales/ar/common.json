@@ -2314,7 +2314,9 @@
       "anythingElse": "هل من شيء آخر؟",
       "optionalWord": "اختياري",
       "somethingElse": "شيء آخر",
-      "describeOwnWords": "صِفه بكلماتك"
+      "describeOwnWords": "صِفه بكلماتك",
+      "noSpecialtyTitle": "لا يوجد تخصص مطابق",
+      "noSpecialtyBody": "جرّب كلمة أخرى، أو اعرض كل التخصصات بالأسفل."
     },
     "chooseCalendarApp": "اختر تطبيق التقويم",
     "chooseMapsApp": "اختر تطبيق الخرائط",
@@ -2347,7 +2349,11 @@
     "downloadIcs": "تنزيل ملف ‎.ics",
     "getDirections": "الاتجاهات",
     "insurance": {
-      "notLinked": "غير مرتبط"
+      "notLinked": "غير مرتبط",
+      "contactShort": "تواصل مع التأمين",
+      "emptyClaimsTitle": "لا توجد مطالبات بعد",
+      "emptyFilterTitle": "لا توجد نتائج مطابقة",
+      "emptyFilterBody": "جرّب حالة أخرى أو كلمة بحث مختلفة."
     },
     "seeAll": "عرض الكل",
     "when": {
@@ -2497,6 +2503,22 @@
           "title": "لا توجد تقارير بعد",
           "body": "تحصل كل زيارة مخبرية مكتملة على تقرير PDF هنا يمكنك معاينته أو مشاركته أو تنزيله."
         }
+      },
+      "boxes": {
+        "recent": "أحدث النتائج",
+        "trends": "الاتجاهات",
+        "history": "السجل",
+        "upcoming": "القادمة",
+        "reports": "التقارير",
+        "trendsSub": "HbA1c · {{change}}",
+        "trendsNone": "تحتاج نتيجتين لنفس الفحص",
+        "toMonitor_zero": "{{count}} تحتاج للمتابعة",
+        "toMonitor_one": "{{count}} تحتاج للمتابعة",
+        "toMonitor_two": "{{count}} تحتاج للمتابعة",
+        "toMonitor_few": "{{count}} تحتاج للمتابعة",
+        "toMonitor_many": "{{count}} تحتاج للمتابعة",
+        "toMonitor_other": "{{count}} تحتاج للمتابعة",
+        "reportsLastVisit": "آخر زيارة {{when}}"
       }
     }
   }

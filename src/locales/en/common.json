@@ -2184,7 +2184,11 @@
       "inDays": "In {{value}} days"
     },
     "insurance": {
-      "notLinked": "Not linked"
+      "notLinked": "Not linked",
+      "contactShort": "Contact insurer",
+      "emptyClaimsTitle": "No claims yet",
+      "emptyFilterTitle": "Nothing matches",
+      "emptyFilterBody": "Try another status or search word."
     },
     "dashboard": {
       "profileComplete": "Profile {{value}}% complete",
@@ -2290,7 +2294,9 @@
       "anythingElse": "Anything else?",
       "optionalWord": "optional",
       "somethingElse": "Something else",
-      "describeOwnWords": "Describe it in your own words"
+      "describeOwnWords": "Describe it in your own words",
+      "noSpecialtyTitle": "No specialty matches",
+      "noSpecialtyBody": "Try another word, or see all specialties below."
     },
     "notifications": {
       "unread": "unread",
@@ -2434,6 +2440,18 @@
           "title": "No reports yet",
           "body": "Each finished lab visit gets a PDF report here that you can preview, share or download."
         }
+      },
+      "boxes": {
+        "recent": "Recent results",
+        "trends": "Trends",
+        "history": "History",
+        "upcoming": "Upcoming",
+        "reports": "Reports",
+        "trendsSub": "HbA1c · {{change}}",
+        "trendsNone": "Needs 2 results of the same test",
+        "toMonitor_one": "{{count}} to monitor",
+        "toMonitor_other": "{{count}} to monitor",
+        "reportsLastVisit": "Last visit {{when}}"
       }
     }
   }

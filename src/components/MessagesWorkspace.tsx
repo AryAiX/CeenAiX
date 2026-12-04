@@ -908,13 +908,14 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
   };
 
   const patientEmptyBox = (icon: ReactNode, title: string, body: string, action?: ReactNode) => (
-    <div className="flex flex-1 flex-col items-center justify-center gap-1.5 px-5 py-10 text-center">
-      <span className="mb-1 text-[#1E6FD9]" aria-hidden>
+    // Same empty-state look as the other patient pages (review 6A): 20px sky line icon, 16 bold title, one grey line.
+    <div className="flex flex-1 flex-col items-center justify-center px-5 py-10 text-center">
+      <span className="mb-2 text-[#1E6FD9] [&>svg]:h-5 [&>svg]:w-5" aria-hidden>
         {icon}
       </span>
-      <p className="text-base font-bold text-slate-900">{title}</p>
-      <p className="max-w-[300px] text-sm leading-relaxed text-slate-500">{body}</p>
-      {action ? <div className="mt-2.5">{action}</div> : null}
+      <p className="text-base font-bold leading-snug text-slate-900">{title}</p>
+      <p className="mt-2 max-w-[300px] text-sm leading-normal text-slate-500 [text-wrap:balance]">{body}</p>
+      {action ? <div className="mt-3">{action}</div> : null}
     </div>
   );
 

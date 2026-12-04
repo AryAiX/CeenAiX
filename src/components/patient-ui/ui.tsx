@@ -38,6 +38,10 @@ export const ui = {
     'min-h-[48px] w-full rounded-[14px] border border-slate-300 bg-white px-3.5 text-base text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.05)] outline-none focus:border-[#0A6A96] focus:ring-[3px] focus:ring-[#D3ECF7]',
   /** Phone 22px (just under the top-bar logo's weight), desktop 26px. */
   pageTitle: 'text-[22px] font-bold leading-tight tracking-[-0.02em] text-slate-900 lg:text-[26px]',
+  /** Line under the page title: 4px below it, 14 phone / 15 desktop, same line height on every page (review 3A, 2026-12-04). */
+  pageSubtitle: 'mt-1 text-sm text-slate-500 md:text-[15px]',
+  /** Space from the title block to the first box: 16 phone / 18 desktop on every page (review 3A). */
+  pageHeaderGap: 'mb-4 md:mb-[18px]',
   sectionTitle: 'text-[17px] font-bold text-slate-900',
   /** Title of a row, small card or empty state: 16 bold everywhere (rezhina 2026-12-03, full type-scale check). */
   itemTitle: 'text-base font-bold leading-snug text-slate-900',

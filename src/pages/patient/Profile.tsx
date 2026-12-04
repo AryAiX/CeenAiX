@@ -987,7 +987,7 @@ export const Profile: React.FC = () => {
     <>
       <div className="mx-auto w-full max-w-6xl pb-6 lg:pb-24">
         <h1 className={ui.pageTitle}>{t('patient.profile.title')}</h1>
-        <p className="mb-4 mt-1 text-sm leading-[1.45] text-slate-500 lg:mb-[18px] lg:text-[15px]">{t('patient.profile.subtitle')}</p>
+        <p className={`${ui.pageSubtitle} ${ui.pageHeaderGap}`}>{t('patient.profile.subtitle')}</p>
 
         {saveError ? (
           <div role="alert" className="mb-3 rounded-[14px] border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">

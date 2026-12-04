@@ -61,7 +61,7 @@ test.describe('patient portal interactions', () => {
     await installSupabaseMocks(page, { role: 'patient', state });
     await seedAuthenticatedRole(page, 'patient');
     await page.goto('/patient/appointments');
-    await page.getByRole('button', { name: /cancelled/i }).click();
+    await page.getByRole('tab', { name: /cancelled/i }).click();
     await expect(page.getByText('Cancelled follow-up E2E')).toBeVisible();
   });
 

@@ -163,7 +163,7 @@ export const PatientSettings = () => {
     return (
       <div className="mx-auto w-full max-w-6xl animate-fadeIn pb-6">
         <h1 className={ui.pageTitle}>{t('patient.settings.title')}</h1>
-        <p className="mt-0.5 text-sm text-slate-500 md:mt-1 md:text-[15px]">{t('patient.settings.subtitle')}</p>
+        <p className={ui.pageSubtitle}>{t('patient.settings.subtitle')}</p>
         <Skeleton className="mt-4 h-[420px] w-full rounded-[20px]" />
       </div>
     );
@@ -466,9 +466,9 @@ export const PatientSettings = () => {
         ) : null}
 
         {/* Plain title like the other redesigned pages (rezhina's pick B, 2026-12-03). */}
-        <div className={`mb-3 lg:mb-4${phoneSection ? ' hidden lg:block' : ''}`}>
+        <div className={`${ui.pageHeaderGap}${phoneSection ? ' hidden lg:block' : ''}`}>
           <h1 className={ui.pageTitle}>{t('patient.settings.title')}</h1>
-          <p className="mt-0.5 text-sm text-slate-500 lg:mt-1 lg:text-[15px]">{t('patient.settings.subtitle')}</p>
+          <p className={ui.pageSubtitle}>{t('patient.settings.subtitle')}</p>
         </div>
 
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">

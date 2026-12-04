@@ -295,7 +295,7 @@ export const PatientDashboard: React.FC = () => {
             viewFullDetails: 'View full details →',
             messagesTitle: 'Messages',
             newMessages: '{{count}} new',
-            newMessage: '+ New Message',
+            newMessage: '+ New message',
             aiTipTitle: 'Health tip',
             details: 'Details',
             directions: 'Directions',
@@ -605,7 +605,7 @@ export const PatientDashboard: React.FC = () => {
               <div className="flex items-center gap-3.5 lg:min-w-0 lg:shrink-0">
                 <DateTile date={new Date(nextAppointment.scheduledAt)} language={i18n.language} size="md" />
                 <div className="min-w-0">
-                  <div className="text-[20px] font-bold leading-tight tracking-[-0.01em] text-slate-900">
+                  <div className="text-lg font-bold leading-tight tracking-[-0.01em] text-slate-900">
                     {new Date(nextAppointment.scheduledAt).toLocaleTimeString(
                       locale,
                       dtOpts({ hour: 'numeric', minute: '2-digit' })
@@ -721,7 +721,7 @@ export const PatientDashboard: React.FC = () => {
               <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2">
                 {latestHba1c ? (
                 <span className="flex items-baseline gap-2">
-                  <span className="text-xl font-bold text-slate-900">{`${formatLocaleDecimal(latestHba1c.value, i18n.language)}%`}</span>
+                  <span className="text-lg font-bold text-slate-900">{`${formatLocaleDecimal(latestHba1c.value, i18n.language)}%`}</span>
                   <span className="inline-flex items-center gap-1 text-[13px] text-slate-600">
                     {latestHba1cDelta !== null && latestHba1cDelta <= 0 ? (
                       <TrendingDown className="h-3.5 w-3.5 text-emerald-600" />
@@ -826,7 +826,7 @@ export const PatientDashboard: React.FC = () => {
               <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2">
                 {latestBloodPressure ? (
                   <span className="flex items-baseline gap-2">
-                    <span className="text-xl font-bold text-slate-900">
+                    <span className="text-lg font-bold text-slate-900">
                       {`${formatLocaleDigits(latestBloodPressure.systolic, i18n.language)}/${formatLocaleDigits(
                         latestBloodPressure.diastolic,
                         i18n.language
@@ -948,11 +948,10 @@ export const PatientDashboard: React.FC = () => {
                     {labsSummary.latestRecordedAt
                       ? `${formatCompactDate(labsSummary.latestRecordedAt)}${
                           labsSummary.latestResultCount > 0
-                            ? ` · ${
-                                isArabic
-                                  ? `${formatLocaleDigits(labsSummary.latestResultCount, i18n.language)} فحوصات`
-                                  : `${formatLocaleDigits(labsSummary.latestResultCount, i18n.language)} tests`
-                              }`
+                            ? ` · ${t('patient.labResults.shareTestCount', { count: labsSummary.latestResultCount }).replace(
+                                String(labsSummary.latestResultCount),
+                                formatLocaleDigits(labsSummary.latestResultCount, i18n.language),
+                              )}`
                             : ''
                         }`
                       : t('patientUi.dashboard.labsEmpty', {
@@ -983,7 +982,7 @@ export const PatientDashboard: React.FC = () => {
             <div className="grid grid-cols-2 gap-2.5">
               <div className="grid gap-px rounded-[14px] border border-slate-200 bg-slate-50 px-3 py-2.5">
                 <span className="text-[13px] font-semibold text-slate-600">{t('patientUi.dashboard.takenToday', { defaultValue: 'Taken today' })}</span>
-                <b className="text-xl leading-tight text-slate-900">
+                <b className="text-lg font-bold leading-tight text-slate-900">
                   {medications.length > 0
                     ? `${formatLocaleDigits(takenCount, i18n.language)}/${formatLocaleDigits(medications.length, i18n.language)}`
                     : formatLocaleDigits(0, i18n.language)}
@@ -998,7 +997,7 @@ export const PatientDashboard: React.FC = () => {
               </div>
               <div className="grid gap-px rounded-[14px] border border-slate-200 bg-slate-50 px-3 py-2.5">
                 <span className="text-[13px] font-semibold text-slate-600">{localCopy.adherence}</span>
-                <b className="text-xl leading-tight text-slate-900">
+                <b className="text-lg font-bold leading-tight text-slate-900">
                   {adherenceValue === null ? localCopy.noData : `${formatLocaleDigits(adherenceValue, i18n.language)}%`}
                 </b>
                 <small className="text-[13px] text-slate-500">{localCopy.adherenceSub}</small>
@@ -1048,7 +1047,8 @@ export const PatientDashboard: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => void handleMarkTaken(medication.id)}
-                          className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-[14px] bg-gradient-to-b from-[#0E8FC2] to-[#0A6A96] px-3 text-sm font-semibold text-white transition hover:brightness-105"
+                          // Medications amber, like the Medications page buttons (review 7A).
+                          className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-[14px] bg-gradient-to-b from-[#C2650C] to-[#8E3F0B] px-3 text-sm font-semibold text-white transition hover:from-[#B45309] hover:to-[#7C3708]"
                         >
                           <CheckCircle2 className="h-4 w-4" />
                           {isArabic ? 'تأكيد' : 'Mark taken'}
@@ -1137,7 +1137,12 @@ export const PatientDashboard: React.FC = () => {
                 </div>
               </div>
             )}
-            <button type="button" onClick={() => navigate('/patient/messages')} className={`${ui.btnSmallSecondary} mt-3 w-full`}>
+            {/* Same look as New message on the Messages page: white with a sky-blue edge (review 7A). */}
+            <button
+              type="button"
+              onClick={() => navigate('/patient/messages')}
+              className="mt-3 inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-[14px] border-[1.5px] border-[#8DBAF0] bg-white px-3.5 text-sm font-semibold text-[#1A5CB8] shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition hover:bg-[#F1F7FE] outline-none focus-visible:ring-[3px] focus-visible:ring-[#E3EFFD]"
+            >
               <Plus className="h-[18px] w-[18px]" />
               {localCopy.newMessage.replace('+ ', '')}
             </button>
@@ -1203,7 +1208,7 @@ export const PatientDashboard: React.FC = () => {
                       type="button"
                       onClick={() => navigate(`/patient/messages?doctor=${member.doctorId}`)}
                       aria-label={`${localCopy.messageShort} ${member.doctorName}`}
-                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 bg-gradient-to-b from-[#0E8FC2] to-[#0A6A96] text-sm font-semibold text-white transition hover:brightness-105"
+                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#1E6FD9] px-2 text-sm font-semibold text-white transition hover:bg-[#1A5CB8]"
                     >
                       <MessageSquare className="h-3.5 w-3.5" />
                       {localCopy.messageShort}
@@ -1247,21 +1252,41 @@ export const PatientDashboard: React.FC = () => {
                 {insuranceState.label}
               </StatusPill>
             </div>
-            <div className="grid gap-0.5 rounded-2xl bg-[radial-gradient(45%_65%_at_100%_100%,rgba(34,211,238,0.7)_0%,rgba(34,211,238,0)_100%),linear-gradient(135deg,#1E3A5F_0%,#1D4ED8_100%)] p-4 text-white shadow-[0_12px_22px_-14px_rgba(30,58,95,0.6)]">
-              <b className="text-base">
-                {insurance?.providerCompany
-                  ? insurance.providerCompany.toUpperCase()
-                  : isArabic
-                    ? 'لا يوجد مزوّد تأمين'
-                    : 'No insurer on file'}
-              </b>
-              <span className="mb-2.5 text-sm text-cyan-200">
-                {insurance?.planName ?? (isArabic ? 'لا توجد خطة مرتبطة' : 'No linked plan yet')}
-              </span>
-              <span className="text-sm text-[#E0F2F7]">{profile?.full_name ?? user?.email ?? displayName}</span>
-              <span className="text-[13px] text-white/60">
-                {insurance?.policyNumber ?? (isArabic ? 'رقم الوثيقة سيظهر هنا' : 'Policy number will appear here')}
-              </span>
+            {/* A smaller copy of the card on My Insurance: same colours, lettering and layout, fewer lines (review 8A). */}
+            <div
+              className="relative overflow-hidden rounded-[18px] p-4 text-white"
+              style={{
+                background:
+                  'radial-gradient(45% 65% at 100% 100%, rgba(34,211,238,0.7) 0%, rgba(34,211,238,0) 100%), linear-gradient(135deg, #1E3A5F 0%, #1D4ED8 100%)',
+                boxShadow: '0 12px 22px -14px rgba(30,58,95,0.6)',
+              }}
+            >
+              <div className="absolute -bottom-8 -right-8 h-32 w-32 rounded-full bg-white/10" aria-hidden="true" />
+              <div className="relative mb-3 flex items-start gap-2">
+                <span className="min-w-0 flex-1 text-sm font-bold leading-snug">
+                  {insurance?.providerCompany ?? (isArabic ? 'لا يوجد مزوّد تأمين' : 'No insurer on file')}
+                </span>
+                <span className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-white/20 text-[13px] font-bold">
+                  {insurance?.providerCompany?.charAt(0).toUpperCase() ?? 'C'}
+                </span>
+              </div>
+              <div className="relative font-mono text-sm font-bold uppercase tracking-[0.16em]">
+                {profile?.full_name ?? user?.email ?? displayName}
+              </div>
+              <div className="relative mt-0.5 font-mono text-xs text-white/70">
+                {t('patient.insurance.member')}: {insurance?.memberId ?? insurance?.policyNumber ?? '—'}
+              </div>
+              <div className="relative mt-2.5 flex items-end justify-between gap-3">
+                <span className="min-w-0 text-[15px] font-bold text-amber-300">
+                  {insurance?.planName ?? (isArabic ? 'لا توجد خطة مرتبطة' : 'No linked plan yet')}
+                </span>
+                {insurance?.validUntil ? (
+                  <span className="shrink-0 text-end text-xs text-white/70">
+                    <span className="block">{t('patient.insurance.validUntil')}</span>
+                    <span className="block font-mono text-[13px] font-bold text-white">{formatCompactDate(insurance.validUntil)}</span>
+                  </span>
+                ) : null}
+              </div>
             </div>
             <div className="mb-2 mt-3.5 flex justify-between gap-2.5 text-sm text-slate-600">
               <span>{localCopy.annualLimitUsed}</span>

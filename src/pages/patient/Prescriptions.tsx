@@ -720,7 +720,7 @@ export const PatientPrescriptions: React.FC = () => {
     return (
       <div className="mx-auto w-full max-w-6xl animate-fadeIn pb-6">
         <h1 className={ui.pageTitle}>{t('patient.prescriptions.titleMedications')}</h1>
-        <p className="mt-1 text-sm text-slate-500 md:text-[15px]">{t('patient.prescriptions.subtitleLoading')}</p>
+        <p className={ui.pageSubtitle}>{t('patient.prescriptions.subtitleLoading')}</p>
         <div className="mt-4 space-y-3">
           <Skeleton className="h-28 w-full rounded-[20px]" />
           <Skeleton className="h-14 w-full rounded-[14px]" />
@@ -852,7 +852,7 @@ export const PatientPrescriptions: React.FC = () => {
 
               <div className="rounded-2xl border border-[#EEF2F6] bg-[#FAFBFC] p-3">
                 <p className={`${MINI_LABEL} mb-1`}>{t('patient.prescriptions.refillStatusHeading')}</p>
-                <div className={`text-[22px] font-extrabold leading-tight ${q == null ? 'text-slate-500' : supplyText}`}>
+                <div className={`text-lg font-bold leading-tight ${q == null ? 'text-slate-500' : supplyText}`}>
                   {q == null ? '—' : supplyLabel}
                 </div>
                 <p className="mt-1 text-[13px] text-slate-500">
@@ -1191,7 +1191,7 @@ export const PatientPrescriptions: React.FC = () => {
                       />
                     ) : (
                       <>
-                        <span className="text-lg font-extrabold" dir="ltr">
+                        <span className="text-lg font-bold" dir="ltr">
                           {clock} {meridiem}
                         </span>
                         <small className="ms-2 text-[13px] font-semibold text-slate-400 md:ms-0 md:block">
@@ -1324,7 +1324,7 @@ export const PatientPrescriptions: React.FC = () => {
                   { key: 'statRate', label: t('patient.prescriptions.statRate'), value: `${digits(weeklyMarkedPercent)}%` },
                 ].map((stat) => (
                   <div key={stat.key} className="rounded-[14px] border border-[#EEF2F6] bg-[#FAFBFC] px-3 py-2.5">
-                    <b className="block text-xl font-bold text-slate-900">{stat.value}</b>
+                    <b className="block text-lg font-bold text-slate-900">{stat.value}</b>
                     <span className="text-[13px] text-slate-500">{stat.label}</span>
                   </div>
                 ))}
@@ -1409,7 +1409,7 @@ export const PatientPrescriptions: React.FC = () => {
         <div className={`${BOX} mb-3 grid gap-4 p-4 md:grid-cols-2`}>
           <div>
             <p className={MINI_LABEL}>{t('patient.prescriptions.costMonthlyTitle')}</p>
-            <div className="mb-0.5 mt-1.5 text-[22px] font-extrabold md:text-[26px] leading-tight tracking-[-0.02em] text-slate-900">
+            <div className="mb-0.5 mt-1.5 text-[22px] font-extrabold leading-tight tracking-[-0.01em] text-slate-900">
               {hasCoverage && insuranceCoPayPercent != null
                 ? `${digits(Math.round(insuranceCoPayPercent))}%`
                 : t('patient.prescriptions.kpiCostPlaceholder')}
@@ -1650,10 +1650,10 @@ export const PatientPrescriptions: React.FC = () => {
       ) : null}
 
       {/* Title row: on a phone Request Refill sits next to the title and the taken-today pill is hidden (the Taken Today box shows the same numbers). */}
-      <div className="mb-3 flex items-start justify-between gap-3 md:mb-[18px] md:items-end md:gap-4">
+      <div className={`${ui.pageHeaderGap} flex items-start justify-between gap-3 md:items-end md:gap-4`}>
         <div className="min-w-0">
           <h1 className={ui.pageTitle}>{t('patient.prescriptions.titleMedications')}</h1>
-          <p className="mt-0.5 text-sm text-slate-500 md:mt-1 md:text-[15px]">{t('patient.prescriptions.subtitleTrack')}</p>
+          <p className={ui.pageSubtitle}>{t('patient.prescriptions.subtitleTrack')}</p>
         </div>
         <div className="flex shrink-0 items-center gap-2.5">
           <button

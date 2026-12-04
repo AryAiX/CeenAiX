@@ -69,6 +69,7 @@ export const stripSurface = (tone: StripTone) =>
  */
 export const StatStrip = ({ tone, children }: { tone: StripTone; children: ReactNode }) => (
   <div className={`${BOX} mb-3 grid grid-cols-2 md:mb-4 md:grid-cols-5 ${stripSurface(tone)}`}>
+    {/* Each box spans three shared rows (name, number, line), so boxes in a row line up even when a name wraps. */}
     {children}
   </div>
 );
@@ -120,7 +121,7 @@ export const StatCell = ({ icon, tone, value, label, sub, subTone = 'muted', ext
       scrollToSectionTabs();
     }}
     data-testid={testId}
-    className="relative flex min-w-0 flex-col bg-transparent px-3 py-2.5 text-start shadow-[1px_0_0_#CBD5E1,0_1px_0_#CBD5E1] transition last:col-span-2 hover:bg-white/50 rtl:shadow-[-1px_0_0_#CBD5E1,0_1px_0_#CBD5E1] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-[#D3ECF7] md:p-4 md:last:col-span-1"
+    className="relative row-span-3 grid min-w-0 grid-rows-subgrid bg-transparent px-3 py-2.5 text-start shadow-[1px_0_0_#CBD5E1,0_1px_0_#CBD5E1] transition last:col-span-2 hover:bg-white/50 rtl:shadow-[-1px_0_0_#CBD5E1,0_1px_0_#CBD5E1] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-[#D3ECF7] md:p-4 md:last:col-span-1"
   >
     {/* Name first, with a small line icon in the cell's colour (no tile). */}
     <span className="flex min-w-0 items-start gap-1.5 pe-4">
@@ -130,16 +131,18 @@ export const StatCell = ({ icon, tone, value, label, sub, subTone = 'muted', ext
     <span className="mb-1 mt-2 truncate whitespace-nowrap text-[22px] font-extrabold leading-tight tracking-[-0.01em] text-slate-900">
       {value}
     </span>
-    {sub ? <span className={`text-[13px] leading-snug ${SUB_TONE[subTone]}`}>{sub}</span> : null}
-    {extra}
-    {bar != null ? (
-      <span className="mt-1.5 block h-[5px] overflow-hidden rounded-full bg-slate-100 md:mt-auto md:h-1.5">
-        <i
-          className="block h-full rounded-full bg-gradient-to-r from-[#34D399] to-[#059669] transition-all duration-500"
-          style={{ width: `${Math.max(0, Math.min(100, bar))}%` }}
-        />
-      </span>
-    ) : null}
+    <span className="flex min-w-0 flex-col">
+      {sub ? <span className={`text-[13px] leading-snug ${SUB_TONE[subTone]}`}>{sub}</span> : null}
+      {extra}
+      {bar != null ? (
+        <span className="mt-1.5 block h-[5px] overflow-hidden rounded-full bg-slate-100 md:mt-auto md:h-1.5">
+          <i
+            className="block h-full rounded-full bg-gradient-to-r from-[#34D399] to-[#059669] transition-all duration-500"
+            style={{ width: `${Math.max(0, Math.min(100, bar))}%` }}
+          />
+        </span>
+      ) : null}
+    </span>
     <ChevronRight className="absolute end-2 top-2 h-3.5 w-3.5 text-slate-300 md:end-2.5 md:top-3 rtl:rotate-180" aria-hidden="true" />
   </button>
 );
@@ -485,9 +488,15 @@ export type LineMarkName =
   | 'checks'
   | 'warn'
   | 'refresh'
-  | 'pin';
+  | 'pin'
+  | 'bell'
+  | 'search'
+  | 'inbox';
 
 const LINE_PATHS: Record<LineMarkName, ReactNode> = {
+  bell: <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0" />,
+  search: <path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3" />,
+  inbox: <path d="M22 12h-6l-2 3h-4l-2-3H2M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />,
   checks: <path d="M18 6 7 17l-5-5M22 10l-7.5 7.5L13 16" />,
   warn: <path d="m21.7 18-8-14a2 2 0 0 0-3.5 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3zM12 9v4M12 17h.01" />,
   refresh: <path d="M3 12a9 9 0 0 1 15.7-6L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.7 6L3 16M8 16H3v5" />,
@@ -569,6 +578,10 @@ const MARK_TONE = {
   amber: 'text-[#B45309]',
   green: 'text-[#059669]',
   navy: 'text-[#1E3A8A]',
+  /** Appointments teal, Messages sky and CeenAiX ocean, so every section's empty state uses its own colour (review 6A). */
+  teal: 'text-[#0F766E]',
+  sky: 'text-[#1E6FD9]',
+  ocean: 'text-[#0A6A96]',
 } as const;
 
 export type LineMarkTone = keyof typeof MARK_TONE;
@@ -599,6 +612,31 @@ export const LineMark = ({
   >
     {LINE_PATHS[name]}
   </svg>
+);
+
+/**
+ * The same empty-state look for use inside a box that is already white (a list card with its own search or filters):
+ * line icon in the section colour, 16px bold title, one grey line, centred. No second box around it (review 6A).
+ */
+export const EmptyInline = ({
+  icon,
+  tone,
+  title,
+  body,
+  action,
+}: {
+  icon: LineMarkName;
+  tone: LineMarkTone;
+  title: string;
+  body: string;
+  action?: ReactNode;
+}) => (
+  <div className="flex min-h-[200px] flex-col items-center justify-center px-4 py-[22px] text-center md:min-h-[230px] md:px-5 md:py-7">
+    <LineMark name={icon} tone={tone} className="mb-2" />
+    <b className={ui.itemTitle}>{title}</b>
+    <p className="mt-2 max-w-[560px] text-sm leading-normal text-slate-500 [text-wrap:balance]">{body}</p>
+    {action ? <div className="mt-3">{action}</div> : null}
+  </div>
 );
 
 /**

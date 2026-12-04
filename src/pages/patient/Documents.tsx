@@ -29,7 +29,7 @@ import {
 import { Skeleton } from '../../components/Skeleton';
 import { BottomSheet } from '../../components/patient-ui/BottomSheet';
 import { PathIcon } from '../../components/patient-ui/PathIcon';
-import { BOX, Note, plain, revealListAfterTap } from '../../components/patient-ui/SectionParts';
+import { BOX, EmptyBox, Note, plain, revealListAfterTap } from '../../components/patient-ui/SectionParts';
 import { ui } from '../../components/patient-ui/ui';
 import {
   getPatientDocumentSignedUrl,
@@ -768,10 +768,10 @@ export const PatientDocuments = () => {
       ) : null}
 
       {/* Title, then Security (small, lock) and Upload Document (main). On iPhone the two buttons share a row under the title. */}
-      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between md:gap-4">
+      <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between md:gap-4">
         <div className="min-w-0">
           <h1 className={ui.pageTitle}>{t('patient.documents.title')}</h1>
-          <p className="mt-0.5 text-sm text-slate-500 md:mt-1 md:text-[15px]">{t('patient.documents.subtitle')}</p>
+          <p className={ui.pageSubtitle}>{t('patient.documents.subtitle')}</p>
         </div>
         <div className="grid shrink-0 grid-cols-[auto_1fr] gap-2 md:flex md:items-center md:gap-2.5">
           <Link to="/patient/settings?section=security" className={`${ui.btnSmallSecondary} max-md:min-h-[44px]`}>
@@ -794,7 +794,7 @@ export const PatientDocuments = () => {
       </div>
 
       {/* Six buttons (round 18): they are the only category filter, so nothing hides at the end of a bar. Phone 2x3, website 3x2 rows. */}
-      <div className="grid grid-cols-2 gap-2 xl:grid-cols-3 xl:gap-2.5">
+      <div className="!mt-4 grid grid-cols-2 gap-2 md:!mt-[18px] xl:grid-cols-3 xl:gap-2.5">
         {numberButtons.map((item) => {
           const amber = item.id === 'pending' && item.value > 0;
           return (
@@ -818,7 +818,7 @@ export const PatientDocuments = () => {
                 <span className="truncate">{item.label}</span>
               </span>
               <span
-                className={`inline-flex h-[26px] min-w-[30px] shrink-0 items-center justify-center rounded-full px-[9px] text-base font-extrabold leading-none xl:h-[30px] xl:min-w-[34px] xl:px-2.5 xl:text-lg ${
+                className={`inline-flex h-[26px] min-w-[30px] shrink-0 items-center justify-center rounded-full px-[9px] text-base font-bold leading-none xl:h-[30px] xl:min-w-[34px] xl:px-2.5 xl:text-lg ${
                   item.on
                     ? 'bg-white text-[#0A3558]'
                     : amber
@@ -877,15 +877,7 @@ export const PatientDocuments = () => {
 
       <div key={revealKey} ref={listRef} className={revealKey > 0 ? 'list-reveal' : undefined}>
       {filtered.length === 0 ? (
-        <div className={`${BOX} flex min-h-[220px] flex-col items-center justify-center gap-1.5 px-4 py-7 text-center`}>
-          <span className="mb-1 grid h-12 w-12 place-items-center rounded-[14px] bg-[#E8F4FA] text-[#0A6A96]">
-            <FileText aria-hidden="true" className="h-6 w-6" />
-          </span>
-          <b className={ui.itemTitle}>{t('patient.documents.noDocsTitle')}</b>
-          <p className="max-w-[380px] text-sm leading-normal text-slate-500 [text-wrap:balance]">
-            {t('patient.documents.noDocsBody')}
-          </p>
-        </div>
+        <EmptyBox icon="file" tone="ocean" title={t('patient.documents.noDocsTitle')} body={t('patient.documents.noDocsBody')} />
       ) : viewMode === 'grid' ? (
         <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 md:gap-3 xl:grid-cols-3">
           {filtered.map((doc) => (

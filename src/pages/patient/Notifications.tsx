@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Calendar, CheckCheck, ChevronDown, ChevronRight, Clock, Loader2, RefreshCcw, Sparkles, X } from 'lucide-react';
 import { Skeleton } from '../../components/Skeleton';
 import { ToneIcon, type ToneHue, type ToneIconName } from '../../components/patient-ui/ToneIcon';
+import { EmptyInline } from '../../components/patient-ui/SectionParts';
 import { ui } from '../../components/patient-ui/ui';
 import { usePatientNotifications } from '../../hooks';
 import type { PatientDerivedNotification } from '../../hooks/use-patient-notifications';
@@ -124,7 +125,7 @@ export const PatientNotifications: React.FC = () => {
   const titleBlock = (
     <div className="min-w-0">
       <h1 className={ui.pageTitle}>{t('patient.notifications.title')}</h1>
-      <p className="mt-1 text-sm leading-[1.45] text-slate-500 lg:text-[15px]">{t('patient.notifications.subtitle')}</p>
+      <p className={ui.pageSubtitle}>{t('patient.notifications.subtitle')}</p>
     </div>
   );
 
@@ -346,13 +347,8 @@ export const PatientNotifications: React.FC = () => {
     </>
   );
 
-  const emptyState = (title: string, body: string) => (
-    <div className="flex flex-col items-center px-4 py-8 text-center">
-      <ToneIcon name="bell" hue="navy" size={48} flat />
-      <b className="mt-3 text-base font-bold text-slate-900">{title}</b>
-      <p className="mt-1 text-sm text-slate-500">{body}</p>
-    </div>
-  );
+  // Same empty-state look as every other page (review 6A), in CeenAiX ocean blue.
+  const emptyState = (title: string, body: string) => <EmptyInline icon="bell" tone="ocean" title={title} body={body} />;
 
   const renderNotification = (notification: Notification, withDivider: boolean) => {
     const style = TYPE_STYLE[notification.type] ?? TYPE_STYLE.system;
@@ -503,7 +499,7 @@ export const PatientNotifications: React.FC = () => {
   return (
     <div className="mx-auto w-full max-w-6xl pb-6 lg:pb-24">
       {/* Phone: title, then a slim summary card. Desktop: summary sits beside the title. */}
-      <div className="lg:mb-[22px] lg:flex lg:items-end lg:justify-between lg:gap-4">
+      <div className="lg:mb-[18px] lg:flex lg:items-end lg:justify-between lg:gap-4">
         {titleBlock}
         <div className="hidden shrink-0 items-center gap-2 lg:flex">
           {unreadLabel}
@@ -511,7 +507,7 @@ export const PatientNotifications: React.FC = () => {
         </div>
       </div>
       <div
-        className={`mb-3 mt-[18px] flex items-center gap-1.5 rounded-[20px] border border-[#E8EDF3] bg-white px-3 py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.06),0_2px_8px_-4px_rgba(15,23,42,0.08)] lg:hidden`}
+        className={`mb-3 mt-4 flex items-center gap-1.5 rounded-[20px] border border-[#E8EDF3] bg-white px-3 py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.06),0_2px_8px_-4px_rgba(15,23,42,0.08)] lg:hidden`}
       >
         {unreadLabel}
         <span className="flex-1" />

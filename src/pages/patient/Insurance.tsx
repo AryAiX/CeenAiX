@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Skeleton } from '../../components/Skeleton';
 import { PathIcon, type PathIconName } from '../../components/patient-ui/PathIcon';
-import { BOX, SectionTabs } from '../../components/patient-ui/SectionParts';
+import { BOX, EmptyInline, SectionTabs } from '../../components/patient-ui/SectionParts';
 import { StatusPill, insuranceUi as iui, ui, type StatusTone } from '../../components/patient-ui/ui';
 import { resolvePatientDocumentUrl, usePatientInsurance, type PatientInsuranceActivity } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
@@ -226,19 +226,24 @@ export const PatientInsurance = () => {
   ];
 
   const pageHeader = (
-    <div className="mb-3 flex items-start justify-between gap-4 md:mb-4">
+    <div className={`${ui.pageHeaderGap} flex items-start justify-between gap-4`}>
       <div className="min-w-0">
         <h1 className={ui.pageTitle}>{t('patient.insurance.title')}</h1>
-        <p className="mt-0.5 text-sm text-slate-500 md:mt-1 md:text-[15px]">{t('patient.insurance.subtitle')}</p>
+        <p className={ui.pageSubtitle}>{t('patient.insurance.subtitle')}</p>
       </div>
       {loading ? null : <div className="hidden shrink-0 gap-2.5 md:flex">{renderActions('desktop')}</div>}
     </div>
   );
 
   function renderActions(size: 'desktop' | 'phone') {
-    const contactLabel = primaryPlan?.providerCompany
-      ? t('patient.insurance.contactInsurerNamed', { insurer: `⁨${primaryPlan.providerCompany}⁩` })
-      : t('patient.insurance.contactInsurer');
+    // On a phone the button says "Contact insurer" so it fits on one line beside Download card (review 10A);
+    // the website keeps the insurer's name.
+    const contactLabel =
+      size === 'phone'
+        ? t('patientUi.insurance.contactShort')
+        : primaryPlan?.providerCompany
+          ? t('patient.insurance.contactInsurerNamed', { insurer: `⁨${primaryPlan.providerCompany}⁩` })
+          : t('patient.insurance.contactInsurer');
     return (
       <>
         <button type="button" onClick={handleDownloadCard} className={`${iui.btnPrimary} ${size === 'phone' ? 'px-2' : ''}`}>
@@ -395,7 +400,7 @@ export const PatientInsurance = () => {
             className="flex min-w-0 flex-col justify-between gap-1 rounded-[14px] border border-[#EEF2F6] bg-slate-50 px-2.5 py-2 md:px-3.5 md:py-2.5"
           >
             <span className="text-[13px] font-semibold leading-tight text-slate-500">{item.label}</span>
-            <b className={`whitespace-nowrap text-base font-extrabold md:text-lg ${item.value ? 'text-slate-900' : 'text-slate-400'}`}>
+            <b className={`whitespace-nowrap text-lg font-bold ${item.value ? 'text-slate-900' : 'text-slate-400'}`}>
               {money(item.value)}
             </b>
           </div>
@@ -433,12 +438,12 @@ export const PatientInsurance = () => {
       </div>
 
       {filteredActivity.length === 0 ? (
-        <div className="mt-2 flex min-h-[170px] flex-col items-center justify-center gap-2 rounded-[14px] bg-[#FBFCFD] p-4 text-center">
-          <PathIcon name="receipt" size={22} className="text-[#1E3A8A]" />
-          <b className="max-w-[360px] text-base font-bold leading-snug text-slate-700 [text-wrap:balance]">
-            {activity.length === 0 ? t('patient.insurance.noInsurerClaims') : t('patient.insurance.noActivity')}
-          </b>
-        </div>
+        <EmptyInline
+          icon="file"
+          tone="navy"
+          title={activity.length === 0 ? t('patientUi.insurance.emptyClaimsTitle') : t('patientUi.insurance.emptyFilterTitle')}
+          body={activity.length === 0 ? t('patient.insurance.noInsurerClaims') : t('patientUi.insurance.emptyFilterBody')}
+        />
       ) : (
         <div className="mt-1.5">
           {filteredActivity.map((item) => {
@@ -530,7 +535,7 @@ export const PatientInsurance = () => {
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline justify-between gap-2.5">
                 <b className={ui.rowTitle}>{benefit.name}</b>
-                <span className={`whitespace-nowrap text-base font-extrabold ${benefit.pct === '—' ? 'text-slate-400' : 'text-[#1E3A5F]'}`}>
+                <span className={`whitespace-nowrap text-base font-bold ${benefit.pct === '—' ? 'text-slate-400' : 'text-[#1E3A5F]'}`}>
                   {benefit.pct}
                 </span>
               </div>

@@ -229,9 +229,7 @@ export const router = createBrowserRouter([
   },
   {
     path: '/patient/prescriptions',
-    element: withPortalProtection(<PatientPrescriptions />, 'patient', {
-      contentClassName: 'w-full min-w-0 space-y-6 p-6 pb-[calc(1.5rem+var(--safe-bottom))] sm:p-8 sm:pb-[calc(2rem+var(--safe-bottom))]',
-    }),
+    element: withPortalProtection(<PatientPrescriptions />, 'patient'),
   },
   {
     path: '/pharmacy',

@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import { Skeleton } from '../../components/Skeleton';
 import { BottomSheet } from '../../components/patient-ui/BottomSheet';
-import { BOX, EmptyBox, GreyFilter, LineMark, MINI_LABEL, Note, SectionTabs, StatCell, StatStrip, plain } from '../../components/patient-ui/SectionParts';
+import { BOX, EmptyBox, GreyFilter, LineMark, MINI_LABEL, Note, SectionTabs, StatCell, StatStrip, plain, type StatSubTone } from '../../components/patient-ui/SectionParts';
 import { ToneIcon } from '../../components/patient-ui/ToneIcon';
 import { StatusPill, labResultsUi as lui, ui, type StatusTone } from '../../components/patient-ui/ui';
 import { usePatientLabResults } from '../../hooks';
@@ -473,7 +473,7 @@ export const PatientLabResults: React.FC = () => {
     return (
       <div className="mx-auto w-full max-w-6xl animate-fadeIn pb-6">
         <h1 className={ui.pageTitle}>{t('patient.labResults.title')}</h1>
-        <p className="mt-0.5 text-sm text-slate-500 md:mt-1 md:text-[15px]">{t('patient.labResults.subtitleFallback')}</p>
+        <p className={ui.pageSubtitle}>{t('patient.labResults.subtitleFallback')}</p>
         <Skeleton className="mt-4 h-28 w-full rounded-[20px]" />
         <Skeleton className="mt-3 h-12 w-full rounded-[14px]" />
         <Skeleton className="mt-3 h-80 w-full rounded-[20px]" />
@@ -700,7 +700,7 @@ export const PatientLabResults: React.FC = () => {
                     </span>
                     <span className="col-start-2 row-start-2 text-end md:col-start-auto md:row-start-auto md:text-start">
                       {item.numeric_value != null || (item.result_value ?? '').trim() !== '' ? (
-                        <span className="whitespace-nowrap text-base font-extrabold text-slate-900" dir="ltr">
+                        <span className="whitespace-nowrap text-base font-bold text-slate-900" dir="ltr">
                           {item.numeric_value ?? item.result_value}
                           {item.result_unit ? <small className="ms-1 text-[13px] font-semibold text-slate-500">{item.result_unit}</small> : null}
                         </span>
@@ -1495,12 +1495,32 @@ export const PatientLabResults: React.FC = () => {
   // --- Page shell -----------------------------------------------------------
 
   const tabs = [
-    { id: 'recent' as const, label: plain(t('patient.labResults.tabRecent')) },
-    { id: 'trends' as const, label: plain(t('patient.labResults.tabTrends')) },
-    { id: 'history' as const, label: plain(t('patient.labResults.tabHistory')) },
-    { id: 'upcoming' as const, label: plain(t('patient.labResults.tabUpcoming')), count: upcomingOrders.length || null },
-    { id: 'reports' as const, label: plain(t('patient.labResults.tabReports')) },
+    { id: 'recent' as const, label: t('patientUi.labs.boxes.recent') },
+    { id: 'trends' as const, label: t('patientUi.labs.boxes.trends') },
+    { id: 'history' as const, label: t('patientUi.labs.boxes.history') },
+    { id: 'upcoming' as const, label: t('patientUi.labs.boxes.upcoming'), count: upcomingOrders.length || null },
+    { id: 'reports' as const, label: t('patientUi.labs.boxes.reports') },
   ];
+
+  // Trends box: the newest HbA1c value and how it moved, the same series the Trends tab draws.
+  const hba1cSeries = trendsByCode['HBA1C'];
+  const hba1cBox: { value: number; sub: string; tone: StatSubTone } | null =
+    hba1cSeries && hba1cSeries.points.length >= 2
+      ? {
+          value: hba1cSeries.points[hba1cSeries.points.length - 1].value,
+          sub: t('patientUi.labs.boxes.trendsSub', {
+            change: t(
+              hba1cSeries.direction === 'improving'
+                ? 'patientUi.labs.deltaImproving'
+                : hba1cSeries.direction === 'worsening'
+                  ? 'patientUi.labs.deltaWorsening'
+                  : 'patientUi.labs.deltaStable',
+              { delta: formatLocaleDecimal(Math.abs(hba1cSeries.delta ?? 0), lang, 1) },
+            ),
+          }),
+          tone: hba1cSeries.direction === 'improving' ? 'green' : hba1cSeries.direction === 'worsening' ? 'amber' : 'muted',
+        }
+      : null;
 
   const upcomingAlertDue = upcomingPrimary?.due_by ? formatDateOnly(lang, upcomingPrimary.due_by, true) : null;
   const upcomingDaysText =
@@ -1525,9 +1545,9 @@ export const PatientLabResults: React.FC = () => {
         </div>
       ) : null}
 
-      <div className="mb-3 md:mb-[18px]">
+      <div className={ui.pageHeaderGap}>
         <h1 className={ui.pageTitle}>{t('patient.labResults.title')}</h1>
-        <p className="mt-0.5 text-sm text-slate-500 md:mt-1 md:text-[15px]">{getVisitSubtitle()}</p>
+        <p className={ui.pageSubtitle}>{getVisitSubtitle()}</p>
       </div>
 
       {upcomingOrders.length > 0 && upcomingPrimary ? (
@@ -1560,24 +1580,13 @@ export const PatientLabResults: React.FC = () => {
         </div>
       ) : null}
 
+      {/* One box per tab, same names and order as the tab bar (rezhina 2026-12-04, review 1A). */}
       <StatStrip tone="violet">
-        <StatCell
-          icon="checks"
-          tone="violet"
-          value={digits(totalTests)}
-          label={t('patient.labResults.statCompleted')}
-          sub={t('patient.labResults.statAcrossVisits', { count: resultedOrders.length })}
-          subTone="link"
-          onClick={() => {
-            setActiveTab('history');
-            setHistoryFilter('all');
-          }}
-        />
         <StatCell
           icon="check"
           tone="violet"
           value={digits(latestVisit?.parentItems.length ?? 0)}
-          label={t('patient.labResults.statLatest')}
+          label={t('patientUi.labs.boxes.recent')}
           sub={
             latestVisit
               ? latestReviewed && latestVisit.doctorName
@@ -1589,22 +1598,35 @@ export const PatientLabResults: React.FC = () => {
           onClick={() => setActiveTab('recent')}
         />
         <StatCell
-          icon="warn"
+          icon="trend"
           tone="violet"
-          value={digits(abnormalTotal)}
-          label={t('patient.labResults.statToMonitor')}
-          sub={t('patient.labResults.statFlaggedAbnormal')}
+          value={hba1cBox ? `${formatLocaleDecimal(hba1cBox.value, lang, 1)}%` : '—'}
+          label={t('patientUi.labs.boxes.trends')}
+          sub={hba1cBox ? hba1cBox.sub : t('patientUi.labs.boxes.trendsNone')}
+          subTone={hba1cBox ? hba1cBox.tone : 'muted'}
+          onClick={() => setActiveTab('trends')}
+        />
+        <StatCell
+          icon="checks"
+          tone="violet"
+          value={digits(totalTests)}
+          label={t('patientUi.labs.boxes.history')}
+          sub={
+            abnormalTotal > 0
+              ? `${t('patient.labResults.statAcrossVisits', { count: resultedOrders.length })} · ${t('patientUi.labs.boxes.toMonitor', { count: abnormalTotal })}`
+              : t('patient.labResults.statAcrossVisits', { count: resultedOrders.length })
+          }
           subTone={abnormalTotal > 0 ? 'amber' : 'muted'}
           onClick={() => {
             setActiveTab('history');
-            setHistoryFilter('abnormal');
+            setHistoryFilter('all');
           }}
         />
         <StatCell
           icon="clipboard"
           tone="violet"
           value={digits(totalUpcomingTests)}
-          label={t('patient.labResults.statOrdered')}
+          label={t('patientUi.labs.boxes.upcoming')}
           sub={
             upcomingAlertDue
               ? plain(t('patient.labResults.statOrderedDueByShort', { date: upcomingAlertDue }))
@@ -1614,19 +1636,22 @@ export const PatientLabResults: React.FC = () => {
           onClick={() => setActiveTab('upcoming')}
         />
         <StatCell
-          icon="pin"
+          icon="file"
           tone="violet"
-          value={
-            latestVisit
-              ? latestVisit.daysSinceOrdered != null
-                ? t('patient.labResults.statLastVisitDaysAgo', { count: latestVisit.daysSinceOrdered })
-                : formatDate(lang, latestVisit.results_released_at ?? latestVisit.ordered_at)
-              : '—'
-          }
-          label={t('patient.labResults.statLastVisit')}
+          value={digits(resultedOrders.length)}
+          label={t('patientUi.labs.boxes.reports')}
           sub={
             latestVisit
-              ? [orderDate(latestVisit), latestVisit.labName].filter(Boolean).join(' · ')
+              ? t('patientUi.labs.boxes.reportsLastVisit', {
+                  when: [
+                    latestVisit.daysSinceOrdered != null
+                      ? t('patient.labResults.statLastVisitDaysAgo', { count: latestVisit.daysSinceOrdered })
+                      : formatDate(lang, latestVisit.results_released_at ?? latestVisit.ordered_at),
+                    latestVisit.labName,
+                  ]
+                    .filter(Boolean)
+                    .join(' · '),
+                })
               : t('patient.labResults.statLastVisitNever')
           }
           onClick={() => setActiveTab('reports')}
@@ -1647,8 +1672,8 @@ export const PatientLabResults: React.FC = () => {
         earlierLabel={t('patientUi.sections.earlierTabs')}
       />
 
-      {/* On a phone, leave room so a stat box can slide the tabs up to the top, like on Medications. */}
-      <div role="tabpanel" className="max-md:min-h-[calc(100dvh-160px-var(--safe-bottom))]">
+      {/* No forced height: a short tab ends the page right after it (review 2A); a box tap still scrolls as far as it can. */}
+      <div role="tabpanel">
         {activeTab === 'recent' ? renderRecentTab() : null}
         {activeTab === 'trends' ? renderTrendsTab() : null}
         {activeTab === 'history' ? renderHistoryTab() : null}

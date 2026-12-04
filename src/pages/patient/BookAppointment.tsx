@@ -6,6 +6,7 @@ import { BottomSheet } from '../../components/patient-ui/BottomSheet';
 import { CalendarLegendDot, CalendarLegendToday, MonthCalendar } from '../../components/patient-ui/MonthCalendar';
 import { ToneIcon, type ToneHue, type ToneIconName } from '../../components/patient-ui/ToneIcon';
 import { InitialsAvatar, appointmentUi as ui } from '../../components/patient-ui/ui';
+import { EmptyBox } from '../../components/patient-ui/SectionParts';
 import { Skeleton } from '../../components/Skeleton';
 import { useBookableDoctors, useDoctorBookingAvailability, useQuery, useSpecializations } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
@@ -893,9 +894,12 @@ export const BookAppointment: React.FC = () => {
                 );
               })}
               {visibleSpecializations.length === 0 ? (
-                <div className={`${ui.cardDashed} text-center text-sm text-slate-500`}>
-                  {t('patientUi.book.noSpecialtyMatch', { defaultValue: 'No specialty matches. Try another word.' })}
-                </div>
+                <EmptyBox
+                  icon="search"
+                  tone="teal"
+                  title={t('patientUi.book.noSpecialtyTitle')}
+                  body={t('patientUi.book.noSpecialtyBody')}
+                />
               ) : null}
               {!showAllSpecialties && !normalizedSpecialtySearch && specializationOptions.length > featuredSpecializations.length ? (
                 <button type="button" onClick={() => setShowAllSpecialties(true)} className={`${ui.btnGhost} w-full`}>
@@ -977,11 +981,7 @@ export const BookAppointment: React.FC = () => {
               <Skeleton className="h-24 w-full rounded-[20px]" />
             </div>
           ) : filteredDoctors.length === 0 ? (
-            <div className={`${ui.cardDashed} grid justify-items-center gap-1 px-4 py-6 text-center`}>
-              <ToneIcon name="stethoscope" hue="teal" size={48} className="mb-1" />
-              <p className="font-semibold text-slate-900">{t('patient.book.noDoctors')}</p>
-              <p className="text-sm text-slate-500">{t('patient.book.noDoctorsSub')}</p>
-            </div>
+            <EmptyBox icon="search" tone="teal" title={t('patient.book.noDoctors')} body={t('patient.book.noDoctorsSub')} />
           ) : (
             <>
               <p className="text-sm font-semibold text-slate-600">
@@ -1028,16 +1028,19 @@ export const BookAppointment: React.FC = () => {
         return doctorsLoading || rescheduleLoading ? (
           <Skeleton className="h-64 w-full rounded-[20px]" />
         ) : (
-          <div className={`${ui.cardDashed} grid justify-items-center gap-1 px-4 py-6 text-center`}>
-            <ToneIcon name="stethoscope" hue="teal" size={48} className="mb-1" />
-            <p className="font-semibold text-slate-900">{t('patient.book.chooseDoctorFirst')}</p>
-            <p className="text-sm text-slate-500">{t('patient.book.chooseDoctorFirstSub')}</p>
-            {!doctorFixed ? (
-              <button type="button" onClick={() => goToStep(2)} className={`${ui.btnSmallSecondary} mt-3`}>
-                {t('patientUi.book.step2', { defaultValue: 'Choose a doctor' })}
-              </button>
-            ) : null}
-          </div>
+          <EmptyBox
+            icon="list"
+            tone="teal"
+            title={t('patient.book.chooseDoctorFirst')}
+            body={t('patient.book.chooseDoctorFirstSub')}
+            action={
+              !doctorFixed ? (
+                <button type="button" onClick={() => goToStep(2)} className={ui.btnSmallSecondary}>
+                  {t('patientUi.book.step2', { defaultValue: 'Choose a doctor' })}
+                </button>
+              ) : undefined
+            }
+          />
         );
       }
       return (
@@ -1114,10 +1117,7 @@ export const BookAppointment: React.FC = () => {
             {!selectedDate ? (
               <div className={`${ui.cardDashed} text-center text-sm text-slate-500`}>{t('patient.book.selectDateHint')}</div>
             ) : availableSlotsForSelectedDate.length === 0 ? (
-              <div className={`${ui.cardDashed} text-center`}>
-                <p className="font-semibold text-slate-900">{t('patient.book.noSlots')}</p>
-                <p className="mt-1 text-sm text-slate-500">{t('patient.book.noSlotsSub')}</p>
-              </div>
+              <EmptyBox icon="clock" tone="teal" title={t('patient.book.noSlots')} body={t('patient.book.noSlotsSub')} />
             ) : (
               <div className="space-y-3">
                 {slotGroups.map((group) => (

@@ -13,11 +13,11 @@ export const PatientMessages: React.FC = () => {
   // and the title is hidden (the conversation has its own back button), as in the approved demo.
   return (
     <div>
-      <div className={`mb-5 animate-fadeIn${conversationId ? ' hidden lg:block' : ''}`}>
+      <div className={`${ui.pageHeaderGap} animate-fadeIn${conversationId ? ' hidden lg:block' : ''}`}>
         <h1 className={ui.pageTitle}>{t('patient.messages.title')}</h1>
-        <p className="mt-0.5 text-sm text-slate-500 md:mt-1 md:text-[15px]">{t('patient.messages.subtitle')}</p>
+        <p className={ui.pageSubtitle}>{t('patient.messages.subtitle')}</p>
         {/* A quiet line, not a button-like pill: it is information only. */}
-        <p className="mt-2 inline-flex items-center gap-1.5 whitespace-nowrap text-[13px] font-semibold text-[#1A5CB8]">
+        <p className="mt-2 flex w-fit items-center gap-1.5 whitespace-nowrap text-[13px] font-semibold text-[#1A5CB8]">
           <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden />
           {t('patient.messages.encryptedBadge')}
         </p>

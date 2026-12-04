@@ -32,6 +32,7 @@ import {
 } from '../../components/patient-ui/MonthCalendar';
 import { ToneIcon, type ToneHue, type ToneIconName } from '../../components/patient-ui/ToneIcon';
 import { StatusPill, appointmentUi as ui, type StatusTone } from '../../components/patient-ui/ui';
+import { EmptyBox, SectionTabs } from '../../components/patient-ui/SectionParts';
 import { Skeleton } from '../../components/Skeleton';
 import { useAppointments, usePatientPreVisitAssessments, useQuery } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
@@ -801,39 +802,22 @@ export const PatientAppointments: React.FC = () => {
     setQuickSearch('');
   };
 
-  // One segmented row of four, so every tab fits on a phone without scrolling.
+  // The same grey tab bar as Medications, Lab results and Insurance (review 5A): name with its count beside it, and on a
+  // narrow phone the row slides with arrows instead of cutting a name short.
   const renderTabs = () => (
-    <div
-      role="tablist"
-      aria-label={t('patient.appointments.filterStatus')}
-      className="grid grid-cols-4 gap-1 rounded-[14px] bg-slate-100 p-1"
-    >
-      {statusOptions.map((opt) => {
-        const active = statusFilter === opt.value;
-        return (
-          <button
-            key={opt.value}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            onClick={() => setStatusFilter(opt.value)}
-            className={`flex min-h-[48px] min-w-0 flex-col items-center justify-center rounded-[11px] px-1 transition ${
-              active ? 'bg-slate-800 text-white shadow-sm' : 'text-slate-600 hover:bg-white/70'
-            }`}
-          >
-            <span className="w-full truncate text-center text-sm font-semibold leading-tight">{t(opt.labelKey)}</span>
-            {/* Every tab shows its count (0 included) so all four labels sit on the same line. */}
-            <span className={`text-[13px] font-bold leading-tight ${active ? 'text-white/75' : opt.count > 0 ? 'text-slate-500' : 'text-slate-400'}`}>
-              {formatLocaleDigits(opt.count, i18n.language)}
-            </span>
-          </button>
-        );
-      })}
-    </div>
+    <SectionTabs
+      tabs={statusOptions.map((opt) => ({ id: opt.value, label: t(opt.labelKey), count: opt.count }))}
+      active={statusFilter}
+      onChange={setStatusFilter}
+      label={t('patient.appointments.filterStatus')}
+      formatCount={(count) => formatLocaleDigits(count, i18n.language)}
+      moreLabel={t('patientUi.sections.moreTabs')}
+      earlierLabel={t('patientUi.sections.earlierTabs')}
+    />
   );
 
   const renderSearchRow = () => (
-    <div className="mt-3 space-y-2.5" data-testid="appointments-phone-filters">
+    <div className="space-y-2.5" data-testid="appointments-phone-filters">
       <div className="flex gap-2">
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -1473,7 +1457,7 @@ export const PatientAppointments: React.FC = () => {
       <div className="flex items-center justify-between gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6">
         <div className="min-w-0">
           <h1 className={ui.pageTitle}>{t('patient.appointments.title')}</h1>
-          <p className="mt-1 text-sm text-slate-500">{t('patient.appointments.subtitle')}</p>
+          <p className={ui.pageSubtitle}>{t('patient.appointments.subtitle')}</p>
         </div>
         {showHeaderBook ? (
           <button
@@ -1522,7 +1506,7 @@ export const PatientAppointments: React.FC = () => {
         </div>
       ) : null}
 
-      <div className="mt-5">
+      <div className="mt-4 md:mt-[18px]">
         {showSuccessBanner ? banner(t('patient.appointments.bannerBooked')) : null}
         {showRescheduledBanner ? banner(t('patient.appointments.bannerRescheduled')) : null}
         {showPreVisitCompletedBanner ? banner(t('patient.appointments.bannerPreVisit')) : null}
@@ -1608,14 +1592,17 @@ export const PatientAppointments: React.FC = () => {
             </div>
           </div>
         ) : totalFilteredEmpty ? (
-          <div className={`${ui.cardDashed} grid justify-items-center gap-1.5 px-4 py-8 text-center`}>
-            <ToneIcon name="calendar" hue="slate" size={52} className="mb-1.5" />
-            <h2 className="text-[17px] font-bold text-slate-900">{t('patient.appointments.noResultsFilters')}</h2>
-            <p className="max-w-sm text-sm text-slate-500">{t('patient.appointments.noResultsFiltersSub')}</p>
-            <button type="button" onClick={clearAllFilters} className={`${ui.btnSmallSecondary} mt-3`}>
-              {t('patient.appointments.clearFilters')}
-            </button>
-          </div>
+          <EmptyBox
+            icon="search"
+            tone="teal"
+            title={t('patient.appointments.noResultsFilters')}
+            body={t('patient.appointments.noResultsFiltersSub')}
+            action={
+              <button type="button" onClick={clearAllFilters} className={ui.btnSmallSecondary}>
+                {t('patient.appointments.clearFilters')}
+              </button>
+            }
+          />
         ) : (
           <div className="space-y-6">
             {statusFilter !== 'completed' && statusFilter !== 'cancelled' && !isDateRangeInPast ? (
