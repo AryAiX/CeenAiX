@@ -3426,7 +3426,8 @@
       "labelFound": "Found",
       "foundAt": "{{time}} · {{ago}}",
       "markNotified": "Mark Doctor Notified",
-      "openQueue": "Open in queue"
+      "openQueue": "Open in queue",
+      "bannerHint": "Tell the ordering doctor, then record it here."
     },
     "errors": {
       "criticalAlreadyNotified": "This critical value was already marked as notified. Refresh the page to see it.",

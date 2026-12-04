@@ -627,7 +627,8 @@ const CriticalBanner = ({
             <span aria-hidden="true">🔴</span>
             <span>{t('lab.critical.bannerTitle')}</span>
           </h2>
-          <p className="mt-1 text-sm font-semibold text-red-700">DHA requires notification within 60 minutes</p>
+          {/* QA-385: "DHA requires notification within 60 minutes" removed: nothing in the app backs it up (open question). */}
+          <p className="mt-1 text-sm font-semibold text-red-700">{t('lab.critical.bannerHint')}</p>
         </div>
         <div className="rounded-xl bg-white px-3 py-2 text-sm font-bold text-red-700 ring-1 ring-red-200">
           {t('lab.critical.waitingCount', { count: pending.length })}
