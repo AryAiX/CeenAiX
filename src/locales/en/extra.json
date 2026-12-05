@@ -3483,10 +3483,43 @@
       "view": "View",
       "viewSample": "View sample {{code}}",
       "searchLabel": "Search samples",
-      "searchPlaceholder": "Sample ID, patient, doctor or test"
+      "searchPlaceholder": "Sample ID, patient, doctor or test",
+      "filterPriority": "Priority",
+      "filterStatus": "Status",
+      "reset": "Reset",
+      "selectColumn": "Select sample",
+      "selectSample": "Select sample {{code}}",
+      "col": {
+        "sample": "Sample ID",
+        "patient": "Patient",
+        "doctor": "Doctor / Clinic",
+        "tests": "Tests",
+        "priority": "Priority",
+        "status": "Status",
+        "collection": "Collection",
+        "tat": "TAT",
+        "tech": "Tech",
+        "actions": "Actions"
+      }
     },
     "common": {
       "notRecorded": "Not recorded"
+    },
+    "format": {
+      "minutes": "{{value}}m",
+      "hours": "{{value}}h",
+      "age": "{{age}}",
+      "ageGender": "{{age}}{{gender}}",
+      "gender": {
+        "female": "F",
+        "male": "M"
+      }
+    },
+    "priority": {
+      "all": "All",
+      "STAT": "STAT",
+      "Urgent": "Urgent",
+      "Routine": "Routine"
     }
   },
   "pharmacy": {

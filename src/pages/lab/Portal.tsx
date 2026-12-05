@@ -37,6 +37,7 @@ import type {
 import { CriticalNotifyDialog } from './CriticalNotifyDialog';
 import { summarizeNabidh } from './dashboard-figures';
 import { pendingCriticalItemIds, releaseBlock } from './queue-release';
+import { formatLabAgeGender, formatLabDayMonth, formatLabTat, formatLabTime } from './lab-format';
 import { SAMPLE_STAGES, sampleStage, sampleStageBadge, type SampleStage } from './sample-stage';
 import { ReleaseConfirmDialog } from './ReleaseConfirmDialog';
 
@@ -1001,7 +1002,7 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
 };
 
 // ============================================================================
-// LAB QUEUE — with functional left filter sidebar
+// LAB QUEUE — with functional filter sidebar
 // ============================================================================
 
 const LAB_PRIORITIES: LabPriority[] = ['STAT', 'Urgent', 'Routine'];
@@ -1045,10 +1046,10 @@ const LabQueueFilterSidebar = ({
   };
 
   return (
-    <aside className="w-56 shrink-0 overflow-y-auto border-r border-slate-200 bg-white p-3">
+    <aside className="w-56 shrink-0 overflow-y-auto border-e border-slate-200 bg-white p-3">
       <div className="mb-3 space-y-2">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
           <input
             type="search"
             aria-label={t('lab.queue.searchLabel')}
@@ -1056,7 +1057,7 @@ const LabQueueFilterSidebar = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             maxLength={FORM_FIELD_LIMITS.searchQuery}
-            className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-2 text-xs text-slate-700 outline-none focus:border-indigo-300 focus:bg-white"
+            className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 ps-8 pe-2 text-xs text-slate-700 outline-none focus:border-indigo-300 focus:bg-white"
           />
         </div>
         {/* QA-402: disabled "Scan Barcode" removed (did nothing). Removed for now. */}
@@ -1064,7 +1065,7 @@ const LabQueueFilterSidebar = ({
 
       <div className="space-y-5">
         <div>
-          <div className="mb-2 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">PRIORITY</div>
+          <div className="mb-2 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400 rtl:tracking-normal">{t('lab.queue.filterPriority')}</div>
           <div className="space-y-1">
             {(['all', ...LAB_PRIORITIES] as const).map((p) => (
               <label key={p} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50">
@@ -1075,14 +1076,14 @@ const LabQueueFilterSidebar = ({
                   onChange={() => setPriority(p)}
                   className="h-3.5 w-3.5 border-slate-300 text-indigo-600 focus:ring-indigo-500"
                 />
-                <span>{p === 'all' ? 'All' : p}</span>
+                <span>{t(`lab.priority.${p}`)}</span>
               </label>
             ))}
           </div>
         </div>
 
         <div>
-          <div className="mb-2 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">STATUS</div>
+          <div className="mb-2 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400 rtl:tracking-normal">{t('lab.queue.filterStatus')}</div>
           <div className="space-y-1">
             {SAMPLE_STAGES.map((status) => (
               <label key={status} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50">
@@ -1100,7 +1101,7 @@ const LabQueueFilterSidebar = ({
 
         {/* QA-402: "Apply" removed: filters already apply as you change them. */}
         <div className="pt-2">
-          <button type="button" onClick={onReset} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">Reset</button>
+          <button type="button" onClick={onReset} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">{t('lab.queue.reset')}</button>
         </div>
       </div>
     </aside>
@@ -1117,7 +1118,7 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
   const [limit, setLimit] = useState(LAB_QUEUE_PAGE_SIZE);
   const [selectedSampleIds, setSelectedSampleIds] = useState<Set<string>>(new Set());
   const [releaseDialogSamples, setReleaseDialogSamples] = useState<LabPortalSample[] | null>(null);
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const criticalItemIds = useMemo(
     () => pendingCriticalItemIds(context.data?.criticalValues ?? []),
     [context.data?.criticalValues]
@@ -1226,21 +1227,21 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
 
             <div className="min-w-[1100px]">
               <table className="w-full text-sm">
-                <thead className="bg-slate-50 text-left text-[11px] uppercase tracking-[0.16em] text-slate-400">
+                <thead className="bg-slate-50 text-start text-[11px] uppercase tracking-[0.16em] text-slate-400 rtl:tracking-normal">
                   <tr>
                     <th className="px-3 py-3">
-                      <span className="sr-only">Select sample</span>
+                      <span className="sr-only">{t('lab.queue.selectColumn')}</span>
                     </th>
-                    <th className="px-3 py-3">Sample ID</th>
-                    <th className="px-3 py-3">Patient</th>
-                    <th className="px-3 py-3">Doctor / Clinic</th>
-                    <th className="px-3 py-3">Tests</th>
-                    <th className="px-3 py-3">Priority</th>
-                    <th className="px-3 py-3">Status</th>
-                    <th className="px-3 py-3">Collection</th>
-                    <th className="px-3 py-3">TAT</th>
-                    <th className="px-3 py-3">Tech</th>
-                    <th className="px-3 py-3 text-right">Actions</th>
+                    <th className="px-3 py-3 text-start">{t('lab.queue.col.sample')}</th>
+                    <th className="px-3 py-3 text-start">{t('lab.queue.col.patient')}</th>
+                    <th className="px-3 py-3 text-start">{t('lab.queue.col.doctor')}</th>
+                    <th className="px-3 py-3 text-start">{t('lab.queue.col.tests')}</th>
+                    <th className="px-3 py-3 text-start">{t('lab.queue.col.priority')}</th>
+                    <th className="px-3 py-3 text-start">{t('lab.queue.col.status')}</th>
+                    <th className="px-3 py-3 text-start">{t('lab.queue.col.collection')}</th>
+                    <th className="px-3 py-3 text-start">{t('lab.queue.col.tat')}</th>
+                    <th className="px-3 py-3 text-start">{t('lab.queue.col.tech')}</th>
+                    <th className="px-3 py-3 text-end">{t('lab.queue.col.actions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 bg-white">
@@ -1271,7 +1272,7 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
                             checked={selectedSampleIds.has(sample.id) && block === null}
                             disabled={block !== null}
                             onChange={() => toggleSampleSelected(sample.id)}
-                            aria-label={`Select sample ${sample.orderCode}`}
+                            aria-label={t('lab.queue.selectSample', { code: sample.orderCode })}
                             aria-describedby={block ? `release-block-${sample.id}` : undefined}
                             title={block ? t(`lab.release.block.${block}`) : undefined}
                             className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-40"
@@ -1283,7 +1284,7 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
                           ) : null}
                         </td>
                         <td className="relative px-3 py-3">
-                          <span className={`absolute left-0 top-0 h-full w-1 ${indicatorClass}`} aria-hidden="true" />
+                          <span className={`absolute start-0 top-0 h-full w-1 ${indicatorClass}`} aria-hidden="true" />
                           <div className="font-['DM_Mono'] text-xs font-bold text-slate-700">{sample.orderCode}</div>
                           {sample.insurancePlan ? (
                             <span className={`mt-1 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ring-1 ${insurancePillColor}`}>
@@ -1294,7 +1295,7 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
                         <td className="px-3 py-3">
                           <div className="font-semibold text-slate-900">{sample.patientName}</div>
                           <div className="text-xs text-slate-500">
-                            {ageGenderLabel(sample.patientAge, sample.patientGender)}
+                            {formatLabAgeGender(sample.patientAge, sample.patientGender, t)}
                             {sample.bloodType ? (
                               <span> · <span className={`font-bold ${bloodPosNeg}`}>{sample.bloodType}</span></span>
                             ) : null}
@@ -1310,7 +1311,7 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
                         </td>
                         <td className="px-3 py-3">
                           <Pill className={priorityClass[sample.priority]}>
-                            {sample.priority === 'STAT' ? '⚡ STAT' : sample.priority === 'Urgent' ? '⚡ Urgent' : 'Routine'}
+                            {sample.priority === 'Routine' ? '' : '⚡ '}{t(`lab.priority.${sample.priority}`)}
                           </Pill>
                         </td>
                         <td className="px-3 py-3">
@@ -1322,12 +1323,12 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
                           ) : null}
                         </td>
                         <td className="px-3 py-3 text-xs text-slate-500">
-                          <div>{formatDateShort(sample.orderedAt)} · {formatTimeShort(sample.orderedAt)}</div>
-                          <div>{t('lab.queue.received', { time: sample.receivedAt ? formatTimeShort(sample.receivedAt) : t('lab.common.notRecorded') })}</div>
+                          <div>{formatLabDayMonth(sample.orderedAt, i18n.language)} · {formatLabTime(sample.orderedAt, i18n.language)}</div>
+                          <div>{t('lab.queue.received', { time: sample.receivedAt ? formatLabTime(sample.receivedAt, i18n.language) : t('lab.common.notRecorded') })}</div>
                         </td>
                         <td className="px-3 py-3 text-xs text-slate-500">
                           {/* QA-401: no fixed "Target: <4h" or colour limits (no target is stored for the lab). */}
-                          <div className="font-semibold text-slate-700">{formatTat(sample.tatMinutes)}</div>
+                          <div className="font-semibold text-slate-700">{formatLabTat(sample.tatMinutes, t)}</div>
                         </td>
                         <td className="px-3 py-3">
                           {sample.technicianInitials ? (

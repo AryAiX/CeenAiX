@@ -147,7 +147,8 @@ describe('Lab queue bulk release (QA-396)', () => {
   it('shows the dialog in Arabic with logical classes only', async () => {
     await i18n.changeLanguage('ar');
     renderQueue();
-    fireEvent.click(checkbox('LAB-READY'));
+    // QA-404: the checkbox name is translated too.
+    fireEvent.click(screen.getByRole('checkbox', { name: 'تحديد العينة LAB-READY' }));
     fireEvent.click(screen.getByRole('button', { name: 'إصدار المحدد (١)' }));
     const dialog = screen.getByRole('dialog');
 
