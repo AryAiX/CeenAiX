@@ -41,6 +41,7 @@ import { canRejectLabOrder, pendingCriticalItemIds, releaseBlock } from './queue
 import { formatLabAgeGender, formatLabDayMonth, formatLabTat, formatLabTime } from './lab-format';
 import { SAMPLE_STAGES, sampleStage, sampleStageBadge, type SampleStage } from './sample-stage';
 import { ReleaseConfirmDialog } from './ReleaseConfirmDialog';
+import { printTubeLabel } from './print-tube-label';
 import { RejectOrderDialog } from './RejectOrderDialog';
 
 // ============================================================================
@@ -1561,7 +1562,7 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
   const [rowBusyId, setRowBusyId] = useState<string | null>(null);
   const [ordersError, setOrdersError] = useState<string | null>(null);
   const [rejectTarget, setRejectTarget] = useState<LabPortalSample | null>(null);
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const tabs: Array<{ id: OrderTab; label: string; emoji: string; count: number }> = [
     { id: 'new', emoji: '📬', label: 'New', count: allSamples.filter((s) => s.status === 'ordered').length },
@@ -1797,43 +1798,12 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
                       ? 'Accept Order'
                       : 'Accepted'}
                 </button>
+                {/* QA-407: label built from text only (was raw HTML with the patient name), no fake barcode. */}
                 <button type="button"
-                  onClick={() => {
-                    const labelWindow = window.open('', '_blank');
-                    if (!labelWindow) return;
-                    labelWindow.document.write(`
-                      <html>
-                        <head><title>Tube label · ${sample.orderCode}</title>
-                        <style>
-                          body { font-family: 'DM Mono', monospace; padding: 24px; }
-                          .label { border: 2px solid #000; padding: 16px; width: 320px; }
-                          h1 { font-size: 18px; margin: 0 0 4px; }
-                          dl { display: grid; grid-template-columns: 90px 1fr; gap: 4px 12px; font-size: 12px; }
-                          dt { color: #555; }
-                          .bars { font-size: 28px; letter-spacing: 4px; margin-top: 8px; }
-                        </style>
-                        </head>
-                        <body>
-                          <div class="label">
-                            <h1>${sample.orderCode}</h1>
-                            <div class="bars">▐▌▌▐▐▌▌▐▐▌▌▐</div>
-                            <dl>
-                              <dt>Patient</dt><dd>${sample.patientName}</dd>
-                              <dt>Doctor</dt><dd>${sample.doctorName ?? '—'}</dd>
-                              <dt>Priority</dt><dd>${sample.priority}</dd>
-                              <dt>Tests</dt><dd>${sample.testNames.join(', ')}</dd>
-                              <dt>Specimen</dt><dd>${sample.specimenSummary ?? '—'}</dd>
-                            </dl>
-                          </div>
-                          <script>window.onload = () => { window.print(); };</script>
-                        </body>
-                      </html>
-                    `);
-                    labelWindow.document.close();
-                  }}
+                  onClick={() => printTubeLabel(sample, t, i18n.language)}
                   className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
                 >
-                  Print Tube Labels
+                  {t('lab.tubeLabel.button')}
                 </button>
                 <a
                   href={`mailto:?subject=${encodeURIComponent(

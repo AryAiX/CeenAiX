@@ -3539,6 +3539,15 @@
       "cancel": "Cancel",
       "confirm": "Reject order",
       "saving": "Rejecting…"
+    },
+    "tubeLabel": {
+      "button": "Print tube label",
+      "windowTitle": "Tube label · {{code}}",
+      "patient": "Patient",
+      "doctor": "Doctor",
+      "priority": "Priority",
+      "tests": "Tests",
+      "specimen": "Specimen"
     }
   },
   "pharmacy": {
