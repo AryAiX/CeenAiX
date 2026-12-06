@@ -1508,7 +1508,18 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
 // LAB ORDERS
 // ============================================================================
 
-type OrderTab = 'new' | 'in_progress' | 'completed' | 'rejected' | 'all';
+type OrderTab = 'new' | 'in_progress' | 'resulted' | 'completed' | 'rejected' | 'all';
+
+/**
+ * QA-411: tabs follow the real stage (QA-399). "Completed" held doctor-reviewed orders only,
+ * so resulted and released orders were in no tab but "All".
+ */
+const ORDER_TAB_STAGES: Record<Exclude<OrderTab, 'rejected' | 'all'>, SampleStage[]> = {
+  new: ['ordered'],
+  in_progress: ['collected', 'processing'],
+  resulted: ['resulted'],
+  completed: ['released', 'reviewed'],
+};
 
 const insurancePillClass = (plan: string | null | undefined) => {
   const p = (plan ?? '').toLowerCase();
@@ -1562,21 +1573,27 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
   const [rejectTarget, setRejectTarget] = useState<LabPortalSample | null>(null);
   const { t, i18n } = useTranslation();
 
-  const tabs: Array<{ id: OrderTab; label: string; emoji: string; count: number }> = [
-    { id: 'new', emoji: '📬', label: 'New', count: allSamples.filter((s) => s.status === 'ordered').length },
-    { id: 'in_progress', emoji: '⏳', label: 'In Progress', count: allSamples.filter((s) => s.status === 'collected' || s.status === 'processing').length },
-    { id: 'completed', emoji: '✅', label: 'Completed', count: allSamples.filter((s) => s.status === 'reviewed').length },
-    { id: 'rejected', emoji: '❌', label: 'Rejected', count: rejectedSamples.length },
-    { id: 'all', emoji: '', label: 'All', count: allSamples.length },
+  const inTab = (id: OrderTab, sample: LabPortalSample) =>
+    id === 'all' || (id !== 'rejected' && ORDER_TAB_STAGES[id].includes(sampleStage(sample)));
+  const tabs: Array<{ id: OrderTab; emoji: string; count: number }> = [
+    { id: 'new', emoji: '📬', count: allSamples.filter((s) => inTab('new', s)).length },
+    { id: 'in_progress', emoji: '⏳', count: allSamples.filter((s) => inTab('in_progress', s)).length },
+    { id: 'resulted', emoji: '🧪', count: allSamples.filter((s) => inTab('resulted', s)).length },
+    { id: 'completed', emoji: '✅', count: allSamples.filter((s) => inTab('completed', s)).length },
+    { id: 'rejected', emoji: '❌', count: rejectedSamples.length },
+    { id: 'all', emoji: '', count: allSamples.length },
   ];
 
   const filtered = useMemo(() => {
-    if (tab === 'new') return allSamples.filter((s) => s.status === 'ordered');
-    if (tab === 'in_progress') return allSamples.filter((s) => s.status === 'collected' || s.status === 'processing');
-    if (tab === 'completed') return allSamples.filter((s) => s.status === 'reviewed');
     if (tab === 'rejected') return rejectedSamples;
-    return allSamples;
+    if (tab === 'all') return allSamples;
+    return allSamples.filter((sample) => ORDER_TAB_STAGES[tab].includes(sampleStage(sample)));
   }, [allSamples, rejectedSamples, tab]);
+  // QA-411: red only while the doctor has not been told about a critical value (was: forever).
+  const criticalItemIds = useMemo(
+    () => pendingCriticalItemIds(context.data?.criticalValues ?? []),
+    [context.data?.criticalValues]
+  );
 
   const newOrders = useMemo(
     () => allSamples.filter((s) => s.status === 'ordered'),
@@ -1603,23 +1620,20 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
             >
               {t('lab.collect.allButton', { count: newOrders.length })}
             </button>
-            <button type="button"
-              onClick={() => setTab('new')}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
-            >
-              Review Each
-            </button>
+            {/* QA-411: "Review Each" removed (it only switched to the New tab). */}
           </div>
         </div>
         {/* QA-408 / QA-413: errors now show per sample inside the dialogs (no raw error here). */}
         <div className="mt-3 flex flex-wrap gap-2">
-          {tabs.map((t) => (
+          {tabs.map((item) => (
             <button type="button"
-              key={t.id}
-              onClick={() => setTab(t.id)}
-              className={`rounded-full px-3 py-1.5 text-xs font-bold ${tab === t.id ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+              key={item.id}
+              onClick={() => setTab(item.id)}
+              aria-pressed={tab === item.id}
+              className={`rounded-full px-3 py-1.5 text-xs font-bold ${tab === item.id ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
             >
-              {t.emoji} {t.label} ({t.count})
+              {item.emoji ? <span aria-hidden="true">{item.emoji} </span> : null}
+              {t('lab.orders.tab', { label: t(`lab.orders.tabs.${item.id}`), count: item.count })}
             </button>
           ))}
         </div>
@@ -1629,7 +1643,7 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
         {filtered.length === 0 ? <EmptyState label="No orders match this filter." /> : null}
 
         {filtered.map((sample) => {
-          const isCritical = !!sample.criticalValue;
+          const isCritical = sample.tests.some((test) => criticalItemIds.has(test.itemId));
           const accent = orderCardAccent(sample.priority, isCritical);
           // QA-410: the badge shows the real priority (a critical Routine order was labelled "⚡ STAT").
           const priorityLabel = `${sample.priority === 'Routine' ? '' : '⚡ '}${t(`lab.priority.${sample.priority}`)}`;

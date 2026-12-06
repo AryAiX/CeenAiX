@@ -3715,7 +3715,16 @@
       "newCount_other": "{{count}} طلب جديد",
       "dhaLicence": "ترخيص هيئة الصحة بدبي: {{value}}",
       "fasting": "الصيام: {{value}}",
-      "preauth": "الموافقة المسبقة للتأمين: {{value}}"
+      "preauth": "الموافقة المسبقة للتأمين: {{value}}",
+      "tab": "{{label}} ({{count}})",
+      "tabs": {
+        "new": "جديدة",
+        "in_progress": "قيد التنفيذ",
+        "resulted": "النتائج جاهزة",
+        "completed": "مكتملة",
+        "rejected": "مرفوضة",
+        "all": "الكل"
+      }
     }
   },
   "pharmacy": {

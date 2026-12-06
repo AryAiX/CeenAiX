@@ -3565,7 +3565,16 @@
       "newCount_other": "{{count}} new orders",
       "dhaLicence": "DHA licence: {{value}}",
       "fasting": "Fasting: {{value}}",
-      "preauth": "Insurance pre-auth: {{value}}"
+      "preauth": "Insurance pre-auth: {{value}}",
+      "tab": "{{label}} ({{count}})",
+      "tabs": {
+        "new": "New",
+        "in_progress": "In progress",
+        "resulted": "Results ready",
+        "completed": "Completed",
+        "rejected": "Rejected",
+        "all": "All"
+      }
     }
   },
   "pharmacy": {
