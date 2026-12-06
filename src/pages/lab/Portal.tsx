@@ -1569,7 +1569,13 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
     () => context.data?.rejectedSamples ?? [],
     [context.data?.rejectedSamples],
   );
-  const [tab, setTab] = useState<OrderTab>('new');
+  const [tab, setTabState] = useState<OrderTab>('new');
+  // QA-412: 50 cards at a time (every order was drawn at once); a new tab starts again at 50.
+  const [limit, setLimit] = useState(LAB_QUEUE_PAGE_SIZE);
+  const setTab = (next: OrderTab) => {
+    setTabState(next);
+    setLimit(LAB_QUEUE_PAGE_SIZE);
+  };
   const [rejectTarget, setRejectTarget] = useState<LabPortalSample | null>(null);
   const { t, i18n } = useTranslation();
 
@@ -1589,6 +1595,7 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
     if (tab === 'all') return allSamples;
     return allSamples.filter((sample) => ORDER_TAB_STAGES[tab].includes(sampleStage(sample)));
   }, [allSamples, rejectedSamples, tab]);
+  const visibleOrders = filtered.slice(0, limit);
   // QA-411: red only while the doctor has not been told about a critical value (was: forever).
   const criticalItemIds = useMemo(
     () => pendingCriticalItemIds(context.data?.criticalValues ?? []),
@@ -1640,9 +1647,11 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
       </div>
 
       <div className="flex-1 space-y-4 overflow-y-auto p-5">
-        {filtered.length === 0 ? <EmptyState label="No orders match this filter." /> : null}
+        {filtered.length === 0 ? <EmptyState label="No orders match this filter." /> : (
+          <p className="text-sm text-slate-600">{t('lab.queue.showing', { shown: visibleOrders.length, total: filtered.length })}</p>
+        )}
 
-        {filtered.map((sample) => {
+        {visibleOrders.map((sample) => {
           const isCritical = sample.tests.some((test) => criticalItemIds.has(test.itemId));
           const accent = orderCardAccent(sample.priority, isCritical);
           // QA-410: the badge shows the real priority (a critical Routine order was labelled "⚡ STAT").
@@ -1778,6 +1787,17 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
             </article>
           );
         })}
+        {filtered.length > visibleOrders.length ? (
+          <div className="flex justify-center">
+            <button
+              type="button"
+              onClick={() => setLimit((current) => current + LAB_QUEUE_PAGE_SIZE)}
+              className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 hover:border-indigo-200 hover:bg-indigo-50"
+            >
+              {t('lab.queue.showMore', { remaining: filtered.length - visibleOrders.length })}
+            </button>
+          </div>
+        ) : null}
       </div>
       {collectTargets ? (
         <CollectConfirmDialog

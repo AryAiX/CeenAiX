@@ -652,13 +652,20 @@ export function useLabOpsPortal(userId: string | null | undefined) {
       (error: unknown) => ({ data: null, error })
     );
 
-    const rejectedOrdersQuery = supabase
-      .from('lab_orders')
-      .select(orderSelect)
-      .eq('is_deleted', true)
-      .eq('assigned_lab_id', labId)
-      .order('ordered_at', { ascending: false })
-      .limit(50);
+    // QA-412: every rejected order, page by page (was the newest 50 only).
+    const rejectedOrdersQuery = fetchAllPages<LabOrderRow>((from, to) =>
+      supabase
+        .from('lab_orders')
+        .select(orderSelect)
+        .eq('is_deleted', true)
+        .eq('assigned_lab_id', labId)
+        .order('ordered_at', { ascending: false })
+        .order('id', { ascending: true })
+        .range(from, to)
+    ).then(
+      ({ rows }) => ({ data: rows, error: null }),
+      (error: unknown) => ({ data: null, error })
+    );
 
     const [
       { data: orderData, error: ordersError },
