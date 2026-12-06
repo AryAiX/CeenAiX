@@ -1009,6 +1009,25 @@ export function useLabOpsPortal(userId: string | null | undefined) {
   }, [memoizedUserId]);
 }
 
+/** Shown when the database returns no changed order: the sample was not marked collected. */
+export const LAB_SAMPLE_NOT_COLLECTED_MESSAGE = 'The sample was not marked as collected.';
+
+/**
+ * QA-408: what "Accept Order" really did: take the order for this lab (lab_claim_order) and
+ * mark its sample collected now (lab_confirm_specimen, which sets the collection time).
+ * Each step returns the order; no row, or a status other than "collected", means it was not saved.
+ */
+export async function markLabSampleCollected(orderId: string): Promise<void> {
+  const claimed = await supabase.rpc('lab_claim_order', { target_order_id: orderId });
+  if (claimed.error) throw new Error(claimed.error.message || LAB_SAMPLE_NOT_COLLECTED_MESSAGE);
+  if ((claimed.data as { id?: string } | null)?.id !== orderId) throw new Error(LAB_SAMPLE_NOT_COLLECTED_MESSAGE);
+
+  const confirmed = await supabase.rpc('lab_confirm_specimen', { target_order_id: orderId });
+  if (confirmed.error) throw new Error(confirmed.error.message || LAB_SAMPLE_NOT_COLLECTED_MESSAGE);
+  const row = confirmed.data as { id?: string; status?: string } | null;
+  if (row?.id !== orderId || row.status !== 'collected') throw new Error(LAB_SAMPLE_NOT_COLLECTED_MESSAGE);
+}
+
 /** Same limit as the database (QA-406). */
 export const LAB_REJECT_REASON_MAX_LENGTH = 500;
 
@@ -1300,6 +1319,15 @@ export function useLabOpsActions(onChange: () => void) {
     [onChange],
   );
 
+  /** QA-408: see markLabSampleCollected. */
+  const markSampleCollected = useCallback(
+    async (orderId: string) => {
+      await markLabSampleCollected(orderId);
+      onChange();
+    },
+    [onChange],
+  );
+
   /** QA-383: saved by the database function; see markLabCriticalValueNotified. */
   const markCriticalValueNotified = useCallback(
     async (criticalValueId: string, notifiedTo: string) => {
@@ -1313,6 +1341,7 @@ export function useLabOpsActions(onChange: () => void) {
     () => ({
       claimSample,
       confirmSpecimen,
+      markSampleCollected,
       startProcessing,
       releaseOrder,
       rejectOrder,
@@ -1330,6 +1359,7 @@ export function useLabOpsActions(onChange: () => void) {
     [
       claimSample,
       confirmSpecimen,
+      markSampleCollected,
       startProcessing,
       releaseOrder,
       rejectOrder,

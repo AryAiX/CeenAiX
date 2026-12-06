@@ -37,6 +37,7 @@ import type {
 } from '../../hooks';
 import { CriticalNotifyDialog } from './CriticalNotifyDialog';
 import { summarizeNabidh } from './dashboard-figures';
+import { CollectConfirmDialog } from './CollectConfirmDialog';
 import { canRejectLabOrder, pendingCriticalItemIds, releaseBlock } from './queue-release';
 import { formatLabAgeGender, formatLabDayMonth, formatLabTat, formatLabTime } from './lab-format';
 import { SAMPLE_STAGES, sampleStage, sampleStageBadge, type SampleStage } from './sample-stage';
@@ -1558,9 +1559,6 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
     [context.data?.rejectedSamples],
   );
   const [tab, setTab] = useState<OrderTab>('new');
-  const [bulkBusy, setBulkBusy] = useState(false);
-  const [rowBusyId, setRowBusyId] = useState<string | null>(null);
-  const [ordersError, setOrdersError] = useState<string | null>(null);
   const [rejectTarget, setRejectTarget] = useState<LabPortalSample | null>(null);
   const { t, i18n } = useTranslation();
 
@@ -1585,37 +1583,9 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
     [allSamples]
   );
 
-  const acceptOrder = async (orderId: string) => {
-    await context.actions.claimSample(orderId);
-    await context.actions.confirmSpecimen(orderId);
-  };
-
-  const handleAcceptAll = async () => {
-    if (newOrders.length === 0) return;
-    setOrdersError(null);
-    setBulkBusy(true);
-    try {
-      for (const order of newOrders) {
-        await acceptOrder(order.id);
-      }
-    } catch (error) {
-      setOrdersError(error instanceof Error ? error.message : 'Bulk accept failed.');
-    } finally {
-      setBulkBusy(false);
-    }
-  };
-
-  const handleAcceptOne = async (sampleId: string) => {
-    setOrdersError(null);
-    setRowBusyId(sampleId);
-    try {
-      await acceptOrder(sampleId);
-    } catch (error) {
-      setOrdersError(error instanceof Error ? error.message : 'Accept failed.');
-    } finally {
-      setRowBusyId(null);
-    }
-  };
+  // QA-408: "Accept" marked the sample collected (collection time "now") on one click, and
+  // "Accept All" did that for every new order. Both now open a confirmation listing the samples.
+  const [collectTargets, setCollectTargets] = useState<LabPortalSample[] | null>(null);
 
   return (
     <div className="flex h-full flex-col bg-slate-50">
@@ -1626,11 +1596,11 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
           </p>
           <div className="flex gap-2">
             <button type="button"
-              onClick={() => void handleAcceptAll()}
-              disabled={bulkBusy || newOrders.length === 0}
+              onClick={() => setCollectTargets(newOrders)}
+              disabled={newOrders.length === 0}
               className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {bulkBusy ? 'Accepting…' : `Accept All (${newOrders.length})`}
+              {t('lab.collect.allButton', { count: newOrders.length })}
             </button>
             <button type="button"
               onClick={() => setTab('new')}
@@ -1640,14 +1610,7 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
             </button>
           </div>
         </div>
-        {ordersError ? (
-          <div
-            role="alert"
-            className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-700"
-          >
-            {ordersError}
-          </div>
-        ) : null}
+        {/* QA-408 / QA-413: errors now show per sample inside the dialogs (no raw error here). */}
         <div className="mt-3 flex flex-wrap gap-2">
           {tabs.map((t) => (
             <button type="button"
@@ -1788,15 +1751,11 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
 
               <div className="mt-4 flex flex-wrap gap-2">
                 <button type="button"
-                  onClick={() => void handleAcceptOne(sample.id)}
-                  disabled={rowBusyId === sample.id || sample.status !== 'ordered'}
+                  onClick={() => setCollectTargets([sample])}
+                  disabled={sample.status !== 'ordered'}
                   className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {rowBusyId === sample.id
-                    ? 'Working…'
-                    : sample.status === 'ordered'
-                      ? 'Accept Order'
-                      : 'Accepted'}
+                  {sample.status === 'ordered' ? t('lab.collect.button') : t('lab.collect.collected')}
                 </button>
                 {/* QA-407: label built from text only (was raw HTML with the patient name), no fake barcode. */}
                 <button type="button"
@@ -1819,7 +1778,6 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
                 {canRejectLabOrder(sample) ? (
                   <button type="button"
                     onClick={() => setRejectTarget(sample)}
-                    disabled={rowBusyId === sample.id}
                     className="ml-auto rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {t('lab.reject.button')}
@@ -1830,6 +1788,13 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
           );
         })}
       </div>
+      {collectTargets ? (
+        <CollectConfirmDialog
+          samples={collectTargets}
+          markCollected={context.actions.markSampleCollected}
+          onClose={() => setCollectTargets(null)}
+        />
+      ) : null}
       {rejectTarget ? (
         <RejectOrderDialog
           sample={rejectTarget}

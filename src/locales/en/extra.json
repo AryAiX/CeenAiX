@@ -3460,7 +3460,7 @@
       "confirm": "Release",
       "releasing": "Releasing…",
       "close": "Close",
-      "summary": "Released {{released}} of {{total}}.",
+      "summary": "Released {{done}} of {{total}}.",
       "notReleased": "Not released:",
       "block": {
         "released": "Already released",
@@ -3548,6 +3548,17 @@
       "priority": "Priority",
       "tests": "Tests",
       "specimen": "Specimen"
+    },
+    "collect": {
+      "button": "Mark sample collected",
+      "collected": "Collected",
+      "allButton": "Mark all collected ({{count}})",
+      "title": "Mark samples as collected",
+      "body": "Each order will be taken by your lab and its sample saved as collected now. Do this only when you have the sample.",
+      "confirm": "Mark collected",
+      "working": "Saving…",
+      "summary": "Marked {{done}} of {{total}} as collected.",
+      "failedHeading": "Not marked:"
     }
   },
   "pharmacy": {
