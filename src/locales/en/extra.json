@@ -3559,6 +3559,13 @@
       "working": "Saving…",
       "summary": "Marked {{done}} of {{total}} as collected.",
       "failedHeading": "Not marked:"
+    },
+    "orders": {
+      "newCount_one": "{{count}} new order",
+      "newCount_other": "{{count}} new orders",
+      "dhaLicence": "DHA licence: {{value}}",
+      "fasting": "Fasting: {{value}}",
+      "preauth": "Insurance pre-auth: {{value}}"
     }
   },
   "pharmacy": {

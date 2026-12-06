@@ -1592,7 +1592,8 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
       <div className="border-b border-slate-200 bg-white px-5 py-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-slate-700">
-            <span className="font-bold">{tabs[0].count}</span> new orders received — CeenAiX ePrescription
+            {/* QA-410: no "— CeenAiX ePrescription" claim (orders also come from walk-ins). */}
+            {t('lab.orders.newCount', { count: tabs[0].count })}
           </p>
           <div className="flex gap-2">
             <button type="button"
@@ -1630,6 +1631,8 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
         {filtered.map((sample) => {
           const isCritical = !!sample.criticalValue;
           const accent = orderCardAccent(sample.priority, isCritical);
+          // QA-410: the badge shows the real priority (a critical Routine order was labelled "⚡ STAT").
+          const priorityLabel = `${sample.priority === 'Routine' ? '' : '⚡ '}${t(`lab.priority.${sample.priority}`)}`;
 
           return (
             <article
@@ -1639,16 +1642,16 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
               <span className={`absolute left-0 top-0 h-full w-1.5 ${accent.bar}`} aria-hidden="true" />
 
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-['DM_Mono'] text-sm font-bold text-slate-700">{sample.orderCode.replace('LAB', 'ORD')}</span>
-                <Pill className={priorityClass[sample.priority]}>{accent.label}</Pill>
-                <span className="text-xs text-slate-500">Today {formatTimeShort(sample.orderedAt)}</span>
-                <Pill className={
-                  (sample.sourceLabel ?? '').toLowerCase().includes('walk-in')
-                    ? 'bg-slate-100 text-slate-700 ring-slate-200'
-                    : 'bg-emerald-100 text-emerald-700 ring-emerald-200'
-                }>
-                  {sample.sourceLabel ?? 'CeenAiX ePrescription'} {(sample.sourceLabel ?? '').toLowerCase().includes('walk-in') ? '' : '✅'}
-                </Pill>
+                {/* QA-410: the real order code (was renamed LAB→ORD), the real date (was "Today" on any day),
+                    and the recorded source only (was "CeenAiX ePrescription ✅" when missing). */}
+                <span className="font-['DM_Mono'] text-sm font-bold text-slate-700" dir="ltr">{sample.orderCode}</span>
+                <Pill className={priorityClass[sample.priority]}>{priorityLabel}</Pill>
+                <span className="text-xs text-slate-500">
+                  {formatLabDayMonth(sample.orderedAt, i18n.language)} · {formatLabTime(sample.orderedAt, i18n.language)}
+                </span>
+                {sample.sourceLabel ? (
+                  <Pill className="bg-slate-100 text-slate-700 ring-slate-200">{sample.sourceLabel}</Pill>
+                ) : null}
               </div>
 
               <div className="mt-4 grid gap-4 lg:grid-cols-2">
@@ -1671,10 +1674,11 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
                   <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">DOCTOR</div>
                   <div className="mt-2 text-base font-bold text-slate-900">{sample.doctorName ?? '—'}</div>
                   <div className="text-sm text-slate-600">
-                    {[sample.doctorSpecialty ?? 'Clinician', sample.clinicName].filter(Boolean).join(' · ')}
+                    {[sample.doctorSpecialty, sample.clinicName].filter(Boolean).join(' · ')}
                   </div>
+                  {/* QA-410: the licence number as recorded, without a "verified ✅" claim. */}
                   {sample.doctorDhaLicense ? (
-                    <div className="mt-1 text-xs font-semibold text-emerald-700">DHA: {sample.doctorDhaLicense} ✅</div>
+                    <div className="mt-1 text-xs font-semibold text-slate-600">{t('lab.orders.dhaLicence', { value: sample.doctorDhaLicense })}</div>
                   ) : null}
                 </div>
               </div>
@@ -1695,7 +1699,6 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
                           <th className="px-3 py-2">Test Name</th>
                           <th className="px-3 py-2">LOINC Code</th>
                           <th className="px-3 py-2">Specimen</th>
-                          <th className="px-3 py-2">Priority</th>
                           <th className="px-3 py-2">TAT</th>
                         </tr>
                       </thead>
@@ -1705,9 +1708,6 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
                             <td className="px-3 py-2 font-semibold text-slate-900">{t.testName}</td>
                             <td className="px-3 py-2 font-['DM_Mono'] text-xs text-indigo-600">{t.loincCode ?? '—'}</td>
                             <td className="px-3 py-2 text-slate-600">{t.specimen ?? '—'}</td>
-                            <td className="px-3 py-2">
-                              <Pill className={priorityClass[sample.priority]}>{sample.priority}</Pill>
-                            </td>
                             <td className="px-3 py-2 text-slate-600">{t.targetTat ?? '—'}</td>
                           </tr>
                         ))}
@@ -1721,31 +1721,16 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
                 {sample.specimenSummary ? (
                   <span><span className="font-bold">Specimen:</span> {sample.specimenSummary}</span>
                 ) : null}
-                <span className="text-slate-300">·</span>
+                {/* QA-410: "Fasting: Not required" was shown when nothing was recorded. */}
                 <span>
-                  <span className="font-bold">Fasting:</span>{' '}
-                  <span className={
-                    !sample.fastingInstructions || sample.fastingInstructions.toLowerCase().includes('not required')
-                      ? 'text-emerald-700'
-                      : 'text-amber-700'
-                  }>
-                    {sample.fastingInstructions ?? 'Not required'}
-                  </span>
+                  {t('lab.orders.fasting', { value: sample.fastingInstructions ?? t('lab.common.notRecorded') })}
                 </span>
               </div>
 
               {sample.preauthStatus ? (
                 <div className="mt-3 text-xs">
-                  <span className="font-bold text-slate-700">Insurance Pre-auth:</span>{' '}
-                  <span className={
-                    sample.preauthStatus.toLowerCase().includes('not required')
-                      ? 'font-semibold text-emerald-700'
-                      : sample.preauthStatus.toLowerCase().includes('covered')
-                      ? 'font-semibold text-emerald-700'
-                      : 'font-semibold text-amber-700'
-                  }>
-                    {sample.preauthStatus} {sample.preauthStatus.toLowerCase().includes('not required') || sample.preauthStatus.toLowerCase().includes('covered') ? '✅' : '⚠️'}
-                  </span>
+                  {/* QA-410: the recorded text only (✅ / ⚠️ were guessed from words in it). */}
+                  <span className="font-semibold text-slate-700">{t('lab.orders.preauth', { value: sample.preauthStatus })}</span>
                 </div>
               ) : null}
 

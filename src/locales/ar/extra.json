@@ -3705,6 +3705,17 @@
       "working": "جارٍ الحفظ…",
       "summary": "تم تسجيل جمع {{done}} من {{total}}.",
       "failedHeading": "لم يُسجَّل:"
+    },
+    "orders": {
+      "newCount_zero": "لا طلبات جديدة",
+      "newCount_one": "طلب جديد واحد",
+      "newCount_two": "طلبان جديدان",
+      "newCount_few": "{{count}} طلبات جديدة",
+      "newCount_many": "{{count}} طلبًا جديدًا",
+      "newCount_other": "{{count}} طلب جديد",
+      "dhaLicence": "ترخيص هيئة الصحة بدبي: {{value}}",
+      "fasting": "الصيام: {{value}}",
+      "preauth": "الموافقة المسبقة للتأمين: {{value}}"
     }
   },
   "pharmacy": {
