@@ -1764,16 +1764,8 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
                 >
                   {t('lab.tubeLabel.button')}
                 </button>
-                <a
-                  href={`mailto:?subject=${encodeURIComponent(
-                    `Re: lab order ${sample.orderCode} for ${sample.patientName}`
-                  )}&body=${encodeURIComponent(
-                    `${sample.doctorName ? `Dr. ${sample.doctorName}` : 'Doctor'},\n\nRegarding lab order ${sample.orderCode} for ${sample.patientName}.\n\n`
-                  )}`}
-                  className="inline-flex items-center rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
-                >
-                  Contact Doctor
-                </a>
+                {/* QA-409: "Contact Doctor" removed (an email with no recipient and the patient's name in
+                    the subject). Removed for now, until the doctor's contact is stored. */}
                 {/* QA-406: only before results, with a required reason, in a dialog (was a browser prompt, any stage). */}
                 {canRejectLabOrder(sample) ? (
                   <button type="button"
