@@ -3438,7 +3438,10 @@
       "saveFailed": "Could not save the change. Try again.",
       "criticalBeforeRelease": "Tell the doctor about the critical value on this order first.",
       "orderReviewed": "This order was already reviewed by the doctor.",
-      "testsNotResulted": "Some tests on this order don't have results yet."
+      "testsNotResulted": "Some tests on this order don't have results yet.",
+      "rejectHasResults": "This order already has results, so it can't be rejected.",
+      "rejectReasonRequired": "Write a reason for rejecting this order.",
+      "reasonTooLong": "The reason is too long (500 characters at most)."
     },
     "nabidhCard": {
       "title": "NABIDH submissions",
@@ -3523,6 +3526,19 @@
       "STAT": "STAT",
       "Urgent": "Urgent",
       "Routine": "Routine"
+    },
+    "reject": {
+      "button": "Reject",
+      "title": "Reject this order",
+      "body": "The order will be removed from the lab list. Only orders without results can be rejected.",
+      "labelOrder": "Order",
+      "labelPatient": "Patient",
+      "labelTests": "Tests",
+      "reason": "Reason",
+      "reasonHint": "Required. For example: sample haemolysed, wrong tube, sample not received.",
+      "cancel": "Cancel",
+      "confirm": "Reject order",
+      "saving": "Rejecting…"
     }
   },
   "pharmacy": {

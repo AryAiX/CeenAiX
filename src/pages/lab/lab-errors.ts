@@ -4,8 +4,12 @@ import type { TFunction } from 'i18next';
  * Plain, translated messages for lab saves. The raw error goes to the console only.
  * QA-383: reasons from lab_mark_critical_value_notified.
  * QA-396: reasons from lab_release_order.
+ * QA-406: reasons from lab_reject_order (before the general "too long" / "not found").
  */
 const KNOWN_REASONS: Array<{ match: string; key: string }> = [
+  { match: 'Only orders without results can be rejected', key: 'lab.errors.rejectHasResults' },
+  { match: 'Give a reason for rejecting', key: 'lab.errors.rejectReasonRequired' },
+  { match: 'The reason is too long', key: 'lab.errors.reasonTooLong' },
   { match: 'Tell the doctor about the critical value', key: 'lab.errors.criticalBeforeRelease' },
   { match: 'already been reviewed by the doctor', key: 'lab.errors.orderReviewed' },
   { match: 'do not have results yet', key: 'lab.errors.testsNotResulted' },

@@ -23,3 +23,9 @@ export const releaseBlock = (sample: LabPortalSample, criticalItemIds: ReadonlyS
   if (sample.tests.some((test) => criticalItemIds.has(test.itemId))) return 'criticalPending';
   return null;
 };
+
+/** QA-406: only an order with no results can be rejected (same rule as lab_reject_order). */
+export const canRejectLabOrder = (sample: LabPortalSample): boolean =>
+  (sample.status === 'ordered' || sample.status === 'collected') &&
+  !sample.releasedAt &&
+  !sample.tests.some((test) => (test.resultValue ?? '').trim() !== '');

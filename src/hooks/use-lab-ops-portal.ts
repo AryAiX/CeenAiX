@@ -1009,6 +1009,27 @@ export function useLabOpsPortal(userId: string | null | undefined) {
   }, [memoizedUserId]);
 }
 
+/** Same limit as the database (QA-406). */
+export const LAB_REJECT_REASON_MAX_LENGTH = 500;
+
+/**
+ * QA-406: rejects (soft-deletes) an order that has no results yet. The reason is
+ * required: the old "No reason provided" default is gone, and the database refuses
+ * an order with results. The database raises when nothing was changed.
+ */
+export async function rejectLabOrder(orderId: string, reason: string): Promise<void> {
+  const trimmed = reason.trim();
+  if (!trimmed) throw new Error('Give a reason for rejecting this order.');
+  if (trimmed.length > LAB_REJECT_REASON_MAX_LENGTH) {
+    throw new Error('The reason is too long (500 characters at most).');
+  }
+  const { error } = await supabase.rpc('lab_reject_order', {
+    target_order_id: orderId,
+    rejection_reason: trimmed,
+  });
+  if (error) throw new Error(error.message || 'The order was not rejected.');
+}
+
 /** Shown when the database returns no row: nothing was released. */
 export const LAB_ORDER_NOT_RELEASED_MESSAGE = 'The order was not released.';
 
@@ -1189,12 +1210,8 @@ export function useLabOpsActions(onChange: () => void) {
    * membership + assignment checks). Never hard-delete clinical records.
    */
   const rejectOrder = useCallback(
-    async (orderId: string, reason?: string) => {
-      const { error } = await supabase.rpc('lab_reject_order', {
-        target_order_id: orderId,
-        rejection_reason: reason?.trim() || 'No reason provided',
-      });
-      if (error) throw error;
+    async (orderId: string, reason: string) => {
+      await rejectLabOrder(orderId, reason);
       onChange();
     },
     [onChange],

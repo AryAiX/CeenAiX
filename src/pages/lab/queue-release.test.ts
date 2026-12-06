@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pendingCriticalItemIds, releaseBlock } from './queue-release';
+import { canRejectLabOrder, pendingCriticalItemIds, releaseBlock } from './queue-release';
 import { labCriticalValue, labSample, labSampleTest } from './test-fixtures';
 
 describe('queue release rule (QA-396)', () => {
@@ -26,5 +26,17 @@ describe('queue release rule (QA-396)', () => {
 
     expect([...pending]).toEqual(['item-k']);
     expect(releaseBlock(sample, pending)).toBe('criticalPending');
+  });
+});
+
+describe('reject rule (QA-406)', () => {
+  it('allows only orders without results', () => {
+    const noResult = [labSampleTest({ status: 'ordered', resultValue: null })];
+    expect(canRejectLabOrder(labSample({ status: 'ordered', tests: noResult }))).toBe(true);
+    expect(canRejectLabOrder(labSample({ status: 'collected', tests: noResult }))).toBe(true);
+    expect(canRejectLabOrder(labSample({ status: 'collected', tests: [labSampleTest({ resultValue: '5.1' })] }))).toBe(false);
+    expect(canRejectLabOrder(labSample({ status: 'processing', tests: noResult }))).toBe(false);
+    expect(canRejectLabOrder(labSample({ status: 'resulted' }))).toBe(false);
+    expect(canRejectLabOrder(labSample({ status: 'ordered', tests: noResult, releasedAt: '2026-12-06T05:00:00.000Z' }))).toBe(false);
   });
 });

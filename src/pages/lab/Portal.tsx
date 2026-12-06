@@ -37,10 +37,11 @@ import type {
 } from '../../hooks';
 import { CriticalNotifyDialog } from './CriticalNotifyDialog';
 import { summarizeNabidh } from './dashboard-figures';
-import { pendingCriticalItemIds, releaseBlock } from './queue-release';
+import { canRejectLabOrder, pendingCriticalItemIds, releaseBlock } from './queue-release';
 import { formatLabAgeGender, formatLabDayMonth, formatLabTat, formatLabTime } from './lab-format';
 import { SAMPLE_STAGES, sampleStage, sampleStageBadge, type SampleStage } from './sample-stage';
 import { ReleaseConfirmDialog } from './ReleaseConfirmDialog';
+import { RejectOrderDialog } from './RejectOrderDialog';
 
 // ============================================================================
 // Types
@@ -1559,6 +1560,8 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
   const [bulkBusy, setBulkBusy] = useState(false);
   const [rowBusyId, setRowBusyId] = useState<string | null>(null);
   const [ordersError, setOrdersError] = useState<string | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<LabPortalSample | null>(null);
+  const { t } = useTranslation();
 
   const tabs: Array<{ id: OrderTab; label: string; emoji: string; count: number }> = [
     { id: 'new', emoji: '📬', label: 'New', count: allSamples.filter((s) => s.status === 'ordered').length },
@@ -1842,34 +1845,28 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
                 >
                   Contact Doctor
                 </a>
-                <button type="button"
-                  onClick={async () => {
-                    const reason = window.prompt(
-                      `Reject lab order ${sample.orderCode}?\n\nProvide a short reason that will be saved to the order notes:`
-                    );
-                    if (reason === null) return;
-                    setOrdersError(null);
-                    setRowBusyId(sample.id);
-                    try {
-                      await context.actions.rejectOrder(sample.id, reason.trim());
-                    } catch (error) {
-                      setOrdersError(
-                        error instanceof Error ? error.message : 'Reject failed.'
-                      );
-                    } finally {
-                      setRowBusyId(null);
-                    }
-                  }}
-                  disabled={rowBusyId === sample.id}
-                  className="ml-auto rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  Reject
-                </button>
+                {/* QA-406: only before results, with a required reason, in a dialog (was a browser prompt, any stage). */}
+                {canRejectLabOrder(sample) ? (
+                  <button type="button"
+                    onClick={() => setRejectTarget(sample)}
+                    disabled={rowBusyId === sample.id}
+                    className="ml-auto rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {t('lab.reject.button')}
+                  </button>
+                ) : null}
               </div>
             </article>
           );
         })}
       </div>
+      {rejectTarget ? (
+        <RejectOrderDialog
+          sample={rejectTarget}
+          onConfirm={(reason) => context.actions.rejectOrder(rejectTarget.id, reason)}
+          onClose={() => setRejectTarget(null)}
+        />
+      ) : null}
     </div>
   );
 };
