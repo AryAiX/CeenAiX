@@ -3500,7 +3500,10 @@
         "tat": "TAT",
         "tech": "Tech",
         "actions": "Actions"
-      }
+      },
+      "showFilters": "Search and filters",
+      "hideFilters": "Hide search and filters",
+      "filtersLabel": "Queue filters"
     },
     "common": {
       "notRecorded": "Not recorded"

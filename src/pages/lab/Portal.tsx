@@ -20,6 +20,7 @@ import {
   Wrench,
   type LucideIcon,
 } from 'lucide-react';
+import { useIsPhone } from '../../hooks/use-is-phone';
 import { useAuth } from '../../lib/auth-context';
 import { formatClinicTime } from '../../lib/clinic-booking-time';
 import { formatRelativeTime } from '../../lib/i18n-ui';
@@ -1021,6 +1022,7 @@ type LabStatusFilter = SampleStage;
 // "hb" put HbA1c under Haematology. There is no department data, so it is removed for now.
 
 const LabQueueFilterSidebar = ({
+  isPhone = false,
   priority,
   setPriority,
   statuses,
@@ -1029,6 +1031,8 @@ const LabQueueFilterSidebar = ({
   searchQuery,
   setSearchQuery,
 }: {
+  /** QA-405: full width under the filter button on a phone. */
+  isPhone?: boolean;
   priority: 'all' | LabPriority;
   setPriority: (next: 'all' | LabPriority) => void;
   statuses: Set<LabStatusFilter>;
@@ -1046,7 +1050,10 @@ const LabQueueFilterSidebar = ({
   };
 
   return (
-    <aside className="w-56 shrink-0 overflow-y-auto border-e border-slate-200 bg-white p-3">
+    <aside
+      aria-label={t('lab.queue.filtersLabel')}
+      className={isPhone ? 'w-full border-b border-slate-200 bg-white p-3' : 'w-56 shrink-0 overflow-y-auto border-e border-slate-200 bg-white p-3'}
+    >
       <div className="mb-3 space-y-2">
         <div className="relative">
           <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
@@ -1119,6 +1126,8 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
   const [selectedSampleIds, setSelectedSampleIds] = useState<Set<string>>(new Set());
   const [releaseDialogSamples, setReleaseDialogSamples] = useState<LabPortalSample[] | null>(null);
   const { t, i18n } = useTranslation();
+  const isPhone = useIsPhone();
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const criticalItemIds = useMemo(
     () => pendingCriticalItemIds(context.data?.criticalValues ?? []),
     [context.data?.criticalValues]
@@ -1175,56 +1184,258 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
     setReleaseDialogSamples(releasableSelected);
   };
 
+  const releaseDialog = releaseDialogSamples ? (
+    <ReleaseConfirmDialog
+      samples={releaseDialogSamples}
+      release={context.actions.releaseOrder}
+      onClose={(releasedIds) => {
+        setReleaseDialogSamples(null);
+        if (releasedIds.length > 0) {
+          setSelectedSampleIds((current) => {
+            const next = new Set(current);
+            releasedIds.forEach((id) => next.delete(id));
+            return next;
+          });
+        }
+      }}
+    />
+  ) : null;
+
+  const filterSidebar = (
+    <LabQueueFilterSidebar
+      isPhone={isPhone}
+      priority={priority}
+      setPriority={(next) => {
+        setPriority(next);
+        resetLimit();
+      }}
+      statuses={statuses}
+      setStatuses={(next) => {
+        setStatuses(next);
+        resetLimit();
+      }}
+      onReset={() => {
+        setPriority('all');
+        setStatuses(new Set(SAMPLE_STAGES));
+        setSearchQuery('');
+        resetLimit();
+      }}
+      searchQuery={searchQuery}
+      setSearchQuery={(next) => {
+        setSearchQuery(next);
+        resetLimit();
+      }}
+    />
+  );
+
+  /** The pieces of one sample, shared by the table row and the phone card. */
+  const sampleParts = (sample: LabPortalSample) => {
+    // QA-399: flagged only while the doctor has not been told (was: any critical result, forever).
+    const isCritical = sample.tests.some((test) => criticalItemIds.has(test.itemId));
+    const stage = sampleStage(sample);
+    const isStat = sample.priority === 'STAT';
+    const isUrgent = sample.priority === 'Urgent';
+    const block = releaseBlock(sample, criticalItemIds);
+    return {
+      isCritical,
+      isStat,
+      isUrgent,
+      checkbox: (
+        <>
+          <input
+            type="checkbox"
+            checked={selectedSampleIds.has(sample.id) && block === null}
+            disabled={block !== null}
+            onChange={() => toggleSampleSelected(sample.id)}
+            aria-label={t('lab.queue.selectSample', { code: sample.orderCode })}
+            aria-describedby={block ? `release-block-${sample.id}` : undefined}
+            title={block ? t(`lab.release.block.${block}`) : undefined}
+            className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-40"
+          />
+          {block ? (
+            <span id={`release-block-${sample.id}`} className="sr-only">
+              {t(`lab.release.block.${block}`)}
+            </span>
+          ) : null}
+        </>
+      ),
+      code: (
+        <>
+          <div className="font-['DM_Mono'] text-xs font-bold text-slate-700" dir="ltr">{sample.orderCode}</div>
+          {sample.insurancePlan ? (
+            <span className={`mt-1 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ring-1 ${insurancePillClass(sample.insurancePlan)}`}>
+              {sample.insurancePlan}
+            </span>
+          ) : null}
+        </>
+      ),
+      patient: (
+        <>
+          <div className="font-semibold text-slate-900">{sample.patientName}</div>
+          <div className="text-xs text-slate-500">
+            {formatLabAgeGender(sample.patientAge, sample.patientGender, t)}
+            {sample.bloodType ? (
+              <span> · <span className={`font-bold ${bloodTypeColor(sample.bloodType)}`}>{sample.bloodType}</span></span>
+            ) : null}
+          </div>
+        </>
+      ),
+      doctor: (
+        <>
+          <div className="font-semibold text-slate-700">{sample.doctorName ?? t('lab.common.notRecorded')}</div>
+          {sample.clinicName ? <div className="text-xs text-slate-500">{sample.clinicName}</div> : null}
+        </>
+      ),
+      tests: (
+        <>
+          <div className="font-['DM_Mono'] text-xs font-bold text-indigo-600">{sample.testNames.length}</div>
+          <div className="text-xs text-slate-500">{sample.testNames.slice(0, 2).join(' · ')}</div>
+        </>
+      ),
+      priority: (
+        <Pill className={priorityClass[sample.priority]}>
+          {sample.priority === 'Routine' ? '' : '⚡ '}{t(`lab.priority.${sample.priority}`)}
+        </Pill>
+      ),
+      status: (
+        <>
+          <Pill className={sampleStageBadge[stage]}>{t(`lab.stage.${stage}`)}</Pill>
+          {isCritical ? (
+            <div className="mt-1">
+              <Pill className="bg-red-100 text-red-700 ring-red-200">⚠️ {t('lab.stage.criticalPending')}</Pill>
+            </div>
+          ) : null}
+        </>
+      ),
+      collection: (
+        <>
+          <div>{formatLabDayMonth(sample.orderedAt, i18n.language)} · {formatLabTime(sample.orderedAt, i18n.language)}</div>
+          <div>{t('lab.queue.received', { time: sample.receivedAt ? formatLabTime(sample.receivedAt, i18n.language) : t('lab.common.notRecorded') })}</div>
+        </>
+      ),
+      // QA-401: no fixed "Target: <4h" or colour limits (no target is stored for the lab).
+      tat: <div className="font-semibold text-slate-700">{formatLabTat(sample.tatMinutes, t)}</div>,
+      tech: (
+        <>
+          {sample.technicianInitials ? (
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-100 text-xs font-bold text-indigo-700" aria-hidden="true">
+              {sample.technicianInitials}
+            </div>
+          ) : null}
+          <div className="mt-1 text-[10px] text-slate-500">{sample.technicianName ?? t('lab.queue.notAssigned')}</div>
+        </>
+      ),
+      // QA-402: "View" opens this sample on the results page (it opened the list on its first sample).
+      view: RESULTS_PAGE_STATUSES.includes(sample.status) ? (
+        <button type="button"
+          onClick={() => navigate(`/lab/results?order=${encodeURIComponent(sample.id)}`)}
+          aria-label={t('lab.queue.viewSample', { code: sample.orderCode })}
+          className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+        >
+          {t('lab.queue.view')}
+        </button>
+      ) : null,
+    };
+  };
+
+  const toolbar = (
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-3">
+      <span className="text-sm text-slate-700">
+        {t('lab.queue.showing', { shown: visible.length, total: filtered.length })}
+      </span>
+      {/* QA-402: "Import Samples" removed (it only opened the results page). Removed for now.
+          QA-397: "Export CSV" removed (patient, doctor and clinic for every sample on one click,
+          no formula protection). Removed for now. */}
+      <button type="button"
+        onClick={handleBulkRelease}
+        disabled={releasableSelected.length === 0}
+        className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:border-indigo-200 hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {t('lab.release.bulkButton', { count: releasableSelected.length })}
+      </button>
+    </div>
+  );
+
+  const showMore = remaining > 0 ? (
+    <div className="flex justify-center border-t border-slate-100 bg-white px-4 py-3">
+      <button
+        type="button"
+        onClick={() => setLimit((current) => current + LAB_QUEUE_PAGE_SIZE)}
+        className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 hover:border-indigo-200 hover:bg-indigo-50"
+      >
+        {t('lab.queue.showMore', { remaining })}
+      </button>
+    </div>
+  ) : null;
+
+  // QA-405: on a phone the filter panel took a fixed 224 px and the 1,100 px table ran off the
+  // screen. Filters fold away behind a button, and each sample is a card (only one layout is rendered).
+  if (isPhone) {
+    return (
+      <div className="h-full overflow-y-auto">
+        <div className="border-b border-slate-200 bg-white px-4 py-3">
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((open) => !open)}
+            aria-expanded={filtersOpen}
+            aria-controls="lab-queue-filters"
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700"
+          >
+            <Search className="h-3.5 w-3.5" aria-hidden="true" />
+            {filtersOpen ? t('lab.queue.hideFilters') : t('lab.queue.showFilters')}
+          </button>
+        </div>
+        {filtersOpen ? <div id="lab-queue-filters">{filterSidebar}</div> : null}
+        {toolbar}
+        <ul className="space-y-3 p-3">
+          {visible.map((sample) => {
+            const parts = sampleParts(sample);
+            const accent = parts.isCritical || parts.isStat
+              ? 'border-red-200 bg-red-50/60'
+              : parts.isUrgent
+              ? 'border-amber-200 bg-amber-50/40'
+              : 'border-slate-100 bg-white';
+            return (
+              <li key={sample.id} data-testid="lab-queue-card" aria-label={sample.patientName} className={`rounded-xl border p-3 ${accent}`}>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex min-w-0 items-start gap-2">
+                    <div className="pt-0.5">{parts.checkbox}</div>
+                    <div className="min-w-0">{parts.code}</div>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    {parts.priority}
+                    {parts.status}
+                  </div>
+                </div>
+                <div className="mt-2">{parts.patient}</div>
+                <div className="mt-2 text-sm">{parts.doctor}</div>
+                <div className="mt-2">{parts.tests}</div>
+                <div className="mt-2 flex flex-wrap items-end justify-between gap-2 text-xs text-slate-500">
+                  <div>{parts.collection}</div>
+                  <div className="text-end">{parts.tat}</div>
+                </div>
+                <div className="mt-2 flex items-end justify-between gap-2">
+                  <div>{parts.tech}</div>
+                  {parts.view}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        {showMore}
+        {releaseDialog}
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-full overflow-hidden">
-      <LabQueueFilterSidebar
-        priority={priority}
-        setPriority={(next) => {
-          setPriority(next);
-          resetLimit();
-        }}
-        statuses={statuses}
-        setStatuses={(next) => {
-          setStatuses(next);
-          resetLimit();
-        }}
-        onReset={() => {
-          setPriority('all');
-          setStatuses(new Set(SAMPLE_STAGES));
-          setSearchQuery('');
-          resetLimit();
-        }}
-        searchQuery={searchQuery}
-        setSearchQuery={(next) => {
-          setSearchQuery(next);
-          resetLimit();
-        }}
-      />
+      {filterSidebar}
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <div className="flex flex-col gap-2 border-b border-slate-200 bg-white px-4 py-3">
-          <div className="flex flex-wrap items-center gap-2">
-            {/* QA-402: "Import Samples" removed (it only opened the results page). Removed for now. */}
-            <button type="button"
-              onClick={handleBulkRelease}
-              disabled={releasableSelected.length === 0}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:border-indigo-200 hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {t('lab.release.bulkButton', { count: releasableSelected.length })}
-            </button>
-            {/* QA-397: "Export CSV" removed (patient, doctor and clinic for every sample on one click,
-                no formula protection). Removed for now. */}
-          </div>
-        </div>
-
+        {toolbar}
         <div className="flex flex-1 overflow-hidden">
           <div className="flex-1 overflow-auto">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 text-sm">
-              <span className="text-slate-700">
-                {t('lab.queue.showing', { shown: visible.length, total: filtered.length })}
-              </span>
-            </div>
-
             <div className="min-w-[1100px]">
               <table className="w-full text-sm">
                 <thead className="bg-slate-50 text-start text-[11px] uppercase tracking-[0.16em] text-slate-400 rtl:tracking-normal">
@@ -1246,148 +1457,46 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
                 </thead>
                 <tbody className="divide-y divide-slate-100 bg-white">
                   {visible.map((sample) => {
-                    // QA-399: flagged only while the doctor has not been told (was: any critical result, forever).
-                    const isCritical = sample.tests.some((test) => criticalItemIds.has(test.itemId));
-                    const stage = sampleStage(sample);
-                    const isStat = sample.priority === 'STAT';
-                    const isUrgent = sample.priority === 'Urgent';
-                    const rowBgClass = isCritical || isStat
+                    const parts = sampleParts(sample);
+                    const rowBgClass = parts.isCritical || parts.isStat
                       ? 'bg-red-50/70 hover:bg-red-50'
-                      : isUrgent
+                      : parts.isUrgent
                       ? 'bg-amber-50/40 hover:bg-amber-50/60'
                       : 'hover:bg-slate-50/60';
-                    const indicatorClass = isCritical || isStat
+                    const indicatorClass = parts.isCritical || parts.isStat
                       ? 'bg-red-500'
-                      : isUrgent
+                      : parts.isUrgent
                       ? 'bg-amber-400'
                       : 'bg-transparent';
-                    const block = releaseBlock(sample, criticalItemIds);
-                    const insurancePillColor = insurancePillClass(sample.insurancePlan);
-                    const bloodPosNeg = bloodTypeColor(sample.bloodType);
                     return (
                       <tr key={sample.id} className={`align-top ${rowBgClass}`}>
-                        <td className="px-3 py-3">
-                          <input
-                            type="checkbox"
-                            checked={selectedSampleIds.has(sample.id) && block === null}
-                            disabled={block !== null}
-                            onChange={() => toggleSampleSelected(sample.id)}
-                            aria-label={t('lab.queue.selectSample', { code: sample.orderCode })}
-                            aria-describedby={block ? `release-block-${sample.id}` : undefined}
-                            title={block ? t(`lab.release.block.${block}`) : undefined}
-                            className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-40"
-                          />
-                          {block ? (
-                            <span id={`release-block-${sample.id}`} className="sr-only">
-                              {t(`lab.release.block.${block}`)}
-                            </span>
-                          ) : null}
-                        </td>
+                        <td className="px-3 py-3">{parts.checkbox}</td>
                         <td className="relative px-3 py-3">
                           <span className={`absolute start-0 top-0 h-full w-1 ${indicatorClass}`} aria-hidden="true" />
-                          <div className="font-['DM_Mono'] text-xs font-bold text-slate-700">{sample.orderCode}</div>
-                          {sample.insurancePlan ? (
-                            <span className={`mt-1 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold ring-1 ${insurancePillColor}`}>
-                              {sample.insurancePlan}
-                            </span>
-                          ) : null}
+                          {parts.code}
                         </td>
+                        <td className="px-3 py-3">{parts.patient}</td>
+                        <td className="px-3 py-3">{parts.doctor}</td>
+                        <td className="px-3 py-3">{parts.tests}</td>
+                        <td className="px-3 py-3">{parts.priority}</td>
+                        <td className="px-3 py-3">{parts.status}</td>
+                        <td className="px-3 py-3 text-xs text-slate-500">{parts.collection}</td>
+                        <td className="px-3 py-3 text-xs text-slate-500">{parts.tat}</td>
+                        <td className="px-3 py-3">{parts.tech}</td>
                         <td className="px-3 py-3">
-                          <div className="font-semibold text-slate-900">{sample.patientName}</div>
-                          <div className="text-xs text-slate-500">
-                            {formatLabAgeGender(sample.patientAge, sample.patientGender, t)}
-                            {sample.bloodType ? (
-                              <span> · <span className={`font-bold ${bloodPosNeg}`}>{sample.bloodType}</span></span>
-                            ) : null}
-                          </div>
-                        </td>
-                        <td className="px-3 py-3">
-                          <div className="font-semibold text-slate-700">{sample.doctorName ?? t('lab.common.notRecorded')}</div>
-                          {sample.clinicName ? <div className="text-xs text-slate-500">{sample.clinicName}</div> : null}
-                        </td>
-                        <td className="px-3 py-3">
-                          <div className="font-['DM_Mono'] text-xs font-bold text-indigo-600">{sample.testNames.length}</div>
-                          <div className="text-xs text-slate-500">{sample.testNames.slice(0, 2).join(' · ')}</div>
-                        </td>
-                        <td className="px-3 py-3">
-                          <Pill className={priorityClass[sample.priority]}>
-                            {sample.priority === 'Routine' ? '' : '⚡ '}{t(`lab.priority.${sample.priority}`)}
-                          </Pill>
-                        </td>
-                        <td className="px-3 py-3">
-                          <Pill className={sampleStageBadge[stage]}>{t(`lab.stage.${stage}`)}</Pill>
-                          {isCritical ? (
-                            <div className="mt-1">
-                              <Pill className="bg-red-100 text-red-700 ring-red-200">⚠️ {t('lab.stage.criticalPending')}</Pill>
-                            </div>
-                          ) : null}
-                        </td>
-                        <td className="px-3 py-3 text-xs text-slate-500">
-                          <div>{formatLabDayMonth(sample.orderedAt, i18n.language)} · {formatLabTime(sample.orderedAt, i18n.language)}</div>
-                          <div>{t('lab.queue.received', { time: sample.receivedAt ? formatLabTime(sample.receivedAt, i18n.language) : t('lab.common.notRecorded') })}</div>
-                        </td>
-                        <td className="px-3 py-3 text-xs text-slate-500">
-                          {/* QA-401: no fixed "Target: <4h" or colour limits (no target is stored for the lab). */}
-                          <div className="font-semibold text-slate-700">{formatLabTat(sample.tatMinutes, t)}</div>
-                        </td>
-                        <td className="px-3 py-3">
-                          {sample.technicianInitials ? (
-                            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-100 text-xs font-bold text-indigo-700" aria-hidden="true">
-                              {sample.technicianInitials}
-                            </div>
-                          ) : null}
-                          <div className="mt-1 text-[10px] text-slate-500">{sample.technicianName ?? t('lab.queue.notAssigned')}</div>
-                        </td>
-                        <td className="px-3 py-3">
-                          {/* QA-402: "View" opens this sample on the results page (it opened the list on its first sample). */}
-                          {RESULTS_PAGE_STATUSES.includes(sample.status) ? (
-                            <div className="flex justify-end gap-2">
-                              <button type="button"
-                                onClick={() => navigate(`/lab/results?order=${encodeURIComponent(sample.id)}`)}
-                                aria-label={t('lab.queue.viewSample', { code: sample.orderCode })}
-                                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
-                              >
-                                {t('lab.queue.view')}
-                              </button>
-                            </div>
-                          ) : null}
+                          {parts.view ? <div className="flex justify-end gap-2">{parts.view}</div> : null}
                         </td>
                       </tr>
                     );
                   })}
                 </tbody>
               </table>
-              {remaining > 0 ? (
-                <div className="flex justify-center border-t border-slate-100 bg-white px-4 py-3">
-                  <button
-                    type="button"
-                    onClick={() => setLimit((current) => current + LAB_QUEUE_PAGE_SIZE)}
-                    className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 hover:border-indigo-200 hover:bg-indigo-50"
-                  >
-                    {t('lab.queue.showMore', { remaining })}
-                  </button>
-                </div>
-              ) : null}
+              {showMore}
             </div>
           </div>
         </div>
       </div>
-      {releaseDialogSamples ? (
-        <ReleaseConfirmDialog
-          samples={releaseDialogSamples}
-          release={context.actions.releaseOrder}
-          onClose={(releasedIds) => {
-            setReleaseDialogSamples(null);
-            if (releasedIds.length > 0) {
-              setSelectedSampleIds((current) => {
-                const next = new Set(current);
-                releasedIds.forEach((id) => next.delete(id));
-                return next;
-              });
-            }
-          }}
-        />
-      ) : null}
+      {releaseDialog}
     </div>
   );
 };
