@@ -1072,7 +1072,7 @@ export const PatientPrescriptions: React.FC = () => {
                     </span>
                     <span className="col-start-2 md:col-start-auto">
                       {isTaken ? (
-                        <span className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[14px] bg-[#ECFDF5] px-3 text-sm font-bold text-[#047857]">
+                        <span className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[14px] bg-[#ECFDF5] px-3 text-sm font-semibold text-[#047857]">
                           <Check className="h-4 w-4" />
                           {t('patientUi.meds.takenToday')}
                         </span>
@@ -1191,7 +1191,7 @@ export const PatientPrescriptions: React.FC = () => {
                       />
                     ) : (
                       <>
-                        <span className="text-lg font-bold" dir="ltr">
+                        <span className="text-base font-bold" dir="ltr">
                           {clock} {meridiem}
                         </span>
                         <small className="ms-2 text-[13px] font-semibold text-slate-400 md:ms-0 md:block">
