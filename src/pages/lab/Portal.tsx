@@ -28,6 +28,7 @@ import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import { useLabOpsActions, useLabOpsPortal } from '../../hooks';
 import type {
   LabPortalData,
+  LabPortalQcRun,
   LabPortalSample,
   LabResultFlag,
   LabPortalEquipment,
@@ -46,6 +47,7 @@ import { ReleaseConfirmDialog } from './ReleaseConfirmDialog';
 import { autoResultFlag, initialFlagChoice, RESULT_FLAG_CHOICES, resultFlagTone } from './result-flag';
 import { printTubeLabel } from './print-tube-label';
 import { labActionErrorMessage } from './lab-errors';
+import { QcReviewDialog } from './QcReviewDialog';
 import { RejectOrderDialog } from './RejectOrderDialog';
 
 // ============================================================================
@@ -2215,7 +2217,8 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
 // ============================================================================
 
 const QualityControlView = ({ context }: { context: LabPageContext }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const [reviewRun, setReviewRun] = useState<LabPortalQcRun | null>(null);
   const data = context.data;
   const runs = data?.qcRuns ?? [];
   const passed = runs.filter((r) => r.status === 'passed').length;
@@ -2367,7 +2370,29 @@ const QualityControlView = ({ context }: { context: LabPageContext }) => {
                     </Pill>
                   </td>
                   <td className="px-3 py-2 text-slate-600">
-                    {run.status === 'warning' ? (
+                    {/* QA-425: a failed run is reviewed once, with the corrective action recorded. */}
+                    {run.status === 'failed' ? (
+                      run.reviewedAt ? (
+                        <div className="text-xs">
+                          <div className="font-bold text-slate-700">
+                            {t('lab.qcReview.reviewedOn', {
+                              date: formatLabDayMonth(run.reviewedAt, i18n.language),
+                              time: formatLabTime(run.reviewedAt, i18n.language),
+                            })}
+                            {run.failureAction ? ` · ${t(`lab.qcReview.actions.${run.failureAction}`)}` : ''}
+                          </div>
+                          {run.failureNotes ? <div className="text-slate-500">{run.failureNotes}</div> : null}
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setReviewRun(run)}
+                          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700 hover:bg-rose-100"
+                        >
+                          {t('lab.qcReview.button')}
+                        </button>
+                      )
+                    ) : run.status === 'warning' ? (
                       <a
                         href="/lab/equipment"
                         className="text-xs font-bold text-amber-700"
@@ -2389,6 +2414,14 @@ const QualityControlView = ({ context }: { context: LabPageContext }) => {
           </table>
         </div>
       </SectionCard>
+
+      {reviewRun ? (
+        <QcReviewDialog
+          run={reviewRun}
+          onConfirm={(input) => context.actions.reviewQcFailure({ runId: reviewRun.id, ...input })}
+          onClose={() => setReviewRun(null)}
+        />
+      ) : null}
 
       {showQcRunModal ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">

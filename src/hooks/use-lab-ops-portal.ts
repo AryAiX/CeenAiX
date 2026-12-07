@@ -186,6 +186,10 @@ export interface LabPortalQcRun {
   resultLabel: string;
   status: 'passed' | 'warning' | 'failed';
   runAt: string;
+  /** QA-425: the review of a failed run (corrective action), once. */
+  failureNotes: string | null;
+  failureAction: 'maintenance' | 'replacement' | null;
+  reviewedAt: string | null;
 }
 
 export interface LabPortalNabidhEvent {
@@ -459,6 +463,9 @@ interface QcRunRow {
   result_label: string;
   status: 'passed' | 'warning' | 'failed';
   run_at: string;
+  failure_notes?: string | null;
+  failure_action?: string | null;
+  reviewed_at?: string | null;
 }
 
 interface NabidhEventRow {
@@ -899,6 +906,9 @@ export function useLabOpsPortal(userId: string | null | undefined) {
       resultLabel: run.result_label,
       status: run.status,
       runAt: run.run_at,
+      failureNotes: run.failure_notes ?? null,
+      failureAction: run.failure_action === 'maintenance' || run.failure_action === 'replacement' ? run.failure_action : null,
+      reviewedAt: run.reviewed_at ?? null,
     }));
 
     const nabidhEvents: LabPortalNabidhEvent[] = ((nabidhData ?? []) as NabidhEventRow[]).map((event) => ({
@@ -1014,6 +1024,31 @@ export function useLabOpsPortal(userId: string | null | undefined) {
       },
     };
   }, [memoizedUserId]);
+}
+
+/** Same limit as the database (QA-425). */
+export const LAB_QC_REVIEW_NOTES_MAX_LENGTH = 1000;
+
+/**
+ * QA-425: records the corrective action for a failed QC run, once (the database refuses a
+ * second review and empty notes). No row, or no review time, means it was not saved.
+ */
+export async function reviewLabQcFailure(input: {
+  runId: string;
+  failureNotes: string;
+  action: 'maintenance' | 'replacement';
+}): Promise<void> {
+  const notes = input.failureNotes.trim();
+  if (!notes) throw new Error('Describe the corrective action.');
+  if (notes.length > LAB_QC_REVIEW_NOTES_MAX_LENGTH) throw new Error('The notes are too long (1000 characters at most).');
+  const { data, error } = await supabase.rpc('lab_review_qc_failure', {
+    p_run_id: input.runId,
+    p_failure_notes: notes,
+    p_action: input.action,
+  });
+  if (error) throw new Error(error.message || 'The QC review was not saved.');
+  const saved = data as { id?: string; reviewed_at?: string | null } | null;
+  if (saved?.id !== input.runId || !saved.reviewed_at) throw new Error('The QC review was not saved.');
 }
 
 /** Shown when the database returns no saved QC run. */
@@ -1289,12 +1324,7 @@ export function useLabOpsActions(onChange: () => void) {
       failureNotes: string;
       action: 'maintenance' | 'replacement';
     }) => {
-      const { error } = await supabase.rpc('lab_review_qc_failure', {
-        p_run_id: input.runId,
-        p_failure_notes: input.failureNotes,
-        p_action: input.action,
-      });
-      if (error) throw error;
+      await reviewLabQcFailure(input);
       onChange();
     },
     [onChange],

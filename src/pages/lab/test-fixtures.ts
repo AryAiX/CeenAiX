@@ -1,4 +1,4 @@
-import type { LabPortalCriticalValue, LabPortalData, LabPortalEquipment, LabPortalSample } from '../../hooks';
+import type { LabPortalCriticalValue, LabPortalData, LabPortalEquipment, LabPortalQcRun, LabPortalSample } from '../../hooks';
 
 /** Test data for the lab portal pages (made-up names only). */
 export const labCriticalValue = (overrides: Partial<LabPortalCriticalValue> = {}): LabPortalCriticalValue => ({
@@ -138,3 +138,19 @@ export const labEquipment = (overrides: Partial<LabPortalEquipment> = {}): LabPo
     activeRemainingLabel: null,
     ...overrides,
   });
+
+export const labQcRun = (overrides: Partial<LabPortalQcRun> = {}): LabPortalQcRun => ({
+  id: 'qc-1',
+  labId: 'lab-1',
+  department: 'laboratory',
+  instrumentName: 'QA Analyzer',
+  lotNumber: 'LOT-1',
+  levelLabel: 'Level 1',
+  resultLabel: 'Within acceptable range',
+  status: 'passed',
+  runAt: '2026-12-07T05:00:00.000Z',
+  failureNotes: null,
+  failureAction: null,
+  reviewedAt: null,
+  ...overrides,
+});

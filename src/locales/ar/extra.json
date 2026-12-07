@@ -3593,7 +3593,10 @@
       "resultsLocked": "أُرسلت هذه النتائج من قبل، لذا لا يمكن تغييرها.",
       "qcUnknownInstrument": "اختر أحد أجهزة مختبرك.",
       "qcFieldsRequired": "أدخل دفعة ضبط الجودة والمستوى والنتيجة.",
-      "qcFieldTooLong": "أحد حقول ضبط الجودة طويل جدًا."
+      "qcFieldTooLong": "أحد حقول ضبط الجودة طويل جدًا.",
+      "qcAlreadyReviewed": "سبقت مراجعة إخفاق ضبط الجودة هذا. حدّث الصفحة لرؤيتها.",
+      "qcNotesRequired": "صِف الإجراء التصحيحي.",
+      "qcNotesTooLong": "الملاحظات طويلة جدًا (١٠٠٠ حرف كحدّ أقصى)."
     },
     "nabidhCard": {
       "title": "إرسالات نابض (NABIDH)",
@@ -3802,6 +3805,22 @@
       "technician": "الفني",
       "changeSample": "تغيير العينة",
       "hideSamples": "إخفاء العينات"
+    },
+    "qcReview": {
+      "button": "مراجعة الإخفاق",
+      "title": "مراجعة إخفاق ضبط الجودة",
+      "run": "{{instrument}} · الدفعة {{lot}} · {{level}}",
+      "action": "الإجراء التصحيحي",
+      "actions": {
+        "maintenance": "صيانة",
+        "replacement": "استبدال"
+      },
+      "notes": "ما الذي تم",
+      "notesHint": "مطلوب. يُحفظ مع اسمك والوقت، مرة واحدة.",
+      "cancel": "إلغاء",
+      "confirm": "حفظ المراجعة",
+      "saving": "جارٍ الحفظ…",
+      "reviewedOn": "روجع {{date}} {{time}}"
     }
   },
   "pharmacy": {

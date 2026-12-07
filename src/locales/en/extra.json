@@ -3447,7 +3447,10 @@
       "resultsLocked": "These results were already released, so they can't be changed.",
       "qcUnknownInstrument": "Choose one of your lab's instruments.",
       "qcFieldsRequired": "Enter the QC lot, level and result.",
-      "qcFieldTooLong": "A QC field is too long."
+      "qcFieldTooLong": "A QC field is too long.",
+      "qcAlreadyReviewed": "This QC failure was already reviewed. Refresh the page to see it.",
+      "qcNotesRequired": "Describe the corrective action.",
+      "qcNotesTooLong": "The notes are too long (1000 characters at most)."
     },
     "nabidhCard": {
       "title": "NABIDH submissions",
@@ -3648,6 +3651,22 @@
       "technician": "Technician",
       "changeSample": "Change sample",
       "hideSamples": "Hide samples"
+    },
+    "qcReview": {
+      "button": "Review failure",
+      "title": "Review QC failure",
+      "run": "{{instrument}} · lot {{lot}} · {{level}}",
+      "action": "Corrective action",
+      "actions": {
+        "maintenance": "Maintenance",
+        "replacement": "Replacement"
+      },
+      "notes": "What was done",
+      "notesHint": "Required. Saved with your name and the time, once.",
+      "cancel": "Cancel",
+      "confirm": "Save review",
+      "saving": "Saving…",
+      "reviewedOn": "Reviewed {{date}} {{time}}"
     }
   },
   "pharmacy": {
