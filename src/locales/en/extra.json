@@ -3642,7 +3642,9 @@
       "flaggedCount": "{{flagged}} of {{total}} flagged",
       "critical": "Critical",
       "signOff": "Release",
-      "technician": "Technician"
+      "technician": "Technician",
+      "changeSample": "Change sample",
+      "hideSamples": "Hide samples"
     }
   },
   "pharmacy": {

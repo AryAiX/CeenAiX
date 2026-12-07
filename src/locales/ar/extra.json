@@ -3796,7 +3796,9 @@
       "flaggedCount": "{{flagged}} من {{total}} مُعلَّمة",
       "critical": "حرجة",
       "signOff": "الإصدار",
-      "technician": "الفني"
+      "technician": "الفني",
+      "changeSample": "تغيير العينة",
+      "hideSamples": "إخفاء العينات"
     }
   },
   "pharmacy": {

@@ -1838,6 +1838,8 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
   const [saving, setSaving] = useState<'idle' | 'draft'>('idle');
   const [resultsError, setResultsError] = useState<string | null>(null);
   const [resultsNotice, setResultsNotice] = useState<string | null>(null);
+  const isPhone = useIsPhone();
+  const [listOpen, setListOpen] = useState(false);
   // QA-421: the sample list showed every sample at once, with no search.
   const [listSearch, setListSearch] = useState('');
   const [listLimit, setListLimit] = useState(LAB_QUEUE_PAGE_SIZE);
@@ -1935,10 +1937,34 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
     );
   }
 
+  // QA-423: on a phone the 256 px side list and the workspace did not fit. The list folds away
+  // behind a "Change sample" button above a one-column workspace.
+  const showList = !isPhone || listOpen;
   return (
-    <div className="flex h-full overflow-hidden">
-      {/* Left rail: sample selector */}
-      <aside className="w-64 shrink-0 overflow-y-auto border-e border-slate-200 bg-white p-3">
+    <div className={isPhone ? 'h-full overflow-y-auto' : 'flex h-full overflow-hidden'}>
+      {isPhone ? (
+        <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-3">
+          <div className="min-w-0">
+            <div className="font-['DM_Mono'] text-xs font-bold text-slate-700" dir="ltr">{selected.orderCode}</div>
+            <div className="truncate text-sm font-semibold text-slate-900">{selected.patientName}</div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setListOpen((open) => !open)}
+            aria-expanded={listOpen}
+            aria-controls="lab-results-sample-list"
+            className="shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700"
+          >
+            {listOpen ? tr('lab.resultsPage.hideSamples') : tr('lab.resultsPage.changeSample')}
+          </button>
+        </div>
+      ) : null}
+      {/* Sample list */}
+      {showList ? (
+      <aside
+        id="lab-results-sample-list"
+        className={isPhone ? 'w-full border-b border-slate-200 bg-white p-3' : 'w-64 shrink-0 overflow-y-auto border-e border-slate-200 bg-white p-3'}
+      >
         <div className="mb-2 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400 rtl:tracking-normal">{tr('lab.resultsPage.samples')}</div>
         <input
           type="search"
@@ -1958,7 +1984,10 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
           {listShown.map((s) => (
             <button type="button"
               key={s.id}
-              onClick={() => setSelectedId(s.id)}
+              onClick={() => {
+                setSelectedId(s.id);
+                setListOpen(false);
+              }}
               className={`w-full rounded-lg p-2 text-start transition ${selectedId === s.id || (!selectedId && s.id === candidates[0]?.id) ? 'bg-indigo-50 ring-1 ring-indigo-200' : 'hover:bg-slate-50'}`}
             >
               <div className="font-['DM_Mono'] text-xs font-bold text-slate-700" dir="ltr">{s.orderCode}</div>
@@ -1981,9 +2010,10 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
           </button>
         ) : null}
       </aside>
+      ) : null}
 
       {/* Main: result entry workspace */}
-      <div className="flex-1 overflow-y-auto bg-slate-50 p-5">
+      <div className={isPhone ? 'bg-slate-50 p-3' : 'flex-1 overflow-y-auto bg-slate-50 p-5'}>
         <div className="grid gap-4 xl:grid-cols-[320px,1fr]">
           {/* Patient panel */}
           <div className="space-y-4">
