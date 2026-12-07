@@ -2902,7 +2902,7 @@ type ReportTab = 'pending' | 'draft' | 'done';
  * sign, signing is confirmed first, and a released report is shown read-only.
  */
 const RadiologyReportForm = ({ study, context }: { study: LabPortalImagingStudy; context: LabPageContext }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [findings, setFindings] = useState(study.findings ?? '');
   const [impression, setImpression] = useState(study.impression ?? '');
   const [recommendations, setRecommendations] = useState(study.recommendations ?? '');
@@ -3031,7 +3031,12 @@ const RadiologyReportForm = ({ study, context }: { study: LabPortalImagingStudy;
         ) : null}
         {released ? (
           <p className="mt-4 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
-            {t('lab.report.releasedLocked')}
+            {study.releasedAt
+              ? t('lab.report.releasedLockedOn', {
+                  date: formatLabDayMonth(study.releasedAt, i18n.language),
+                  time: formatLabTime(study.releasedAt, i18n.language),
+                })
+              : t('lab.report.releasedLocked')}
           </p>
         ) : (
           <div className="mt-4 flex flex-wrap justify-end gap-2">

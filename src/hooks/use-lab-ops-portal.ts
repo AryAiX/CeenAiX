@@ -145,6 +145,8 @@ export interface LabPortalImagingStudy {
   doctorDhaLicense: string | null;
   doctorSpecialty: string | null;
   sourceLabel: string | null;
+  /** QA-431: when the report was signed and released (the database records who). */
+  releasedAt: string | null;
 }
 
 export interface LabPortalReagent {
@@ -402,6 +404,7 @@ interface ImagingStudyRow {
   impression?: string | null;
   recommendations?: string | null;
   report_checklist?: Record<string, boolean> | null;
+  released_at?: string | null;
   patient_name: string;
   patient_age: number | null;
   patient_gender: string | null;
@@ -896,6 +899,7 @@ export function useLabOpsPortal(userId: string | null | undefined) {
       doctorDhaLicense: study.doctor_dha_license,
       doctorSpecialty: study.doctor_specialty,
       sourceLabel: study.source_label,
+      releasedAt: study.released_at ?? null,
     }));
 
     const equipment: LabPortalEquipment[] = ((equipmentData ?? []) as EquipmentRow[]).map((item) => ({

@@ -3450,7 +3450,12 @@
       "qcFieldTooLong": "A QC field is too long.",
       "qcAlreadyReviewed": "This QC failure was already reviewed. Refresh the page to see it.",
       "qcNotesRequired": "Describe the corrective action.",
-      "qcNotesTooLong": "The notes are too long (1000 characters at most)."
+      "qcNotesTooLong": "The notes are too long (1000 characters at most).",
+      "reportReleased": "This report is signed and released. It can no longer be changed.",
+      "impressionRequired": "Enter the impression before signing the report.",
+      "imagingStepNotAllowed": "This study can't move to that step from where it is now.",
+      "reportTooLong": "The report text is too long (2000 characters at most each).",
+      "reportNotReady": "A report can only be written once the study is waiting for its report."
     },
     "nabidhCard": {
       "title": "NABIDH submissions",
@@ -3757,7 +3762,8 @@
       "draftSaved": "Draft saved.",
       "preliminarySaved": "Preliminary report saved.",
       "released": "Report signed and released to the patient and the requesting doctor.",
-      "releasedLocked": "This report is signed and released. It can no longer be changed."
+      "releasedLocked": "This report is signed and released. It can no longer be changed.",
+      "releasedLockedOn": "Signed and released {{date}} {{time}}. It can no longer be changed."
     },
     "reportSign": {
       "title": "Sign and release this report?",

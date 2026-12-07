@@ -9,6 +9,11 @@ import type { TFunction } from 'i18next';
  * QA-406: reasons from lab_reject_order (before the general "too long" / "not found").
  */
 const KNOWN_REASONS: Array<{ match: string; key: string }> = [
+  { match: 'This report is released and can no longer be changed', key: 'lab.errors.reportReleased' },
+  { match: 'Enter the impression before signing', key: 'lab.errors.impressionRequired' },
+  { match: 'This imaging step is not allowed', key: 'lab.errors.imagingStepNotAllowed' },
+  { match: 'The report text is too long', key: 'lab.errors.reportTooLong' },
+  { match: 'A report can only be written once', key: 'lab.errors.reportNotReady' },
   { match: 'This QC failure was already reviewed', key: 'lab.errors.qcAlreadyReviewed' },
   { match: 'Describe the corrective action', key: 'lab.errors.qcNotesRequired' },
   { match: 'The notes are too long', key: 'lab.errors.qcNotesTooLong' },

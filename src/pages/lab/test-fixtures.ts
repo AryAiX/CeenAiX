@@ -206,5 +206,6 @@ export const labImagingStudy = (overrides: Partial<LabPortalImagingStudy> = {}):
   doctorDhaLicense: null,
   doctorSpecialty: null,
   sourceLabel: null,
+  releasedAt: null,
   ...overrides,
 });
