@@ -2651,6 +2651,7 @@ const ImagingQueueView = ({ context }: { context: LabPageContext }) => {
 type ImagingOrderTab = 'new' | 'scheduled' | 'active' | 'completed' | 'rejected' | 'all';
 
 const ImagingOrdersPage = ({ context }: { context: LabPageContext }) => {
+  const { t } = useTranslation();
   const allStudies = useMemo(() => context.data?.imagingStudies ?? [], [context.data?.imagingStudies]);
   const studies = useMemo(
     () => allStudies.filter((study) => !study.isDeleted && study.status !== 'rejected'),
@@ -2691,27 +2692,28 @@ const ImagingOrdersPage = ({ context }: { context: LabPageContext }) => {
     return allStudies;
   }, [allStudies, rejectedStudies, studies, tab]);
 
-  // For demo, treat scheduled studies that have preauth_status as "new orders" in hosted parlance
-  const newOrders = studies.filter((s) => s.status === 'scheduled' && s.preauthStatus);
-  const preAuthCount = newOrders.length;
+  // QA-432: open orders (new or scheduled) with a recorded pre-auth status. The count was
+  // "for demo": scheduled studies only, so new orders needing pre-auth were left out.
+  const preAuthCount = studies.filter(
+    (s) => (s.status === 'ordered' || s.status === 'scheduled') && Boolean(s.preauthStatus?.trim()),
+  ).length;
 
   return (
     <div className="flex h-full flex-col bg-slate-50">
       <div className="border-b border-slate-200 bg-white px-5 py-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-slate-700">
-            <span className="font-bold">{preAuthCount}</span> studies awaiting insurance pre-authorization
+            {t('lab.imagingOrders.preauthOpen', { count: preAuthCount })}
           </p>
-          <button type="button" disabled title="Pre-auth tracker — coming soon" className="cursor-not-allowed rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700 opacity-80">View Pre-Auth Tracker →</button>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
-          {tabs.map((t) => (
+          {tabs.map((tabItem) => (
             <button type="button"
-              key={t.id}
-              onClick={() => setTab(t.id)}
-              className={`rounded-full px-3 py-1.5 text-xs font-bold ${tab === t.id ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+              key={tabItem.id}
+              onClick={() => setTab(tabItem.id)}
+              className={`rounded-full px-3 py-1.5 text-xs font-bold ${tab === tabItem.id ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
             >
-              {t.emoji} {t.label} ({t.count})
+              {tabItem.emoji} {tabItem.label} ({tabItem.count})
             </button>
           ))}
         </div>
@@ -2810,7 +2812,7 @@ const ImagingOrdersPage = ({ context }: { context: LabPageContext }) => {
                 <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="text-amber-900">
-                      <span className="font-bold">Pre-auth:</span>{' '}
+                      <span className="font-bold">{t('lab.imagingOrders.preauth')}</span>{' '}
                       <span className={`font-semibold ${insurancePillClass(study.insurancePlan).includes('rose') ? 'text-rose-700' : insurancePillClass(study.insurancePlan).includes('sky') ? 'text-sky-700' : insurancePillClass(study.insurancePlan).includes('indigo') ? 'text-indigo-700' : insurancePillClass(study.insurancePlan).includes('violet') ? 'text-violet-700' : 'text-amber-900'}`}>
                         {study.insurancePlan}
                       </span>
@@ -2818,16 +2820,8 @@ const ImagingOrdersPage = ({ context }: { context: LabPageContext }) => {
                       <span className="font-semibold text-amber-800">{study.preauthStatus}</span>
                       {' ⚠️'}
                     </div>
-                    <a
-                      href={`mailto:?subject=${encodeURIComponent(
-                        `Pre-auth request: ${study.accession} ${study.studyName}`
-                      )}&body=${encodeURIComponent(
-                        `Patient: ${study.patientName}\nStudy: ${study.studyName}\nModality: ${study.modality}\nPrescriber: ${study.doctorName}\nInsurance: ${study.insurancePlan ?? '—'}\nClinical indication: ${study.clinicalIndication ?? '—'}\n\nPlease initiate pre-authorization.`
-                      )}`}
-                      className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-700"
-                    >
-                      📋 Request Pre-Auth
-                    </a>
+                    {/* QA-432: "Request Pre-Auth" put the patient's name, study and clinical indication
+                        into an email with no recipient. Removed until pre-auth requests have a proper route. */}
                   </div>
                   {study.preauthCoverage ? <div className="mt-1 text-xs text-amber-700">{study.preauthCoverage}</div> : null}
                 </div>

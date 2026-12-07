@@ -3933,6 +3933,15 @@
       "cancel": "إلغاء",
       "confirm": "توقيع وإرسال",
       "signing": "جارٍ الإرسال…"
+    },
+    "imagingOrders": {
+      "preauth": "الموافقة المسبقة:",
+      "preauthOpen_zero": "لا توجد طلبات مفتوحة بحالة موافقة مسبقة",
+      "preauthOpen_one": "طلب مفتوح واحد بحالة موافقة مسبقة",
+      "preauthOpen_two": "طلبان مفتوحان بحالة موافقة مسبقة",
+      "preauthOpen_few": "{{count}} طلبات مفتوحة بحالة موافقة مسبقة",
+      "preauthOpen_many": "{{count}} طلبًا مفتوحًا بحالة موافقة مسبقة",
+      "preauthOpen_other": "{{count}} طلب مفتوح بحالة موافقة مسبقة"
     }
   },
   "pharmacy": {

@@ -3771,6 +3771,11 @@
       "cancel": "Cancel",
       "confirm": "Sign and release",
       "signing": "Releasing…"
+    },
+    "imagingOrders": {
+      "preauth": "Pre-auth:",
+      "preauthOpen_one": "{{count}} open order with a pre-authorization status",
+      "preauthOpen_other": "{{count}} open orders with a pre-authorization status"
     }
   },
   "pharmacy": {
