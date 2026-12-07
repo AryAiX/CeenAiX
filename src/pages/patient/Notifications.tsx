@@ -11,6 +11,7 @@ import { usePatientNotifications } from '../../hooks';
 import type { PatientDerivedNotification } from '../../hooks/use-patient-notifications';
 import { useAuth } from '../../lib/auth-context';
 import { formatLocaleDigits, formatRelativeTime, resolveLocale } from '../../lib/i18n-ui';
+import { stripEmoji } from '../../lib/strip-emoji';
 import { supabase } from '../../lib/supabase';
 import type { Notification } from '../../types';
 
@@ -377,7 +378,7 @@ export const PatientNotifications: React.FC = () => {
         <ToneIcon name={style.icon} hue={style.hue} size={40} flat />
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <p className="text-base font-bold text-slate-900">{notification.title}</p>
+            <p className="text-base font-bold text-slate-900">{stripEmoji(notification.title)}</p>
             {unread ? (
               <span className="inline-flex items-center rounded-full bg-gradient-to-r from-blue-50 to-cyan-50 px-2.5 py-[3px] text-[13px] font-semibold text-cyan-700">
                 {t('patient.notifications.unreadBadge')}

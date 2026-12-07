@@ -37,6 +37,7 @@ import { useAuth } from '../lib/auth-context';
 import { useDoctorPortalChrome, useDoctorClinicMembership } from '../hooks';
 import { usePatientDashboardAlert } from '../hooks/use-patient-dashboard-alert';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import { stripEmoji } from '../lib/strip-emoji';
 import { supabase } from '../lib/supabase';
 import {
   CLINIC_TIME_ZONE,
@@ -755,7 +756,7 @@ export const PortalShell = ({
                   <Bell className="h-5 w-5 text-white" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-bold text-slate-900">{toastNotification.title}</p>
+                  <p className="text-sm font-bold text-slate-900">{stripEmoji(toastNotification.title)}</p>
                   {toastNotification.body ? (
                     <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">{toastNotification.body}</p>
                   ) : null}

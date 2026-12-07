@@ -567,7 +567,7 @@ export const BookAppointment: React.FC = () => {
         await supabase.from('notifications').insert({
           user_id: user.id,
           type: 'appointment',
-          title: '📅 Appointment confirmed!',
+          title: 'Appointment confirmed!',
           body: `Your appointment with ${selectedDoctor.fullName} has been confirmed for ${new Date(selectedSlot.iso).toLocaleDateString(locale, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })} at ${new Date(selectedSlot.iso).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })}.`,
           action_url: appointmentActionUrl,
         });
@@ -597,7 +597,7 @@ export const BookAppointment: React.FC = () => {
         await supabase.from('notifications').insert({
           user_id: user.id,
           type: 'appointment',
-          title: '📅 Appointment rescheduled!',
+          title: 'Appointment rescheduled!',
           body: `Your appointment with ${selectedDoctor.fullName} has been rescheduled to ${new Date(selectedSlot.iso).toLocaleDateString(locale, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })} at ${new Date(selectedSlot.iso).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })}.`,
           action_url: appointmentActionUrl,
         });
