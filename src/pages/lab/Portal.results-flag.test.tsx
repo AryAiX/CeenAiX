@@ -61,7 +61,7 @@ const renderResults = () => {
   return screen.getByRole('main');
 };
 
-const saveDraft = (page: HTMLElement) => fireEvent.click(within(page).getByRole('button', { name: /Save Draft/ }));
+const saveDraft = (page: HTMLElement) => fireEvent.click(within(page).getByRole('button', { name: 'Save results' }));
 
 describe('Lab results flag (QA-415)', () => {
   it('shows the flag worked out from the reference range before saving', () => {

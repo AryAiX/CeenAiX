@@ -54,14 +54,14 @@ describe('Lab results after release (QA-416)', () => {
     expect(within(page).getByRole('status')).toHaveTextContent("Released to the patient on Dec 7 at 09:00. Results can't be changed here.");
     expect(within(page).getByLabelText('Result for Glucose')).toBeDisabled();
     expect(within(page).getByRole('combobox', { name: 'Flag for Glucose' })).toBeDisabled();
-    expect(within(page).queryByRole('button', { name: /Save Draft|Release|Verify/ })).not.toBeInTheDocument();
+    expect(within(page).queryByRole('button', { name: /Save results|Release|Verify/ })).not.toBeInTheDocument();
   });
 
   it('offers no result entry for a doctor-reviewed order', () => {
     const page = renderWith({ status: 'reviewed' });
 
     expect(within(page).queryByLabelText('Result for Glucose')).not.toBeInTheDocument();
-    expect(within(page).queryByRole('button', { name: /Save Draft|Release|Verify/ })).not.toBeInTheDocument();
+    expect(within(page).queryByRole('button', { name: /Save results|Release|Verify/ })).not.toBeInTheDocument();
   });
 
   it('still lets the lab correct a result before release', async () => {
@@ -71,7 +71,7 @@ describe('Lab results after release (QA-416)', () => {
     const input = within(page).getByLabelText('Result for Glucose');
     expect(input).toBeEnabled();
     fireEvent.change(input, { target: { value: '5.3' } });
-    fireEvent.click(within(page).getByRole('button', { name: /Save Draft/ }));
+    fireEvent.click(within(page).getByRole('button', { name: 'Save results' }));
 
     await vi.waitFor(() => expect(supabase.rpc).toHaveBeenCalledWith('lab_record_item_result', expect.objectContaining({ result_value: '5.3' })));
   });
@@ -82,7 +82,7 @@ describe('Lab results after release (QA-416)', () => {
     const page = renderWith({});
 
     fireEvent.change(within(page).getByLabelText('Result for Glucose'), { target: { value: '5.3' } });
-    fireEvent.click(within(page).getByRole('button', { name: /Save Draft/ }));
+    fireEvent.click(within(page).getByRole('button', { name: 'Save results' }));
 
     expect(await within(page).findByRole('alert')).toHaveTextContent("These results were already released, so they can't be changed.");
   });

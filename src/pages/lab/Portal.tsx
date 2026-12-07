@@ -1836,7 +1836,7 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
   // QA-415: the flag per test ('' = Auto from the reference range).
   const [flagDrafts, setFlagDrafts] = useState<Record<string, LabResultFlag | ''>>({});
   const { t: tr, i18n } = useTranslation();
-  const [saving, setSaving] = useState<'idle' | 'draft' | 'release' | 'verify'>('idle');
+  const [saving, setSaving] = useState<'idle' | 'draft'>('idle');
   const [resultsError, setResultsError] = useState<string | null>(null);
   const [resultsNotice, setResultsNotice] = useState<string | null>(null);
   const meta = context.data?.facilityMeta;
@@ -1887,11 +1887,11 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
     setSaving('draft');
     try {
       const saved = await persistDrafts();
-      setResultsNotice(
-        saved.length > 0
-          ? `Saved ${saved.length} result${saved.length === 1 ? '' : 's'} as draft.`
-          : 'Nothing to save — enter at least one value first.'
-      );
+      setResultsNotice(saved.length > 0 ? tr('lab.resultsRelease.saved', { count: saved.length }) : tr('lab.resultsRelease.nothingToSave'));
+      if (saved.length > 0) {
+        setResultDrafts({});
+        setFlagDrafts({});
+      }
     } catch (error) {
       setResultsError(labActionErrorMessage(error, tr));
     } finally {
@@ -1899,39 +1899,14 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
     }
   };
 
-  const handleVerifyAndRelease = async () => {
-    if (!selected) return;
-    setResultsError(null);
-    setResultsNotice(null);
-    setSaving('verify');
-    try {
-      await persistDrafts();
-      await context.actions.releaseOrder(selected.id);
-      setResultsNotice('Results verified and released to the requesting doctor.');
-      setResultDrafts({});
-    } catch (error) {
-      setResultsError(labActionErrorMessage(error, tr));
-    } finally {
-      setSaving('idle');
-    }
-  };
-
-  const handleReleaseAndNotify = async () => {
-    if (!selected) return;
-    setResultsError(null);
-    setResultsNotice(null);
-    setSaving('release');
-    try {
-      await persistDrafts();
-      await context.actions.releaseOrder(selected.id);
-      setResultsNotice('Results released — the requesting doctor will be notified via the standard alert.');
-      setResultDrafts({});
-    } catch (error) {
-      setResultsError(labActionErrorMessage(error, tr));
-    } finally {
-      setSaving('idle');
-    }
-  };
+  // QA-417: one honest "Release results" (the two buttons did the same thing; "verified" and
+  // "the doctor will be notified" were not true: release notifies the patient). It needs the
+  // results saved first and opens the same confirmation as the queue (QA-396).
+  const criticalItemIds = pendingCriticalItemIds(context.data?.criticalValues ?? []);
+  const hasUnsaved = Object.keys(resultDrafts).length > 0 || Object.keys(flagDrafts).length > 0;
+  const block = selected ? releaseBlock(selected, criticalItemIds) : null;
+  const releaseHint = hasUnsaved ? tr('lab.resultsRelease.saveFirst') : block ? tr(`lab.release.block.${block}`) : null;
+  const [releaseOpen, setReleaseOpen] = useState(false);
 
   if (!selected) {
     return (
@@ -2147,28 +2122,32 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
                   disabled={saving !== 'idle'}
                   className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {saving === 'draft' ? 'Saving…' : '💾 Save Draft'}
+                  {saving === 'draft' ? tr('lab.resultsRelease.saving') : tr('lab.resultsRelease.save')}
                 </button>
                 <button type="button"
-                  onClick={() => void handleReleaseAndNotify()}
-                  disabled={saving !== 'idle'}
-                  className="rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2 text-xs font-bold text-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {saving === 'release' ? 'Releasing…' : 'Release & Notify Doctor'}
-                </button>
-                <button type="button"
-                  onClick={() => void handleVerifyAndRelease()}
-                  disabled={saving !== 'idle'}
+                  onClick={() => setReleaseOpen(true)}
+                  disabled={saving !== 'idle' || releaseHint !== null}
+                  aria-describedby={releaseHint ? 'lab-results-release-hint' : undefined}
                   className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {saving === 'verify' ? 'Verifying…' : 'Verify & Release'}
+                  {tr('lab.resultsRelease.button')}
                 </button>
+                {releaseHint ? (
+                  <p id="lab-results-release-hint" className="basis-full text-end text-xs text-slate-500">{releaseHint}</p>
+                ) : null}
               </div>
               )}
             </SectionCard>
           </div>
         </div>
       </div>
+      {releaseOpen ? (
+        <ReleaseConfirmDialog
+          samples={[selected]}
+          release={context.actions.releaseOrder}
+          onClose={() => setReleaseOpen(false)}
+        />
+      ) : null}
     </div>
   );
 };
