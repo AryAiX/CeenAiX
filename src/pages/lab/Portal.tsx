@@ -2651,7 +2651,7 @@ const ImagingQueueView = ({ context }: { context: LabPageContext }) => {
 type ImagingOrderTab = 'new' | 'scheduled' | 'active' | 'completed' | 'rejected' | 'all';
 
 const ImagingOrdersPage = ({ context }: { context: LabPageContext }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const allStudies = useMemo(() => context.data?.imagingStudies ?? [], [context.data?.imagingStudies]);
   const studies = useMemo(
     () => allStudies.filter((study) => !study.isDeleted && study.status !== 'rejected'),
@@ -2739,16 +2739,18 @@ const ImagingOrdersPage = ({ context }: { context: LabPageContext }) => {
               <span className={`absolute left-0 top-0 h-full w-1.5 ${accent.bar}`} aria-hidden="true" />
 
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-['DM_Mono'] text-sm font-bold text-slate-700">{study.accession.replace(/^(MRI|CT|USS|XR|PET|X-Ray)/, 'IORD')}</span>
+                {/* QA-435: the real accession (was renamed to "IORD…"), the real date (was "Today" on any
+                    day), and the recorded source only (was "CeenAiX ePrescription ✅" when missing). */}
+                <span className="font-['DM_Mono'] text-sm font-bold text-slate-700" dir="ltr">{study.accession}</span>
                 <Pill className={priorityClass[study.priority]}>{accent.label}</Pill>
-                <span className="text-xs text-slate-500">Today {formatTimeShort(study.scheduledAt)}</span>
-                <Pill className={
-                  (study.sourceLabel ?? '').toLowerCase().includes('walk-in')
-                    ? 'bg-slate-100 text-slate-700 ring-slate-200'
-                    : 'bg-emerald-100 text-emerald-700 ring-emerald-200'
-                }>
-                  {study.sourceLabel ?? 'CeenAiX ePrescription'} {(study.sourceLabel ?? '').toLowerCase().includes('walk-in') ? '' : '✅'}
-                </Pill>
+                {study.scheduledAt ? (
+                  <span className="text-xs text-slate-500">
+                    {formatLabDayMonth(study.scheduledAt, i18n.language)} · {formatLabTime(study.scheduledAt, i18n.language)}
+                  </span>
+                ) : null}
+                {study.sourceLabel ? (
+                  <Pill className="bg-slate-100 text-slate-700 ring-slate-200">{study.sourceLabel}</Pill>
+                ) : null}
               </div>
 
               <div className="mt-4 grid gap-4 lg:grid-cols-2">
@@ -2766,10 +2768,11 @@ const ImagingOrdersPage = ({ context }: { context: LabPageContext }) => {
                   <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">DOCTOR</div>
                   <div className="mt-2 text-base font-bold text-slate-900">{study.doctorName}</div>
                   <div className="text-sm text-slate-600">
-                    {study.doctorSpecialty ?? 'Clinician'} · {study.clinicName}
+                    {[study.doctorSpecialty, study.clinicName].filter(Boolean).join(' · ')}
                   </div>
+                  {/* QA-435: the licence number as recorded, without a "verified ✅" claim. */}
                   {study.doctorDhaLicense ? (
-                    <div className="mt-1 text-xs font-semibold text-emerald-700">DHA: {study.doctorDhaLicense} ✅</div>
+                    <div className="mt-1 text-xs font-semibold text-slate-600">{t('lab.orders.dhaLicence', { value: study.doctorDhaLicense })}</div>
                   ) : null}
                 </div>
               </div>
@@ -2790,18 +2793,20 @@ const ImagingOrdersPage = ({ context }: { context: LabPageContext }) => {
                   {study.cptCode ? <p className="text-xs font-['DM_Mono'] text-indigo-600">CPT: {study.cptCode}</p> : null}
                 </div>
                 <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-4 text-sm">
-                  <div className="text-slate-600">
-                    <span className="font-bold">Contrast:</span>{' '}
-                    <span className={study.contrast && study.contrast !== 'No' ? 'text-amber-700 font-semibold' : 'text-emerald-700 font-semibold'}>
-                      {study.contrast ?? 'No'}
-                    </span>
-                  </div>
-                  <div className="text-slate-600"><span className="font-bold">Prep:</span> {study.prepInstructions ?? 'No prep required'}</div>
+                  {/* QA-435: "Contrast: No" and "No prep required" were shown when nothing was recorded. */}
+                  {study.contrast ? (
+                    <div className="text-slate-600">
+                      <span className="font-bold">Contrast:</span> <span className="font-semibold text-slate-800">{study.contrast}</span>
+                    </div>
+                  ) : null}
+                  {study.prepInstructions ? (
+                    <div className="text-slate-600"><span className="font-bold">Prep:</span> {study.prepInstructions}</div>
+                  ) : null}
                   <div className="text-slate-600"><span className="font-bold">Priority:</span> <span className={`font-semibold ${
                     study.priority === 'STAT' ? 'text-red-600' : study.priority === 'Urgent' ? 'text-amber-600' : 'text-slate-600'
                   }`}>{study.priority}</span></div>
                   {study.roomsAvailableSummary ? (
-                    <div className="mt-2 text-xs font-semibold text-emerald-700">{study.roomsAvailableSummary} ✅</div>
+                    <div className="mt-2 text-xs text-slate-500">{study.roomsAvailableSummary}</div>
                   ) : null}
                   {study.suggestedSlot ? (
                     <div className="text-xs text-slate-500">Suggested: {study.suggestedSlot}</div>
