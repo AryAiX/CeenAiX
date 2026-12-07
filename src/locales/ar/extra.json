@@ -3945,7 +3945,17 @@
         "comparison": "تمت الإشارة إلى دراسة المقارنة",
         "recommendations": "تم تضمين التوصيات",
         "measurements": "تم التحقق من القياسات مقابل الصور"
-      }
+      },
+      "start": "ابدأ كتابة التقارير",
+      "tabs": {
+        "pending": "بانتظار",
+        "draft": "مسودة",
+        "done": "منجزة"
+      },
+      "open": "فتح التقرير",
+      "indication": "الدواعي السريرية",
+      "noIndication": "لا توجد دواعٍ مسجلة.",
+      "selectStudy": "اختر دراسة من القائمة لبدء كتابة التقرير."
     },
     "reportSign": {
       "title": "توقيع هذا التقرير وإرساله؟",
@@ -3961,7 +3971,25 @@
       "preauthOpen_two": "طلبان مفتوحان بحالة موافقة مسبقة",
       "preauthOpen_few": "{{count}} طلبات مفتوحة بحالة موافقة مسبقة",
       "preauthOpen_many": "{{count}} طلبًا مفتوحًا بحالة موافقة مسبقة",
-      "preauthOpen_other": "{{count}} طلب مفتوح بحالة موافقة مسبقة"
+      "preauthOpen_other": "{{count}} طلب مفتوح بحالة موافقة مسبقة",
+      "tabs": {
+        "new": "جديدة",
+        "scheduled": "مجدولة",
+        "active": "نشطة",
+        "completed": "مكتملة",
+        "rejected": "مرفوضة",
+        "all": "الكل"
+      },
+      "empty": "لا توجد طلبات أشعة في هذا التبويب.",
+      "indication": "الدواعي السريرية:",
+      "contrast": "مادة التباين:",
+      "prep": "التحضير:",
+      "priority": "الأولوية:",
+      "suggested": "المقترح: {{slot}}",
+      "rejected": "مرفوض",
+      "rejectedWithReason": "مرفوض: {{reason}}",
+      "accept": "قبول وجدولة",
+      "accepting": "جارٍ القبول…"
     },
     "imagingReject": {
       "button": "رفض",
@@ -3978,7 +4006,25 @@
     },
     "imagingQueue": {
       "title": "قائمة انتظار الأشعة — {{date}}",
-      "summary": "{{today}} مجدولة اليوم · {{scanning}} قيد المسح · {{pending}} بانتظار التقرير · {{scheduled}} مجدولة"
+      "summary": "{{today}} مجدولة اليوم · {{scanning}} قيد المسح · {{pending}} بانتظار التقرير · {{scheduled}} مجدولة",
+      "modalityFilter": "نوع التصوير",
+      "statusFilter": "الحالة",
+      "allModalities": "كل الأنواع",
+      "status": {
+        "all": "الكل",
+        "scanning": "قيد المسح",
+        "report_pending": "بانتظار التقرير",
+        "scheduled": "مجدولة",
+        "complete": "مكتملة"
+      },
+      "sections": {
+        "active": "قيد المسح الآن",
+        "reportPending": "بانتظار التقرير",
+        "scheduled": "مجدولة",
+        "done": "مكتوبة التقرير / مُرسلة"
+      },
+      "released": "مُرسل",
+      "reported": "مكتوب التقرير"
     },
     "equipment": {
       "status": {
@@ -3987,7 +4033,11 @@
         "warning": "تحذير",
         "offline": "غير متصل"
       },
-      "lastQc": "آخر ضبط جودة"
+      "lastQc": "آخر ضبط جودة",
+      "today": "اليوم",
+      "uptime": "مدة التشغيل",
+      "reagents": "مستويات الكواشف",
+      "maintenanceDue": "موعد الصيانة: {{date}}"
     }
   },
   "pharmacy": {

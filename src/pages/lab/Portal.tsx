@@ -2474,8 +2474,11 @@ const QualityControlView = ({ context }: { context: LabPageContext }) => {
 // IMAGING QUEUE
 // ============================================================================
 
-const IMAGING_MODALITIES = ['All ●', 'MRI', 'CT', 'X-Ray', 'USS', 'MAMMO', 'PET'] as const;
-const IMAGING_STATUS_TABS = ['All', 'Scanning', 'Report Pending', 'Scheduled', 'Complete'] as const;
+// QA-438: the status filter is translated; the modality filter lists the modalities in the data
+// (the fixed list had "USS", "MAMMO" and "PET" while studies are "Ultrasound", "X-Ray"…).
+const IMAGING_STATUS_TABS = ['all', 'scanning', 'report_pending', 'scheduled', 'complete'] as const;
+type ImagingStatusTab = (typeof IMAGING_STATUS_TABS)[number];
+const ALL_MODALITIES = 'all';
 
 const ImagingQueueView = ({ context }: { context: LabPageContext }) => {
   const { t, i18n } = useTranslation();
@@ -2483,21 +2486,20 @@ const ImagingQueueView = ({ context }: { context: LabPageContext }) => {
     () => (context.data?.imagingStudies ?? []).filter((study) => !study.isDeleted && study.status !== 'rejected'),
     [context.data?.imagingStudies],
   );
-  const [modalityFilter, setModalityFilter] = useState<string>('All ●');
-  const [statusFilter, setStatusFilter] = useState<string>('All');
+  const [modalityFilter, setModalityFilter] = useState<string>(ALL_MODALITIES);
+  const [statusFilter, setStatusFilter] = useState<ImagingStatusTab>('all');
+  const modalities = useMemo(
+    () => [...new Set(studies.map((s) => s.modality))].sort((a, b) => a.localeCompare(b)),
+    [studies],
+  );
 
   const filtered = useMemo(() => {
     return studies.filter((s) => {
-      if (modalityFilter !== 'All ●') {
-        const target = modalityFilter.toUpperCase();
-        if (s.modality.toUpperCase() !== target) return false;
-      }
-      if (statusFilter !== 'All') {
-        if (statusFilter === 'Scanning' && s.status !== 'scanning') return false;
-        if (statusFilter === 'Report Pending' && s.status !== 'report_pending') return false;
-        if (statusFilter === 'Scheduled' && s.status !== 'scheduled') return false;
-        if (statusFilter === 'Complete' && s.status !== 'released' && s.status !== 'reported') return false;
-      }
+      if (modalityFilter !== ALL_MODALITIES && s.modality !== modalityFilter) return false;
+      if (statusFilter === 'scanning' && s.status !== 'scanning') return false;
+      if (statusFilter === 'report_pending' && s.status !== 'report_pending') return false;
+      if (statusFilter === 'scheduled' && s.status !== 'scheduled' && s.status !== 'ordered') return false;
+      if (statusFilter === 'complete' && s.status !== 'released' && s.status !== 'reported') return false;
       return true;
     });
   }, [studies, modalityFilter, statusFilter]);
@@ -2532,26 +2534,28 @@ const ImagingQueueView = ({ context }: { context: LabPageContext }) => {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          {IMAGING_MODALITIES.map((m) => (
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t('lab.imagingQueue.modalityFilter')}>
+          {[ALL_MODALITIES, ...modalities].map((m) => (
             <button type="button"
               key={m}
               onClick={() => setModalityFilter(m)}
+              aria-pressed={modalityFilter === m}
               className={`rounded-full px-3 py-1.5 text-xs font-bold ${modalityFilter === m ? 'bg-blue-600 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200'}`}
             >
-              {m}
+              {m === ALL_MODALITIES ? t('lab.imagingQueue.allModalities') : m}
             </button>
           ))}
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t('lab.imagingQueue.statusFilter')}>
           {IMAGING_STATUS_TABS.map((s) => (
             <button type="button"
               key={s}
               onClick={() => setStatusFilter(s)}
+              aria-pressed={statusFilter === s}
               className={`rounded-lg px-3 py-2 text-xs font-bold ${statusFilter === s ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200'}`}
             >
-              {s}
+              {t(`lab.imagingQueue.status.${s}`)}
             </button>
           ))}
         </div>
@@ -2559,7 +2563,7 @@ const ImagingQueueView = ({ context }: { context: LabPageContext }) => {
         {active.length > 0 ? (
           <SectionCard>
             <div className="mb-3 flex items-center justify-between">
-              <div className="text-[10px] font-black uppercase tracking-[0.22em] text-blue-700">ACTIVE NOW</div>
+              <h2 className="text-[10px] font-black uppercase tracking-[0.22em] text-blue-700 rtl:tracking-normal">{t('lab.imagingQueue.sections.active')}</h2>
               <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-bold text-blue-700">{active.length}</span>
             </div>
             <div className="grid gap-3 md:grid-cols-3">
@@ -2572,7 +2576,7 @@ const ImagingQueueView = ({ context }: { context: LabPageContext }) => {
                   <div className="mt-3 flex items-center justify-between">
                     <div>
                       <h3 className="font-bold text-slate-900">{study.patientName}</h3>
-                      <p className="text-sm text-slate-500">{ageGenderLabel(study.patientAge, study.patientGender)}</p>
+                      <p className="text-sm text-slate-500">{formatLabAgeGender(study.patientAge, study.patientGender, t)}</p>
                     </div>
                     <div className="font-['DM_Mono'] text-2xl font-bold text-blue-700">{study.progressPercent}%</div>
                   </div>
@@ -2582,7 +2586,7 @@ const ImagingQueueView = ({ context }: { context: LabPageContext }) => {
                   <p className="mt-2 text-sm font-semibold text-slate-700">{study.studyName}</p>
                   {/* QA-436: "~… remaining" came from a stored number; the room only when recorded. */}
                   {study.room ? <p className="mt-1 text-xs text-slate-500">{study.room}</p> : null}
-                  <Pill className="mt-2 bg-blue-100 text-blue-700 ring-blue-200">SCANNING</Pill>
+                  <Pill className="mt-2 bg-blue-100 text-blue-700 ring-blue-200">{t('lab.imagingQueue.status.scanning')}</Pill>
                 </article>
               ))}
             </div>
@@ -2592,7 +2596,7 @@ const ImagingQueueView = ({ context }: { context: LabPageContext }) => {
         {reportPending.length > 0 ? (
           <SectionCard>
             <div className="mb-3 flex items-center justify-between">
-              <div className="text-[10px] font-black uppercase tracking-[0.22em] text-orange-700">REPORT PENDING</div>
+              <h2 className="text-[10px] font-black uppercase tracking-[0.22em] text-orange-700 rtl:tracking-normal">{t('lab.imagingQueue.sections.reportPending')}</h2>
               <span className="rounded-full bg-orange-100 px-2 py-0.5 text-xs font-bold text-orange-700">{reportPending.length}</span>
             </div>
             <div className="space-y-3">
@@ -2607,7 +2611,7 @@ const ImagingQueueView = ({ context }: { context: LabPageContext }) => {
                     </div>
                     {/* QA-436: "overdue" 🔴 came from a stored number, not the time waited. */}
                     {study.tatMinutes !== null ? (
-                      <div className="text-xs font-bold text-slate-600">{formatTat(study.tatMinutes)}</div>
+                      <div className="text-xs font-bold text-slate-600">{formatLabTat(study.tatMinutes, t)}</div>
                     ) : null}
                   </div>
                 );
@@ -2619,7 +2623,7 @@ const ImagingQueueView = ({ context }: { context: LabPageContext }) => {
         {scheduled.length > 0 ? (
           <SectionCard>
             <div className="mb-3 flex items-center justify-between">
-              <div className="text-[10px] font-black uppercase tracking-[0.22em] text-cyan-700">SCHEDULED</div>
+              <h2 className="text-[10px] font-black uppercase tracking-[0.22em] text-cyan-700 rtl:tracking-normal">{t('lab.imagingQueue.sections.scheduled')}</h2>
               <span className="rounded-full bg-cyan-100 px-2 py-0.5 text-xs font-bold text-cyan-700">{scheduled.length}</span>
             </div>
             <div className="space-y-3">
@@ -2627,7 +2631,11 @@ const ImagingQueueView = ({ context }: { context: LabPageContext }) => {
                 <div key={study.id} className="rounded-xl bg-slate-50 p-3 text-sm">
                   <div className="flex items-center justify-between">
                     <div className="text-xs font-bold text-slate-700">{study.modality}</div>
-                    <div className="text-xs font-bold text-slate-600">{formatTimeShort(study.scheduledAt)}</div>
+                    <div className="text-xs font-bold text-slate-600">
+                      {study.scheduledAt
+                        ? `${formatLabDayMonth(study.scheduledAt, i18n.language)} · ${formatLabTime(study.scheduledAt, i18n.language)}`
+                        : '—'}
+                    </div>
                   </div>
                   <div className="mt-1 font-bold text-slate-900">{study.patientName}</div>
                   <div className="text-xs text-slate-600">{study.studyName}</div>
@@ -2641,13 +2649,13 @@ const ImagingQueueView = ({ context }: { context: LabPageContext }) => {
         {released.length > 0 ? (
           <SectionCard>
             <div className="mb-3 flex items-center justify-between">
-              <div className="text-[10px] font-black uppercase tracking-[0.22em] text-emerald-700">REPORTED / RELEASED</div>
+              <h2 className="text-[10px] font-black uppercase tracking-[0.22em] text-emerald-700 rtl:tracking-normal">{t('lab.imagingQueue.sections.done')}</h2>
               <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-700">{released.length}</span>
             </div>
             <div className="space-y-3">
               {shownReleased.map((study) => (
                 <div key={study.id} className="rounded-xl bg-slate-50 p-3 text-sm">
-                  <div className="text-xs font-bold text-slate-700">{study.modality}<span className="ml-2 text-emerald-700">✅ {study.status === 'released' ? 'Released' : 'Reported'}</span></div>
+                  <div className="text-xs font-bold text-slate-700">{study.modality}<span className="ms-2 text-emerald-700">✅ {t(study.status === 'released' ? 'lab.imagingQueue.released' : 'lab.imagingQueue.reported')}</span></div>
                   <div className="mt-1 font-bold text-slate-900">{study.patientName}</div>
                   <div className="text-xs text-slate-600">{study.studyName}</div>
                 </div>
@@ -2705,12 +2713,12 @@ const ImagingOrdersPage = ({ context }: { context: LabPageContext }) => {
   };
 
   const tabs: Array<{ id: ImagingOrderTab; label: string; emoji: string; count: number }> = [
-    { id: 'new', emoji: '📬', label: 'New', count: counts.new },
-    { id: 'scheduled', emoji: '⏳', label: 'Scheduled', count: counts.scheduled },
-    { id: 'active', emoji: '🔄', label: 'Active', count: counts.active },
-    { id: 'completed', emoji: '✅', label: 'Completed', count: counts.completed },
-    { id: 'rejected', emoji: '❌', label: 'Rejected', count: counts.rejected },
-    { id: 'all', emoji: '', label: 'All', count: counts.all },
+    { id: 'new', emoji: '📬', label: t('lab.imagingOrders.tabs.new'), count: counts.new },
+    { id: 'scheduled', emoji: '⏳', label: t('lab.imagingOrders.tabs.scheduled'), count: counts.scheduled },
+    { id: 'active', emoji: '🔄', label: t('lab.imagingOrders.tabs.active'), count: counts.active },
+    { id: 'completed', emoji: '✅', label: t('lab.imagingOrders.tabs.completed'), count: counts.completed },
+    { id: 'rejected', emoji: '❌', label: t('lab.imagingOrders.tabs.rejected'), count: counts.rejected },
+    { id: 'all', emoji: '', label: t('lab.imagingOrders.tabs.all'), count: counts.all },
   ];
 
   const filtered = useMemo(() => {
@@ -2746,7 +2754,7 @@ const ImagingOrdersPage = ({ context }: { context: LabPageContext }) => {
               }}
               className={`rounded-full px-3 py-1.5 text-xs font-bold ${tab === tabItem.id ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
             >
-              {tabItem.emoji} {tabItem.label} ({tabItem.count})
+              {tabItem.emoji ? `${tabItem.emoji} ` : ''}{t('lab.orders.tab', { label: tabItem.label, count: tabItem.count })}
             </button>
           ))}
         </div>
@@ -2758,7 +2766,7 @@ const ImagingOrdersPage = ({ context }: { context: LabPageContext }) => {
       </div>
 
       <div className="flex-1 space-y-4 overflow-y-auto p-5">
-        {filtered.length === 0 ? <EmptyState label="No imaging orders match this filter." /> : null}
+        {filtered.length === 0 ? <EmptyState label={t('lab.imagingOrders.empty')} /> : null}
 
         {filtered.slice(0, orderLimit).map((study) => {
           const accent = orderCardAccent(study.priority, false);
@@ -2768,13 +2776,15 @@ const ImagingOrdersPage = ({ context }: { context: LabPageContext }) => {
               key={study.id}
               className={`relative overflow-hidden rounded-2xl border ${accent.border} ${accent.bg} bg-white p-5 shadow-sm`}
             >
-              <span className={`absolute left-0 top-0 h-full w-1.5 ${accent.bar}`} aria-hidden="true" />
+              <span className={`absolute start-0 top-0 h-full w-1.5 ${accent.bar}`} aria-hidden="true" />
 
               <div className="flex flex-wrap items-center gap-2">
                 {/* QA-435: the real accession (was renamed to "IORD…"), the real date (was "Today" on any
                     day), and the recorded source only (was "CeenAiX ePrescription ✅" when missing). */}
                 <span className="font-['DM_Mono'] text-sm font-bold text-slate-700" dir="ltr">{study.accession}</span>
-                <Pill className={priorityClass[study.priority]}>{accent.label}</Pill>
+                <Pill className={priorityClass[study.priority]}>
+                  {`${study.priority === 'Routine' ? '' : '⚡ '}${t(`lab.priority.${study.priority}`)}`}
+                </Pill>
                 {study.scheduledAt ? (
                   <span className="text-xs text-slate-500">
                     {formatLabDayMonth(study.scheduledAt, i18n.language)} · {formatLabTime(study.scheduledAt, i18n.language)}
@@ -2787,9 +2797,9 @@ const ImagingOrdersPage = ({ context }: { context: LabPageContext }) => {
 
               <div className="mt-4 grid gap-4 lg:grid-cols-2">
                 <div className="rounded-xl bg-slate-50/80 p-4 ring-1 ring-slate-100">
-                  <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">PATIENT</div>
+                  <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400 rtl:tracking-normal">{t('lab.orders.patient')}</div>
                   <div className="mt-2 text-base font-bold text-slate-900">{study.patientName}</div>
-                  <div className="text-sm text-slate-600">{ageGenderLabel(study.patientAge, study.patientGender)}</div>
+                  <div className="text-sm text-slate-600">{formatLabAgeGender(study.patientAge, study.patientGender, t)}</div>
                   {study.insurancePlan ? (
                     <span className={`mt-2 inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-bold ring-1 ${insurancePillClass(study.insurancePlan)}`}>
                       {study.insurancePlan}
@@ -2797,7 +2807,7 @@ const ImagingOrdersPage = ({ context }: { context: LabPageContext }) => {
                   ) : null}
                 </div>
                 <div className="rounded-xl bg-slate-50/80 p-4 ring-1 ring-slate-100">
-                  <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">DOCTOR</div>
+                  <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400 rtl:tracking-normal">{t('lab.orders.doctor')}</div>
                   <div className="mt-2 text-base font-bold text-slate-900">{study.doctorName}</div>
                   <div className="text-sm text-slate-600">
                     {[study.doctorSpecialty, study.clinicName].filter(Boolean).join(' · ')}
@@ -2811,37 +2821,37 @@ const ImagingOrdersPage = ({ context }: { context: LabPageContext }) => {
 
               {study.clinicalIndication ? (
                 <div className="mt-4 rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-900">
-                  <span className="font-bold">Clinical Indication:</span> {study.clinicalIndication}
+                  <span className="font-bold">{t('lab.imagingOrders.indication')}</span> {study.clinicalIndication}
                 </div>
               ) : null}
 
               <div className="mt-4 grid gap-3 md:grid-cols-2">
                 <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-4">
-                  <div className="text-[10px] font-black uppercase tracking-[0.18em] text-blue-600">{study.modality}</div>
+                  <div className="text-[10px] font-black uppercase tracking-[0.18em] text-blue-600 rtl:tracking-normal">{study.modality}</div>
                   <h3 className="mt-2 font-bold text-slate-900">{study.studyName}</h3>
                   {study.icd10Code ? (
                     <p className="mt-2 text-xs text-slate-600">{study.icd10Code} — {study.icd10Description}</p>
                   ) : null}
-                  {study.cptCode ? <p className="text-xs font-['DM_Mono'] text-indigo-600">CPT: {study.cptCode}</p> : null}
+                  {study.cptCode ? <p className="text-xs font-['DM_Mono'] text-indigo-600" dir="ltr">CPT: {study.cptCode}</p> : null}
                 </div>
                 <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-4 text-sm">
                   {/* QA-435: "Contrast: No" and "No prep required" were shown when nothing was recorded. */}
                   {study.contrast ? (
                     <div className="text-slate-600">
-                      <span className="font-bold">Contrast:</span> <span className="font-semibold text-slate-800">{study.contrast}</span>
+                      <span className="font-bold">{t('lab.imagingOrders.contrast')}</span> <span className="font-semibold text-slate-800">{study.contrast}</span>
                     </div>
                   ) : null}
                   {study.prepInstructions ? (
-                    <div className="text-slate-600"><span className="font-bold">Prep:</span> {study.prepInstructions}</div>
+                    <div className="text-slate-600"><span className="font-bold">{t('lab.imagingOrders.prep')}</span> {study.prepInstructions}</div>
                   ) : null}
-                  <div className="text-slate-600"><span className="font-bold">Priority:</span> <span className={`font-semibold ${
+                  <div className="text-slate-600"><span className="font-bold">{t('lab.imagingOrders.priority')}</span> <span className={`font-semibold ${
                     study.priority === 'STAT' ? 'text-red-600' : study.priority === 'Urgent' ? 'text-amber-600' : 'text-slate-600'
-                  }`}>{study.priority}</span></div>
+                  }`}>{t(`lab.priority.${study.priority}`)}</span></div>
                   {study.roomsAvailableSummary ? (
                     <div className="mt-2 text-xs text-slate-500">{study.roomsAvailableSummary}</div>
                   ) : null}
                   {study.suggestedSlot ? (
-                    <div className="text-xs text-slate-500">Suggested: {study.suggestedSlot}</div>
+                    <div className="text-xs text-slate-500">{t('lab.imagingOrders.suggested', { slot: study.suggestedSlot })}</div>
                   ) : null}
                 </div>
               </div>
@@ -2868,7 +2878,9 @@ const ImagingOrdersPage = ({ context }: { context: LabPageContext }) => {
               <div className="mt-4 flex flex-wrap gap-2">
                 {study.isDeleted || study.status === 'rejected' ? (
                   <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-bold text-rose-700">
-                    Rejected{study.rejectionReason ? `: ${study.rejectionReason}` : ''}
+                    {study.rejectionReason
+                      ? t('lab.imagingOrders.rejectedWithReason', { reason: study.rejectionReason })
+                      : t('lab.imagingOrders.rejected')}
                   </div>
                 ) : (
                   <>
@@ -2888,7 +2900,7 @@ const ImagingOrdersPage = ({ context }: { context: LabPageContext }) => {
                       disabled={busyStudyId === study.id || study.status !== 'ordered'}
                       className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                      {busyStudyId === study.id ? 'Accepting...' : 'Accept & Schedule'}
+                      {busyStudyId === study.id ? t('lab.imagingOrders.accepting') : t('lab.imagingOrders.accept')}
                     </button>
                     {/* QA-433: a dialog with a required reason (was a browser prompt; empty saved "No reason provided"). */}
                     <button type="button"
@@ -2897,7 +2909,7 @@ const ImagingOrdersPage = ({ context }: { context: LabPageContext }) => {
                         setRejectTarget(study);
                       }}
                       disabled={busyStudyId === study.id || study.status !== 'ordered'}
-                      className="ml-auto rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60"
+                      className="ms-auto rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {t('lab.imagingReject.button')}
                     </button>
@@ -3135,6 +3147,7 @@ const RadiologyReportForm = ({ study, context }: { study: LabPortalImagingStudy;
 
 const RadiologyReportsPage = ({ context }: { context: LabPageContext }) => {
   const { t } = useTranslation();
+  const isPhone = useIsPhone();
   const studies = context.data?.imagingStudies ?? [];
   const meta = context.data?.facilityMeta;
   const pending = studies.filter((s) => s.status === 'report_pending');
@@ -3149,8 +3162,15 @@ const RadiologyReportsPage = ({ context }: { context: LabPageContext }) => {
   const selected = studies.find((s) => s.id === selectedId) ?? list[0] ?? null;
 
   return (
-    <div className="flex h-full overflow-hidden">
-      <aside className="w-80 shrink-0 overflow-y-auto border-r border-slate-200 bg-white p-4">
+    // QA-438: on a phone the list sits above the report (the fixed 320px side list left no room).
+    <div className={isPhone ? 'flex h-full flex-col overflow-y-auto' : 'flex h-full overflow-hidden'}>
+      <aside
+        className={
+          isPhone
+            ? 'border-b border-slate-200 bg-white p-4'
+            : 'w-80 shrink-0 overflow-y-auto border-e border-slate-200 bg-white p-4'
+        }
+      >
         <div className="mb-4 rounded-xl bg-gradient-to-br from-indigo-50 to-blue-50 p-4">
           {/* QA-434: a made-up radiologist ("Dr. Rania Al Suwaidi FRCR") was shown as on duty. */}
           {meta?.radiologistName ? (
@@ -3170,21 +3190,25 @@ const RadiologyReportsPage = ({ context }: { context: LabPageContext }) => {
             disabled={pending.length === 0}
             className="mt-3 w-full rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            🏃 Start Reporting
+            {t('lab.report.start')}
           </button>
         </div>
 
         <div className="mb-3 flex gap-2">
-          {(['pending', 'draft', 'done'] as ReportTab[]).map((t) => (
+          {(['pending', 'draft', 'done'] as ReportTab[]).map((tabId) => (
             <button type="button"
-              key={t}
+              key={tabId}
               onClick={() => {
-                setTab(t);
+                setTab(tabId);
                 setListLimit(LAB_QUEUE_PAGE_SIZE);
               }}
-              className={`rounded-full px-3 py-1.5 text-xs font-bold ${tab === t ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}`}
+              aria-pressed={tab === tabId}
+              className={`rounded-full px-3 py-1.5 text-xs font-bold ${tab === tabId ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}`}
             >
-              {t === 'pending' ? `Pending (${pending.length})` : t === 'draft' ? `Draft (${draft.length})` : `Done (${done.length})`}
+              {t('lab.orders.tab', {
+                label: t(`lab.report.tabs.${tabId}`),
+                count: tabId === 'pending' ? pending.length : tabId === 'draft' ? draft.length : done.length,
+              })}
             </button>
           ))}
         </div>
@@ -3195,17 +3219,17 @@ const RadiologyReportsPage = ({ context }: { context: LabPageContext }) => {
               <button type="button"
                 key={study.id}
                 onClick={() => setSelectedId(study.id)}
-                className={`w-full rounded-xl p-3 text-left transition ${selected?.id === study.id ? 'bg-blue-50 ring-1 ring-blue-200' : 'bg-slate-50 hover:bg-slate-100'}`}
+                className={`w-full rounded-xl p-3 text-start transition ${selected?.id === study.id ? 'bg-blue-50 ring-1 ring-blue-200' : 'bg-slate-50 hover:bg-slate-100'}`}
               >
                 <div className="flex items-center justify-between text-xs font-bold">
                   <span className="text-slate-700">{study.modality}</span>
                   {/* QA-436: "🔴 OVERDUE" came from a stored number, not the time waited. */}
-                  {study.tatMinutes !== null ? <span className="text-slate-500">{formatTat(study.tatMinutes)}</span> : null}
+                  {study.tatMinutes !== null ? <span className="text-slate-500">{formatLabTat(study.tatMinutes, t)}</span> : null}
                 </div>
                 <div className="mt-1 font-bold text-sm text-slate-900">{study.patientName}</div>
                 <div className="text-xs text-slate-500">{study.studyName}</div>
                 <div className="text-xs text-slate-500">{study.doctorName}</div>
-                <div className="mt-2 text-xs font-bold text-blue-600">▶ Report</div>
+                <div className="mt-2 text-xs font-bold text-blue-600">{t('lab.report.open')}</div>
               </button>
             );
           })}
@@ -3224,13 +3248,13 @@ const RadiologyReportsPage = ({ context }: { context: LabPageContext }) => {
       </aside>
 
       {selected ? (
-        <div className="flex-1 overflow-y-auto p-5">
+        <div className={isPhone ? 'p-4' : 'flex-1 overflow-y-auto p-5'}>
           <div className="space-y-4">
             <div>
               <h2 className="font-['Plus_Jakarta_Sans'] text-xl font-bold text-slate-900">
-                {selected.studyName} · {selected.patientName} · {ageGenderLabel(selected.patientAge, selected.patientGender)}
+                {selected.studyName} · {selected.patientName} · {formatLabAgeGender(selected.patientAge, selected.patientGender, t)}
               </h2>
-              <p className="text-sm text-slate-500">{selected.accession}</p>
+              <p className="text-sm text-slate-500" dir="ltr">{selected.accession}</p>
               <p className="text-sm text-slate-500">
                 {[selected.doctorName, selected.doctorSpecialty, selected.clinicName].filter(Boolean).join(' · ')}
               </p>
@@ -3238,14 +3262,14 @@ const RadiologyReportsPage = ({ context }: { context: LabPageContext }) => {
 
             {/* QA-434: a fake viewer ("Slice 45/120"), disabled tools and a made-up "Target <3h" were shown. */}
             {selected.tatMinutes !== null ? (
-              <p className="text-xs text-slate-500">{t('lab.report.tat', { value: formatTat(selected.tatMinutes) })}</p>
+              <p className="text-xs text-slate-500">{t('lab.report.tat', { value: formatLabTat(selected.tatMinutes, t) })}</p>
             ) : null}
 
             <SectionCard>
-              <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">CLINICAL INDICATION</div>
-              <p className="mt-2 text-sm text-slate-700">{selected.clinicalIndication ?? 'No indication on file.'}</p>
+              <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400 rtl:tracking-normal">{t('lab.report.indication')}</div>
+              <p className="mt-2 text-sm text-slate-700">{selected.clinicalIndication ?? t('lab.report.noIndication')}</p>
               {/* QA-434: "<modality> performed" was written for the radiologist; only what is recorded. */}
-              <div className="mt-3 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">{t('lab.report.modality')}</div>
+              <div className="mt-3 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400 rtl:tracking-normal">{t('lab.report.modality')}</div>
               <p className="mt-2 text-sm text-slate-700">
                 {selected.modality}
                 {selected.contrast ? ` · ${t('lab.report.contrast', { contrast: selected.contrast })}` : ''}
@@ -3257,7 +3281,7 @@ const RadiologyReportsPage = ({ context }: { context: LabPageContext }) => {
         </div>
       ) : (
         <div className="flex flex-1 items-center justify-center bg-slate-50">
-          <EmptyState label="Select a study from the queue to begin reporting." />
+          <EmptyState label={t('lab.report.selectStudy')} />
         </div>
       )}
     </div>
@@ -3294,7 +3318,7 @@ const EquipmentCard = ({
   onMaintenanceClick?: () => void;
   onMarkOnlineClick?: () => void;
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   // QA-437: the badge shows the recorded status. It was guessed from free text: a warning was
   // shown as "SCHEDULED" or "QA IN PROGRESS", and "SCANNING" / "RUNNING" from the activity label.
   const displayLabel = t(`lab.equipment.status.${item.status}`);
@@ -3313,7 +3337,7 @@ const EquipmentCard = ({
             {displayLabel}
           </span>
           {isLab && item.room ? (
-            <p className="mt-2 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">{item.room}</p>
+            <p className="mt-2 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400 rtl:tracking-normal">{item.room}</p>
           ) : null}
           <h3 className={`${isLab ? 'mt-1' : 'mt-2'} font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900`}>{item.name}</h3>
           {!isLab && item.equipmentType && item.equipmentType !== item.subtitle ? (
@@ -3340,11 +3364,11 @@ const EquipmentCard = ({
       <div className="mt-3 grid grid-cols-3 gap-2 text-center">
         <div className="rounded-lg bg-slate-50 p-2">
           <div className="font-['DM_Mono'] text-2xl font-bold text-slate-900">{item.todayCount ?? '—'}</div>
-          <div className="text-[10px] uppercase text-slate-500">Today</div>
+          <div className="text-[10px] uppercase text-slate-500">{t('lab.equipment.today')}</div>
         </div>
         <div className="rounded-lg bg-slate-50 p-2">
           <div className="font-['DM_Mono'] text-2xl font-bold text-slate-900">{item.uptimePercent ? `${item.uptimePercent}%` : '—'}</div>
-          <div className="text-[10px] uppercase text-slate-500">Uptime</div>
+          <div className="text-[10px] uppercase text-slate-500">{t('lab.equipment.uptime')}</div>
         </div>
         {/* QA-437: the last QC run of this instrument (was ✅ for every machine). */}
         <div className={`rounded-lg p-2 ${lastQc ? QC_TONE[lastQc.status] : 'bg-slate-50 text-slate-500'}`}>
@@ -3358,7 +3382,7 @@ const EquipmentCard = ({
 
       {item.reagents && item.reagents.length > 0 ? (
         <div className="mt-3">
-          <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">REAGENT LEVELS</div>
+          <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400 rtl:tracking-normal">{t('lab.equipment.reagents')}</div>
           <div className="mt-2 space-y-2">
             {item.reagents.map((r) => (
               <div key={r.name}>
@@ -3374,7 +3398,7 @@ const EquipmentCard = ({
       ) : null}
 
       {item.maintenanceDueAt ? (
-        <p className="mt-3 text-xs text-slate-500">Maintenance due: {formatDateShort(item.maintenanceDueAt)}</p>
+        <p className="mt-3 text-xs text-slate-500">{t('lab.equipment.maintenanceDue', { date: formatLabDayMonth(item.maintenanceDueAt, i18n.language) })}</p>
       ) : null}
 
       {/* QA-437: radiology had "Schedule" (a link back to this page) and "Maintenance" (the lab

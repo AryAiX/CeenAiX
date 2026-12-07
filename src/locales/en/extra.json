@@ -3779,7 +3779,17 @@
         "comparison": "Comparison study referenced",
         "recommendations": "Recommendations included",
         "measurements": "Measurements checked against the images"
-      }
+      },
+      "start": "Start reporting",
+      "tabs": {
+        "pending": "Pending",
+        "draft": "Draft",
+        "done": "Done"
+      },
+      "open": "Open report",
+      "indication": "Clinical indication",
+      "noIndication": "No indication on file.",
+      "selectStudy": "Select a study from the list to begin reporting."
     },
     "reportSign": {
       "title": "Sign and release this report?",
@@ -3791,7 +3801,25 @@
     "imagingOrders": {
       "preauth": "Pre-auth:",
       "preauthOpen_one": "{{count}} open order with a pre-authorization status",
-      "preauthOpen_other": "{{count}} open orders with a pre-authorization status"
+      "preauthOpen_other": "{{count}} open orders with a pre-authorization status",
+      "tabs": {
+        "new": "New",
+        "scheduled": "Scheduled",
+        "active": "Active",
+        "completed": "Completed",
+        "rejected": "Rejected",
+        "all": "All"
+      },
+      "empty": "No imaging orders in this tab.",
+      "indication": "Clinical indication:",
+      "contrast": "Contrast:",
+      "prep": "Prep:",
+      "priority": "Priority:",
+      "suggested": "Suggested: {{slot}}",
+      "rejected": "Rejected",
+      "rejectedWithReason": "Rejected: {{reason}}",
+      "accept": "Accept & Schedule",
+      "accepting": "Accepting…"
     },
     "imagingReject": {
       "button": "Reject",
@@ -3808,7 +3836,25 @@
     },
     "imagingQueue": {
       "title": "Imaging queue — {{date}}",
-      "summary": "{{today}} scheduled today · {{scanning}} scanning · {{pending}} waiting for a report · {{scheduled}} scheduled"
+      "summary": "{{today}} scheduled today · {{scanning}} scanning · {{pending}} waiting for a report · {{scheduled}} scheduled",
+      "modalityFilter": "Modality",
+      "statusFilter": "Status",
+      "allModalities": "All modalities",
+      "status": {
+        "all": "All",
+        "scanning": "Scanning",
+        "report_pending": "Waiting for report",
+        "scheduled": "Scheduled",
+        "complete": "Complete"
+      },
+      "sections": {
+        "active": "Scanning now",
+        "reportPending": "Waiting for report",
+        "scheduled": "Scheduled",
+        "done": "Reported / released"
+      },
+      "released": "Released",
+      "reported": "Reported"
     },
     "equipment": {
       "status": {
@@ -3817,7 +3863,11 @@
         "warning": "Warning",
         "offline": "Offline"
       },
-      "lastQc": "Last QC"
+      "lastQc": "Last QC",
+      "today": "Today",
+      "uptime": "Uptime",
+      "reagents": "Reagent levels",
+      "maintenanceDue": "Maintenance due: {{date}}"
     }
   },
   "pharmacy": {
