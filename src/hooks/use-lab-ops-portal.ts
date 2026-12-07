@@ -1254,6 +1254,22 @@ export async function rejectLabImagingStudy(studyId: string, reason: string): Pr
   if (!(data as { id?: string } | null)?.id) throw new Error(LAB_IMAGING_NOT_REJECTED_MESSAGE);
 }
 
+/** Shown when the database returns no instrument: it is not back online. */
+export const LAB_EQUIPMENT_NOT_ONLINE_MESSAGE = 'The instrument was not brought back online.';
+
+/**
+ * QA-439: brings an instrument back online. The database refuses unless a QC run of that
+ * instrument passed after it went out of use, and records who did it. No row = not saved.
+ */
+export async function markLabEquipmentOnline(equipmentId: string, notes?: string | null): Promise<void> {
+  const { data, error } = await supabase.rpc('lab_mark_equipment_online', {
+    p_equipment_id: equipmentId,
+    p_notes: notes?.trim() || null,
+  });
+  if (error) throw new Error(error.message || LAB_EQUIPMENT_NOT_ONLINE_MESSAGE);
+  if (!(data as { id?: string } | null)?.id) throw new Error(LAB_EQUIPMENT_NOT_ONLINE_MESSAGE);
+}
+
 /** Shown when the database returns no row: nothing was released. */
 export const LAB_ORDER_NOT_RELEASED_MESSAGE = 'The order was not released.';
 
@@ -1435,11 +1451,7 @@ export function useLabOpsActions(onChange: () => void) {
 
   const markEquipmentOnline = useCallback(
     async (equipmentId: string, notes?: string | null) => {
-      const { error } = await supabase.rpc('lab_mark_equipment_online', {
-        p_equipment_id: equipmentId,
-        p_notes: notes ?? null,
-      });
-      if (error) throw error;
+      await markLabEquipmentOnline(equipmentId, notes);
       onChange();
     },
     [onChange],

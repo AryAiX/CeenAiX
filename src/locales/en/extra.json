@@ -3456,7 +3456,8 @@
       "imagingStepNotAllowed": "This study can't move to that step from where it is now.",
       "reportTooLong": "The report text is too long (2000 characters at most each).",
       "reportNotReady": "A report can only be written once the study is waiting for its report.",
-      "imagingRejectNotNew": "Only new imaging orders can be rejected."
+      "imagingRejectNotNew": "Only new imaging orders can be rejected.",
+      "onlineNeedsPassedQc": "Run a passing QC on this instrument before bringing it back online."
     },
     "nabidhCard": {
       "title": "NABIDH submissions",
@@ -3867,7 +3868,8 @@
       "today": "Today",
       "uptime": "Uptime",
       "reagents": "Reagent levels",
-      "maintenanceDue": "Maintenance due: {{date}}"
+      "maintenanceDue": "Maintenance due: {{date}}",
+      "onlineNeedsQc": "The instrument goes back online only after a QC run on it has passed since it went out of use."
     }
   },
   "pharmacy": {

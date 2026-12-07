@@ -3434,6 +3434,7 @@ const EquipmentCard = ({
 };
 
 const EquipmentPage = ({ context, department }: { context: LabPageContext; department: LabDepartment }) => {
+  const { t } = useTranslation();
   const data = context.data;
   const items = (data?.equipment ?? []).filter((e) => e.department === department);
   const lowReagents = items.filter((i) => (i.reagents ?? []).some((r) => r.percent < 50));
@@ -3473,7 +3474,7 @@ const EquipmentPage = ({ context, department }: { context: LabPageContext; depar
       setOnlineTarget(null);
       setOnlineNotes('');
     } catch (error) {
-      setEquipmentError(error instanceof Error ? error.message : 'Failed to mark equipment online.');
+      setEquipmentError(labActionErrorMessage(error, t));
     } finally {
       setOnlineSaving(false);
     }
@@ -3513,7 +3514,7 @@ const EquipmentPage = ({ context, department }: { context: LabPageContext; depar
           </SectionCard>
         ) : null}
 
-        {equipmentError ? (
+        {equipmentError && !onlineTarget ? (
           <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700" role="alert">
             {equipmentError}
           </div>
@@ -3587,6 +3588,13 @@ const EquipmentPage = ({ context, department }: { context: LabPageContext; depar
             <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">
               Mark Online — {onlineTarget.name}
             </h3>
+            {/* QA-439: the database needs a passing QC on this instrument after it went out of use. */}
+            <p className="mt-2 text-xs text-slate-500">{t('lab.equipment.onlineNeedsQc')}</p>
+            {equipmentError ? (
+              <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700" role="alert">
+                {equipmentError}
+              </div>
+            ) : null}
             <label className="mt-4 block text-xs font-bold text-slate-600">
               Notes (optional)
               <textarea
