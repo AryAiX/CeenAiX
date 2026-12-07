@@ -28,6 +28,7 @@ import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import { useLabOpsActions, useLabOpsPortal } from '../../hooks';
 import type {
   LabPortalData,
+  LabPortalImagingStudy,
   LabPortalQcRun,
   LabPortalSample,
   LabResultFlag,
@@ -50,6 +51,7 @@ import { labActionErrorMessage } from './lab-errors';
 import { QcLogDialog } from './QcLogDialog';
 import { QC_RESULT_LABEL } from './qc-log';
 import { QcReviewDialog } from './QcReviewDialog';
+import { ReportSignDialog } from './ReportSignDialog';
 import { RejectOrderDialog } from './RejectOrderDialog';
 
 // ============================================================================
@@ -2894,6 +2896,188 @@ const ImagingOrdersPage = ({ context }: { context: LabPageContext }) => {
 
 type ReportTab = 'pending' | 'draft' | 'done';
 
+/**
+ * QA-430: the report text is saved with every button (the textareas were never read, so a
+ * report was released without what was typed). The impression is required to submit or
+ * sign, signing is confirmed first, and a released report is shown read-only.
+ */
+const RadiologyReportForm = ({ study, context }: { study: LabPortalImagingStudy; context: LabPageContext }) => {
+  const { t } = useTranslation();
+  const [findings, setFindings] = useState(study.findings ?? '');
+  const [impression, setImpression] = useState(study.impression ?? '');
+  const [recommendations, setRecommendations] = useState(study.recommendations ?? '');
+  const [saving, setSaving] = useState<'idle' | 'draft' | 'preliminary'>('idle');
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [signing, setSigning] = useState(false);
+  const released = study.status === 'released';
+  const content = () => ({ findings, impression, recommendations });
+
+  const save = async (kind: 'draft' | 'preliminary') => {
+    setError(null);
+    setNotice(null);
+    if (kind === 'preliminary' && !impression.trim()) {
+      setError(t('lab.report.impressionRequired'));
+      return;
+    }
+    setSaving(kind);
+    try {
+      await context.actions.setImagingStudyStatus(study.id, 'reported', kind, content());
+      setNotice(t(kind === 'draft' ? 'lab.report.draftSaved' : 'lab.report.preliminarySaved'));
+    } catch (caught) {
+      setError(labActionErrorMessage(caught, t));
+    } finally {
+      setSaving('idle');
+    }
+  };
+
+  const openSign = () => {
+    setError(null);
+    setNotice(null);
+    if (!impression.trim()) {
+      setError(t('lab.report.impressionRequired'));
+      return;
+    }
+    setSigning(true);
+  };
+
+  const fieldLabel = 'text-[10px] font-black uppercase tracking-[0.18em] text-slate-400 rtl:tracking-normal';
+  const textareaClass = 'mt-2 w-full rounded-xl border border-slate-200 p-3 text-sm read-only:bg-slate-50';
+
+  return (
+    <>
+      <SectionCard>
+        <label className="block">
+          <span className={fieldLabel}>{t('lab.report.findings', { study: study.studyName })}</span>
+          <textarea
+            value={findings}
+            onChange={(event) => setFindings(event.target.value)}
+            readOnly={released}
+            maxLength={FORM_FIELD_LIMITS.clinicalNotes}
+            className={`${textareaClass} min-h-32`}
+            placeholder={t('lab.report.findingsPlaceholder')}
+          />
+        </label>
+      </SectionCard>
+
+      <SectionCard>
+        <label className="block">
+          <span className={fieldLabel}>{t('lab.report.impression')}</span>
+          <textarea
+            value={impression}
+            onChange={(event) => setImpression(event.target.value)}
+            readOnly={released}
+            required
+            maxLength={FORM_FIELD_LIMITS.clinicalNotes}
+            className={`${textareaClass} min-h-24`}
+            placeholder={t('lab.report.impressionPlaceholder')}
+          />
+        </label>
+        <label className="mt-3 block">
+          <span className={fieldLabel}>{t('lab.report.recommendations')}</span>
+          <textarea
+            value={recommendations}
+            onChange={(event) => setRecommendations(event.target.value)}
+            readOnly={released}
+            maxLength={FORM_FIELD_LIMITS.clinicalNotes}
+            className={`${textareaClass} min-h-16`}
+            placeholder={t('lab.report.recommendationsPlaceholder')}
+          />
+        </label>
+        <div className="mt-3 grid gap-3 text-sm md:grid-cols-2">
+          <div>
+            <div className={fieldLabel}>ICD-10</div>
+            <div className="mt-1 rounded-lg bg-slate-50 p-2">
+              <div className="font-['DM_Mono'] text-xs">{study.icd10Code ?? 'N/A'} — {study.icd10Description ?? 'N/A'}</div>
+            </div>
+          </div>
+          <div>
+            <div className={fieldLabel}>CPT</div>
+            <div className="mt-1 rounded-lg bg-slate-50 p-2 font-['DM_Mono'] text-xs">{study.cptCode ?? 'N/A'}</div>
+          </div>
+        </div>
+      </SectionCard>
+
+      <SectionCard>
+        <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">REPORT CHECKLIST</div>
+        <div className="mt-3 space-y-1.5">
+          {[
+            'Clinical indication referenced',
+            'All anatomical regions documented',
+            'Impression section complete',
+            'ICD-10 coded',
+            'Comparison study referenced',
+            'Recommendations included',
+          ].map((item) => (
+            <div key={item} className="flex items-center gap-2 text-sm text-slate-700">
+              <span className="text-emerald-600">✅</span>
+              <span>{item}</span>
+            </div>
+          ))}
+          <div className="flex items-center gap-2 text-sm text-slate-700">
+            <span className="text-slate-400">○</span>
+            <span>QA: measurements consistent with viewer</span>
+          </div>
+        </div>
+        {error ? (
+          <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700" role="alert">
+            {error}
+          </div>
+        ) : null}
+        {notice ? (
+          <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700" role="status">
+            {notice}
+          </div>
+        ) : null}
+        {released ? (
+          <p className="mt-4 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
+            {t('lab.report.releasedLocked')}
+          </p>
+        ) : (
+          <div className="mt-4 flex flex-wrap justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => void save('draft')}
+              disabled={saving !== 'idle'}
+              className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {saving === 'draft' ? t('lab.report.saving') : t('lab.report.saveDraft')}
+            </button>
+            <button
+              type="button"
+              onClick={() => void save('preliminary')}
+              disabled={saving !== 'idle'}
+              className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2 text-xs font-bold text-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {saving === 'preliminary' ? t('lab.report.submitting') : t('lab.report.submitPreliminary')}
+            </button>
+            <button
+              type="button"
+              onClick={openSign}
+              disabled={saving !== 'idle'}
+              className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {t('lab.report.sign')}
+            </button>
+          </div>
+        )}
+      </SectionCard>
+
+      {signing ? (
+        <ReportSignDialog
+          studyName={study.studyName}
+          patientName={study.patientName}
+          onConfirm={async () => {
+            await context.actions.setImagingStudyStatus(study.id, 'released', 'final', content());
+            setNotice(t('lab.report.released'));
+          }}
+          onClose={() => setSigning(false)}
+        />
+      ) : null}
+    </>
+  );
+};
+
 const RadiologyReportsPage = ({ context }: { context: LabPageContext }) => {
   const studies = context.data?.imagingStudies ?? [];
   const meta = context.data?.facilityMeta;
@@ -2904,37 +3088,8 @@ const RadiologyReportsPage = ({ context }: { context: LabPageContext }) => {
 
   const [tab, setTab] = useState<ReportTab>('pending');
   const [selectedId, setSelectedId] = useState<string | null>(pending[0]?.id ?? null);
-  const [savingReport, setSavingReport] = useState<'idle' | 'draft' | 'preliminary' | 'verify'>('idle');
-  const [reportError, setReportError] = useState<string | null>(null);
-  const [reportNotice, setReportNotice] = useState<string | null>(null);
-
   const list = tab === 'pending' ? pending : tab === 'draft' ? draft : done;
   const selected = studies.find((s) => s.id === selectedId) ?? list[0] ?? null;
-
-  const advanceStudy = async (
-    nextStatus: 'reported' | 'released',
-    label: 'idle' | 'draft' | 'preliminary' | 'verify',
-    reportStatus: string | null
-  ) => {
-    if (!selected) return;
-    setReportError(null);
-    setReportNotice(null);
-    setSavingReport(label);
-    try {
-      await context.actions.setImagingStudyStatus(selected.id, nextStatus, reportStatus);
-      setReportNotice(
-        nextStatus === 'released'
-          ? 'Report verified and released to the requesting doctor.'
-          : 'Report saved.'
-      );
-    } catch (error) {
-      setReportError(
-        error instanceof Error ? error.message : 'Could not update the radiology report.'
-      );
-    } finally {
-      setSavingReport('idle');
-    }
-  };
 
   return (
     <div className="flex h-full overflow-hidden">
@@ -3038,115 +3193,14 @@ const RadiologyReportsPage = ({ context }: { context: LabPageContext }) => {
               </div>
             </SectionCard>
 
-            <div className="grid gap-4 lg:grid-cols-[1fr,1fr]">
-              <SectionCard>
-                <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">CLINICAL INDICATION</div>
-                <p className="mt-2 text-sm text-slate-700">{selected.clinicalIndication ?? 'No indication on file.'}</p>
-                <div className="mt-3 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">Technique</div>
-                <p className="mt-2 text-sm text-slate-700">{selected.modality} performed{selected.contrast ? ` with ${selected.contrast}` : ''}.</p>
-              </SectionCard>
-
-              <SectionCard>
-                <div className="flex items-center justify-between">
-                  <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">FINDINGS — {selected.studyName}</div>
-                  <button type="button"
-                    disabled
-                    title="AI report assist — coming soon"
-                    className="cursor-not-allowed rounded-full bg-violet-100/70 px-2.5 py-1 text-[10px] font-bold text-violet-500 opacity-70"
-                  >
-                    🤖 AI Assist
-                  </button>
-                </div>
-                <textarea
-                  maxLength={FORM_FIELD_LIMITS.clinicalNotes}
-                  className="mt-2 min-h-32 w-full rounded-xl border border-slate-200 p-3 text-sm"
-                  defaultValue={selected.findings ?? ''}
-                  placeholder="Enter report findings."
-                />
-              </SectionCard>
-            </div>
-
             <SectionCard>
-              <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">IMPRESSION *</div>
-              <textarea
-                maxLength={FORM_FIELD_LIMITS.clinicalNotes}
-                className="mt-2 min-h-24 w-full rounded-xl border border-slate-200 p-3 text-sm"
-                defaultValue={selected.impression ?? ''}
-                placeholder="Enter the radiology impression."
-              />
-              <div className="mt-3 grid gap-3 md:grid-cols-3 text-sm">
-                <div>
-                  <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">ICD-10</div>
-                  <div className="mt-1 rounded-lg bg-slate-50 p-2">
-                    <div className="font-['DM_Mono'] text-xs">{selected.icd10Code ?? 'N/A'} — {selected.icd10Description ?? 'N/A'}</div>
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">CPT</div>
-                  <div className="mt-1 rounded-lg bg-slate-50 p-2 font-['DM_Mono'] text-xs">{selected.cptCode ?? 'N/A'}</div>
-                </div>
-                <div>
-                  <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">Recommendations</div>
-                  <div className="mt-1 rounded-lg bg-slate-50 p-2 text-xs">{selected.recommendations ?? 'No recommendations entered.'}</div>
-                </div>
-              </div>
+              <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">CLINICAL INDICATION</div>
+              <p className="mt-2 text-sm text-slate-700">{selected.clinicalIndication ?? 'No indication on file.'}</p>
+              <div className="mt-3 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">Technique</div>
+              <p className="mt-2 text-sm text-slate-700">{selected.modality} performed{selected.contrast ? ` with ${selected.contrast}` : ''}.</p>
             </SectionCard>
 
-            <SectionCard>
-              <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">REPORT CHECKLIST</div>
-              <div className="mt-3 space-y-1.5">
-                {[
-                  'Clinical indication referenced',
-                  'All anatomical regions documented',
-                  'Impression section complete',
-                  'ICD-10 coded',
-                  'Comparison study referenced',
-                  'Recommendations included',
-                ].map((item) => (
-                  <div key={item} className="flex items-center gap-2 text-sm text-slate-700">
-                    <span className="text-emerald-600">✅</span>
-                    <span>{item}</span>
-                  </div>
-                ))}
-                <div className="flex items-center gap-2 text-sm text-slate-700">
-                  <span className="text-slate-400">○</span>
-                  <span>QA: measurements consistent with viewer</span>
-                </div>
-              </div>
-              {reportError ? (
-                <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700" role="alert">
-                  {reportError}
-                </div>
-              ) : null}
-              {reportNotice ? (
-                <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
-                  {reportNotice}
-                </div>
-              ) : null}
-              <div className="mt-4 flex flex-wrap justify-end gap-2">
-                <button type="button"
-                  onClick={() => void advanceStudy('reported', 'draft', 'draft')}
-                  disabled={savingReport !== 'idle'}
-                  className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {savingReport === 'draft' ? 'Saving…' : '💾 Save Draft'}
-                </button>
-                <button type="button"
-                  onClick={() => void advanceStudy('reported', 'preliminary', 'preliminary')}
-                  disabled={savingReport !== 'idle'}
-                  className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-2 text-xs font-bold text-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {savingReport === 'preliminary' ? 'Submitting…' : '📤 Submit Preliminary'}
-                </button>
-                <button type="button"
-                  onClick={() => void advanceStudy('released', 'verify', 'final')}
-                  disabled={savingReport !== 'idle'}
-                  className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {savingReport === 'verify' ? 'Verifying…' : 'Verify & Sign Report'}
-                </button>
-              </div>
-            </SectionCard>
+            <RadiologyReportForm key={selected.id} study={selected} context={context} />
           </div>
         </div>
       ) : (

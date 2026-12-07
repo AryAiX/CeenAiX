@@ -1116,6 +1116,40 @@ export async function logLabQcRun(input: {
   if (!(data as { id?: string } | null)?.id) throw new Error(LAB_QC_RUN_NOT_SAVED_MESSAGE);
 }
 
+/** Shown when the database returns no saved study. */
+export const LAB_IMAGING_NOT_SAVED_MESSAGE = 'The imaging study was not saved.';
+
+export type LabImagingReportContent = {
+  findings?: string | null;
+  impression?: string | null;
+  recommendations?: string | null;
+  reportChecklist?: Record<string, boolean> | null;
+};
+
+/**
+ * QA-430: moves an imaging study on and saves the report text with it (the reporting
+ * buttons sent only the status, so a report was released without what was typed).
+ * No returned row = not saved.
+ */
+export async function setLabImagingStudyStatus(
+  studyId: string,
+  status: Exclude<ImagingStatus, 'rejected'>,
+  reportStatus?: string | null,
+  reportContent?: LabImagingReportContent,
+): Promise<void> {
+  const { data, error } = await supabase.rpc('lab_set_imaging_study_status', {
+    p_study_id: studyId,
+    p_status: status,
+    p_report_status: reportStatus ?? null,
+    p_findings: reportContent?.findings ?? null,
+    p_impression: reportContent?.impression ?? null,
+    p_recommendations: reportContent?.recommendations ?? null,
+    p_report_checklist: reportContent?.reportChecklist ?? null,
+  });
+  if (error) throw new Error(error.message || LAB_IMAGING_NOT_SAVED_MESSAGE);
+  if (!(data as { id?: string } | null)?.id) throw new Error(LAB_IMAGING_NOT_SAVED_MESSAGE);
+}
+
 /** N normal, H high, L low, HH critical high, LL critical low (same values as the database). */
 export type LabResultFlag = 'N' | 'H' | 'L' | 'HH' | 'LL';
 
@@ -1283,23 +1317,9 @@ export function useLabOpsActions(onChange: () => void) {
       studyId: string,
       status: Exclude<ImagingStatus, 'rejected'>,
       reportStatus?: string | null,
-      reportContent?: {
-        findings?: string | null;
-        impression?: string | null;
-        recommendations?: string | null;
-        reportChecklist?: Record<string, boolean> | null;
-      },
+      reportContent?: LabImagingReportContent,
     ) => {
-      const { error } = await supabase.rpc('lab_set_imaging_study_status', {
-        p_study_id: studyId,
-        p_status: status,
-        p_report_status: reportStatus ?? null,
-        p_findings: reportContent?.findings ?? null,
-        p_impression: reportContent?.impression ?? null,
-        p_recommendations: reportContent?.recommendations ?? null,
-        p_report_checklist: reportContent?.reportChecklist ?? null,
-      });
-      if (error) throw error;
+      await setLabImagingStudyStatus(studyId, status, reportStatus, reportContent);
       onChange();
     },
     [onChange],

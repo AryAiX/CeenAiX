@@ -1,4 +1,11 @@
-import type { LabPortalCriticalValue, LabPortalData, LabPortalEquipment, LabPortalQcRun, LabPortalSample } from '../../hooks';
+import type {
+  LabPortalCriticalValue,
+  LabPortalData,
+  LabPortalEquipment,
+  LabPortalImagingStudy,
+  LabPortalQcRun,
+  LabPortalSample,
+} from '../../hooks';
 
 /** Test data for the lab portal pages (made-up names only). */
 export const labCriticalValue = (overrides: Partial<LabPortalCriticalValue> = {}): LabPortalCriticalValue => ({
@@ -156,5 +163,48 @@ export const labQcRun = (overrides: Partial<LabPortalQcRun> = {}): LabPortalQcRu
   targetValue: null,
   sdValue: null,
   unit: null,
+  ...overrides,
+});
+
+export const labImagingStudy = (overrides: Partial<LabPortalImagingStudy> = {}): LabPortalImagingStudy => ({
+  id: 'study-1',
+  labId: 'lab-1',
+  accession: 'CT-0001',
+  isDeleted: false,
+  rejectionReason: null,
+  findings: null,
+  impression: null,
+  recommendations: null,
+  reportChecklist: null,
+  patientName: 'Test Patient One',
+  patientAge: 40,
+  patientGender: 'female',
+  doctorName: 'Test Doctor',
+  clinicName: 'Test Clinic',
+  modality: 'CT',
+  studyName: 'CT Chest',
+  priority: 'Routine',
+  status: 'report_pending',
+  room: null,
+  scheduledAt: '2026-12-07T05:00:00.000Z',
+  progressPercent: 0,
+  tatMinutes: null,
+  reportStatus: null,
+  nabidhStatus: 'pending',
+  alerts: [],
+  icd10Code: null,
+  icd10Description: null,
+  cptCode: null,
+  clinicalIndication: null,
+  contrast: null,
+  prepInstructions: null,
+  roomsAvailableSummary: null,
+  suggestedSlot: null,
+  preauthStatus: null,
+  preauthCoverage: null,
+  insurancePlan: null,
+  doctorDhaLicense: null,
+  doctorSpecialty: null,
+  sourceLabel: null,
   ...overrides,
 });

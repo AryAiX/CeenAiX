@@ -3740,6 +3740,31 @@
         "number": "Enter numbers only for the value, target and SD.",
         "sd": "The SD must be more than 0."
       }
+    },
+    "report": {
+      "findings": "Findings — {{study}}",
+      "findingsPlaceholder": "Enter report findings.",
+      "impression": "Impression *",
+      "impressionPlaceholder": "Enter the radiology impression.",
+      "recommendations": "Recommendations",
+      "recommendationsPlaceholder": "Optional.",
+      "impressionRequired": "Enter the impression before submitting or signing.",
+      "saveDraft": "Save draft",
+      "submitPreliminary": "Submit preliminary",
+      "sign": "Verify & sign report",
+      "saving": "Saving…",
+      "submitting": "Submitting…",
+      "draftSaved": "Draft saved.",
+      "preliminarySaved": "Preliminary report saved.",
+      "released": "Report signed and released to the patient and the requesting doctor.",
+      "releasedLocked": "This report is signed and released. It can no longer be changed."
+    },
+    "reportSign": {
+      "title": "Sign and release this report?",
+      "body": "The {{study}} report for {{patient}} will be sent to the patient and the requesting doctor. It cannot be changed after release.",
+      "cancel": "Cancel",
+      "confirm": "Sign and release",
+      "signing": "Releasing…"
     }
   },
   "pharmacy": {
