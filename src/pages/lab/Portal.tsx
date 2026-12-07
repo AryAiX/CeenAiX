@@ -52,7 +52,7 @@ import { QcLogDialog } from './QcLogDialog';
 import { QC_RESULT_LABEL } from './qc-log';
 import { QcReviewDialog } from './QcReviewDialog';
 import { ReportSignDialog } from './ReportSignDialog';
-import { RejectOrderDialog } from './RejectOrderDialog';
+import { RejectImagingDialog, RejectOrderDialog } from './RejectOrderDialog';
 
 // ============================================================================
 // Types
@@ -2664,6 +2664,7 @@ const ImagingOrdersPage = ({ context }: { context: LabPageContext }) => {
   const [tab, setTab] = useState<ImagingOrderTab>('new');
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyStudyId, setBusyStudyId] = useState<string | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<LabPortalImagingStudy | null>(null);
 
   const counts = {
     new: studies.filter((s) => s.status === 'ordered').length,
@@ -2842,7 +2843,7 @@ const ImagingOrdersPage = ({ context }: { context: LabPageContext }) => {
                         try {
                           await context.actions.setImagingStudyStatus(study.id, 'scheduled');
                         } catch (error) {
-                          setActionError(error instanceof Error ? error.message : 'Failed to accept this imaging study.');
+                          setActionError(labActionErrorMessage(error, t));
                         } finally {
                           setBusyStudyId(null);
                         }
@@ -2852,26 +2853,16 @@ const ImagingOrdersPage = ({ context }: { context: LabPageContext }) => {
                     >
                       {busyStudyId === study.id ? 'Accepting...' : 'Accept & Schedule'}
                     </button>
+                    {/* QA-433: a dialog with a required reason (was a browser prompt; empty saved "No reason provided"). */}
                     <button type="button"
-                      onClick={async () => {
-                        const reason = window.prompt(
-                          `Reject imaging order ${study.accession}?\n\nProvide a short reason that will be saved to the order notes:`
-                        );
-                        if (reason === null) return;
+                      onClick={() => {
                         setActionError(null);
-                        setBusyStudyId(study.id);
-                        try {
-                          await context.actions.rejectImagingStudy(study.id, reason.trim());
-                        } catch (error) {
-                          setActionError(error instanceof Error ? error.message : 'Failed to reject this imaging study.');
-                        } finally {
-                          setBusyStudyId(null);
-                        }
+                        setRejectTarget(study);
                       }}
                       disabled={busyStudyId === study.id || study.status !== 'ordered'}
                       className="ml-auto rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                      Reject
+                      {t('lab.imagingReject.button')}
                     </button>
                   </>
                 )}
@@ -2880,6 +2871,14 @@ const ImagingOrdersPage = ({ context }: { context: LabPageContext }) => {
           );
         })}
       </div>
+
+      {rejectTarget ? (
+        <RejectImagingDialog
+          study={rejectTarget}
+          onConfirm={(reason) => context.actions.rejectImagingStudy(rejectTarget.id, reason)}
+          onClose={() => setRejectTarget(null)}
+        />
+      ) : null}
     </div>
   );
 };

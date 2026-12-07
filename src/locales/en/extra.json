@@ -3455,7 +3455,8 @@
       "impressionRequired": "Enter the impression before signing the report.",
       "imagingStepNotAllowed": "This study can't move to that step from where it is now.",
       "reportTooLong": "The report text is too long (2000 characters at most each).",
-      "reportNotReady": "A report can only be written once the study is waiting for its report."
+      "reportNotReady": "A report can only be written once the study is waiting for its report.",
+      "imagingRejectNotNew": "Only new imaging orders can be rejected."
     },
     "nabidhCard": {
       "title": "NABIDH submissions",
@@ -3776,6 +3777,19 @@
       "preauth": "Pre-auth:",
       "preauthOpen_one": "{{count}} open order with a pre-authorization status",
       "preauthOpen_other": "{{count}} open orders with a pre-authorization status"
+    },
+    "imagingReject": {
+      "button": "Reject",
+      "title": "Reject this imaging order",
+      "body": "The order will be removed from the imaging list. Only new orders can be rejected.",
+      "labelOrder": "Accession",
+      "labelPatient": "Patient",
+      "labelTests": "Study",
+      "reason": "Reason",
+      "reasonHint": "Required. For example: wrong study requested, duplicate order, patient not eligible.",
+      "cancel": "Cancel",
+      "confirm": "Reject order",
+      "saving": "Rejecting…"
     }
   },
   "pharmacy": {

@@ -25,6 +25,7 @@ const KNOWN_REASONS: Array<{ match: string; key: string }> = [
   { match: 'Lab item not found or not assigned to your lab', key: 'lab.errors.resultNotOwned' },
   { match: 'Only orders without results can be rejected', key: 'lab.errors.rejectHasResults' },
   { match: 'Give a reason for rejecting', key: 'lab.errors.rejectReasonRequired' },
+  { match: 'Only new imaging orders can be rejected', key: 'lab.errors.imagingRejectNotNew' },
   { match: 'The reason is too long', key: 'lab.errors.reasonTooLong' },
   { match: 'Tell the doctor about the critical value', key: 'lab.errors.criticalBeforeRelease' },
   { match: 'already been reviewed by the doctor', key: 'lab.errors.orderReviewed' },

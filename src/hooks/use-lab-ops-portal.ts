@@ -1224,6 +1224,27 @@ export async function rejectLabOrder(orderId: string, reason: string): Promise<v
   if (error) throw new Error(error.message || 'The order was not rejected.');
 }
 
+/** Shown when the database returns no rejected study. */
+export const LAB_IMAGING_NOT_REJECTED_MESSAGE = 'The imaging order was not rejected.';
+
+/**
+ * QA-433: rejects a new imaging order with a required reason (it saved "No reason
+ * provided" when the prompt was empty). No returned row = not rejected.
+ */
+export async function rejectLabImagingStudy(studyId: string, reason: string): Promise<void> {
+  const trimmed = reason.trim();
+  if (!trimmed) throw new Error('Give a reason for rejecting this imaging order.');
+  if (trimmed.length > LAB_REJECT_REASON_MAX_LENGTH) {
+    throw new Error('The reason is too long (500 characters at most).');
+  }
+  const { data, error } = await supabase.rpc('lab_reject_imaging_study', {
+    p_study_id: studyId,
+    p_rejection_reason: trimmed,
+  });
+  if (error) throw new Error(error.message || LAB_IMAGING_NOT_REJECTED_MESSAGE);
+  if (!(data as { id?: string } | null)?.id) throw new Error(LAB_IMAGING_NOT_REJECTED_MESSAGE);
+}
+
 /** Shown when the database returns no row: nothing was released. */
 export const LAB_ORDER_NOT_RELEASED_MESSAGE = 'The order was not released.';
 
@@ -1330,12 +1351,8 @@ export function useLabOpsActions(onChange: () => void) {
   );
 
   const rejectImagingStudy = useCallback(
-    async (studyId: string, reason?: string) => {
-      const { error } = await supabase.rpc('lab_reject_imaging_study', {
-        p_study_id: studyId,
-        p_rejection_reason: reason?.trim() || 'No reason provided',
-      });
-      if (error) throw error;
+    async (studyId: string, reason: string) => {
+      await rejectLabImagingStudy(studyId, reason);
       onChange();
     },
     [onChange],
