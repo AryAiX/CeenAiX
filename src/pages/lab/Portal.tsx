@@ -1883,6 +1883,15 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
     if (!selected) return;
     setResultsError(null);
     setResultsNotice(null);
+    // QA-419: emptying a saved result was skipped without a word. A saved result can't be
+    // emptied (the database needs a value), so say so and save nothing.
+    const cleared = selected.tests.filter(
+      (test) => (test.resultValue ?? '').trim() !== '' && test.itemId in resultDrafts && resultDrafts[test.itemId].trim() === ''
+    );
+    if (cleared.length > 0) {
+      setResultsError(tr('lab.resultsRelease.cannotClear', { tests: cleared.map((test) => test.testName).join(', ') }));
+      return;
+    }
     setSaving('draft');
     try {
       const saved = await persistDrafts();
@@ -1902,6 +1911,7 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
   // "the doctor will be notified" were not true: release notifies the patient). It needs the
   // results saved first and opens the same confirmation as the queue (QA-396).
   const criticalItemIds = pendingCriticalItemIds(context.data?.criticalValues ?? []);
+  const pendingCriticalTests = (selected?.tests ?? []).filter((test) => criticalItemIds.has(test.itemId)).map((test) => test.testName);
   const hasUnsaved = Object.keys(resultDrafts).length > 0 || Object.keys(flagDrafts).length > 0;
   const block = selected ? releaseBlock(selected, criticalItemIds) : null;
   const releaseHint = hasUnsaved ? tr('lab.resultsRelease.saveFirst') : block ? tr(`lab.release.block.${block}`) : null;
@@ -1929,7 +1939,11 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
             >
               <div className="font-['DM_Mono'] text-xs font-bold text-slate-700">{s.orderCode}</div>
               <div className="mt-0.5 text-sm font-semibold text-slate-900">{s.patientName}</div>
-              <Pill className={`mt-1 ${sampleStatusBadge[s.status]}`}>{sampleStatusLabel(s.status, !!s.criticalValue)}</Pill>
+              {/* QA-419: the real stage (QA-399), and "critical" only while the doctor has not been told. */}
+              <Pill className={`mt-1 ${sampleStageBadge[sampleStage(s)]}`}>{tr(`lab.stage.${sampleStage(s)}`)}</Pill>
+              {s.tests.some((test) => criticalItemIds.has(test.itemId)) ? (
+                <Pill className="mt-1 ms-1 bg-red-100 text-red-700 ring-red-200">⚠️ {tr('lab.stage.criticalPending')}</Pill>
+              ) : null}
             </button>
           ))}
         </div>
@@ -2064,7 +2078,15 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
               </div>
               <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
                 <div className="rounded-lg bg-slate-50 p-2.5"><div className="text-xs text-slate-500">Abnormal</div><div className="font-bold text-slate-900">{selected.tests.filter((t) => t.isAbnormal).length} of {selected.tests.length} flagged</div></div>
-                <div className="rounded-lg bg-slate-50 p-2.5"><div className="text-xs text-slate-500">Critical</div><div className="font-bold text-slate-900">{selected.criticalValue ? selected.criticalValue : 'None'}</div></div>
+                {/* QA-419: the critical results still waiting for the doctor to be told (was any critical result, forever). */}
+                <div className="rounded-lg bg-slate-50 p-2.5">
+                  <div className="text-xs text-slate-500">Critical</div>
+                  <div className="font-bold text-slate-900">
+                    {pendingCriticalTests.length > 0
+                      ? tr('lab.resultsRelease.criticalWaiting', { tests: pendingCriticalTests.join(', ') })
+                      : tr('lab.resultsRelease.noCriticalWaiting')}
+                  </div>
+                </div>
               </div>
             </SectionCard>
 

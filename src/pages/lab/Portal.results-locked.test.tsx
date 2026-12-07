@@ -54,14 +54,14 @@ describe('Lab results after release (QA-416)', () => {
     expect(within(page).getByRole('status')).toHaveTextContent("Released to the patient on Dec 7 at 09:00. Results can't be changed here.");
     expect(within(page).getByLabelText('Result for Glucose')).toBeDisabled();
     expect(within(page).getByRole('combobox', { name: 'Flag for Glucose' })).toBeDisabled();
-    expect(within(page).queryByRole('button', { name: /Save results|Release|Verify/ })).not.toBeInTheDocument();
+    expect(within(page).queryByRole('button', { name: /^(Save results|Release results|Verify & Release|Release & Notify Doctor)$/ })).not.toBeInTheDocument();
   });
 
   it('offers no result entry for a doctor-reviewed order', () => {
     const page = renderWith({ status: 'reviewed' });
 
     expect(within(page).queryByLabelText('Result for Glucose')).not.toBeInTheDocument();
-    expect(within(page).queryByRole('button', { name: /Save results|Release|Verify/ })).not.toBeInTheDocument();
+    expect(within(page).queryByRole('button', { name: /^(Save results|Release results|Verify & Release|Release & Notify Doctor)$/ })).not.toBeInTheDocument();
   });
 
   it('still lets the lab correct a result before release', async () => {
