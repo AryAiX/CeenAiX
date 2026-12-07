@@ -371,7 +371,7 @@ export const PortalShell = ({
             {!collapsed ? <span className="min-w-0 flex-1 truncate">{item.label}</span> : null}
             {!collapsed && item.badge ? (
               <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-xs font-bold text-white">
-                {item.badge}
+                {formatLocaleDigits(item.badge, i18n.language)}
               </span>
             ) : null}
             {collapsed && item.badge ? (
@@ -416,7 +416,7 @@ export const PortalShell = ({
             <span className="min-w-0 flex-1 truncate">{item.label}</span>
             {item.badge ? (
               <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-xs font-bold text-white">
-                {item.badge}
+                {formatLocaleDigits(item.badge, i18n.language)}
               </span>
             ) : null}
           </button>
@@ -529,7 +529,9 @@ export const PortalShell = ({
                 <Bell className="h-5 w-5 text-slate-600 transition-colors duration-300 group-hover:text-cyan-600" />
                 {unreadNotificationsCount > 0 ? (
                   <span className="absolute -end-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
-                    {unreadNotificationsCount > 9 ? '9+' : unreadNotificationsCount}
+                    {unreadNotificationsCount > 9
+                      ? `${formatLocaleDigits(9, i18n.language)}+`
+                      : formatLocaleDigits(unreadNotificationsCount, i18n.language)}
                   </span>
                 ) : null}
               </button>
@@ -612,7 +614,9 @@ export const PortalShell = ({
             <Bell className="h-5 w-5 text-slate-600 transition-colors duration-300 group-hover:text-cyan-600" />
             {unreadNotificationsCount > 0 ? (
               <span className="absolute -end-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
-                {unreadNotificationsCount > 9 ? '9+' : unreadNotificationsCount}
+                {unreadNotificationsCount > 9
+                  ? `${formatLocaleDigits(9, i18n.language)}+`
+                  : formatLocaleDigits(unreadNotificationsCount, i18n.language)}
               </span>
             ) : null}
           </button>
