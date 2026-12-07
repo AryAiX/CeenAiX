@@ -1136,57 +1136,13 @@ export async function markLabCriticalValueNotified(criticalValueId: string, noti
 }
 
 export function useLabOpsActions(onChange: () => void) {
-  const claimSample = useCallback(
-    async (orderId: string) => {
-      const { error } = await supabase.rpc('lab_claim_order', { target_order_id: orderId });
-      if (error) throw error;
-      onChange();
-    },
-    [onChange],
-  );
-
-  const confirmSpecimen = useCallback(
-    async (orderId: string) => {
-      const { error } = await supabase.rpc('lab_confirm_specimen', { target_order_id: orderId });
-      if (error) throw error;
-      onChange();
-    },
-    [onChange],
-  );
-
-  const startProcessing = useCallback(
-    async (orderId: string) => {
-      const { error } = await supabase.rpc('lab_start_processing', { target_order_id: orderId });
-      if (error) throw error;
-      onChange();
-    },
-    [onChange],
-  );
-
+  // QA-420: the unchecked claimSample / confirmSpecimen / startProcessing / saveItemResult
+  // actions were removed (no page used them any more; they threw raw errors, did not check the
+  // returned row, and saveItemResult saved results without a flag). Use markSampleCollected
+  // (QA-408) and recordItemResult (QA-415).
   const releaseOrder = useCallback(
     async (orderId: string) => {
       await releaseLabOrder(orderId);
-      onChange();
-    },
-    [onChange],
-  );
-
-  const saveItemResult = useCallback(
-    async (input: {
-      itemId: string;
-      resultValue: string | null;
-      resultUnit: string | null;
-      referenceRange: string | null;
-      isAbnormal?: boolean;
-    }) => {
-      const { error } = await supabase.rpc('lab_save_item_result', {
-        target_item_id: input.itemId,
-        result_value: input.resultValue,
-        result_unit: input.resultUnit,
-        reference_range: input.referenceRange,
-        is_abnormal: input.isAbnormal ?? false,
-      });
-      if (error) throw error;
       onChange();
     },
     [onChange],
@@ -1384,18 +1340,14 @@ export function useLabOpsActions(onChange: () => void) {
 
   return useMemo(
     () => ({
-      claimSample,
-      confirmSpecimen,
       markSampleCollected,
       recordItemResult,
-      startProcessing,
       releaseOrder,
       rejectOrder,
       logQcRun,
       reviewQcFailure,
       logMaintenance,
       markEquipmentOnline,
-      saveItemResult,
       markNabidhSubmitted,
       markNabidhSubmittedBulk,
       markCriticalValueNotified,
@@ -1403,18 +1355,14 @@ export function useLabOpsActions(onChange: () => void) {
       rejectImagingStudy,
     }),
     [
-      claimSample,
-      confirmSpecimen,
       markSampleCollected,
       recordItemResult,
-      startProcessing,
       releaseOrder,
       rejectOrder,
       logQcRun,
       reviewQcFailure,
       logMaintenance,
       markEquipmentOnline,
-      saveItemResult,
       markNabidhSubmitted,
       markNabidhSubmittedBulk,
       markCriticalValueNotified,
