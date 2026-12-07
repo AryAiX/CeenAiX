@@ -26,6 +26,8 @@ export const labPortalData = (overrides: Partial<LabPortalData> = {}): LabPortal
   samples: [],
   rejectedSamples: [],
   imagingStudies: [],
+  maintenanceLogs: [],
+  maintenanceLogsLoaded: true,
   equipment: [],
   qcRuns: [],
   nabidhEvents: [],

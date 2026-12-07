@@ -4067,6 +4067,23 @@
       "notes": "ملاحظات (اختياري)",
       "notesPlaceholder": "نجح ضبط الجودة بعد الصيانة…",
       "confirm": "إعادة إلى الخدمة"
+    },
+    "maintenanceLog": {
+      "title_zero": "سجل الصيانة ({{count}})",
+      "title_one": "سجل الصيانة ({{count}})",
+      "title_two": "سجل الصيانة ({{count}})",
+      "title_few": "سجل الصيانة ({{count}})",
+      "title_many": "سجل الصيانة ({{count}})",
+      "title_other": "سجل الصيانة ({{count}})",
+      "none": "لا توجد صيانة مسجلة.",
+      "started": "بدأت {{when}}",
+      "startedBy": "بدأت {{when}} · سجّلها {{name}}",
+      "doneBy": "نفّذها {{name}}",
+      "backOnline": "عاد إلى الخدمة {{when}}",
+      "backOnlineBy": "عاد إلى الخدمة {{when}} · بواسطة {{name}}",
+      "open": "لا يزال قيد الصيانة",
+      "openExpected": "لا يزال قيد الصيانة · العودة المتوقعة {{when}}",
+      "notLoaded": "تعذّر تحميل سجل الصيانة. حدّث الصفحة للمحاولة مرة أخرى."
     }
   },
   "pharmacy": {

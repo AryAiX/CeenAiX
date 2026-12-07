@@ -29,6 +29,7 @@ import { useLabOpsActions, useLabOpsPortal } from '../../hooks';
 import type {
   LabPortalData,
   LabPortalImagingStudy,
+  LabPortalMaintenanceLog,
   LabPortalQcRun,
   LabPortalSample,
   LabResultFlag,
@@ -3306,16 +3307,75 @@ const QC_TONE: Record<LabPortalQcRun['status'], string> = {
   failed: 'bg-rose-50 text-rose-700',
 };
 
+const MAINTENANCE_HISTORY_STEP = 5;
+
+/** QA-441: an instrument's maintenance records (saved, but shown nowhere before). */
+const MaintenanceHistory = ({ logs }: { logs: LabPortalMaintenanceLog[] }) => {
+  const { t, i18n } = useTranslation();
+  const [limit, setLimit] = useState(MAINTENANCE_HISTORY_STEP);
+  const when = (value: string) =>
+    t('lab.qcPage.when', { date: formatLabDayMonth(value, i18n.language), time: formatLabTime(value, i18n.language) });
+  return (
+    <details className="mt-3 rounded-lg bg-slate-50 p-2.5 text-xs">
+      <summary className="cursor-pointer font-bold text-slate-700">{t('lab.maintenanceLog.title', { count: logs.length })}</summary>
+      {logs.length === 0 ? (
+        <p className="mt-2 text-slate-500">{t('lab.maintenanceLog.none')}</p>
+      ) : (
+        <ol className="mt-2 space-y-2">
+          {logs.slice(0, limit).map((log) => (
+            <li key={log.id} className="rounded-md bg-white p-2 ring-1 ring-slate-100">
+              <div className="font-semibold text-slate-800">
+                {t(`lab.maintenance.types.${log.maintenanceType}`)} · {log.reason}
+              </div>
+              <div className="text-slate-500">
+                {log.loggedByName
+                  ? t('lab.maintenanceLog.startedBy', { when: when(log.startedAt), name: log.loggedByName })
+                  : t('lab.maintenanceLog.started', { when: when(log.startedAt) })}
+              </div>
+              {log.performedBy ? <div className="text-slate-500">{t('lab.maintenanceLog.doneBy', { name: log.performedBy })}</div> : null}
+              {log.completedAt ? (
+                <div className="text-emerald-700">
+                  {log.completedByName
+                    ? t('lab.maintenanceLog.backOnlineBy', { when: when(log.completedAt), name: log.completedByName })
+                    : t('lab.maintenanceLog.backOnline', { when: when(log.completedAt) })}
+                </div>
+              ) : (
+                <div className="text-amber-700">
+                  {log.expectedReturnAt
+                    ? t('lab.maintenanceLog.openExpected', { when: when(log.expectedReturnAt) })
+                    : t('lab.maintenanceLog.open')}
+                </div>
+              )}
+              {log.notes ? <div className="text-slate-500">{log.notes}</div> : null}
+            </li>
+          ))}
+        </ol>
+      )}
+      {logs.length > limit ? (
+        <button
+          type="button"
+          onClick={() => setLimit((current) => current + MAINTENANCE_HISTORY_STEP)}
+          className="mt-2 text-xs font-bold text-slate-600 underline"
+        >
+          {t('lab.queue.showMore', { remaining: logs.length - limit })}
+        </button>
+      ) : null}
+    </details>
+  );
+};
+
 const EquipmentCard = ({
   item,
   department,
   lastQc,
+  maintenanceLogs,
   onMaintenanceClick,
   onMarkOnlineClick,
 }: {
   item: LabPortalEquipment;
   department: LabDepartment;
   lastQc?: LabPortalQcRun;
+  maintenanceLogs?: LabPortalMaintenanceLog[];
   onMaintenanceClick?: () => void;
   onMarkOnlineClick?: () => void;
 }) => {
@@ -3402,6 +3462,8 @@ const EquipmentCard = ({
         <p className="mt-3 text-xs text-slate-500">{t('lab.equipment.maintenanceDue', { date: formatLabDayMonth(item.maintenanceDueAt, i18n.language) })}</p>
       ) : null}
 
+      {maintenanceLogs ? <MaintenanceHistory logs={maintenanceLogs} /> : null}
+
       {/* QA-437: radiology had "Schedule" (a link back to this page) and "Maintenance" (the lab
           equipment page, which hides radiology machines). Removed for now. */}
       {isLab ? (
@@ -3435,6 +3497,7 @@ const EquipmentCard = ({
 };
 
 const EquipmentPage = ({ context, department }: { context: LabPageContext; department: LabDepartment }) => {
+  const { t } = useTranslation();
   const data = context.data;
   const items = (data?.equipment ?? []).filter((e) => e.department === department);
   const lowReagents = items.filter((i) => (i.reagents ?? []).some((r) => r.percent < 50));
@@ -3476,12 +3539,23 @@ const EquipmentPage = ({ context, department }: { context: LabPageContext; depar
         ) : null}
 
 
+        {data?.maintenanceLogsLoaded === false ? (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800" role="status">
+            {t('lab.maintenanceLog.notLoaded')}
+          </div>
+        ) : null}
+
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {items.map((item) => (
             <EquipmentCard
               key={item.id}
               item={item}
               department={department}
+              maintenanceLogs={
+                data?.maintenanceLogsLoaded === false
+                  ? undefined
+                  : (data?.maintenanceLogs ?? []).filter((log) => log.equipmentId === item.id)
+              }
               lastQc={(data?.qcRuns ?? []).find(
                 (run) => run.department === department && run.instrumentName === item.name,
               )}

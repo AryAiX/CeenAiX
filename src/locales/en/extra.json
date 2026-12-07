@@ -3897,6 +3897,19 @@
       "notes": "Notes (optional)",
       "notesPlaceholder": "QC passed after service…",
       "confirm": "Mark Online"
+    },
+    "maintenanceLog": {
+      "title_one": "Maintenance history ({{count}})",
+      "title_other": "Maintenance history ({{count}})",
+      "none": "No maintenance recorded.",
+      "started": "Started {{when}}",
+      "startedBy": "Started {{when}} · logged by {{name}}",
+      "doneBy": "Done by {{name}}",
+      "backOnline": "Back online {{when}}",
+      "backOnlineBy": "Back online {{when}} · by {{name}}",
+      "open": "Still in maintenance",
+      "openExpected": "Still in maintenance · expected back {{when}}",
+      "notLoaded": "The maintenance history could not be loaded. Refresh the page to try again."
     }
   },
   "pharmacy": {

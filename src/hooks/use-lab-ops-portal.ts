@@ -255,6 +255,21 @@ export interface LabPortalVolumeTrend {
   sortOrder: number;
 }
 
+export interface LabPortalMaintenanceLog {
+  id: string;
+  equipmentId: string;
+  maintenanceType: 'scheduled' | 'unscheduled';
+  reason: string;
+  performedBy: string | null;
+  startedAt: string;
+  expectedReturnAt: string | null;
+  completedAt: string | null;
+  notes: string | null;
+  /** Only when that person is staff of the same lab. */
+  loggedByName: string | null;
+  completedByName: string | null;
+}
+
 export interface LabPortalData {
   facility: LabFacilityProfile | null;
   facilityMeta: LabFacilityMeta | null;
@@ -263,6 +278,9 @@ export interface LabPortalData {
   imagingStudies: LabPortalImagingStudy[];
   equipment: LabPortalEquipment[];
   qcRuns: LabPortalQcRun[];
+  /** QA-441: every maintenance record of the lab, newest first. */
+  maintenanceLogs: LabPortalMaintenanceLog[];
+  maintenanceLogsLoaded: boolean;
   nabidhEvents: LabPortalNabidhEvent[];
   settings: LabPortalSetting[];
   criticalValues: LabPortalCriticalValue[];
@@ -487,6 +505,20 @@ const qcNumber = (value: number | string | null | undefined): number | null => {
   return Number.isFinite(number) ? number : null;
 };
 
+interface MaintenanceLogRow {
+  id: string;
+  equipment_id: string;
+  maintenance_type: string;
+  reason: string;
+  performed_by: string | null;
+  started_at: string;
+  expected_return_at: string | null;
+  completed_at: string | null;
+  notes: string | null;
+  logged_by_name: string | null;
+  completed_by_name: string | null;
+}
+
 interface NabidhEventRow {
   id: string;
   lab_id: string;
@@ -704,6 +736,7 @@ export function useLabOpsPortal(userId: string | null | undefined) {
       { data: criticalData, error: criticalError },
       { data: topMetricsData, error: topMetricsError },
       { data: volumeData, error: volumeError },
+      maintenanceResult,
     ] = await Promise.all([
       ordersQuery,
       rejectedOrdersQuery,
@@ -750,6 +783,17 @@ export function useLabOpsPortal(userId: string | null | undefined) {
       labId
         ? supabase.from('lab_portal_volume_trends').select('*').eq('lab_id', labId).order('sort_order', { ascending: true })
         : supabase.from('lab_portal_volume_trends').select('*').limit(0),
+      // QA-441: the maintenance records with who logged and closed each one, page by page.
+      // Not fatal: the rest of the portal still loads when the history can't.
+      labId
+        ? fetchAllPages<MaintenanceLogRow>((from, to) => supabase.rpc('lab_list_maintenance_logs').range(from, to)).then(
+            ({ rows }) => ({ rows, loaded: true }),
+            (error: unknown) => {
+              console.error('[lab] maintenance history not loaded:', error);
+              return { rows: [] as MaintenanceLogRow[], loaded: false };
+            },
+          )
+        : Promise.resolve({ rows: [] as MaintenanceLogRow[], loaded: true }),
     ]);
 
     if (ordersError) throw ordersError;
@@ -1041,6 +1085,20 @@ export function useLabOpsPortal(userId: string | null | undefined) {
       imagingStudies,
       equipment,
       qcRuns,
+      maintenanceLogs: maintenanceResult.rows.map((row) => ({
+        id: row.id,
+        equipmentId: row.equipment_id,
+        maintenanceType: row.maintenance_type === 'unscheduled' ? 'unscheduled' : 'scheduled',
+        reason: row.reason,
+        performedBy: row.performed_by,
+        startedAt: row.started_at,
+        expectedReturnAt: row.expected_return_at,
+        completedAt: row.completed_at,
+        notes: row.notes,
+        loggedByName: row.logged_by_name,
+        completedByName: row.completed_by_name,
+      })),
+      maintenanceLogsLoaded: maintenanceResult.loaded,
       nabidhEvents,
       settings,
       criticalValues,
