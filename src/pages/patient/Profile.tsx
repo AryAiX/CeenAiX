@@ -84,7 +84,7 @@ const FIELD_WELL = 'flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-2 rin
 const BLOOD_TYPES = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 const FAMILY_FACES = ['from-orange-400 to-orange-700', 'from-amber-400 to-amber-600', 'from-rose-300 to-rose-600'];
 
-/** Section header button: a glassy button on the desktop band, a white small button under the header on phones. */
+/** Section button: a glassy button on the desktop band; on phones a white small button at the END of the section (rezhina's pick A, 2026-12-07). */
 const SectionAction = ({
   variant,
   onClick,
@@ -181,8 +181,10 @@ const ProfileSection = ({
       {action ? action('desktop') : null}
     </div>
     <div id={`profile-${id}-body`} className={`${open ? 'block' : 'hidden'} p-3 lg:block lg:p-4`}>
-      {action ? <div className="-mt-1 mb-3 flex justify-end lg:hidden">{action('phone')}</div> : null}
       {children}
+      {action ? (
+        <div className="mt-3 flex justify-end border-t border-slate-100 pt-3 lg:hidden">{action('phone')}</div>
+      ) : null}
     </div>
   </section>
 );
@@ -212,28 +214,25 @@ const TILE_TONE = {
   emergency: { box: 'from-amber-50 to-orange-50 border-orange-100/60 hover:border-orange-200', label: 'text-orange-600' },
 } as const;
 
-/** Blood type, date of birth and emergency contact. Tapping one starts editing personal information. */
+/**
+ * Blood type, date of birth and emergency contact: a plain summary (rezhina 2026-12-07: no pencils, one way to edit,
+ * which is the Personal information button).
+ */
 const SummaryTile = ({
   tone,
   label,
   value,
   sub,
   wide = false,
-  showPencil,
-  onClick,
 }: {
   tone: keyof typeof TILE_TONE;
   label: string;
   value: React.ReactNode;
   sub?: React.ReactNode;
   wide?: boolean;
-  showPencil: boolean;
-  onClick: () => void;
 }) => (
-  <button
-    type="button"
-    onClick={onClick}
-    className={`rounded-xl border bg-gradient-to-br px-3 py-2 text-start lg:px-3.5 lg:py-[11px] transition ${TILE_TONE[tone].box} ${
+  <div
+    className={`rounded-xl border bg-gradient-to-br px-3 py-2 text-start lg:px-3.5 lg:py-[11px] ${TILE_TONE[tone].box} ${
       wide
         ? 'col-span-2 grid grid-cols-[auto_minmax(min-content,1fr)] items-center gap-x-3 lg:col-span-1'
         : 'lg:grid lg:grid-cols-[auto_minmax(min-content,1fr)] lg:items-center lg:gap-x-3'
@@ -245,13 +244,12 @@ const SummaryTile = ({
       }`}
     >
       {label}
-      {showPencil ? <Pencil className="ms-1.5 h-3 w-3 shrink-0" aria-hidden="true" /> : null}
     </small>
     <span className={`min-w-0 ${wide ? 'text-end' : 'lg:text-end'}`}>
       <b className="block break-words text-sm font-semibold leading-[1.3] text-gray-900">{value}</b>
       {sub ? <span className="mt-px block text-[13px] text-gray-600">{sub}</span> : null}
     </span>
-  </button>
+  </div>
 );
 
 const UPLOAD_TONE = {
@@ -718,13 +716,6 @@ export const Profile: React.FC = () => {
     );
   };
 
-  /** The summary tiles and every personal field start editing, and on phones open the section. */
-  const startEditPersonal = (scroll = false) => {
-    setIsEditingPersonal(true);
-    setOpenSections((current) => (current.includes('personal') ? current : [...current, 'personal']));
-    if (scroll) scrollToSection('personal');
-  };
-
   const toggleSection = (id: ProfileSectionId) =>
     setOpenSections((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
 
@@ -805,19 +796,13 @@ export const Profile: React.FC = () => {
         </div>
       </div>
     ) : (
-      <button
-        type="button"
-        onClick={() => startEditPersonal()}
-        className={`${FIELD_WELL} w-full text-start transition hover:ring-blue-200`}
-        aria-label={`${label}: ${display || notSet}. ${t('patient.profile.editProfile')}`}
-      >
+      <div className={FIELD_WELL}>
         <FieldIcon tone="personal">{icon}</FieldIcon>
         <span className="min-w-0 flex-1">
           <small className="block text-[13px] font-semibold text-slate-600">{label}</small>
           <FieldValue value={display} notSet={notSet} ltr={ltr} />
         </span>
-        <Pencil className="h-[15px] w-[15px] shrink-0 text-blue-600" aria-hidden="true" />
-      </button>
+      </div>
     );
 
   const insuranceEditing = isEditingInsurance && Boolean(insurance?.primaryPlan);
@@ -929,15 +914,11 @@ export const Profile: React.FC = () => {
           tone="blood"
           label={t('patient.profile.cardBloodType')}
           value={personalInfo.bloodType ? <span dir="ltr">{personalInfo.bloodType}</span> : notSet}
-          showPencil={!isEditingPersonal}
-          onClick={() => startEditPersonal(true)}
         />
         <SummaryTile
           tone="dob"
           label={t('patient.profile.cardDob')}
           value={personalInfo.dateOfBirth ? formatDateOfBirth(personalInfo.dateOfBirth) : notSet}
-          showPencil={!isEditingPersonal}
-          onClick={() => startEditPersonal(true)}
         />
         <SummaryTile
           tone="emergency"
@@ -947,8 +928,6 @@ export const Profile: React.FC = () => {
           sub={
             personalInfo.emergencyContactPhone ? <span dir="ltr">{personalInfo.emergencyContactPhone}</span> : null
           }
-          showPencil={!isEditingPersonal}
-          onClick={() => startEditPersonal(true)}
         />
       </div>
     </div>
