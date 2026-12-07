@@ -327,7 +327,9 @@ export const PortalShell = ({
      * between groups, plain grey hover. In Arabic the document is already rtl, so rows are not reversed again.
      */
     const patientActiveRowClass = `${isArabic ? 'bg-gradient-to-l' : 'bg-gradient-to-r'} from-cyan-600 to-blue-600 text-white shadow-md shadow-cyan-500/20`;
-    const patientRowBase = 'flex min-h-11 w-full items-center gap-3 rounded-[10px] text-start text-sm font-medium leading-5 transition-colors';
+    // No colour transition on menu rows: the gradient (a background image) switches at once, so a fading text colour
+    // showed a dark half-faded row and an empty old row for a moment on every click (rezhina 12-07: "strain on the eye").
+    const patientRowBase = 'flex min-h-11 w-full items-center gap-3 rounded-[10px] text-start text-sm font-medium leading-5';
 
     const renderPatientNavItem = (item: PortalNavItem) => {
       const Icon = item.icon;
