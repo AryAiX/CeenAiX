@@ -22,8 +22,8 @@ import {
 } from 'lucide-react';
 import { useIsPhone } from '../../hooks/use-is-phone';
 import { useAuth } from '../../lib/auth-context';
-import { formatClinicTime } from '../../lib/clinic-booking-time';
-import { formatRelativeTime } from '../../lib/i18n-ui';
+import { clinicTodayKey, formatClinicTime } from '../../lib/clinic-booking-time';
+import { CLINIC_TIME_ZONE, calendarDayKeyInTimeZone, formatRelativeTime } from '../../lib/i18n-ui';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import { useLabOpsActions, useLabOpsPortal } from '../../hooks';
 import type {
@@ -2221,10 +2221,19 @@ const QualityControlView = ({ context }: { context: LabPageContext }) => {
   const [reviewRun, setReviewRun] = useState<LabPortalQcRun | null>(null);
   const data = context.data;
   const runs = data?.qcRuns ?? [];
-  const passed = runs.filter((r) => r.status === 'passed').length;
-  const maintenance = runs.filter((r) => r.status === 'warning').length;
-  const failures = runs.filter((r) => r.status === 'failed').length;
-  const labMaintenance = (data?.equipment ?? []).find((e) => e.department === 'laboratory' && e.status === 'maintenance');
+  // QA-427: the cards count today's runs in Dubai time (they counted the newest 24 runs), the
+  // warning card counts warning runs (it was labelled "Maintenance"), and instruments in
+  // maintenance come from the equipment list.
+  const todayKey = clinicTodayKey();
+  const todayRuns = runs.filter((r) => calendarDayKeyInTimeZone(r.runAt, CLINIC_TIME_ZONE) === todayKey);
+  const passed = todayRuns.filter((r) => r.status === 'passed').length;
+  const warnings = todayRuns.filter((r) => r.status === 'warning').length;
+  const failures = todayRuns.filter((r) => r.status === 'failed').length;
+  const unreviewedFailures = runs.filter((r) => r.status === 'failed' && !r.reviewedAt).length;
+  const labInMaintenance = (data?.equipment ?? []).filter((e) => e.department === 'laboratory' && e.status === 'maintenance');
+  const labMaintenance = labInMaintenance[0];
+  const [runLimit, setRunLimit] = useState(LAB_QUEUE_PAGE_SIZE);
+  const shownRuns = runs.slice(0, runLimit);
   const labInstruments = (data?.equipment ?? [])
     .filter((e) => e.department === 'laboratory')
     .map((e) => e.name);
@@ -2305,21 +2314,24 @@ const QualityControlView = ({ context }: { context: LabPageContext }) => {
 
       <div className="grid gap-3 md:grid-cols-3">
         <SectionCard className="border-emerald-200 bg-emerald-50">
-          <div className="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-600">QC PASS ✅</div>
-          <div className="mt-2 font-['Plus_Jakarta_Sans'] text-3xl font-bold text-emerald-800">{passed}/{runs.length}</div>
-          {/* QA-426: no "All instruments today" claim. */}
+          <div className="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-600 rtl:tracking-normal">{t('lab.qcPage.passedToday')}</div>
+          <div className="mt-2 font-['Plus_Jakarta_Sans'] text-3xl font-bold text-emerald-800">
+            {t('lab.qcPage.ofTotal', { count: passed, total: todayRuns.length })}
+          </div>
         </SectionCard>
         <SectionCard className="border-amber-200 bg-amber-50">
-          <div className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-700">MAINTENANCE ⚠️</div>
-          <div className="mt-2 font-['Plus_Jakarta_Sans'] text-3xl font-bold text-amber-900">{maintenance}</div>
-          <div className="mt-2 text-xs text-amber-800">{labMaintenance?.name ?? 'No instruments under maintenance'}</div>
+          <div className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-700 rtl:tracking-normal">{t('lab.qcPage.warningsToday')}</div>
+          <div className="mt-2 font-['Plus_Jakarta_Sans'] text-3xl font-bold text-amber-900">{t('lab.qcPage.number', { count: warnings })}</div>
+          <div className="mt-2 text-xs text-amber-800">
+            {t('lab.qcPage.inMaintenance', { count: labInMaintenance.length })}
+          </div>
         </SectionCard>
         <SectionCard className="border-rose-200 bg-rose-50">
-          <div className="text-[10px] font-black uppercase tracking-[0.18em] text-rose-600">FAILURES</div>
-          <div className="mt-2 font-['Plus_Jakarta_Sans'] text-3xl font-bold text-rose-800">{failures}</div>
+          <div className="text-[10px] font-black uppercase tracking-[0.18em] text-rose-600 rtl:tracking-normal">{t('lab.qcPage.failedToday')}</div>
+          <div className="mt-2 font-['Plus_Jakarta_Sans'] text-3xl font-bold text-rose-800">{t('lab.qcPage.number', { count: failures })}</div>
           {/* QA-426: "No QC failures today ✅" showed even with failures. */}
           <div className="mt-2 text-xs text-rose-700">
-            {failures === 0 ? t('lab.qcPage.noFailures') : t('lab.qcPage.failuresToReview', { count: runs.filter((r) => r.status === 'failed' && !r.reviewedAt).length })}
+            {unreviewedFailures === 0 ? t('lab.qcPage.noFailures') : t('lab.qcPage.failuresToReview', { count: unreviewedFailures })}
           </div>
         </SectionCard>
       </div>
@@ -2347,7 +2359,8 @@ const QualityControlView = ({ context }: { context: LabPageContext }) => {
       ) : null}
 
       <SectionCard>
-        <h2 className="mb-3 font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">QC Results — Today</h2>
+        <h2 className="mb-1 font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">{t('lab.qcPage.runsTitle')}</h2>
+        <p className="mb-3 text-xs text-slate-500">{t('lab.queue.showing', { shown: shownRuns.length, total: runs.length })}</p>
         <div className="overflow-x-auto rounded-xl border border-slate-100">
           <table className="min-w-full text-sm">
             <thead className="bg-slate-50 text-left text-[11px] uppercase tracking-[0.16em] text-slate-400">
@@ -2362,7 +2375,7 @@ const QualityControlView = ({ context }: { context: LabPageContext }) => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 bg-white">
-              {runs.map((run) => (
+              {shownRuns.map((run) => (
                 <tr key={run.id}>
                   <td className="px-3 py-2 text-slate-500">{formatTimeShort(run.runAt)}</td>
                   {/* QA-426: every lab run was labelled "Chemistry". */}
@@ -2421,6 +2434,17 @@ const QualityControlView = ({ context }: { context: LabPageContext }) => {
             </tbody>
           </table>
         </div>
+        {runs.length > shownRuns.length ? (
+          <div className="mt-3 flex justify-center">
+            <button
+              type="button"
+              onClick={() => setRunLimit((current) => current + LAB_QUEUE_PAGE_SIZE)}
+              className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50"
+            >
+              {t('lab.queue.showMore', { remaining: runs.length - shownRuns.length })}
+            </button>
+          </div>
+        ) : null}
       </SectionCard>
 
       {reviewRun ? (

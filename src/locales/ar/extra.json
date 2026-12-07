@@ -3834,7 +3834,19 @@
       "department": {
         "laboratory": "المختبر",
         "radiology": "الأشعة"
-      }
+      },
+      "passedToday": "ناجحة اليوم",
+      "warningsToday": "تحذيرات اليوم",
+      "failedToday": "فاشلة اليوم",
+      "ofTotal": "{{count}}/{{total}}",
+      "number": "{{count}}",
+      "inMaintenance_zero": "لا أجهزة قيد الصيانة",
+      "inMaintenance_one": "جهاز واحد قيد الصيانة",
+      "inMaintenance_two": "جهازان قيد الصيانة",
+      "inMaintenance_few": "{{count}} أجهزة قيد الصيانة",
+      "inMaintenance_many": "{{count}} جهازًا قيد الصيانة",
+      "inMaintenance_other": "{{count}} جهاز قيد الصيانة",
+      "runsTitle": "تشغيلات ضبط الجودة"
     }
   },
   "pharmacy": {

@@ -694,9 +694,19 @@ export function useLabOpsPortal(userId: string | null | undefined) {
       labId
         ? supabase.from('lab_portal_equipment').select('*').eq('lab_id', labId).order('department', { ascending: true })
         : supabase.from('lab_portal_equipment').select('*').limit(0),
-      labId
-        ? supabase.from('lab_portal_qc_runs').select('*').eq('lab_id', labId).order('run_at', { ascending: false }).limit(24)
-        : supabase.from('lab_portal_qc_runs').select('*').limit(0),
+      // QA-427: every QC run, page by page (was the newest 24, shown as "today").
+      fetchAllPages<QcRunRow>((from, to) =>
+        supabase
+          .from('lab_portal_qc_runs')
+          .select('*')
+          .eq('lab_id', labId)
+          .order('run_at', { ascending: false })
+          .order('id', { ascending: true })
+          .range(from, to)
+      ).then(
+        ({ rows }) => ({ data: rows, error: null }),
+        (error: unknown) => ({ data: null, error })
+      ),
       labId
         ? supabase.from('lab_portal_nabidh_events').select('*').eq('lab_id', labId).order('created_at', { ascending: false }).limit(50)
         : supabase.from('lab_portal_nabidh_events').select('*').limit(0),
