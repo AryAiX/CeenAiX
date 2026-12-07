@@ -14,7 +14,8 @@ name: Release
 #
 # Required GitHub secrets (environment: production):
 #   AZURE_UAE_HOST        VM public IP or DNS name (SSH target host)
-#   AZURE_UAE_SSH_KEY     private key for the azureuser account on the VM
+#   AZURE_UAE_SSH_KEY     CI deploy key authorized for azureuser on the VM
+#   AZURE_UAE_SSH_KNOWN_HOSTS  pinned `ssh-keyscan` line(s) for AZURE_UAE_HOST
 #   VERCEL_TOKEN_B64, VERCEL_ORG_ID, VERCEL_PROJECT_ID
 #   VITE_SUPABASE_PROD_URL, VITE_SUPABASE_PROD_ANON_KEY (must point at api.uae.ceenaix.com)
 
@@ -58,6 +59,7 @@ jobs:
           APPLY_MIGRATIONS: ${{ inputs.apply_azure_uae_migrations }}
           AZURE_UAE_HOST: ${{ secrets.AZURE_UAE_HOST }}
           AZURE_UAE_SSH_KEY: ${{ secrets.AZURE_UAE_SSH_KEY }}
+          AZURE_UAE_SSH_KNOWN_HOSTS: ${{ secrets.AZURE_UAE_SSH_KNOWN_HOSTS }}
           VERCEL_TOKEN_B64: ${{ secrets.VERCEL_TOKEN_B64 }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
@@ -99,6 +101,7 @@ jobs:
           if [[ "${run_backend}" == "true" ]]; then
             require_secret AZURE_UAE_HOST
             require_secret AZURE_UAE_SSH_KEY
+            require_secret AZURE_UAE_SSH_KNOWN_HOSTS
           fi
 
           if [[ "${run_web}" == "true" ]]; then
@@ -137,13 +140,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Configure SSH key
+      - name: Configure SSH key and pinned host key
         env:
           AZURE_UAE_SSH_KEY: ${{ secrets.AZURE_UAE_SSH_KEY }}
+          AZURE_UAE_SSH_KNOWN_HOSTS: ${{ secrets.AZURE_UAE_SSH_KNOWN_HOSTS }}
         run: |
           install -m 700 -d ~/.ssh
           printf '%s\n' "$AZURE_UAE_SSH_KEY" > ~/.ssh/azure_uae
-          chmod 600 ~/.ssh/azure_uae
+          printf '%s\n' "$AZURE_UAE_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/azure_uae ~/.ssh/known_hosts
 
       - name: Apply pending migrations on the VM database
         env:
@@ -151,6 +156,7 @@ jobs:
         run: |
           AZURE_UAE_SSH_TARGET="azureuser@${AZURE_UAE_HOST}" \
           AZURE_UAE_SSH_KEY_PATH="$HOME/.ssh/azure_uae" \
+          AZURE_UAE_SSH_STRICT_HOST_KEY_CHECKING=yes \
             bash scripts/azure-uae-apply-migrations.sh
 
   azure-uae-functions:
@@ -166,13 +172,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Configure SSH key
+      - name: Configure SSH key and pinned host key
         env:
           AZURE_UAE_SSH_KEY: ${{ secrets.AZURE_UAE_SSH_KEY }}
+          AZURE_UAE_SSH_KNOWN_HOSTS: ${{ secrets.AZURE_UAE_SSH_KNOWN_HOSTS }}
         run: |
           install -m 700 -d ~/.ssh
           printf '%s\n' "$AZURE_UAE_SSH_KEY" > ~/.ssh/azure_uae
-          chmod 600 ~/.ssh/azure_uae
+          printf '%s\n' "$AZURE_UAE_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/azure_uae ~/.ssh/known_hosts
 
       - name: Deploy Edge Function source and restart the functions runtime
         env:
@@ -180,6 +188,7 @@ jobs:
         run: |
           AZURE_UAE_HOST="${AZURE_UAE_HOST}" \
           AZURE_UAE_SSH_KEY_PATH="$HOME/.ssh/azure_uae" \
+          AZURE_UAE_SSH_STRICT_HOST_KEY_CHECKING=yes \
             bash scripts/azure-uae-deploy-vm.sh
 
   prod-deploy:

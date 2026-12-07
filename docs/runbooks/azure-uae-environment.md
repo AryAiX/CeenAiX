@@ -101,9 +101,27 @@ bound to loopback on the VM and are never reachable from the Internet.
 Migrations are applied from the repo by
 [`scripts/azure-uae-apply-migrations.sh`](../../scripts/azure-uae-apply-migrations.sh).
 Postgres is never exposed. The script streams each SQL file into `psql` running
-inside the `supabase-db` container over SSH (`sudo docker exec … psql`). It
-records versions in `supabase_migrations.schema_migrations` and skips versions
-already recorded, so it is safe to re-run.
+inside the `supabase-db` container over SSH (`sudo docker exec … psql`). Each
+migration and its `supabase_migrations.schema_migrations` row commit in one
+transaction, so it is safe to re-run.
+
+A migration counts as applied when its **version or its name** is recorded. The
+history imported from Supabase Cloud stores Management API apply-time versions
+(for example `20260608020655 repair_lab_portal_facility_meta_schema`) instead of
+the repo version, so a version-only check would wrongly replay 76 migrations.
+The script also refuses to run against empty history unless
+`AZURE_UAE_FRESH_DATABASE=true` (new database only).
+
+Preview first. A dry run only reads:
+
+```bash
+AZURE_UAE_SSH_TARGET=azureuser@74.162.41.153 \
+AZURE_UAE_SSH_KEY_PATH=~/.ssh/ceenaix_uae_vm \
+AZURE_UAE_MIGRATIONS_DRY_RUN=true \
+  ./scripts/azure-uae-apply-migrations.sh
+```
+
+Then apply:
 
 ```bash
 AZURE_UAE_SSH_TARGET=azureuser@74.162.41.153 \
@@ -114,10 +132,9 @@ AZURE_UAE_SSH_KEY_PATH=~/.ssh/ceenaix_uae_vm \
 - Demo migrations in `scripts/prod-demo-migrations.txt` are recorded as applied
   without running. `PROD_DEMO_CLEANUP=true` is only for provisioning a fresh
   database. Never set it on production.
-- **Known gap (2026-12-07):** 77 repo migrations are not recorded in
-  `schema_migrations` on this database, although the schema objects from the
-  table-creating ones are present. See *Known issues*. Do not run a release that
-  applies migrations until that gap is reconciled.
+- As of 2026-12-07 the dry run reports nothing to apply. The only pending item is
+  `20260603120000_repair_clinic_demo_password`, a demo migration that the next run
+  marks as applied without running it.
 
 ## Deploying Edge Functions
 
@@ -147,7 +164,12 @@ Targets: `production` (backend and web) and `azure-uae` (backend only).
 
 Required GitHub secrets (environment `production`):
 
-- `AZURE_UAE_HOST`, `AZURE_UAE_SSH_KEY`
+- `AZURE_UAE_HOST` (`74.162.41.153`), `AZURE_UAE_SSH_KEY` (dedicated CI deploy
+  key `github-actions-release@ceenaix`, authorized for `azureuser`), and
+  `AZURE_UAE_SSH_KNOWN_HOSTS` (pinned `ssh-keyscan` output). CI runs SSH with
+  `StrictHostKeyChecking=yes`. If the VM is rebuilt or its IP changes, update all
+  three. The old pilot IP `20.74.136.137` has been reassigned by Azure to another
+  machine, so never fall back to it.
 - `VERCEL_TOKEN_B64`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`
 - `VITE_SUPABASE_PROD_URL` (must be `https://api.uae.ceenaix.com`),
   `VITE_SUPABASE_PROD_ANON_KEY` (the self-hosted anon key)
@@ -182,15 +204,12 @@ everything:
 
 ## Known issues and follow-ups (as of 2026-12-07)
 
-1. **Migration history gap (blocking for the next migration release).** 77 repo
-   migrations are not in `schema_migrations`: 76 to apply, plus one demo version
-   to mark. The range runs from `20260516120000` to `20261203000001`. The tables created by the 12 table-creating ones
-   are present on the database. The other migrations are unverified. The
-   `apply_azure_uae_migrations` step would try to run them, and un-guarded
-   `create table` statements would fail partway through. Reconcile first (verify
-   each migration's objects, then record the history rows), then release.
+1. **Migration history (resolved 2026-12-07).** An apparent gap of 77 migrations
+   came from Cloud apply-time versions in history. The script now matches by
+   version or name, and the dry run shows nothing to apply.
 2. **Vercel production secrets** `VITE_SUPABASE_PROD_URL` and
-   `VITE_SUPABASE_PROD_ANON_KEY` must point at the Azure API. Confirm they do.
+   `VITE_SUPABASE_PROD_ANON_KEY` were updated at cutover. The live bundle targets
+   `https://api.uae.ceenaix.com` (checked 2026-12-07).
 3. The **US Supabase Cloud project** is frozen read-only and kept as a rollback
    for 1–2 weeks after cutover. Then shut it down.
 4. [`scripts/azure-uae-bootstrap.sh`](../../scripts/azure-uae-bootstrap.sh) predates
