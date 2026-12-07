@@ -1831,7 +1831,6 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
   const [searchParams] = useSearchParams();
   const [selectedId, setSelectedId] = useState<string | null>(() => searchParams.get('order') ?? candidates[0]?.id ?? null);
   const selected = candidates.find((s) => s.id === selectedId) ?? candidates[0];
-  const [instrument, setInstrument] = useState('Roche Cobas 6000');
   const [resultDrafts, setResultDrafts] = useState<Record<string, string>>({});
   // QA-415: the flag per test ('' = Auto from the reference range).
   const [flagDrafts, setFlagDrafts] = useState<Record<string, LabResultFlag | ''>>({});
@@ -1944,33 +1943,28 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
             <SectionCard>
               <h2 className="font-['Plus_Jakarta_Sans'] text-xl font-bold text-slate-900">{selected.patientName}</h2>
               <p className="text-sm text-slate-500">
-                {ageGenderLabel(selected.patientAge, selected.patientGender)}{selected.bloodType ? ` · ${selected.bloodType}` : ''} · PT-{selected.patientId.slice(0, 3).toUpperCase()}
+                {/* QA-418: no made-up "PT-xxx" patient number. */}
+                {ageGenderLabel(selected.patientAge, selected.patientGender)}{selected.bloodType ? ` · ${selected.bloodType}` : ''}
               </p>
               {selected.insurancePlan ? <p className="mt-1 text-xs text-slate-500">{selected.insurancePlan}</p> : null}
-              <div className="mt-3 text-xs text-slate-500">
-                Emirates ID lookup is handled inside the patient portal —
-                request a re-verification from{' '}
-                <a href="/lab/profile" className="font-semibold text-indigo-600 underline">
-                  the lab profile workspace
-                </a>{' '}
-                if needed.
-              </div>
             </SectionCard>
             <SectionCard>
               <div className="mb-2 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">SAMPLE INFO</div>
               <dl className="space-y-2 text-sm">
                 <div className="flex justify-between"><dt className="text-slate-500">Sample ID</dt><dd className="font-['DM_Mono'] font-bold text-slate-900">{selected.orderCode}</dd></div>
-                <div className="flex justify-between"><dt className="text-slate-500">Type</dt><dd className="text-slate-700">Venous blood — EDTA + SST</dd></div>
+                {/* QA-418: the recorded specimen (was always "Venous blood — EDTA + SST"). */}
+                <div className="flex justify-between"><dt className="text-slate-500">Type</dt><dd className="text-slate-700">{selected.specimenSummary ?? tr('lab.common.notRecorded')}</dd></div>
                 <div className="flex justify-between"><dt className="text-slate-500">Collected</dt><dd className="text-slate-700">{formatTimeShort(selected.collectedAt)}</dd></div>
                 <div className="flex justify-between"><dt className="text-slate-500">Received</dt><dd className="text-slate-700">{formatTimeShort(selected.receivedAt)}</dd></div>
-                <div className="flex justify-between"><dt className="text-slate-500">Accessioned</dt><dd className="text-slate-700">{formatTimeShort(selected.receivedAt)}</dd></div>
               </dl>
             </SectionCard>
             <SectionCard>
               <div className="mb-2 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">REQUESTING DOCTOR</div>
               <p className="font-bold text-slate-900">{selected.doctorName ?? '—'}</p>
-              <p className="text-sm text-slate-600">{[selected.doctorSpecialty ?? 'Clinician', selected.clinicName].filter(Boolean).join(' · ')}</p>
-              {selected.doctorDhaLicense ? <p className="mt-1 text-xs text-emerald-700">{selected.doctorDhaLicense} ✅</p> : null}
+              <p className="text-sm text-slate-600">{[selected.doctorSpecialty, selected.clinicName].filter(Boolean).join(' · ')}</p>
+              {selected.doctorDhaLicense ? (
+                <p className="mt-1 text-xs text-slate-600">{tr('lab.orders.dhaLicence', { value: selected.doctorDhaLicense })}</p>
+              ) : null}
               {selected.clinicalNotes ? (
                 <p className="mt-3 rounded-lg bg-blue-50 p-3 text-xs text-blue-900">{selected.clinicalNotes}</p>
               ) : null}
@@ -1981,9 +1975,9 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
                 {selected.tests.map((t) => (
                   <div key={`order-${t.testName}`} className="rounded-lg bg-slate-50 p-2">
                     <div className="font-bold text-sm text-slate-900">{t.testName}</div>
-                    <div className="font-['DM_Mono'] text-[10px] text-slate-500">
-                      {t.loincCode} · {selected.priority}
-                    </div>
+                    {t.loincCode ? (
+                      <div className="font-['DM_Mono'] text-[10px] text-slate-500" dir="ltr">{t.loincCode}</div>
+                    ) : null}
                   </div>
                 ))}
               </div>
@@ -1992,27 +1986,8 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
 
           {/* Right: result entry */}
           <div className="space-y-4">
-            <SectionCard>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div className="text-xs font-bold text-slate-500">Select Instrument:</div>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {['Roche Cobas 6000', 'Cobas 8000', 'Manual Entry'].map((inst) => (
-                    <button type="button"
-                      key={inst}
-                      onClick={() => setInstrument(inst)}
-                      className={`rounded-lg px-3 py-2 text-xs font-bold ${instrument === inst ? 'bg-indigo-600 text-white' : 'border border-slate-200 bg-white text-slate-600'}`}
-                    >
-                      {instrument === inst ? `${inst} ●` : inst}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-700">
-                QC-2026-CH-044 ✅ QC PASS
-              </div>
-            </SectionCard>
+            {/* QA-418: the instrument picker (saved nowhere) and the fixed "QC-2026-CH-044 ✅ QC PASS"
+                were removed. Removed for now. */}
 
             <SectionCard>
               <div className="mb-3">
@@ -2087,10 +2062,9 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
                   </div>
                 ))}
               </div>
-              <div className="mt-4 grid grid-cols-3 gap-3 text-sm">
+              <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
                 <div className="rounded-lg bg-slate-50 p-2.5"><div className="text-xs text-slate-500">Abnormal</div><div className="font-bold text-slate-900">{selected.tests.filter((t) => t.isAbnormal).length} of {selected.tests.length} flagged</div></div>
                 <div className="rounded-lg bg-slate-50 p-2.5"><div className="text-xs text-slate-500">Critical</div><div className="font-bold text-slate-900">{selected.criticalValue ? selected.criticalValue : 'None'}</div></div>
-                <div className="rounded-lg bg-emerald-50 p-2.5"><div className="text-xs text-emerald-700">QC</div><div className="font-bold text-emerald-800">✅ Passed for this run</div></div>
               </div>
             </SectionCard>
 
@@ -2099,10 +2073,9 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
               <div className="grid gap-3 md:grid-cols-2">
                 <div className="rounded-lg bg-slate-50 p-3 text-sm">
                   <div className="text-xs text-slate-500">Technician</div>
-                  <div className="font-bold text-slate-900">{meta?.technicianName ?? selected.technicianName ?? 'Unassigned'} · {meta?.technicianCredentials ?? 'Lab Tech'}</div>
-                </div>
-                <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 p-3 text-xs text-slate-500">
-                  Release uses lab role authentication (no technician PIN required).
+                  <div className="font-bold text-slate-900">
+                    {[selected.technicianName ?? meta?.technicianName ?? tr('lab.queue.notAssigned'), meta?.technicianCredentials].filter(Boolean).join(' · ')}
+                  </div>
                 </div>
               </div>
               {resultsError ? (
