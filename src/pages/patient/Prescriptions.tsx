@@ -1528,7 +1528,7 @@ export const PatientPrescriptions: React.FC = () => {
                 </div>
                 <table className="hidden w-full border-collapse text-sm md:table">
                   <thead>
-                    <tr className="text-start text-[13px] font-bold uppercase tracking-[0.04em] text-slate-500">
+                    <tr className="text-start text-[13px] font-bold text-slate-500">
                       <th className="rounded-s-[10px] bg-slate-50 px-3 py-2.5 text-start">{t('patient.prescriptions.coverageMedication')}</th>
                       <th className="bg-slate-50 px-3 py-2.5 text-start">{t('patient.prescriptions.coverageFullPrice')}</th>
                       <th className="bg-slate-50 px-3 py-2.5 text-start">{t('patient.prescriptions.coveragePlanCovers')}</th>

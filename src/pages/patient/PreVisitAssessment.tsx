@@ -487,7 +487,7 @@ export const PatientPreVisitAssessment: React.FC = () => {
           <div className="space-y-6">
             <section className="grid gap-4 rounded-3xl bg-white p-6 shadow-sm md:grid-cols-[1.2fr_0.8fr]">
               <div>
-                <p className="text-sm font-semibold uppercase tracking-wide text-cyan-700">
+                <p className="text-sm font-semibold text-cyan-700">
                   {formatPreVisitStatus(data.assessment.status)}
                 </p>
                 <h2 className="mt-2 text-2xl font-bold text-gray-900">{data.assessment.templateTitle}</h2>
@@ -705,7 +705,7 @@ export const PatientPreVisitAssessment: React.FC = () => {
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <h3 className="text-sm font-semibold text-gray-900">{update.displayLabel}</h3>
                         <span
-                          className={`rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wide ${
+                          className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
                             update.requiresDoctorReview
                               ? 'bg-violet-50 text-violet-700'
                               : 'bg-emerald-50 text-emerald-700'
@@ -716,11 +716,11 @@ export const PatientPreVisitAssessment: React.FC = () => {
                       </div>
                       <div className="mt-3 grid gap-3 md:grid-cols-2">
                         <div className="rounded-2xl bg-gray-50 px-4 py-3">
-                          <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Current</p>
+                          <p className="text-xs font-semibold text-gray-500">Current</p>
                           <p className="mt-1 text-sm text-gray-700">{formatCanonicalValueForReview(update.currentValue)}</p>
                         </div>
                         <div className="rounded-2xl bg-cyan-50/70 px-4 py-3">
-                          <p className="text-xs font-semibold uppercase tracking-wide text-cyan-700">New answer</p>
+                          <p className="text-xs font-semibold text-cyan-700">New answer</p>
                           <p className="mt-1 text-sm text-gray-900">{formatCanonicalValueForReview(update.proposedValue)}</p>
                         </div>
                       </div>

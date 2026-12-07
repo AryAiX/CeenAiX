@@ -748,7 +748,7 @@ export const PatientLabResults: React.FC = () => {
                       {item.patient_explanation ? <p className="text-sm text-slate-600">{item.patient_explanation}</p> : null}
                       {item.doctor_comment ? (
                         <div className="rounded-[14px] border border-[#EEF2F6] bg-[#FAF8FF] px-3 py-2.5 text-sm text-slate-700">
-                          <small className="mb-0.5 block text-[13px] font-bold uppercase tracking-[0.05em] text-[#5B33B6]">
+                          <small className="mb-0.5 block text-[13px] font-bold text-[#5B33B6]">
                             {t('patient.labResults.doctorNoteTitle')}
                           </small>
                           "{item.doctor_comment}"
@@ -1738,7 +1738,7 @@ export const PatientLabResults: React.FC = () => {
           </div>
           {previewOrder.overall_comment ? (
             <div className="my-3 rounded-[14px] border border-[#EEF2F6] bg-[#FAF8FF] px-3 py-2.5 text-sm text-slate-700">
-              <small className="mb-0.5 block text-[13px] font-bold uppercase tracking-[0.05em] text-[#5B33B6]">
+              <small className="mb-0.5 block text-[13px] font-bold text-[#5B33B6]">
                 {t('patient.labResults.doctorNoteTitle')}
               </small>
               "{previewOrder.overall_comment}"

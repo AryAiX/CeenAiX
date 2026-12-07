@@ -240,7 +240,7 @@ const SummaryTile = ({
     }`}
   >
     <small
-      className={`mb-0.5 flex items-center text-[13px] font-semibold uppercase tracking-[0.03em] ${TILE_TONE[tone].label} ${
+      className={`mb-0.5 flex items-center text-[13px] font-semibold ${TILE_TONE[tone].label} ${
         wide ? 'mb-0' : 'lg:mb-0'
       }`}
     >

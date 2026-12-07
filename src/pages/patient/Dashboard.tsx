@@ -1343,7 +1343,7 @@ export const PatientDashboard: React.FC = () => {
             <div className="flex items-start gap-3.5">
               <ToneIcon name="bulb" hue="navy" size={48} />
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-bold uppercase tracking-[0.04em] text-[#0A6A96]">{localCopy.aiTipTitle}</p>
+                <p className="text-sm font-bold text-[#0A6A96]">{localCopy.aiTipTitle}</p>
                 <p className="mt-1 text-base leading-relaxed text-slate-800">{aiTip}</p>
                 <div className="mt-3 flex items-center gap-2.5">
                   <button type="button" onClick={() => navigate('/patient/ai-chat')} className={ui.btnSmallPrimary}>

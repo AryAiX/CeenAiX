@@ -12,8 +12,8 @@ import { ui } from './ui';
 export const BOX =
   'rounded-[20px] border border-slate-900/[0.04] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.05),0_6px_16px_-6px_rgba(15,23,42,0.10)]';
 
-/** Small uppercase label used inside boxes ("Dosing schedule", "Ordered tests"). */
-export const MINI_LABEL = 'text-[13px] font-bold uppercase tracking-[0.06em] text-slate-500';
+/** Small sentence-case label used inside boxes (no all caps, rezhina 2026-12-07) ("Dosing schedule", "Ordered tests"). */
+export const MINI_LABEL = 'text-[13px] font-bold text-slate-500';
 
 // ---------- Stat strip ----------
 
