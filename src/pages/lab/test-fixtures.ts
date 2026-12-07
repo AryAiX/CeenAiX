@@ -152,5 +152,9 @@ export const labQcRun = (overrides: Partial<LabPortalQcRun> = {}): LabPortalQcRu
   failureNotes: null,
   failureAction: null,
   reviewedAt: null,
+  resultValue: null,
+  targetValue: null,
+  sdValue: null,
+  unit: null,
   ...overrides,
 });

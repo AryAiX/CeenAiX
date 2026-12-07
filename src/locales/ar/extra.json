@@ -3847,6 +3847,40 @@
       "inMaintenance_many": "{{count}} جهازًا قيد الصيانة",
       "inMaintenance_other": "{{count}} جهاز قيد الصيانة",
       "runsTitle": "تشغيلات ضبط الجودة"
+    },
+    "qcLog": {
+      "open": "تسجيل تشغيل ضبط جودة جديد",
+      "title": "تسجيل تشغيل ضبط جودة جديد",
+      "instrument": "الجهاز",
+      "selectInstrument": "اختر الجهاز",
+      "lot": "دفعة ضبط الجودة",
+      "lotPlaceholder": "رقم الدفعة",
+      "level": "المستوى",
+      "levelOption": "المستوى {{count}}",
+      "status": "الحالة",
+      "statuses": {
+        "passed": "ناجح",
+        "warning": "تحذير",
+        "failed": "فاشل"
+      },
+      "measurement": "القياس",
+      "measurementHint": "اختياري. يُحفظ مع التشغيل.",
+      "value": "القيمة المقاسة",
+      "unit": "الوحدة",
+      "target": "القيمة المستهدفة",
+      "sd": "الانحراف المعياري",
+      "cancel": "إلغاء",
+      "confirm": "تسجيل التشغيل",
+      "saving": "جارٍ الحفظ…",
+      "measured": "{{value}} {{unit}}",
+      "targetSd": "المستهدف {{target}} ± {{sd}}",
+      "targetOnly": "المستهدف {{target}}",
+      "errors": {
+        "instrument": "يرجى اختيار جهاز.",
+        "lot": "يرجى إدخال رقم دفعة ضبط الجودة.",
+        "number": "أدخل أرقامًا فقط للقيمة والمستهدف والانحراف المعياري.",
+        "sd": "يجب أن يكون الانحراف المعياري أكبر من ٠."
+      }
     }
   },
   "pharmacy": {

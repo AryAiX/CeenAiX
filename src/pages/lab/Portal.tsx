@@ -23,7 +23,7 @@ import {
 import { useIsPhone } from '../../hooks/use-is-phone';
 import { useAuth } from '../../lib/auth-context';
 import { clinicTodayKey, formatClinicTime } from '../../lib/clinic-booking-time';
-import { CLINIC_TIME_ZONE, calendarDayKeyInTimeZone, formatRelativeTime } from '../../lib/i18n-ui';
+import { CLINIC_TIME_ZONE, calendarDayKeyInTimeZone, formatLocaleDigits, formatRelativeTime } from '../../lib/i18n-ui';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import { useLabOpsActions, useLabOpsPortal } from '../../hooks';
 import type {
@@ -47,6 +47,7 @@ import { ReleaseConfirmDialog } from './ReleaseConfirmDialog';
 import { autoResultFlag, initialFlagChoice, RESULT_FLAG_CHOICES, resultFlagTone } from './result-flag';
 import { printTubeLabel } from './print-tube-label';
 import { labActionErrorMessage } from './lab-errors';
+import { QcLogDialog } from './QcLogDialog';
 import { QcReviewDialog } from './QcReviewDialog';
 import { RejectOrderDialog } from './RejectOrderDialog';
 
@@ -2238,54 +2239,6 @@ const QualityControlView = ({ context }: { context: LabPageContext }) => {
     .filter((e) => e.department === 'laboratory')
     .map((e) => e.name);
   const [showQcRunModal, setShowQcRunModal] = useState(false);
-  const [qcSaving, setQcSaving] = useState(false);
-  const [qcError, setQcError] = useState<string | null>(null);
-  const [qcForm, setQcForm] = useState({
-    instrumentName: '',
-    lotNumber: '',
-    levelLabel: 'Level 1',
-    status: 'passed' as 'passed' | 'warning' | 'failed',
-  });
-
-  const resultLabelFromStatus = (status: 'passed' | 'warning' | 'failed') => {
-    if (status === 'passed') return 'Within acceptable range';
-    if (status === 'warning') return 'Borderline — monitor closely';
-    return 'Outside acceptable range';
-  };
-
-  const handleLogQcRun = async () => {
-    if (!qcForm.instrumentName) {
-      setQcError('Please select an instrument.');
-      return;
-    }
-    if (!qcForm.lotNumber.trim()) {
-      setQcError('Please enter a QC lot number.');
-      return;
-    }
-    setQcError(null);
-    setQcSaving(true);
-    try {
-      await context.actions.logQcRun({
-        instrumentName: qcForm.instrumentName,
-        department: 'laboratory',
-        lotNumber: qcForm.lotNumber.trim(),
-        levelLabel: qcForm.levelLabel,
-        resultLabel: resultLabelFromStatus(qcForm.status),
-        status: qcForm.status,
-      });
-      setShowQcRunModal(false);
-      setQcForm({
-        instrumentName: '',
-        lotNumber: '',
-        levelLabel: 'Level 1',
-        status: 'passed',
-      });
-    } catch (error) {
-      setQcError(labActionErrorMessage(error, t));
-    } finally {
-      setQcSaving(false);
-    }
-  };
 
   return (
     <div className="space-y-4">
@@ -2296,19 +2249,10 @@ const QualityControlView = ({ context }: { context: LabPageContext }) => {
         </div>
         <button
           type="button"
-          onClick={() => {
-            setQcError(null);
-            setQcForm({
-              instrumentName: labInstruments[0] ?? '',
-              lotNumber: '',
-              levelLabel: 'Level 1',
-              status: 'passed',
-            });
-            setShowQcRunModal(true);
-          }}
+          onClick={() => setShowQcRunModal(true)}
           className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-700"
         >
-          Log New QC Run
+          {t('lab.qcLog.open')}
         </button>
       </div>
 
@@ -2393,6 +2337,21 @@ const QualityControlView = ({ context }: { context: LabPageContext }) => {
                     }>
                       {run.resultLabel}
                     </Pill>
+                    {/* QA-428: the measured value, target and SD are saved and shown. */}
+                    {run.resultValue !== null ? (
+                      <div className="mt-1 text-xs text-slate-500">
+                        {t('lab.qcLog.measured', {
+                          value: formatLocaleDigits(run.resultValue, i18n.language),
+                          unit: run.unit ?? '',
+                        }).trim()}
+                        {run.targetValue !== null
+                          ? ` · ${t(run.sdValue !== null ? 'lab.qcLog.targetSd' : 'lab.qcLog.targetOnly', {
+                              target: formatLocaleDigits(run.targetValue, i18n.language),
+                              sd: run.sdValue !== null ? formatLocaleDigits(run.sdValue, i18n.language) : '',
+                            })}`
+                          : ''}
+                      </div>
+                    ) : null}
                   </td>
                   <td className="px-3 py-2 text-slate-600">
                     {/* QA-425: a failed run is reviewed once, with the corrective action recorded. */}
@@ -2456,85 +2415,11 @@ const QualityControlView = ({ context }: { context: LabPageContext }) => {
       ) : null}
 
       {showQcRunModal ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
-            <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">Log New QC Run</h3>
-            <div className="mt-4 space-y-3">
-              <label className="block text-xs font-bold text-slate-600">
-                Instrument
-                <select
-                  value={qcForm.instrumentName}
-                  onChange={(e) => setQcForm((prev) => ({ ...prev, instrumentName: e.target.value }))}
-                  className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
-                >
-                  <option value="">Select instrument</option>
-                  {labInstruments.map((name) => (
-                    <option key={name} value={name}>{name}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="block text-xs font-bold text-slate-600">
-                QC Lot
-                <input
-                  value={qcForm.lotNumber}
-                  onChange={(e) => setQcForm((prev) => ({ ...prev, lotNumber: e.target.value }))}
-                  className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
-                  placeholder="Lot number"
-                />
-              </label>
-              <label className="block text-xs font-bold text-slate-600">
-                Level
-                <select
-                  value={qcForm.levelLabel}
-                  onChange={(e) => setQcForm((prev) => ({ ...prev, levelLabel: e.target.value }))}
-                  className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
-                >
-                  <option value="Level 1">Level 1</option>
-                  <option value="Level 2">Level 2</option>
-                  <option value="Level 3">Level 3</option>
-                </select>
-              </label>
-              <label className="block text-xs font-bold text-slate-600">
-                Status
-                <select
-                  value={qcForm.status}
-                  onChange={(e) => setQcForm((prev) => ({
-                    ...prev,
-                    status: e.target.value as 'passed' | 'warning' | 'failed',
-                  }))}
-                  className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
-                >
-                  <option value="passed">Passed</option>
-                  <option value="warning">Warning</option>
-                  <option value="failed">Failed</option>
-                </select>
-              </label>
-            </div>
-            {qcError ? (
-              <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700" role="alert">
-                {qcError}
-              </div>
-            ) : null}
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShowQcRunModal(false)}
-                disabled={qcSaving}
-                className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleLogQcRun()}
-                disabled={qcSaving}
-                className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-60"
-              >
-                {qcSaving ? 'Saving…' : 'Log QC Run'}
-              </button>
-            </div>
-          </div>
-        </div>
+        <QcLogDialog
+          instruments={labInstruments}
+          onConfirm={(input) => context.actions.logQcRun(input)}
+          onClose={() => setShowQcRunModal(false)}
+        />
       ) : null}
     </div>
   );

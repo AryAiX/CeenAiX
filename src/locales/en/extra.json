@@ -3685,6 +3685,40 @@
       "inMaintenance_one": "{{count}} instrument in maintenance",
       "inMaintenance_other": "{{count}} instruments in maintenance",
       "runsTitle": "QC runs"
+    },
+    "qcLog": {
+      "open": "Log New QC Run",
+      "title": "Log new QC run",
+      "instrument": "Instrument",
+      "selectInstrument": "Select instrument",
+      "lot": "QC lot",
+      "lotPlaceholder": "Lot number",
+      "level": "Level",
+      "levelOption": "Level {{count}}",
+      "status": "Status",
+      "statuses": {
+        "passed": "Passed",
+        "warning": "Warning",
+        "failed": "Failed"
+      },
+      "measurement": "Measurement",
+      "measurementHint": "Optional. Saved with the run.",
+      "value": "Measured value",
+      "unit": "Unit",
+      "target": "Target",
+      "sd": "SD",
+      "cancel": "Cancel",
+      "confirm": "Log QC run",
+      "saving": "Saving…",
+      "measured": "{{value}} {{unit}}",
+      "targetSd": "target {{target}} ± {{sd}}",
+      "targetOnly": "target {{target}}",
+      "errors": {
+        "instrument": "Please select an instrument.",
+        "lot": "Please enter a QC lot number.",
+        "number": "Enter numbers only for the value, target and SD.",
+        "sd": "The SD must be more than 0."
+      }
     }
   },
   "pharmacy": {

@@ -43,11 +43,13 @@ describe('Lab QC log (QA-424)', () => {
     );
     const page = screen.getByRole('main');
 
-    fireEvent.click(within(page).getByRole('button', { name: 'Log New QC Run' }));
-    fireEvent.change(within(page).getByPlaceholderText('Lot number'), { target: { value: 'LOT-1' } });
-    fireEvent.click(within(page).getByRole('button', { name: 'Log QC Run' }));
+    // QA-428: the button and the dialog are in Arabic; the dialog sits outside main.
+    fireEvent.click(within(page).getByRole('button', { name: 'تسجيل تشغيل ضبط جودة جديد' }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByPlaceholderText('رقم الدفعة'), { target: { value: 'LOT-1' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'تسجيل التشغيل' }));
 
-    expect(await within(page).findByRole('alert')).toHaveTextContent('اختر أحد أجهزة مختبرك.');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('اختر أحد أجهزة مختبرك.');
     expect(supabase.rpc).toHaveBeenCalledWith('lab_log_qc_run', expect.not.objectContaining({ p_run_at: expect.anything() }));
   });
 });

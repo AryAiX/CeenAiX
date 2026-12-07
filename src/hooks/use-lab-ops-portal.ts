@@ -190,6 +190,11 @@ export interface LabPortalQcRun {
   failureNotes: string | null;
   failureAction: 'maintenance' | 'replacement' | null;
   reviewedAt: string | null;
+  /** QA-428: the measured value, target and SD, when entered. */
+  resultValue: number | null;
+  targetValue: number | null;
+  sdValue: number | null;
+  unit: string | null;
 }
 
 export interface LabPortalNabidhEvent {
@@ -466,7 +471,18 @@ interface QcRunRow {
   failure_notes?: string | null;
   failure_action?: string | null;
   reviewed_at?: string | null;
+  result_value?: number | string | null;
+  target_value?: number | string | null;
+  sd_value?: number | string | null;
+  unit?: string | null;
 }
+
+/** numeric columns can arrive as strings; anything not a number is left out. */
+const qcNumber = (value: number | string | null | undefined): number | null => {
+  if (value === null || value === undefined || value === '') return null;
+  const number = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(number) ? number : null;
+};
 
 interface NabidhEventRow {
   id: string;
@@ -919,6 +935,10 @@ export function useLabOpsPortal(userId: string | null | undefined) {
       failureNotes: run.failure_notes ?? null,
       failureAction: run.failure_action === 'maintenance' || run.failure_action === 'replacement' ? run.failure_action : null,
       reviewedAt: run.reviewed_at ?? null,
+      resultValue: qcNumber(run.result_value),
+      targetValue: qcNumber(run.target_value),
+      sdValue: qcNumber(run.sd_value),
+      unit: run.unit ?? null,
     }));
 
     const nabidhEvents: LabPortalNabidhEvent[] = ((nabidhData ?? []) as NabidhEventRow[]).map((event) => ({
