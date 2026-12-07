@@ -3805,6 +3805,10 @@
       "cancel": "Cancel",
       "confirm": "Reject order",
       "saving": "Rejecting…"
+    },
+    "imagingQueue": {
+      "title": "Imaging queue — {{date}}",
+      "summary": "{{today}} scheduled today · {{scanning}} scanning · {{pending}} waiting for a report · {{scheduled}} scheduled"
     }
   },
   "pharmacy": {

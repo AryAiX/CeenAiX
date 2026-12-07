@@ -708,7 +708,16 @@ export function useLabOpsPortal(userId: string | null | undefined) {
       ordersQuery,
       rejectedOrdersQuery,
       labId
-        ? supabase.from('lab_portal_imaging_studies').select('*').eq('lab_id', labId).order('scheduled_at', { ascending: true })
+        ? // QA-436: every imaging study, page by page (stopped at the first 1,000).
+          fetchAllPages<ImagingStudyRow>((from, to) =>
+            supabase
+              .from('lab_portal_imaging_studies')
+              .select('*')
+              .eq('lab_id', labId)
+              .order('scheduled_at', { ascending: true })
+              .order('id', { ascending: true })
+              .range(from, to)
+          ).then(({ rows }) => ({ data: rows, error: null }), (error: unknown) => ({ data: null, error }))
         : supabase.from('lab_portal_imaging_studies').select('*').limit(0),
       labId
         ? supabase.from('lab_portal_equipment').select('*').eq('lab_id', labId).order('department', { ascending: true })

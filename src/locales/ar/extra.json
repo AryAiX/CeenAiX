@@ -3975,6 +3975,10 @@
       "cancel": "إلغاء",
       "confirm": "رفض الطلب",
       "saving": "جارٍ الرفض…"
+    },
+    "imagingQueue": {
+      "title": "قائمة انتظار الأشعة — {{date}}",
+      "summary": "{{today}} مجدولة اليوم · {{scanning}} قيد المسح · {{pending}} بانتظار التقرير · {{scheduled}} مجدولة"
     }
   },
   "pharmacy": {

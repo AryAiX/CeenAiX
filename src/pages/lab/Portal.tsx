@@ -2478,6 +2478,7 @@ const IMAGING_MODALITIES = ['All ●', 'MRI', 'CT', 'X-Ray', 'USS', 'MAMMO', 'PE
 const IMAGING_STATUS_TABS = ['All', 'Scanning', 'Report Pending', 'Scheduled', 'Complete'] as const;
 
 const ImagingQueueView = ({ context }: { context: LabPageContext }) => {
+  const { t, i18n } = useTranslation();
   const studies = useMemo(
     () => (context.data?.imagingStudies ?? []).filter((study) => !study.isDeleted && study.status !== 'rejected'),
     [context.data?.imagingStudies],
@@ -2505,14 +2506,29 @@ const ImagingQueueView = ({ context }: { context: LabPageContext }) => {
   const reportPending = filtered.filter((s) => s.status === 'report_pending');
   const scheduled = filtered.filter((s) => s.status === 'scheduled' || s.status === 'ordered');
   const released = filtered.filter((s) => s.status === 'released' || s.status === 'reported');
+  // QA-436: "today" is today in Dubai time (it counted every study ever), and the done list
+  // shows 50 at a time.
+  const todayKey = clinicTodayKey();
+  const studiesToday = studies.filter(
+    (s) => s.scheduledAt && calendarDayKeyInTimeZone(s.scheduledAt, CLINIC_TIME_ZONE) === todayKey,
+  ).length;
+  const [releasedLimit, setReleasedLimit] = useState(LAB_QUEUE_PAGE_SIZE);
+  const shownReleased = released.slice(0, releasedLimit);
 
   return (
     <div className="h-full overflow-y-auto bg-slate-50">
       <div className="space-y-4 p-5">
         <div>
-          <h1 className="font-['Plus_Jakarta_Sans'] text-2xl font-bold text-slate-900">Imaging Queue — {new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</h1>
+          <h1 className="font-['Plus_Jakarta_Sans'] text-2xl font-bold text-slate-900">
+            {t('lab.imagingQueue.title', { date: formatLabDayMonth(new Date().toISOString(), i18n.language) })}
+          </h1>
           <p className="mt-1 text-sm text-slate-500">
-            <span className="font-bold">{studies.length}</span> studies today · {active.length} scanning · {released.length} reported · {scheduled.length} scheduled
+            {t('lab.imagingQueue.summary', {
+              today: studiesToday,
+              scanning: active.length,
+              pending: reportPending.length,
+              scheduled: scheduled.length,
+            })}
           </p>
         </div>
 
@@ -2564,7 +2580,8 @@ const ImagingQueueView = ({ context }: { context: LabPageContext }) => {
                     <ProgressMeter value={study.progressPercent} tone="accent-blue-500" />
                   </div>
                   <p className="mt-2 text-sm font-semibold text-slate-700">{study.studyName}</p>
-                  <p className="mt-1 text-xs text-slate-500">~{formatTat(study.tatMinutes)} remaining · {study.room ?? 'Scanner'}</p>
+                  {/* QA-436: "~… remaining" came from a stored number; the room only when recorded. */}
+                  {study.room ? <p className="mt-1 text-xs text-slate-500">{study.room}</p> : null}
                   <Pill className="mt-2 bg-blue-100 text-blue-700 ring-blue-200">SCANNING</Pill>
                 </article>
               ))}
@@ -2580,7 +2597,6 @@ const ImagingQueueView = ({ context }: { context: LabPageContext }) => {
             </div>
             <div className="space-y-3">
               {reportPending.map((study) => {
-                const overdue = (study.tatMinutes ?? 0) > 240;
                 return (
                   <div key={study.id} className="flex items-center justify-between rounded-xl bg-slate-50 p-3 text-sm">
                     <div>
@@ -2589,9 +2605,10 @@ const ImagingQueueView = ({ context }: { context: LabPageContext }) => {
                       <div className="text-xs text-slate-500">{study.studyName}</div>
                       <div className="text-xs text-slate-500">{study.doctorName}</div>
                     </div>
-                    <div className={`text-xs font-bold ${overdue ? 'text-red-600' : 'text-amber-600'}`}>
-                      {formatTat(study.tatMinutes)} {overdue ? '🔴' : '⚠️'}
-                    </div>
+                    {/* QA-436: "overdue" 🔴 came from a stored number, not the time waited. */}
+                    {study.tatMinutes !== null ? (
+                      <div className="text-xs font-bold text-slate-600">{formatTat(study.tatMinutes)}</div>
+                    ) : null}
                   </div>
                 );
               })}
@@ -2614,7 +2631,6 @@ const ImagingQueueView = ({ context }: { context: LabPageContext }) => {
                   </div>
                   <div className="mt-1 font-bold text-slate-900">{study.patientName}</div>
                   <div className="text-xs text-slate-600">{study.studyName}</div>
-                  <div className="mt-1 text-xs text-slate-500">Patient: Not yet arrived</div>
                   {study.alerts && study.alerts.length > 0 ? <div className="mt-1 text-xs text-amber-700">⚠️ {study.alerts[0]}</div> : null}
                 </div>
               ))}
@@ -2629,7 +2645,7 @@ const ImagingQueueView = ({ context }: { context: LabPageContext }) => {
               <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-700">{released.length}</span>
             </div>
             <div className="space-y-3">
-              {released.map((study) => (
+              {shownReleased.map((study) => (
                 <div key={study.id} className="rounded-xl bg-slate-50 p-3 text-sm">
                   <div className="text-xs font-bold text-slate-700">{study.modality}<span className="ml-2 text-emerald-700">✅ {study.status === 'released' ? 'Released' : 'Reported'}</span></div>
                   <div className="mt-1 font-bold text-slate-900">{study.patientName}</div>
@@ -2637,6 +2653,17 @@ const ImagingQueueView = ({ context }: { context: LabPageContext }) => {
                 </div>
               ))}
             </div>
+            {released.length > shownReleased.length ? (
+              <div className="mt-3 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setReleasedLimit((current) => current + LAB_QUEUE_PAGE_SIZE)}
+                  className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50"
+                >
+                  {t('lab.queue.showMore', { remaining: released.length - shownReleased.length })}
+                </button>
+              </div>
+            ) : null}
           </SectionCard>
         ) : null}
       </div>
@@ -2662,6 +2689,8 @@ const ImagingOrdersPage = ({ context }: { context: LabPageContext }) => {
     [allStudies],
   );
   const [tab, setTab] = useState<ImagingOrderTab>('new');
+  // QA-436: 50 at a time (every order was drawn at once).
+  const [orderLimit, setOrderLimit] = useState(LAB_QUEUE_PAGE_SIZE);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyStudyId, setBusyStudyId] = useState<string | null>(null);
   const [rejectTarget, setRejectTarget] = useState<LabPortalImagingStudy | null>(null);
@@ -2711,7 +2740,10 @@ const ImagingOrdersPage = ({ context }: { context: LabPageContext }) => {
           {tabs.map((tabItem) => (
             <button type="button"
               key={tabItem.id}
-              onClick={() => setTab(tabItem.id)}
+              onClick={() => {
+                setTab(tabItem.id);
+                setOrderLimit(LAB_QUEUE_PAGE_SIZE);
+              }}
               className={`rounded-full px-3 py-1.5 text-xs font-bold ${tab === tabItem.id ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
             >
               {tabItem.emoji} {tabItem.label} ({tabItem.count})
@@ -2728,7 +2760,7 @@ const ImagingOrdersPage = ({ context }: { context: LabPageContext }) => {
       <div className="flex-1 space-y-4 overflow-y-auto p-5">
         {filtered.length === 0 ? <EmptyState label="No imaging orders match this filter." /> : null}
 
-        {filtered.map((study) => {
+        {filtered.slice(0, orderLimit).map((study) => {
           const accent = orderCardAccent(study.priority, false);
 
           return (
@@ -2875,6 +2907,17 @@ const ImagingOrdersPage = ({ context }: { context: LabPageContext }) => {
             </article>
           );
         })}
+        {filtered.length > orderLimit ? (
+          <div className="flex justify-center">
+            <button
+              type="button"
+              onClick={() => setOrderLimit((current) => current + LAB_QUEUE_PAGE_SIZE)}
+              className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50"
+            >
+              {t('lab.queue.showMore', { remaining: filtered.length - orderLimit })}
+            </button>
+          </div>
+        ) : null}
       </div>
 
       {rejectTarget ? (
@@ -3095,12 +3138,13 @@ const RadiologyReportsPage = ({ context }: { context: LabPageContext }) => {
   const studies = context.data?.imagingStudies ?? [];
   const meta = context.data?.facilityMeta;
   const pending = studies.filter((s) => s.status === 'report_pending');
-  const overdueCount = pending.filter((s) => (s.tatMinutes ?? 0) > 240).length;
   const draft = studies.filter((s) => s.status === 'reported');
   const done = studies.filter((s) => s.status === 'released');
 
   const [tab, setTab] = useState<ReportTab>('pending');
   const [selectedId, setSelectedId] = useState<string | null>(pending[0]?.id ?? null);
+  // QA-436: 50 at a time.
+  const [listLimit, setListLimit] = useState(LAB_QUEUE_PAGE_SIZE);
   const list = tab === 'pending' ? pending : tab === 'draft' ? draft : done;
   const selected = studies.find((s) => s.id === selectedId) ?? list[0] ?? null;
 
@@ -3115,7 +3159,6 @@ const RadiologyReportsPage = ({ context }: { context: LabPageContext }) => {
             </h2>
           ) : null}
           <p className="mt-1 text-xs text-slate-600">{t('lab.report.inQueue', { count: pending.length })}</p>
-          {overdueCount > 0 ? <p className="mt-1 text-xs font-bold text-red-600">{overdueCount} overdue</p> : null}
           <button type="button"
             onClick={() => {
               const firstPending = pending[0];
@@ -3135,7 +3178,10 @@ const RadiologyReportsPage = ({ context }: { context: LabPageContext }) => {
           {(['pending', 'draft', 'done'] as ReportTab[]).map((t) => (
             <button type="button"
               key={t}
-              onClick={() => setTab(t)}
+              onClick={() => {
+                setTab(t);
+                setListLimit(LAB_QUEUE_PAGE_SIZE);
+              }}
               className={`rounded-full px-3 py-1.5 text-xs font-bold ${tab === t ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}`}
             >
               {t === 'pending' ? `Pending (${pending.length})` : t === 'draft' ? `Draft (${draft.length})` : `Done (${done.length})`}
@@ -3144,8 +3190,7 @@ const RadiologyReportsPage = ({ context }: { context: LabPageContext }) => {
         </div>
 
         <div className="space-y-2">
-          {list.map((study) => {
-            const overdue = (study.tatMinutes ?? 0) > 240;
+          {list.slice(0, listLimit).map((study) => {
             return (
               <button type="button"
                 key={study.id}
@@ -3154,9 +3199,8 @@ const RadiologyReportsPage = ({ context }: { context: LabPageContext }) => {
               >
                 <div className="flex items-center justify-between text-xs font-bold">
                   <span className="text-slate-700">{study.modality}</span>
-                  <span className={overdue ? 'text-red-600' : 'text-amber-600'}>
-                    {formatTat(study.tatMinutes)} {overdue ? '🔴 OVERDUE' : '⚠️'}
-                  </span>
+                  {/* QA-436: "🔴 OVERDUE" came from a stored number, not the time waited. */}
+                  {study.tatMinutes !== null ? <span className="text-slate-500">{formatTat(study.tatMinutes)}</span> : null}
                 </div>
                 <div className="mt-1 font-bold text-sm text-slate-900">{study.patientName}</div>
                 <div className="text-xs text-slate-500">{study.studyName}</div>
@@ -3166,6 +3210,17 @@ const RadiologyReportsPage = ({ context }: { context: LabPageContext }) => {
             );
           })}
         </div>
+        {list.length > listLimit ? (
+          <div className="mt-3 flex justify-center">
+            <button
+              type="button"
+              onClick={() => setListLimit((current) => current + LAB_QUEUE_PAGE_SIZE)}
+              className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50"
+            >
+              {t('lab.queue.showMore', { remaining: list.length - listLimit })}
+            </button>
+          </div>
+        ) : null}
       </aside>
 
       {selected ? (
