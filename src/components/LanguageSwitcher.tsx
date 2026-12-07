@@ -6,12 +6,15 @@ type LanguageSwitcherProps = {
   className?: string;
   /** Use on dark navigation bars (doctor portal) */
   variant?: 'light' | 'dark';
+  /** 'menu' = patient phone side menu: 13px labels, 30px high (type scale meta size). */
+  size?: 'menu';
 };
 
 export const LanguageSwitcher = ({
   dense,
   className = '',
   variant = 'light',
+  size,
 }: LanguageSwitcherProps) => {
   const { i18n, t } = useTranslation('common');
   const active = i18n.language.startsWith('ar') ? 'ar' : 'en';
@@ -21,7 +24,9 @@ export const LanguageSwitcher = ({
   };
 
   const btn =
-    dense === true
+    size === 'menu'
+      ? 'min-h-[30px] px-3 text-[13px] font-semibold'
+      : dense === true
       ? 'px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide'
       : 'px-3 py-1.5 text-xs font-semibold uppercase tracking-wide';
 

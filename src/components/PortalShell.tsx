@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -73,6 +73,10 @@ interface PortalNavItem {
   badge?: number;
   disabled?: boolean;
   action?: () => void;
+  /** Patient side menu (option B, 2026-12): icon colour = that section's own colour. */
+  hue?: string;
+  /** Patient side menu: a small gap follows this item, splitting the list into groups. */
+  groupEnd?: boolean;
 }
 
 const isActivePath = (pathname: string, href?: string) => {
@@ -290,21 +294,21 @@ export const PortalShell = ({
 
   if (role === 'patient') {
     const patientNavItems: PortalNavItem[] = [
-      { id: 'dashboard', label: t('nav.dashboard'), icon: LayoutDashboard, href: '/patient/dashboard' },
-      { id: 'appointments', label: t('nav.appointments'), icon: Calendar, href: '/patient/appointments' },
-      { id: 'my-health', label: t('nav.myHealth'), icon: Heart, href: '/patient/records' },
-      { id: 'medications', label: t('nav.medications'), icon: Pill, href: '/patient/prescriptions' },
-      { id: 'lab-results', label: t('nav.labResults'), icon: Activity, href: '/patient/lab-results' },
-      { id: 'imaging', label: t('nav.imagingScans'), icon: Scan, href: '/patient/imaging' },
-      { id: 'documents', label: t('nav.documents'), icon: FolderOpen, href: '/patient/documents' },
-      { id: 'messages', label: t('nav.messages'), icon: MessageSquare, href: '/patient/messages', badge: unreadMessagesCount > 0 ? unreadMessagesCount : undefined },
-      { id: 'ai-assistant', label: t('nav.aiAssistant'), icon: Bot, href: '/patient/ai-chat' },
-      { id: 'insurance', label: t('nav.insurance'), icon: ShieldCheck, href: '/patient/insurance' },
+      { id: 'dashboard', label: t('nav.dashboard'), icon: LayoutDashboard, href: '/patient/dashboard', hue: '#0A6A96' },
+      { id: 'appointments', label: t('nav.appointments'), icon: Calendar, href: '/patient/appointments', hue: '#0F766E', groupEnd: true },
+      { id: 'my-health', label: t('nav.myHealth'), icon: Heart, href: '/patient/records', hue: '#0A6A96' },
+      { id: 'medications', label: t('nav.medications'), icon: Pill, href: '/patient/prescriptions', hue: '#B45309' },
+      { id: 'lab-results', label: t('nav.labResults'), icon: Activity, href: '/patient/lab-results', hue: '#6E3FD8' },
+      { id: 'imaging', label: t('nav.imagingScans'), icon: Scan, href: '/patient/imaging', hue: '#3F4FD6' },
+      { id: 'documents', label: t('nav.documents'), icon: FolderOpen, href: '/patient/documents', hue: '#0A6A96', groupEnd: true },
+      { id: 'messages', label: t('nav.messages'), icon: MessageSquare, href: '/patient/messages', badge: unreadMessagesCount > 0 ? unreadMessagesCount : undefined, hue: '#1E6FD9' },
+      { id: 'ai-assistant', label: t('nav.aiAssistant'), icon: Bot, href: '/patient/ai-chat', hue: '#0078A8', groupEnd: true },
+      { id: 'insurance', label: t('nav.insurance'), icon: ShieldCheck, href: '/patient/insurance', hue: '#1E3A5F' },
     ];
 
     const patientBottomItems: PortalNavItem[] = [
-      { id: 'profile', label: t('nav.profile'), icon: UserCircle2, href: '/patient/profile' },
-      { id: 'settings', label: t('nav.settings'), icon: Settings, href: '/patient/settings' },
+      { id: 'profile', label: t('nav.profile'), icon: UserCircle2, href: '/patient/profile', hue: '#475569' },
+      { id: 'settings', label: t('nav.settings'), icon: Settings, href: '/patient/settings', hue: '#475569' },
       { id: 'signout', label: t('nav.logOut'), icon: LogOut, action: () => setShowLogoutConfirm(true) },
     ];
 
@@ -317,51 +321,67 @@ export const PortalShell = ({
       { id: 'admin', label: t('auth.roleAccess.roles.admin.title'), icon: Settings, href: '/admin/dashboard' },
     ];
 
-    const renderPatientNavItem = (item: PortalNavItem, compact = false) => {
+    /*
+     * Patient side menu redesign (2026-12, rezhina option B): one row size everywhere (44 high, 14px, 20px icons),
+     * icons in their section's colour, the live cyan-to-blue gradient for the selected page (unchanged), small gaps
+     * between groups, plain grey hover. In Arabic the document is already rtl, so rows are not reversed again.
+     */
+    const patientActiveRowClass = `${isArabic ? 'bg-gradient-to-l' : 'bg-gradient-to-r'} from-cyan-600 to-blue-600 text-white shadow-md shadow-cyan-500/20`;
+    const patientRowBase = 'flex min-h-11 w-full items-center gap-3 rounded-[10px] text-start text-sm font-medium leading-5 transition-colors';
+
+    const renderPatientNavItem = (item: PortalNavItem) => {
       const Icon = item.icon;
       const active = isActivePath(location.pathname, item.href);
-      const sharedClass = compact ? 'px-3.5 py-2.5 text-[13px]' : 'px-4 py-3 text-sm';
-      const alignmentClass = isArabic ? 'flex-row-reverse' : '';
       const isSignOut = item.id === 'signout';
+      const collapsed = patientSidebarCollapsed;
 
       return (
-        <button
-          key={item.id}
-          type="button"
-          onClick={() => {
-            if (item.disabled) {
-              return;
-            }
+        <Fragment key={item.id}>
+          <button
+            type="button"
+            onClick={() => {
+              if (item.disabled) {
+                return;
+              }
 
-            item.action?.();
+              item.action?.();
 
-            if (item.href) {
-              navigate(item.href);
-            }
-          }}
-          disabled={item.disabled}
-          className={`flex w-full items-center gap-3 rounded-lg transition-all duration-300 ${alignmentClass} ${sharedClass} ${
-            item.disabled
-              ? 'cursor-not-allowed text-slate-400'
-              : active
-                ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-md shadow-cyan-500/20'
-                : isSignOut
-                  ? 'text-slate-500 hover:bg-red-50 hover:text-red-600'
-                  : compact
-                    ? 'text-slate-500 hover:bg-slate-50 hover:text-slate-700'
-                    : 'text-gray-700 hover:bg-gradient-to-r hover:from-cyan-50 hover:to-blue-50 hover:text-cyan-700'
-          }`}
-        >
-          <Icon className={`${compact ? 'h-[18px] w-[18px]' : 'h-5 w-5'} shrink-0`} />
-          {!patientSidebarCollapsed ? (
-            <span className={`flex-1 font-medium ${isArabic ? 'text-right' : 'text-left'}`}>{item.label}</span>
-          ) : null}
-          {!patientSidebarCollapsed && item.badge ? (
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-xs font-bold text-white">
-              {item.badge}
-            </span>
-          ) : null}
-        </button>
+              if (item.href) {
+                navigate(item.href);
+              }
+            }}
+            disabled={item.disabled}
+            title={collapsed ? item.label : undefined}
+            aria-label={collapsed ? item.label : undefined}
+            aria-current={active ? 'page' : undefined}
+            className={`group relative ${patientRowBase} ${collapsed ? 'justify-center px-0' : 'px-3'} ${
+              item.disabled
+                ? 'cursor-not-allowed text-slate-400'
+                : active
+                  ? patientActiveRowClass
+                  : isSignOut
+                    ? 'text-slate-700 hover:bg-red-50 hover:text-red-600'
+                    : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+            }`}
+          >
+            <Icon
+              className={`h-5 w-5 shrink-0 ${active ? 'text-white' : isSignOut ? 'text-slate-500 group-hover:text-red-600' : ''}`}
+              style={!active && item.hue ? { color: item.hue } : undefined}
+            />
+            {!collapsed ? <span className="min-w-0 flex-1 truncate">{item.label}</span> : null}
+            {!collapsed && item.badge ? (
+              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-xs font-bold text-white">
+                {item.badge}
+              </span>
+            ) : null}
+            {collapsed && item.badge ? (
+              <span
+                className={`absolute start-[calc(50%+6px)] top-2.5 h-2 w-2 rounded-full bg-red-500 ring-2 ${active ? 'ring-blue-600' : 'ring-white'}`}
+              />
+            ) : null}
+          </button>
+          {item.groupEnd ? <div aria-hidden="true" className="h-2.5" /> : null}
+        </Fragment>
       );
     };
 
@@ -378,30 +398,31 @@ export const PortalShell = ({
       const active = isActivePath(location.pathname, item.href);
 
       return (
-        <button
-          key={item.id}
-          type="button"
-          onClick={() => {
-            setPatientMenuOpen(false);
-            if (item.href) {
-              navigate(item.href);
-            }
-          }}
-          aria-current={active ? 'page' : undefined}
-          className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-start text-sm font-medium transition-colors ${
-            active
-              ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-md shadow-cyan-500/20'
-              : 'text-gray-700 hover:bg-slate-50'
-          }`}
-        >
-          <Icon className="h-5 w-5 shrink-0" />
-          <span className="min-w-0 flex-1 truncate">{item.label}</span>
-          {item.badge ? (
-            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-xs font-bold text-white">
-              {item.badge}
-            </span>
-          ) : null}
-        </button>
+        <Fragment key={item.id}>
+          <button
+            type="button"
+            onClick={() => {
+              setPatientMenuOpen(false);
+              if (item.href) {
+                navigate(item.href);
+              }
+            }}
+            aria-current={active ? 'page' : undefined}
+            className={`${patientRowBase} px-3 ${active ? patientActiveRowClass : 'text-slate-700 hover:bg-slate-100'}`}
+          >
+            <Icon
+              className={`h-5 w-5 shrink-0 ${active ? 'text-white' : ''}`}
+              style={!active && item.hue ? { color: item.hue } : undefined}
+            />
+            <span className="min-w-0 flex-1 truncate">{item.label}</span>
+            {item.badge ? (
+              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-xs font-bold text-white">
+                {item.badge}
+              </span>
+            ) : null}
+          </button>
+          {item.groupEnd ? <div aria-hidden="true" className="h-2" /> : null}
+        </Fragment>
       );
     };
 
@@ -609,7 +630,7 @@ export const PortalShell = ({
               data-testid="patient-mobile-menu"
               className="safe-bottom absolute inset-y-0 start-0 flex w-[85%] max-w-xs flex-col bg-white shadow-xl"
             >
-              <div className="flex items-center gap-2 border-b border-gray-200 p-4">
+              <div className="flex items-center gap-2 border-b border-gray-200 py-3.5 pe-3 ps-4">
                 <button
                   type="button"
                   onClick={() => {
@@ -622,8 +643,8 @@ export const PortalShell = ({
                     {getInitials(accountDisplayName)}
                   </div>
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold text-slate-800">{accountDisplayName}</span>
-                    <span className="block truncate text-xs text-slate-500">{t('header.patient')}</span>
+                    <span className="block truncate text-base font-semibold text-slate-800">{accountDisplayName}</span>
+                    <span className="block truncate text-[13px] text-slate-500">{t('header.patient')}</span>
                   </span>
                 </button>
                 <button
@@ -631,26 +652,26 @@ export const PortalShell = ({
                   autoFocus
                   onClick={() => setPatientMenuOpen(false)}
                   aria-label={t('shared.close')}
-                  className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                  className="flex h-10 w-10 items-center justify-center rounded-[10px] text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
                 >
                   <X className="h-5 w-5" />
                 </button>
               </div>
 
-              <div className="flex-1 overflow-y-auto px-3 py-3">
-                <nav className="space-y-1">{patientNavItems.map((item) => renderPatientMobileMenuRow(item))}</nav>
-                <div className="my-3 border-t border-gray-200" />
-                <nav className="space-y-1">
+              <div className="flex-1 overflow-y-auto px-3 py-2.5">
+                <nav className="space-y-0.5">{patientNavItems.map((item) => renderPatientMobileMenuRow(item))}</nav>
+                <div className="mx-1 my-2 border-t border-gray-200" />
+                <nav className="space-y-0.5">
                   {patientBottomItems
                     .filter((item) => item.id === 'profile' || item.id === 'settings')
                     .map((item) => renderPatientMobileMenuRow(item))}
                 </nav>
               </div>
 
-              <div className="border-t border-gray-200 p-3">
-                <div className="flex items-center justify-between gap-3 px-1">
+              <div className="border-t border-gray-200 px-3 pb-2.5 pt-2">
+                <div className="flex min-h-11 items-center justify-between gap-3 px-3">
                   <span className="text-sm font-medium text-slate-700">{t('nav.language')}</span>
-                  <LanguageSwitcher dense />
+                  <LanguageSwitcher size="menu" />
                 </div>
                 <button
                   type="button"
@@ -658,9 +679,9 @@ export const PortalShell = ({
                     setPatientMenuOpen(false);
                     setShowLogoutConfirm(true);
                   }}
-                  className="mt-2 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-start text-sm font-medium text-slate-500 transition-colors hover:bg-red-50 hover:text-red-600"
+                  className={`group ${patientRowBase} px-3 text-slate-700 hover:bg-red-50 hover:text-red-600`}
                 >
-                  <LogOut className="h-5 w-5 shrink-0" />
+                  <LogOut className="h-5 w-5 shrink-0 text-slate-500 group-hover:text-red-600" />
                   <span>{t('nav.logOut')}</span>
                 </button>
               </div>
@@ -670,33 +691,34 @@ export const PortalShell = ({
 
         <div className="flex flex-1 overflow-hidden">
           <div
-            className={`hidden flex-shrink-0 flex-col overflow-hidden border-r border-gray-200 bg-white transition-all duration-300 lg:flex ${
+            className={`hidden flex-shrink-0 flex-col overflow-hidden border-e border-slate-200 bg-white transition-all duration-300 lg:flex ${
               patientSidebarCollapsed ? 'w-20' : 'w-60'
             }`}
           >
-            <div className="flex-1 overflow-y-auto py-6">
-              <nav className="space-y-1 px-3">{patientNavItems.map((item) => renderPatientNavItem(item))}</nav>
+            <div className="flex-1 overflow-y-auto py-4">
+              <nav className="space-y-0.5 px-3">{patientNavItems.map((item) => renderPatientNavItem(item))}</nav>
             </div>
 
-            <div className="border-t border-gray-200">
-              <nav className="space-y-1 px-3 py-3">
-                {patientBottomItems.map((item) => renderPatientNavItem(item, true))}
+            <div className="border-t border-slate-200">
+              <nav className="space-y-0.5 px-3 py-2">
+                {patientBottomItems.map((item) => renderPatientNavItem(item))}
               </nav>
 
-              <div className="border-t border-gray-200 p-3">
+              <div className="border-t border-slate-200 px-3 py-2">
                 <button
                   type="button"
                   onClick={() => setPatientSidebarCollapsed((current) => !current)}
-                  className={`flex w-full items-center justify-center rounded-lg px-4 py-3 text-gray-600 transition-colors hover:bg-gray-100 ${isArabic ? 'flex-row-reverse' : ''}`}
+                  title={patientSidebarCollapsed ? t('portalShell.expand', { defaultValue: 'Expand' }) : undefined}
+                  aria-label={patientSidebarCollapsed ? t('portalShell.expandSidebar', { defaultValue: 'Expand sidebar' }) : undefined}
+                  aria-expanded={!patientSidebarCollapsed}
+                  className={`${patientRowBase} ${patientSidebarCollapsed ? 'justify-center px-0' : 'px-3'} text-slate-500 hover:bg-slate-100 hover:text-slate-700`}
                 >
                   {patientSidebarCollapsed ? (
-                    <ChevronRight className={`h-5 w-5 ${isArabic ? 'rotate-180' : ''}`} />
+                    <ChevronRight className={`h-5 w-5 shrink-0 ${isArabic ? 'rotate-180' : ''}`} />
                   ) : (
                     <>
-                      <ChevronLeft className={`h-5 w-5 ${isArabic ? 'rotate-180' : ''}`} />
-                      <span className={`${isArabic ? 'mr-2' : 'ml-2'} text-sm font-medium`}>
-                        {t('nav.collapse')}
-                      </span>
+                      <ChevronLeft className={`h-5 w-5 shrink-0 ${isArabic ? 'rotate-180' : ''}`} />
+                      <span className="min-w-0 flex-1 truncate">{t('nav.collapse')}</span>
                     </>
                   )}
                 </button>
