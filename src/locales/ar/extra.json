@@ -3979,6 +3979,15 @@
     "imagingQueue": {
       "title": "قائمة انتظار الأشعة — {{date}}",
       "summary": "{{today}} مجدولة اليوم · {{scanning}} قيد المسح · {{pending}} بانتظار التقرير · {{scheduled}} مجدولة"
+    },
+    "equipment": {
+      "status": {
+        "online": "متصل",
+        "maintenance": "صيانة",
+        "warning": "تحذير",
+        "offline": "غير متصل"
+      },
+      "lastQc": "آخر ضبط جودة"
     }
   },
   "pharmacy": {

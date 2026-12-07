@@ -3268,47 +3268,37 @@ const RadiologyReportsPage = ({ context }: { context: LabPageContext }) => {
 // IMAGING EQUIPMENT
 // ============================================================================
 
+const EQUIPMENT_STATUS_TONE: Record<EquipmentStatus, string> = {
+  online: 'bg-emerald-100 text-emerald-700',
+  maintenance: 'bg-amber-100 text-amber-800',
+  warning: 'bg-orange-100 text-orange-700',
+  offline: 'bg-rose-100 text-rose-700',
+};
+
+const QC_TONE: Record<LabPortalQcRun['status'], string> = {
+  passed: 'bg-emerald-50 text-emerald-700',
+  warning: 'bg-amber-50 text-amber-700',
+  failed: 'bg-rose-50 text-rose-700',
+};
+
 const EquipmentCard = ({
   item,
   department,
+  lastQc,
   onMaintenanceClick,
   onMarkOnlineClick,
 }: {
   item: LabPortalEquipment;
   department: LabDepartment;
+  lastQc?: LabPortalQcRun;
   onMaintenanceClick?: () => void;
   onMarkOnlineClick?: () => void;
 }) => {
-  const statusColor =
-    item.status === 'online' ? 'bg-emerald-100 text-emerald-700' :
-    item.status === 'maintenance' ? 'bg-amber-100 text-amber-800' :
-    item.status === 'warning' ? 'bg-orange-100 text-orange-700' :
-    'bg-rose-100 text-rose-700';
-  // Hosted display labels:
-  //   Radiology: SCANNING (active scan), ONLINE, SCHEDULED (next slot soon), QA IN PROGRESS, MAINTENANCE
-  //   Laboratory: RUNNING (active batch), ONLINE, MAINTENANCE, WARNING
-  const isActivelyRunning = !!item.activeRemainingLabel && /remaining|ongoing/i.test(item.activeRemainingLabel);
-  const displayLabel = (() => {
-    if (item.status === 'maintenance' && !isActivelyRunning) return 'MAINTENANCE';
-    if (department === 'radiology') {
-      if (isActivelyRunning) return 'SCANNING';
-      if (item.status === 'warning') return item.alert?.toUpperCase().includes('QA') ? 'QA IN PROGRESS' : 'SCHEDULED';
-      return 'ONLINE';
-    }
-    if (isActivelyRunning) return 'RUNNING';
-    if (item.status === 'warning') return 'WARNING';
-    return 'ONLINE';
-  })();
-  const labelToneClass =
-    displayLabel === 'SCANNING' || displayLabel === 'RUNNING'
-      ? 'bg-violet-100 text-violet-700'
-      : displayLabel === 'MAINTENANCE'
-      ? 'bg-amber-100 text-amber-800'
-      : displayLabel === 'QA IN PROGRESS' || displayLabel === 'WARNING'
-      ? 'bg-orange-100 text-orange-700'
-      : displayLabel === 'SCHEDULED'
-      ? 'bg-cyan-100 text-cyan-700'
-      : statusColor;
+  const { t } = useTranslation();
+  // QA-437: the badge shows the recorded status. It was guessed from free text: a warning was
+  // shown as "SCHEDULED" or "QA IN PROGRESS", and "SCANNING" / "RUNNING" from the activity label.
+  const displayLabel = t(`lab.equipment.status.${item.status}`);
+  const labelToneClass = EQUIPMENT_STATUS_TONE[item.status];
 
   // Hosted layout differs per department:
   //   Radiology: status pill / NAME / model (equipmentType) / type (subtitle) / activity panel
@@ -3356,9 +3346,10 @@ const EquipmentCard = ({
           <div className="font-['DM_Mono'] text-2xl font-bold text-slate-900">{item.uptimePercent ? `${item.uptimePercent}%` : '—'}</div>
           <div className="text-[10px] uppercase text-slate-500">Uptime</div>
         </div>
-        <div className="rounded-lg bg-emerald-50 p-2">
-          <div className="font-['DM_Mono'] text-2xl font-bold text-emerald-700">✅</div>
-          <div className="text-[10px] uppercase text-emerald-700">QC</div>
+        {/* QA-437: the last QC run of this instrument (was ✅ for every machine). */}
+        <div className={`rounded-lg p-2 ${lastQc ? QC_TONE[lastQc.status] : 'bg-slate-50 text-slate-500'}`}>
+          <div className="text-sm font-bold">{lastQc ? t(`lab.qcLog.statuses.${lastQc.status}`) : '—'}</div>
+          <div className="text-[10px] uppercase">{t('lab.equipment.lastQc')}</div>
         </div>
       </div>
 
@@ -3386,14 +3377,16 @@ const EquipmentCard = ({
         <p className="mt-3 text-xs text-slate-500">Maintenance due: {formatDateShort(item.maintenanceDueAt)}</p>
       ) : null}
 
-      <div className="mt-3 flex flex-wrap gap-2">
-        <a
-          href={isLab ? '/lab/analytics' : '/lab/imaging/equipment'}
-          className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 text-center"
-        >
-          {isLab ? '📊 Stats' : '📋 Schedule'}
-        </a>
-        {isLab ? (
+      {/* QA-437: radiology had "Schedule" (a link back to this page) and "Maintenance" (the lab
+          equipment page, which hides radiology machines). Removed for now. */}
+      {isLab ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <a
+            href="/lab/analytics"
+            className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 text-center"
+          >
+            📊 Stats
+          </a>
           <button
             type="button"
             onClick={onMaintenanceClick}
@@ -3401,24 +3394,17 @@ const EquipmentCard = ({
           >
             ⚙️ Log Maintenance
           </button>
-        ) : (
-          <a
-            href="/lab/equipment"
-            className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 text-center"
-          >
-            ⚙️ Maintenance
-          </a>
-        )}
-        {isLab && (item.status === 'maintenance' || item.status === 'warning') ? (
-          <button
-            type="button"
-            onClick={onMarkOnlineClick}
-            className="flex-1 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 hover:bg-emerald-100 text-center"
-          >
-            ✅ Mark Online
-          </button>
-        ) : null}
-      </div>
+          {item.status === 'maintenance' || item.status === 'warning' ? (
+            <button
+              type="button"
+              onClick={onMarkOnlineClick}
+              className="flex-1 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 hover:bg-emerald-100 text-center"
+            >
+              ✅ Mark Online
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </SectionCard>
   );
 };
@@ -3515,6 +3501,9 @@ const EquipmentPage = ({ context, department }: { context: LabPageContext; depar
               key={item.id}
               item={item}
               department={department}
+              lastQc={(data?.qcRuns ?? []).find(
+                (run) => run.department === department && run.instrumentName === item.name,
+              )}
               onMaintenanceClick={() => {
                 setEquipmentError(null);
                 setMaintenanceReason('');
