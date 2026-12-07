@@ -13,6 +13,8 @@
 #   AZURE_UAE_USER              SSH user (default azureuser)
 #   AZURE_UAE_SSH_PORT          SSH port (default 22)
 #   AZURE_UAE_STACK_DIR         Remote Supabase stack dir (default /opt/supabase)
+#   AZURE_UAE_SSH_STRICT_HOST_KEY_CHECKING  ssh StrictHostKeyChecking (default accept-new;
+#                               CI uses "yes" with a pinned known_hosts)
 
 set -euo pipefail
 
@@ -22,6 +24,7 @@ USER_NAME="${AZURE_UAE_USER:-azureuser}"
 SSH_KEY_PATH="${AZURE_UAE_SSH_KEY_PATH:-}"
 SSH_PORT="${AZURE_UAE_SSH_PORT:-22}"
 STACK_DIR="${AZURE_UAE_STACK_DIR:-/opt/supabase}"
+SSH_STRICT="${AZURE_UAE_SSH_STRICT_HOST_KEY_CHECKING:-accept-new}"
 REMOTE_TMP="/tmp/ceenaix-azure-uae-deploy"
 
 if [[ -z "${HOST}" ]]; then
@@ -76,12 +79,14 @@ COPYFILE_DISABLE=1 tar -czf "${functions_archive}" -T "${function_file_list}"
 ssh_base=(
   -i "${SSH_KEY_PATH}"
   -p "${SSH_PORT}"
-  -o StrictHostKeyChecking=accept-new
+  -o StrictHostKeyChecking="${SSH_STRICT}"
+  -o BatchMode=yes
 )
 scp_base=(
   -i "${SSH_KEY_PATH}"
   -P "${SSH_PORT}"
-  -o StrictHostKeyChecking=accept-new
+  -o StrictHostKeyChecking="${SSH_STRICT}"
+  -o BatchMode=yes
 )
 remote="${USER_NAME}@${HOST}"
 
