@@ -487,7 +487,7 @@ export const PatientPrescriptions: React.FC = () => {
     }
     if (status === 'picked_up') {
       return {
-        title: `✅ ${t('patient.prescriptions.pharmacyStatusPickedUpTitle')}`,
+        title: t('patient.prescriptions.pharmacyStatusPickedUpTitle'),
         body: t('patient.prescriptions.pharmacyStatusPickedUpBody'),
       };
     }

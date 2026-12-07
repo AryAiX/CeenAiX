@@ -10,6 +10,7 @@ import {
   ClipboardList,
   FileText,
   Lock,
+  Mail,
   MessageSquare,
   MessageSquarePlus,
   MoreHorizontal,
@@ -2269,7 +2270,7 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
               <div className='mx-6 mb-6 divide-y divide-gray-100 rounded-xl border border-gray-100 bg-gray-50'>
                 {activeConversation.counterpart.email || role !== 'patient' ? (
                   <div className='flex items-center gap-3 px-4 py-3 text-sm'>
-                    <span className='text-base'>📧</span>
+                    <Mail className='h-4 w-4 shrink-0 text-gray-400' aria-hidden='true' />
                     <span className='text-gray-500'>{t('messaging.email')}</span>
                     <span className='ms-auto font-medium text-gray-800 truncate max-w-[180px]'>
                       {activeConversation.counterpart.email ?? t('messaging.notAvailable')}
@@ -2277,7 +2278,7 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
                   </div>
                 ) : null}
                 <div className='flex items-center gap-3 px-4 py-3 text-sm'>
-                  <span className='text-base'>👤</span>
+                  <UserCircle2 className='h-4 w-4 shrink-0 text-gray-400' aria-hidden='true' />
                   <span className='text-gray-500'>{t('messaging.role')}</span>
                   <span className='ms-auto font-medium text-gray-800'>
                     {role === 'patient'

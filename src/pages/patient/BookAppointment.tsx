@@ -586,7 +586,7 @@ export const BookAppointment: React.FC = () => {
           const apptTimeStr = new Date(selectedSlot.iso).toLocaleTimeString('en-AE', { hour: '2-digit', minute: '2-digit', hour12: false });
           await notifyClinicStaff(
             staffData.facility_id,
-            '📅 New Appointment Booked',
+            'New Appointment Booked',
             `A patient has booked an appointment with ${selectedDoctor.fullName} on ${apptDateStr} at ${apptTimeStr}.`
           );
         }
@@ -616,7 +616,7 @@ export const BookAppointment: React.FC = () => {
           const apptTimeStr = new Date(selectedSlot.iso).toLocaleTimeString('en-AE', { hour: '2-digit', minute: '2-digit', hour12: false });
           await notifyClinicStaff(
             rescheduleStaffData.facility_id,
-            '🔄 Appointment Rescheduled',
+            'Appointment Rescheduled',
             `A patient rescheduled their appointment with ${selectedDoctor.fullName} to ${apptDateStr} at ${apptTimeStr}.`
           );
         }

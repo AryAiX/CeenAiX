@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   AlertCircle,
+  AlertTriangle,
   Calendar,
   ChevronDown,
   ChevronRight,
@@ -13,6 +14,7 @@ import {
   FileText,
   MapPin,
   MessageSquare,
+  Pencil,
   Plus,
   Search,
   User,
@@ -400,7 +402,7 @@ export const PatientAppointments: React.FC = () => {
           const apptTimeStr = new Date(cancelledAppt.scheduled_at).toLocaleTimeString('en-AE', { hour: '2-digit', minute: '2-digit', hour12: false });
           await notifyClinicStaff(
             staffData.facility_id,
-            '❌ Appointment Cancelled',
+            'Appointment Cancelled',
             `A patient cancelled their appointment with ${doctorProfile?.fullName ?? 'a doctor'} on ${apptDateStr} at ${apptTimeStr}.${reason.trim() !== '' ? ` Reason: ${reason}` : ''}`
           );
         }
@@ -1182,8 +1184,9 @@ export const PatientAppointments: React.FC = () => {
               />
             ) : null}
 
-            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-              ⚠️ {t('patient.appointments.cancelFeeWarning')}
+            <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{t('patient.appointments.cancelFeeWarning')}</span>
             </div>
           </div>
 
@@ -1365,9 +1368,10 @@ export const PatientAppointments: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => { navigate(`/patient/pre-visit/${preVisitAssessment.id}`); closeIntakeModal(); }}
-                          className="rounded-lg border border-teal-200 bg-white px-3 py-1.5 text-sm font-semibold text-teal-700 transition hover:bg-teal-50"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-teal-200 bg-white px-3 py-1.5 text-sm font-semibold text-teal-700 transition hover:bg-teal-50"
                         >
-                          ✏️ Edit Intake Form
+                          <Pencil className="h-4 w-4" aria-hidden="true" />
+                          Edit Intake Form
                         </button>
                       ) : null}
                     </div>
