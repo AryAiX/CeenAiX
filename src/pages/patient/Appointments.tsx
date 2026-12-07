@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { specialtyLabel } from '../../lib/specialty-label';
 import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -494,7 +495,7 @@ export const PatientAppointments: React.FC = () => {
   const renderAppointmentCard = (appointment: Appointment) => {
     const doctorProfile = doctorProfileById.get(appointment.doctor_id);
     const doctorName = doctorProfile?.fullName ?? t('shared.doctor');
-    const specialty = doctorProfile?.specialty ?? t('shared.careVisit');
+    const specialty = doctorProfile?.specialty ? specialtyLabel(t, i18n.language, doctorProfile.specialty) : t('shared.careVisit');
     const clinicName = doctorProfile?.city ?? t('shared.clinicPending');
     const clinicAddress = doctorProfile?.address ?? '';
     const upcoming = isUpcoming(appointment);
@@ -920,8 +921,11 @@ export const PatientAppointments: React.FC = () => {
         {specialtyChoices.length > 0 ? (
           <div className="mt-2 flex flex-wrap gap-2">
             {specialtyChoices.map((choice) =>
-              optionChip(choice, specialtyQuery.trim().toLowerCase() === choice.toLowerCase(), () =>
-                setSpecialtyQuery(specialtyQuery.trim().toLowerCase() === choice.toLowerCase() ? '' : choice)
+              optionChip(
+                specialtyLabel(t, i18n.language, choice),
+                specialtyQuery.trim().toLowerCase() === choice.toLowerCase(),
+                () => setSpecialtyQuery(specialtyQuery.trim().toLowerCase() === choice.toLowerCase() ? '' : choice),
+                choice
               )
             )}
           </div>
@@ -1311,7 +1315,7 @@ export const PatientAppointments: React.FC = () => {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="font-bold text-slate-900">{doctorName}</p>
-                <p className="text-sm text-slate-600">{doctorProfile?.specialty ?? t('shared.careVisit')}</p>
+                <p className="text-sm text-slate-600">{doctorProfile?.specialty ? specialtyLabel(t, i18n.language, doctorProfile.specialty) : t('shared.careVisit')}</p>
                 <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-700">
                   <span className="flex items-center gap-1">
                     <Calendar className="h-3.5 w-3.5 text-teal-600" />

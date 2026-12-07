@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { specialtyLabel } from '../../lib/specialty-label';
 import type { CSSProperties, ReactNode } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -14,7 +15,9 @@ import {
   appointmentStatusLabel,
   dateTimeFormatWithNumerals,
   formatLocaleDigits,
+  labOrderStatusLabel,
   preVisitStatusLabel,
+  prescriptionStatusLabel,
   resolveLocale,
 } from '../../lib/i18n-ui';
 import { supabase } from '../../lib/supabase';
@@ -324,7 +327,7 @@ export const PatientAppointmentDetail = () => {
 
             <DetailRow lead={<InitialsAvatar name={doctorName} seed={appointment.doctor_id} size={60} muted={!isUpcoming} />}>
               <h1 className={`truncate ${ui.itemTitle}`}>{doctorName}</h1>
-              <p className="truncate text-sm text-slate-600">{doctor?.specialty ?? t('shared.careVisit', { defaultValue: 'Care visit' })}</p>
+              <p className="truncate text-sm text-slate-600">{doctor?.specialty ? specialtyLabel(t, i18n.language, doctor.specialty) : t('shared.careVisit', { defaultValue: 'Care visit' })}</p>
             </DetailRow>
 
             {!isTeleconsult ? (
@@ -474,7 +477,7 @@ export const PatientAppointmentDetail = () => {
                   {data.prescriptions.map((prescription) => (
                     <div key={prescription.id} className="rounded-[14px] border border-slate-100 p-3">
                       <div className="mb-2 flex items-center justify-between gap-3">
-                        <span className="font-semibold text-slate-900">{prescription.status}</span>
+                        <span className="font-semibold text-slate-900">{prescriptionStatusLabel(t, prescription.status)}</span>
                         <span className="text-[13px] text-slate-500">{new Date(prescription.prescribed_at).toLocaleDateString(locale, dtOpts({ month: 'short', day: 'numeric', year: 'numeric' }))}</span>
                       </div>
                       <div className="space-y-2">
@@ -503,7 +506,7 @@ export const PatientAppointmentDetail = () => {
                     <div key={labOrder.id} className="rounded-[14px] border border-slate-100 p-3">
                       <div className="mb-2 flex items-center justify-between gap-3">
                         <span className="font-semibold text-slate-900">{labOrder.lab_order_code ?? t('patient.appointmentDetail.labOrder', { defaultValue: 'Lab order' })}</span>
-                        <span className="text-[13px] font-semibold text-slate-600">{labOrder.status}</span>
+                        <span className="text-[13px] font-semibold text-slate-600">{labOrderStatusLabel(t, labOrder.status)}</span>
                       </div>
                       <div className="space-y-2">
                         {labOrder.items.map((item) => (

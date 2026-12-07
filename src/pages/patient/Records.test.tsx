@@ -92,7 +92,7 @@ describe('PatientRecords', () => {
 
     render(<PatientRecords />);
 
-    expect(screen.getByText('Medical Records')).toBeInTheDocument();
+    expect(screen.getByText('My Health')).toBeInTheDocument();
     // "At a glance" (approved redesign): one column per type with its count and record names; Total entries on top.
     const glance = within(screen.getByTestId('records-glance'));
     expect(glance.getByText('At a glance')).toBeInTheDocument();

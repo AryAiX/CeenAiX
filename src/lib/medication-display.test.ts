@@ -23,6 +23,7 @@ const fakeT = ((key: string, options?: Record<string, unknown>) => {
     'patient.dashboard.medFreq.twiceDaily': 'مرتان يومياً',
     'patient.dashboard.medFreq.threeTimesDaily': 'ثلاث مرات يومياً',
     'patient.dashboard.medFreq.fourTimesDaily': 'أربع مرات يومياً',
+    'patient.dashboard.medFreq.onceWeekly': 'مرة أسبوعياً',
     'patient.dashboard.medDurationDays': `${count ?? ''} يوماً`.trim(),
     'patient.dashboard.medActiveFallback': 'وصفة طبية نشطة',
   };
@@ -39,6 +40,20 @@ describe('medication attribute localization', () => {
   it('localizes dosage values for Arabic UI', () => {
     expect(localizeMedicationDosageValue(fakeT, 'ar', '100 MG')).toBe('١٠٠ ملغ');
     expect(localizeMedicationDosageValue(fakeT, 'ar', '10 MG/ML')).toBe('١٠ ملغ/مل');
+  });
+
+  it('keeps a dose with a thousands separator as one number in Arabic', () => {
+    expect(localizeMedicationDosageValue(fakeT, 'ar', '50,000 IU')).toBe('٥٠٬٠٠٠ وحدة دولية');
+  });
+
+  it('translates weekly frequencies', () => {
+    const weekly = formatMedicationDetailLine(fakeT, 'ar', {
+      dosage: null,
+      frequency: 'Once weekly',
+      duration: null,
+      detail: '',
+    });
+    expect(weekly).toBe('مرة أسبوعياً');
   });
 
   it('formats medication detail lines with localized dosage, frequency, and duration', () => {

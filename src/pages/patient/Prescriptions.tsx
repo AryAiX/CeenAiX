@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { specialtyLabel } from '../../lib/specialty-label';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -63,6 +64,7 @@ import {
 import {
   dateTimeFormatWithNumerals,
   formatLocaleDigits,
+  formatLocaleGrouped,
   prescriptionStatusLabel,
   resolveLocale,
 } from '../../lib/i18n-ui';
@@ -785,7 +787,7 @@ export const PatientPrescriptions: React.FC = () => {
                 {initialsOf(rx.doctorName)}
               </span>
               <b className="font-semibold text-slate-700">{rx.doctorName}</b>
-              {rx.doctorSpecialty ? <span>· {rx.doctorSpecialty}</span> : null}
+              {rx.doctorSpecialty ? <span>· {specialtyLabel(t, uiLang, rx.doctorSpecialty)}</span> : null}
               <span className="basis-full ps-9 md:basis-auto md:ps-0">
                 <span className="hidden md:inline">· </span>
                 {t('patientUi.meds.prescribedOn', { date: formatDate(rx.prescribed_at) })}
@@ -1591,7 +1593,7 @@ export const PatientPrescriptions: React.FC = () => {
                 key: 'benefit',
                 label: t('patient.prescriptions.planBenefit'),
                 value: primaryInsurance?.annualLimit
-                  ? `AED ${digits(Math.round(primaryInsurance.annualLimit))}`
+                  ? `AED ${formatLocaleGrouped(primaryInsurance.annualLimit, uiLang)}`
                   : t('patient.prescriptions.costNotPriced'),
                 hint: t('patient.prescriptions.annualLimit'),
                 accent: false,
@@ -1696,7 +1698,7 @@ export const PatientPrescriptions: React.FC = () => {
           tone="amber"
           value={digits(activeMedicationCount)}
           label={t('patient.prescriptions.kpiActiveMeds')}
-          sub={t('patient.prescriptions.kpiForCarePlans', { count: String(activePlanCount) })}
+          sub={t('patient.prescriptions.kpiForCarePlans', { count: activePlanCount })}
           subTone="link"
           onClick={() => setActiveTab('active')}
         />
@@ -1771,8 +1773,8 @@ export const PatientPrescriptions: React.FC = () => {
             !insuranceLoading && primaryInsurance?.annualLimit != null && primaryInsurance.annualLimit > 0 ? (
               <span className="text-[13px] leading-snug text-slate-500">
                 {t('patient.prescriptions.kpiAnnualUsage', {
-                  used: digits(Math.round(primaryInsurance.annualLimitUsed ?? 0)),
-                  limit: digits(Math.round(primaryInsurance.annualLimit)),
+                  used: formatLocaleGrouped(primaryInsurance.annualLimitUsed ?? 0, uiLang),
+                  limit: formatLocaleGrouped(primaryInsurance.annualLimit, uiLang),
                 })}
               </span>
             ) : null

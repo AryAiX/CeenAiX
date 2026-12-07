@@ -51,7 +51,7 @@ import { selectMedicalCitations } from '../../lib/medical-citations';
 import { AiDataConsentCard } from '../../components/ai/AiDataConsentCard';
 import { MedicalSources } from '../../components/ai/MedicalSources';
 import { BotFace } from '../../components/ai/BotFace';
-import { dateTimeFormatWithNumerals, resolveLocale } from '../../lib/i18n-ui';
+import { dateTimeFormatWithNumerals, formatLocaleDecimal, formatLocaleDigits, resolveLocale } from '../../lib/i18n-ui';
 import {
   applyCanonicalUpdateRequests,
   dismissCanonicalUpdateRequests,
@@ -935,7 +935,7 @@ export const PatientAIChat: React.FC = () => {
                           <small className="block text-[13px] text-white/55 ailt:text-slate-500">{t('patient.aiChat.labelHba1c')}</small>
                           <b className={summaryValue(latestHba1c === null)}>
                             {latestHba1c !== null
-                              ? `${latestHba1c.toFixed(1)}${dashboardData?.latestHba1c?.unit ? ` ${dashboardData.latestHba1c.unit}` : '%'}`
+                              ? `${formatLocaleDecimal(latestHba1c, lang, 1)}${dashboardData?.latestHba1c?.unit ? ` ${dashboardData.latestHba1c.unit}` : '%'}`
                               : t('patient.aiChat.metricNone')}
                           </b>
                           {hba1cStatusText ? <span className={`text-[13px] ${hba1cTone}`}>{hba1cStatusText}</span> : null}
@@ -943,13 +943,15 @@ export const PatientAIChat: React.FC = () => {
                         <div className="border-s border-white/10 px-3 py-2.5 md:px-3.5 md:py-3 ailt:border-slate-200">
                           <small className="block text-[13px] text-white/55 ailt:text-slate-500">{t('patient.aiChat.labelBloodPressure')}</small>
                           <b className={summaryValue(!latestBp)}>
-                            {latestBp ? `${latestBp.systolic}/${latestBp.diastolic}` : t('patient.aiChat.metricNone')}
+                            {latestBp
+                              ? `${formatLocaleDigits(latestBp.systolic, lang)}/${formatLocaleDigits(latestBp.diastolic, lang)}`
+                              : t('patient.aiChat.metricNone')}
                           </b>
                           {bpStatusText ? <span className={`text-[13px] ${bpTone}`}>{bpStatusText}</span> : null}
                         </div>
                         <div className="border-t border-white/10 px-3 py-2.5 md:border-s md:border-t-0 md:px-3.5 md:py-3 ailt:border-slate-200">
                           <small className="block text-[13px] text-white/55 ailt:text-slate-500">{t('patient.aiChat.labelMedications')}</small>
-                          <b className={summaryValue(activeMedicationsCount === 0)}>{activeMedicationsCount}</b>
+                          <b className={summaryValue(activeMedicationsCount === 0)}>{formatLocaleDigits(activeMedicationsCount, lang)}</b>
                           <span className="text-[13px] text-white/55 ailt:text-slate-500">
                             {activeMedicationsCount > 0 ? t('patient.aiChat.medsActive') : t('patient.aiChat.medsInactive')}
                           </span>

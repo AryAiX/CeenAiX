@@ -81,6 +81,13 @@ const FREQUENCY_KEY: Record<string, string> = {
   'every 12 hours': 'every12Hours',
   'every 8 hours': 'every8Hours',
   'every 6 hours': 'every6Hours',
+  'once weekly': 'onceWeekly',
+  'once a week': 'onceWeekly',
+  weekly: 'onceWeekly',
+  'twice weekly': 'twiceWeekly',
+  'twice a week': 'twiceWeekly',
+  'every other day': 'everyOtherDay',
+  'at bedtime': 'atBedtime',
   'as needed': 'asNeeded',
   'as needed for pain': 'asNeededPain',
 };
@@ -119,7 +126,8 @@ const normalizeAsciiDigits = (value: string) =>
     .replace(/،/g, ',');
 
 const localizeNumericToken = (value: string, language: string) => {
-  const normalized = normalizeAsciiDigits(value);
+  // "50,000" is one number: drop the thousands separators before reading it.
+  const normalized = normalizeAsciiDigits(value).replace(/,(?=\d{3})/g, '');
   const numericValue = Number.parseFloat(normalized);
 
   if (Number.isNaN(numericValue)) {
@@ -159,7 +167,7 @@ export function localizeMedicationDosageValue(
     return normalized;
   }
 
-  const digitsLocalized = normalized.replace(/\d+(?:\.\d+)?/g, (token) =>
+  const digitsLocalized = normalized.replace(/\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/g, (token) =>
     localizeNumericToken(token, language)
   );
 

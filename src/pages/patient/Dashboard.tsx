@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
+import { specialtyLabel } from '../../lib/specialty-label';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -35,6 +36,7 @@ import {
   dateTimeFormatWithNumerals,
   formatLocaleDecimal,
   formatLocaleDigits,
+  formatLocaleGrouped,
   formatRelativeTime,
   resolveLocale,
 } from '../../lib/i18n-ui';
@@ -52,7 +54,7 @@ import { DirectionsSheet } from '../../components/patient-ui/AppointmentSheets';
 import { InitialsAvatar, SectionHeader, StatusPill, appointmentUi, ui } from '../../components/patient-ui/ui';
 import { profileCompletion } from '../../lib/profile-completion';
 import { careTeamCountLabel } from '../../lib/care-team-count';
-import { formatMedicationDetailLine } from '../../lib/medication-display';
+import { formatMedicationDetailLine, normalizeMedicationDosageValue } from '../../lib/medication-display';
 import { DEFAULT_CARE_CONVERSATION_SUBJECT, getMessagePreviewText } from '../../lib/messaging';
 
 // QA-010 chart settings. The right padding leaves room for the reference-line labels.
@@ -90,10 +92,10 @@ const AI_HEALTH_TIPS_EN = [
 ];
 
 const AI_HEALTH_TIPS_AR = [
-  'يساعد شرب كميات كافية من الماء في تنظيم ضغط الدم. احرص على تناول 8 أكواب على مدار اليوم.',
-  'المشي لمدة 20 دقيقة بعد الوجبات يقلل بشكل ملحوظ من مستوى السكر في الدم بعد الأكل.',
-  'النوم المنتظم من 7 إلى 8 ساعات يوميًا يدعم صحة ضغط الدم والتمثيل الغذائي.',
-  'تقليل تناول الصوديوم إلى أقل من 2300 ملغ يوميًا قد يخفض الضغط الانقباضي بمقدار 5 ملم زئبق.',
+  'يساعد شرب كميات كافية من الماء في تنظيم ضغط الدم. احرص على تناول ٨ أكواب على مدار اليوم.',
+  'المشي لمدة ٢٠ دقيقة بعد الوجبات يقلل بشكل ملحوظ من مستوى السكر في الدم بعد الأكل.',
+  'النوم المنتظم من ٧ إلى ٨ ساعات يوميًا يدعم صحة ضغط الدم والتمثيل الغذائي.',
+  'تقليل تناول الصوديوم إلى أقل من ٢٬٣٠٠ ملغ يوميًا قد يخفض الضغط الانقباضي بمقدار ٥ ملم زئبق.',
   'هرمونات التوتر ترفع نسبة السكر في الدم مباشرة. تمارين التنفس أو التأمل تساعد في التحكم بالارتفاعات اليومية.',
 ];
 
@@ -301,7 +303,7 @@ export const PatientDashboard: React.FC = () => {
             aiTipTitle: 'Health tip',
             details: 'Details',
             directions: 'Directions',
-            bookApptShort: 'Book appt',
+            bookApptShort: 'Book',
             bookPhoneShort: 'Book',
             bookDesktop: 'Book appointment',
             messageShort: 'Message',
@@ -321,6 +323,27 @@ export const PatientDashboard: React.FC = () => {
           },
     [isArabic, greetingAr, greetingEn]
   );
+  // English shows the dose as it is written on the prescription ("500 mg"), like the Medications page.
+  const medicationLine = (medication: {
+    dosage: string | null;
+    frequency: string | null;
+    duration: string | null;
+    detail: string;
+    frequencyFromVocab?: string | null;
+    durationFromVocab?: string | null;
+  }) => {
+    const line = formatMedicationDetailLine(t, i18n.language, {
+      dosage: medication.dosage,
+      frequency: medication.frequency,
+      duration: medication.duration,
+      detail: medication.detail,
+      frequencyFromVocab: medication.frequencyFromVocab ?? undefined,
+      durationFromVocab: medication.durationFromVocab ?? undefined,
+    });
+    if (isArabic || !medication.dosage) return line;
+    const canonical = normalizeMedicationDosageValue(medication.dosage);
+    return line.startsWith(canonical) ? `${medication.dosage.trim()}${line.slice(canonical.length)}` : line;
+  };
   const todayLabel = new Date().toLocaleDateString(
     locale,
     dtOpts({
@@ -380,7 +403,9 @@ export const PatientDashboard: React.FC = () => {
   // Shared by the phone and desktop layouts of the Next Appointment card.
   const nextAppointmentDate = nextAppointment ? new Date(nextAppointment.scheduledAt) : new Date();
   const nextAppointmentTime = nextAppointmentDate.toLocaleTimeString(locale, dtOpts({ hour: 'numeric', minute: '2-digit' }));
-  const nextAppointmentSpecialty = nextAppointment?.specialty ?? t('shared.careVisit');
+  const nextAppointmentSpecialty = nextAppointment?.specialty
+    ? specialtyLabel(t, i18n.language, nextAppointment.specialty)
+    : t('shared.careVisit');
   const nextAppointmentStatusTone = nextAppointment?.status === 'confirmed' ? 'green' : 'teal';
   const nextAppointmentPlace =
     nextAppointment?.type === 'virtual'
@@ -729,7 +754,7 @@ export const PatientDashboard: React.FC = () => {
                 <div className="min-w-0 flex-1">
                   <h3 className="text-base font-semibold text-slate-900">{localCopy.hba1c}</h3>
                   <p className="text-sm text-slate-600">
-                    {isArabic ? 'الهدف: أقل من 6.5%' : 'Target: under 6.5%'}
+                    {isArabic ? `الهدف: أقل من ${formatLocaleDecimal(HBA1C_TARGET, i18n.language, 1)}%` : 'Target: under 6.5%'}
                   </p>
                 </div>
                 {hba1cBadge ? (
@@ -1049,14 +1074,7 @@ export const PatientDashboard: React.FC = () => {
                           />
                         </div>
                         <p className="mt-0.5 text-sm text-slate-600">
-                          {formatMedicationDetailLine(t, i18n.language, {
-                            dosage: medication.dosage,
-                            frequency: medication.frequency,
-                            duration: medication.duration,
-                            detail: medication.detail,
-                            frequencyFromVocab: medication.frequencyFromVocab ?? undefined,
-                            durationFromVocab: medication.durationFromVocab ?? undefined,
-                          })}
+                          {medicationLine(medication)}
                         </p>
                       </div>
                       {isTaken ? (
@@ -1204,7 +1222,7 @@ export const PatientDashboard: React.FC = () => {
                 >
                   <InitialsAvatar name={member.doctorName} seed={member.doctorId} />
                   <b className="mt-1 line-clamp-2 text-sm leading-snug text-slate-900">{member.doctorName}</b>
-                  <span className="line-clamp-1 text-[13px] text-slate-600">{member.specialty ?? t('shared.careVisit')}</span>
+                  <span className="line-clamp-1 text-[13px] text-slate-600">{member.specialty ? specialtyLabel(t, i18n.language, member.specialty) : t('shared.careVisit')}</span>
                   <span className="line-clamp-1 inline-flex items-center gap-1 text-[13px] text-slate-500">
                     <MapPin className="h-3 w-3 shrink-0" />
                     {member.doctorCity || localCopy.locationPending}
@@ -1313,9 +1331,10 @@ export const PatientDashboard: React.FC = () => {
               <span>{localCopy.annualLimitUsed}</span>
               <b className="text-slate-900">
                 {insurance && insurance.annualLimit !== null
-                  ? `AED ${Math.round(insurance.annualLimitUsed ?? 0).toLocaleString(locale)} / ${Math.round(
-                      insurance.annualLimit
-                    ).toLocaleString(locale)}`
+                  ? `AED ${formatLocaleGrouped(insurance.annualLimitUsed ?? 0, i18n.language)} / ${formatLocaleGrouped(
+                      insurance.annualLimit,
+                      i18n.language
+                    )}`
                   : isArabic
                     ? 'لا توجد بيانات حد سنوي'
                     : 'No annual limit data'}
@@ -1326,7 +1345,7 @@ export const PatientDashboard: React.FC = () => {
             </div>
             <p className="mt-1.5 text-sm text-slate-600">
               {insurance && insurance.remainingAmount !== null
-                ? `AED ${Math.round(insurance.remainingAmount).toLocaleString(locale)} ${localCopy.remaining}`
+                ? `AED ${formatLocaleGrouped(insurance.remainingAmount, i18n.language)} ${localCopy.remaining}`
                 : isArabic
                   ? 'لا توجد قيمة متبقية متاحة'
                   : 'No remaining value available'}
@@ -1344,7 +1363,7 @@ export const PatientDashboard: React.FC = () => {
               <ToneIcon name="bulb" hue="navy" size={48} />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-bold text-[#0A6A96]">{localCopy.aiTipTitle}</p>
-                <p className="mt-1 text-base leading-relaxed text-slate-800">{aiTip}</p>
+                <p className="mt-1 text-sm leading-relaxed text-slate-800">{aiTip}</p>
                 <div className="mt-3 flex items-center gap-2.5">
                   <button type="button" onClick={() => navigate('/patient/ai-chat')} className={ui.btnSmallPrimary}>
                     {localCopy.askMore}

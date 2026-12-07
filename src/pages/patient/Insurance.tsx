@@ -8,7 +8,7 @@ import { StatusPill, insuranceUi as iui, ui, type StatusTone } from '../../compo
 import { resolvePatientDocumentUrl, usePatientInsurance, type PatientInsuranceActivity } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
-import { dateTimeFormatWithNumerals, formatLocaleDigits, resolveLocale } from '../../lib/i18n-ui';
+import { dateTimeFormatWithNumerals, formatLocaleDigits, planWordLabel, resolveLocale } from '../../lib/i18n-ui';
 import { saveTextFile } from '../../lib/save-file';
 
 type InsuranceTab = 'claims' | 'preauth' | 'benefits' | 'documents';
@@ -333,7 +333,7 @@ export const PatientInsurance = () => {
 
       <div className="relative mb-4 mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
         <span className="text-[15px] font-bold text-amber-300">{primaryPlan?.planName ?? t('patient.insurance.noPlan')}</span>
-        <span className="text-[13px] text-white/65">{primaryPlan?.coverageType ?? t('patient.insurance.coverageNotRecorded')}</span>
+        <span className="text-[13px] text-white/65">{primaryPlan?.coverageType ? planWordLabel(t, primaryPlan.coverageType) : t('patient.insurance.coverageNotRecorded')}</span>
       </div>
 
       <div className="relative mt-auto flex items-end justify-between text-xs text-white/70">

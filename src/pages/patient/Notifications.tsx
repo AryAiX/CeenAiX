@@ -10,7 +10,7 @@ import { ui } from '../../components/patient-ui/ui';
 import { usePatientNotifications } from '../../hooks';
 import type { PatientDerivedNotification } from '../../hooks/use-patient-notifications';
 import { useAuth } from '../../lib/auth-context';
-import { formatLocaleDigits, formatRelativeTime, resolveLocale } from '../../lib/i18n-ui';
+import { dateTimeFormatWithNumerals, formatLocaleDigits, formatRelativeTime, resolveLocale } from '../../lib/i18n-ui';
 import { stripEmoji } from '../../lib/strip-emoji';
 import { supabase } from '../../lib/supabase';
 import type { Notification } from '../../types';
@@ -202,8 +202,8 @@ export const PatientNotifications: React.FC = () => {
         ? t('patientUi.when.today', { defaultValue: 'Today' })
         : gap === 1
           ? t('patientUi.when.tomorrow', { defaultValue: 'Tomorrow' })
-          : date.toLocaleDateString(resolveLocale(i18n.language), { weekday: 'short', day: 'numeric', month: 'short' });
-    const time = date.toLocaleTimeString(resolveLocale(i18n.language), { hour: 'numeric', minute: '2-digit' });
+          : date.toLocaleDateString(resolveLocale(i18n.language), dateTimeFormatWithNumerals(i18n.language, { weekday: 'short', day: 'numeric', month: 'short' }));
+    const time = date.toLocaleTimeString(resolveLocale(i18n.language), dateTimeFormatWithNumerals(i18n.language, { hour: 'numeric', minute: '2-digit' }));
     return `${day} · ${time}`;
   };
 

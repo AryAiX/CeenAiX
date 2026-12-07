@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { specialtyLabel } from '../../lib/specialty-label';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import {
@@ -1101,18 +1102,27 @@ export const PatientDocuments = () => {
           <div className="space-y-3 pb-3">
             <label className="flex flex-col gap-1.5">
               <span className="text-sm font-semibold text-slate-700">{t('patient.documents.file')}</span>
-              <input
-                type="file"
-                accept="application/pdf,image/jpeg,image/png,image/webp"
-                onChange={(event) => {
-                  const file = event.target.files?.[0] ?? null;
-                  setUploadFile(file);
-                  if (file && !uploadTitle) {
-                    setUploadTitle(file.name.replace(/\.[^.]+$/, ''));
-                  }
-                }}
-                className="block min-h-[48px] w-full min-w-0 rounded-[14px] border border-slate-300 p-1.5 text-sm text-slate-600 file:me-3 file:min-h-[36px] file:rounded-[10px] file:border-0 file:bg-[#E8F4FA] file:px-3 file:text-sm file:font-semibold file:text-[#0A3558]"
-              />
+              {/* Own button and file name, so both follow the page language (the browser's file button is always English). */}
+              <span className="flex min-h-[48px] w-full min-w-0 cursor-pointer items-center gap-3 rounded-[14px] border border-slate-300 p-1.5 text-sm text-slate-600 focus-within:ring-[3px] focus-within:ring-[#D3ECF7]">
+                <input
+                  type="file"
+                  accept="application/pdf,image/jpeg,image/png,image/webp"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0] ?? null;
+                    setUploadFile(file);
+                    if (file && !uploadTitle) {
+                      setUploadTitle(file.name.replace(/\.[^.]+$/, ''));
+                    }
+                  }}
+                  className="sr-only"
+                />
+                <span className="inline-flex min-h-[36px] shrink-0 items-center rounded-[10px] bg-[#E8F4FA] px-3 text-sm font-semibold text-[#0A3558]">
+                  {t('patient.documents.chooseFile')}
+                </span>
+                <span className="min-w-0 truncate" dir="auto">
+                  {uploadFile ? uploadFile.name : t('patient.documents.noFileChosen')}
+                </span>
+              </span>
             </label>
 
             <label className="flex flex-col gap-1.5">
@@ -1297,7 +1307,7 @@ export const PatientDocuments = () => {
                           {kvRow(t('patient.documents.viewLab'), order.labName ?? t('patient.documents.labNotRecorded'))}
                           {order.labCity ? kvRow(t('patient.documents.viewLocation'), order.labCity) : null}
                           {kvRow(t('patient.documents.viewOrderedBy'), order.doctorName ?? '—')}
-                          {order.doctorSpecialty ? kvRow(t('patient.documents.viewSpecialty'), order.doctorSpecialty) : null}
+                          {order.doctorSpecialty ? kvRow(t('patient.documents.viewSpecialty'), specialtyLabel(t, uiLang, order.doctorSpecialty)) : null}
                           {kvRow(t('patient.documents.viewOrderDate'), formatDate(order.ordered_at))}
                           {order.results_released_at
                             ? kvRow(t('patient.documents.viewResultsReleased'), formatDate(order.results_released_at))
@@ -1386,7 +1396,7 @@ export const PatientDocuments = () => {
                           {order.doctorName ? (
                             <span className="mt-0.5 block text-[13px] text-slate-500">
                               — {order.doctorName}
-                              {order.doctorSpecialty ? `, ${order.doctorSpecialty}` : ''}
+                              {order.doctorSpecialty ? `, ${specialtyLabel(t, uiLang, order.doctorSpecialty)}` : ''}
                             </span>
                           ) : null}
                         </div>
@@ -1406,7 +1416,7 @@ export const PatientDocuments = () => {
                         {kvBox(
                           <>
                             {kvRow(t('patient.documents.viewPrescribedBy'), rx.doctorName)}
-                            {rx.doctorSpecialty ? kvRow(t('patient.documents.viewSpecialty'), rx.doctorSpecialty) : null}
+                            {rx.doctorSpecialty ? kvRow(t('patient.documents.viewSpecialty'), specialtyLabel(t, uiLang, rx.doctorSpecialty)) : null}
                             {kvRow(t('patient.documents.viewPrescribedOn'), formatDate(rx.prescribed_at))}
                             {kvRow(
                               t('patient.documents.viewStatus'),

@@ -39,7 +39,7 @@ import {
 } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
-import { dateTimeFormatWithNumerals, formatLocaleDigits, resolveLocale } from '../../lib/i18n-ui';
+import { dateTimeFormatWithNumerals, formatLocaleDigits, planWordLabel, resolveLocale } from '../../lib/i18n-ui';
 import { supabase } from '../../lib/supabase';
 
 interface FamilyMember {
@@ -1206,14 +1206,14 @@ export const Profile: React.FC = () => {
                   'profile-ins-group',
                   <Users className="h-[18px] w-[18px]" />,
                   t('patient.profile.groupNumber'),
-                  insuranceInfo.groupNumber,
+                  insuranceInfo.groupNumber ? planWordLabel(t, insuranceInfo.groupNumber) : '',
                   null
                 )}
                 {insuranceField(
                   'profile-ins-coverage',
                   <CreditCard className="h-[18px] w-[18px]" />,
                   t('patient.profile.coverageType'),
-                  insuranceInfo.coverageType,
+                  insuranceInfo.coverageType ? planWordLabel(t, insuranceInfo.coverageType) : '',
                   null
                 )}
                 {insuranceField(

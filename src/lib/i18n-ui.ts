@@ -80,6 +80,15 @@ export const labOrderStatusLabel = (t: TFunction, status: string) => {
   return label === key ? status.replace(/_/g, ' ') : label;
 };
 
+/** Plan words saved as lowercase codes ("comprehensive", "premium") shown as real words in the UI language. */
+export const planWordLabel = (t: TFunction, value: string) => {
+  const code = value.trim().toLowerCase().replace(/[\s-]+/g, '_');
+  const key = `patientUi.insurance.planWords.${code}`;
+  const label = t(key);
+  if (label !== key) return label;
+  return /^[a-z]/.test(value) ? value.charAt(0).toUpperCase() + value.slice(1) : value;
+};
+
 export const calendarWeekdayShort = (t: TFunction) =>
   [
     t('shared.weekdays.sun'),
@@ -135,6 +144,12 @@ export const formatLocaleDigits = (value: number, language: string): string => {
     return String(value);
   }
 };
+
+/** Whole numbers with thousands separators: "12,500" in English, "١٢٬٥٠٠" in Arabic. */
+export const formatLocaleGrouped = (value: number, language: string): string =>
+  usesArabicEasternNumerals(language)
+    ? formatLocaleDigits(Math.round(value), language)
+    : Math.round(value).toLocaleString('en-US');
 
 /**
  * QA-159: money in the UI language, e.g. "AED 300" in English and "٣٠٠ د.إ.‏" in Arabic.

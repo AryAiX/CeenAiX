@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { specialtyLabel } from '../../lib/specialty-label';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Calendar, Check, ChevronLeft, ChevronRight, Clock, Lock, MapPin, Plus, Search, Video, X } from 'lucide-react';
@@ -807,7 +808,7 @@ export const BookAppointment: React.FC = () => {
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold text-slate-900">{selectedDoctor.fullName}</p>
           <p className="truncate text-sm text-slate-600">
-            {selectedDoctor.specialty ?? t('shared.generalPractice')}
+            {selectedDoctor.specialty ? specialtyLabel(t, i18n.language, selectedDoctor.specialty) : t('shared.generalPractice')}
             {selectedDoctor.city ? ` · ${selectedDoctor.city}` : ''}
           </p>
         </div>
@@ -876,9 +877,9 @@ export const BookAppointment: React.FC = () => {
                   >
                     <ToneIcon name={item.icon} hue="teal" size={44} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold text-slate-900">{everyday ?? item.option.name}</span>
+                      <span className="block truncate font-semibold text-slate-900">{everyday ?? specialtyLabel(t, i18n.language, item.option.name)}</span>
                       <span className="block truncate text-[13px] text-slate-500">
-                        {everyday ? `${item.option.name} · ` : ''}
+                        {everyday ? `${specialtyLabel(t, i18n.language, item.option.name)} · ` : ''}
                         {doctorCountLabel(count)}
                       </span>
                     </span>
@@ -945,7 +946,7 @@ export const BookAppointment: React.FC = () => {
                   onClick={() => toggleSpecialization(id)}
                   className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-slate-800 px-3 text-sm font-semibold text-white"
                 >
-                  {everydayName(option.slug) ?? option.name}
+                  {everydayName(option.slug) ?? specialtyLabel(t, i18n.language, option.name)}
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               );
@@ -1004,7 +1005,7 @@ export const BookAppointment: React.FC = () => {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold text-slate-900">{doctor.fullName}</span>
                       <span className="block truncate text-sm text-slate-600">
-                        {doctor.specialty ?? t('shared.generalPractice')}
+                        {doctor.specialty ? specialtyLabel(t, i18n.language, doctor.specialty) : t('shared.generalPractice')}
                       </span>
                       <span className="mt-0.5 flex items-center gap-1 text-[13px] text-slate-500">
                         <MapPin className="h-3.5 w-3.5 shrink-0" />

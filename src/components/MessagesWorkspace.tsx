@@ -42,7 +42,8 @@ import {
 } from '../lib/messaging';
 import { Skeleton } from './Skeleton';
 import { ClinicContactPicker } from './ClinicContactPicker';
-import { appointmentUi, ui } from './patient-ui/ui';
+import { appointmentUi, initialsOf, ui } from './patient-ui/ui';
+import { specialtyLabel } from '../lib/specialty-label';
 
 interface MessagesWorkspaceProps {
   role: 'patient' | 'doctor' | 'pharmacy' | 'clinic';
@@ -1020,7 +1021,7 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
                           )}`}
                           aria-hidden
                         >
-                          {avatarInitials(conversation.counterpart.name)}
+                          {initialsOf(conversation.counterpart.name)}
                         </span>
                         <span className="flex min-w-0 flex-col">
                           <span className="flex items-center gap-2">
@@ -1088,7 +1089,7 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
                     )}`}
                     aria-hidden
                   >
-                    {avatarInitials(activeConversation.counterpart.name)}
+                    {initialsOf(activeConversation.counterpart.name)}
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-base font-bold text-slate-900">{activeConversation.counterpart.name}</p>
@@ -1415,12 +1416,12 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
                                   className={`grid h-10 w-10 place-items-center rounded-full text-sm font-bold ${patientAvatarTone(member.doctorId)}`}
                                   aria-hidden
                                 >
-                                  {avatarInitials(name)}
+                                  {initialsOf(name)}
                                 </span>
                                 <span className="min-w-0">
                                   <span className="block truncate text-base font-semibold text-slate-900">{name}</span>
                                   <span className="block truncate text-[13px] text-slate-500">
-                                    {[member.specialty, hasConversation ? t('patient.messages.careTeam.openExisting') : null]
+                                    {[member.specialty ? specialtyLabel(t, i18n.language, member.specialty) : null, hasConversation ? t('patient.messages.careTeam.openExisting') : null]
                                       .filter(Boolean)
                                       .join(' · ')}
                                   </span>
@@ -1477,7 +1478,7 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
                       )}`}
                       aria-hidden
                     >
-                      {avatarInitials(activeConversation.counterpart.name)}
+                      {initialsOf(activeConversation.counterpart.name)}
                     </span>
                     <p className="text-base font-bold text-slate-900">{activeConversation.counterpart.name}</p>
                     <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[13px] font-semibold text-slate-700">

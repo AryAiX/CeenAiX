@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { specialtyLabel } from '../../lib/specialty-label';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -139,6 +140,16 @@ function buildReportText(order: PatientLabOrderRecord, dateStr: string, t: TFunc
   lines.push('', t('shared.pdf.brand'));
   return lines.join('\n');
 }
+
+const STATUS_LABEL_KEYS: Record<string, string> = {
+  normal: 'statusNormal',
+  borderline: 'statusBorderline',
+  high: 'statusHigh',
+  elevated: 'statusHigh',
+  low: 'statusLow',
+  critical: 'statusCritical',
+  abnormal: 'statusAbnormal',
+};
 
 function statusBadgeKey(category: LabDisplayStatus): string {
   switch (category) {
@@ -513,8 +524,13 @@ export const PatientLabResults: React.FC = () => {
 
   const lang = i18n.language;
   const digits = (value: number) => formatLocaleDigits(value, lang);
-  const statusLabel = (item: LabOrderItem) =>
-    plain(item.status_label ?? t(`patient.labResults.${statusBadgeKey(labItemDisplayStatus(item))}`));
+  // English keeps the lab's own word; Arabic shows the translated word for the same status.
+  const statusLabel = (item: LabOrderItem) => {
+    const stored = item.status_label?.trim();
+    if (stored && !lang.startsWith('ar')) return plain(stored);
+    const fromStored = stored ? STATUS_LABEL_KEYS[stored.toLowerCase()] : undefined;
+    return plain(t(`patient.labResults.${fromStored ?? statusBadgeKey(labItemDisplayStatus(item))}`));
+  };
   const orderDate = (order: PatientLabOrderRecord) => formatDate(lang, order.results_released_at ?? order.ordered_at, true);
   const visitLine = (order: PatientLabOrderRecord) =>
     t('patientUi.labs.visitLine', {
@@ -755,7 +771,7 @@ export const PatientLabResults: React.FC = () => {
                           {latestVisit.doctorName ? (
                             <span className="mt-1 block text-[13px] text-slate-500">
                               {latestVisit.doctorName}
-                              {latestVisit.doctorSpecialty ? `, ${latestVisit.doctorSpecialty}` : ''}
+                              {latestVisit.doctorSpecialty ? `, ${specialtyLabel(t, lang, latestVisit.doctorSpecialty)}` : ''}
                             </span>
                           ) : null}
                         </div>
@@ -1125,7 +1141,9 @@ export const PatientLabResults: React.FC = () => {
                       <p className="mt-0.5 text-[13px] text-slate-500">
                         {t('patientUi.labs.orderedByLine', {
                           name: order.doctorName,
-                          specialty: order.doctorSpecialty ?? t('patient.labResults.orderedByFallback'),
+                          specialty: order.doctorSpecialty
+                            ? specialtyLabel(t, lang, order.doctorSpecialty)
+                            : t('patient.labResults.orderedByFallback'),
                         })}
                       </p>
                     ) : null}

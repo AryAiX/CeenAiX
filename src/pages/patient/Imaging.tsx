@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronRight, Eye, Share2 } from 'lucide-react';
+import { ChevronRight, Eye, ScanLine, Share2 } from 'lucide-react';
 import { Skeleton } from '../../components/Skeleton';
 import { BOX, EmptyBox, LineMark, SectionTabs, StatCell, StatStrip, type SectionTab } from '../../components/patient-ui/SectionParts';
 import { StatusPill, ui } from '../../components/patient-ui/ui';
@@ -29,18 +29,40 @@ interface ImagingStudy {
   accessionNumber: string;
 }
 
-/** Modality tile: 42px on iPhone, 48px on desktop, indigo tint with ink text (MRI, CT, X-Ray, USS, DEXA). */
-const ModalityTile = ({ modality }: { modality: string }) => (
-  <span
-    aria-hidden="true"
-    className={`grid h-[42px] w-[42px] shrink-0 place-items-center overflow-hidden rounded-xl bg-[#ECEEFD] font-extrabold text-[#26307F] md:h-12 md:w-12 md:rounded-[14px] ${
-      // Five-letter names (X-Ray) get a size smaller so they fit the tile whole.
-      modality.length > 4 ? 'text-[11px] tracking-normal md:text-xs' : 'text-xs tracking-[0.02em] md:text-[13px]'
-    }`}
-  >
-    <span className="max-w-full truncate">{modality}</span>
-  </span>
-);
+// Long scan types get their usual short form, so the tile never cuts a word ("Ultras…").
+const MODALITY_SHORT: Record<string, string> = {
+  ultrasound: 'US',
+  ultrasonography: 'US',
+  sonography: 'US',
+  echocardiogram: 'Echo',
+  echocardiography: 'Echo',
+  mammogram: 'Mammo',
+  mammography: 'Mammo',
+  'bone density': 'DEXA',
+  'computed tomography': 'CT',
+  'magnetic resonance imaging': 'MRI',
+};
+
+/** Modality tile: 42px on iPhone, 48px on desktop, indigo tint with ink text (MRI, CT, X-Ray, US, DEXA). */
+const ModalityTile = ({ modality }: { modality: string }) => {
+  const label = MODALITY_SHORT[modality.trim().toLowerCase()] ?? modality.trim();
+  return (
+    <span
+      aria-hidden="true"
+      className={`grid h-[42px] w-[42px] shrink-0 place-items-center overflow-hidden rounded-xl bg-[#ECEEFD] font-extrabold text-[#26307F] md:h-12 md:w-12 md:rounded-[14px] ${
+        // Five-letter names (X-Ray) get a size smaller so they fit the tile whole.
+        label.length > 4 ? 'text-[11px] tracking-normal md:text-xs' : 'text-xs tracking-[0.02em] md:text-[13px]'
+      }`}
+    >
+      {label.length > 5 ? (
+        // Any other long name: a scan mark instead of a cut word. The full name is in the row title.
+        <ScanLine className="h-5 w-5" />
+      ) : (
+        <span className="max-w-full truncate">{label}</span>
+      )}
+    </span>
+  );
+};
 
 /** Grey number for 0 or "—" in a box (no line under it), as in the demo's New account view. */
 const boxValue = (value: ReactNode, isEmpty: boolean) => (isEmpty ? <span className="text-slate-400">{value}</span> : value);
