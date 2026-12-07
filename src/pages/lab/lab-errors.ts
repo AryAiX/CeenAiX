@@ -10,6 +10,9 @@ import type { TFunction } from 'i18next';
  */
 const KNOWN_REASONS: Array<{ match: string; key: string }> = [
   { match: 'Run a passing QC on this instrument', key: 'lab.errors.onlineNeedsPassedQc' },
+  { match: 'Maintenance reason is required', key: 'lab.errors.maintenanceReasonRequired' },
+  { match: 'The name of who does the maintenance is too long', key: 'lab.errors.performedByTooLong' },
+  { match: 'The expected return must be in the future', key: 'lab.errors.returnInPast' },
   { match: 'This report is released and can no longer be changed', key: 'lab.errors.reportReleased' },
   { match: 'Enter the impression before signing', key: 'lab.errors.impressionRequired' },
   { match: 'This imaging step is not allowed', key: 'lab.errors.imagingStepNotAllowed' },

@@ -39,6 +39,7 @@ import type {
   NabidhStatus,
 } from '../../hooks';
 import { CriticalNotifyDialog } from './CriticalNotifyDialog';
+import { MaintenanceDialog, MarkOnlineDialog } from './EquipmentDialogs';
 import { summarizeNabidh } from './dashboard-figures';
 import { CollectConfirmDialog } from './CollectConfirmDialog';
 import { canRejectLabOrder, pendingCriticalItemIds, releaseBlock } from './queue-release';
@@ -3434,51 +3435,11 @@ const EquipmentCard = ({
 };
 
 const EquipmentPage = ({ context, department }: { context: LabPageContext; department: LabDepartment }) => {
-  const { t } = useTranslation();
   const data = context.data;
   const items = (data?.equipment ?? []).filter((e) => e.department === department);
   const lowReagents = items.filter((i) => (i.reagents ?? []).some((r) => r.percent < 50));
   const [maintenanceTarget, setMaintenanceTarget] = useState<{ id: string; name: string } | null>(null);
   const [onlineTarget, setOnlineTarget] = useState<{ id: string; name: string } | null>(null);
-  const [maintenanceReason, setMaintenanceReason] = useState('');
-  const [onlineNotes, setOnlineNotes] = useState('');
-  const [maintenanceSaving, setMaintenanceSaving] = useState(false);
-  const [onlineSaving, setOnlineSaving] = useState(false);
-  const [equipmentError, setEquipmentError] = useState<string | null>(null);
-
-  const handleLogMaintenance = async () => {
-    if (!maintenanceTarget || !maintenanceReason.trim()) return;
-    setEquipmentError(null);
-    setMaintenanceSaving(true);
-    try {
-      await context.actions.logMaintenance({
-        equipmentId: maintenanceTarget.id,
-        maintenanceType: 'scheduled',
-        reason: maintenanceReason.trim(),
-      });
-      setMaintenanceTarget(null);
-      setMaintenanceReason('');
-    } catch (error) {
-      setEquipmentError(error instanceof Error ? error.message : 'Failed to log maintenance.');
-    } finally {
-      setMaintenanceSaving(false);
-    }
-  };
-
-  const handleMarkOnline = async () => {
-    if (!onlineTarget) return;
-    setEquipmentError(null);
-    setOnlineSaving(true);
-    try {
-      await context.actions.markEquipmentOnline(onlineTarget.id, onlineNotes.trim() || null);
-      setOnlineTarget(null);
-      setOnlineNotes('');
-    } catch (error) {
-      setEquipmentError(labActionErrorMessage(error, t));
-    } finally {
-      setOnlineSaving(false);
-    }
-  };
 
   return (
     <div className="h-full overflow-y-auto bg-slate-50">
@@ -3514,11 +3475,6 @@ const EquipmentPage = ({ context, department }: { context: LabPageContext; depar
           </SectionCard>
         ) : null}
 
-        {equipmentError && !onlineTarget ? (
-          <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700" role="alert">
-            {equipmentError}
-          </div>
-        ) : null}
 
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {items.map((item) => (
@@ -3529,102 +3485,28 @@ const EquipmentPage = ({ context, department }: { context: LabPageContext; depar
               lastQc={(data?.qcRuns ?? []).find(
                 (run) => run.department === department && run.instrumentName === item.name,
               )}
-              onMaintenanceClick={() => {
-                setEquipmentError(null);
-                setMaintenanceReason('');
-                setMaintenanceTarget({ id: item.id, name: item.name });
-              }}
-              onMarkOnlineClick={() => {
-                setEquipmentError(null);
-                setOnlineNotes('');
-                setOnlineTarget({ id: item.id, name: item.name });
-              }}
+              onMaintenanceClick={() => setMaintenanceTarget({ id: item.id, name: item.name })}
+              onMarkOnlineClick={() => setOnlineTarget({ id: item.id, name: item.name })}
             />
           ))}
         </div>
       </div>
 
+      {/* QA-440: proper dialogs (type, expected return, limits, plain errors, Arabic). */}
       {maintenanceTarget ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
-            <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">
-              Log Maintenance — {maintenanceTarget.name}
-            </h3>
-            <label className="mt-4 block text-xs font-bold text-slate-600">
-              Reason
-              <textarea
-                value={maintenanceReason}
-                onChange={(e) => setMaintenanceReason(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
-                rows={3}
-                placeholder="Calibration, reagent change, service visit…"
-              />
-            </label>
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setMaintenanceTarget(null)}
-                disabled={maintenanceSaving}
-                className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleLogMaintenance()}
-                disabled={maintenanceSaving || !maintenanceReason.trim()}
-                className="rounded-lg bg-amber-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-60"
-              >
-                {maintenanceSaving ? 'Saving…' : 'Log Maintenance'}
-              </button>
-            </div>
-          </div>
-        </div>
+        <MaintenanceDialog
+          equipmentName={maintenanceTarget.name}
+          onConfirm={(input) => context.actions.logMaintenance({ equipmentId: maintenanceTarget.id, ...input })}
+          onClose={() => setMaintenanceTarget(null)}
+        />
       ) : null}
 
       {onlineTarget ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
-            <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">
-              Mark Online — {onlineTarget.name}
-            </h3>
-            {/* QA-439: the database needs a passing QC on this instrument after it went out of use. */}
-            <p className="mt-2 text-xs text-slate-500">{t('lab.equipment.onlineNeedsQc')}</p>
-            {equipmentError ? (
-              <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700" role="alert">
-                {equipmentError}
-              </div>
-            ) : null}
-            <label className="mt-4 block text-xs font-bold text-slate-600">
-              Notes (optional)
-              <textarea
-                value={onlineNotes}
-                onChange={(e) => setOnlineNotes(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
-                rows={3}
-                placeholder="QC passed after service…"
-              />
-            </label>
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setOnlineTarget(null)}
-                disabled={onlineSaving}
-                className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleMarkOnline()}
-                disabled={onlineSaving}
-                className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-60"
-              >
-                {onlineSaving ? 'Saving…' : 'Mark Online'}
-              </button>
-            </div>
-          </div>
-        </div>
+        <MarkOnlineDialog
+          equipmentName={onlineTarget.name}
+          onConfirm={(notes) => context.actions.markEquipmentOnline(onlineTarget.id, notes)}
+          onClose={() => setOnlineTarget(null)}
+        />
       ) : null}
     </div>
   );

@@ -1254,6 +1254,39 @@ export async function rejectLabImagingStudy(studyId: string, reason: string): Pr
   if (!(data as { id?: string } | null)?.id) throw new Error(LAB_IMAGING_NOT_REJECTED_MESSAGE);
 }
 
+/** Same limits as lab_log_maintenance (QA-440). */
+export const LAB_MAINTENANCE_REASON_MAX_LENGTH = 500;
+export const LAB_MAINTENANCE_PERFORMED_BY_MAX_LENGTH = 100;
+export const LAB_MAINTENANCE_NOTES_MAX_LENGTH = 1000;
+export const LAB_MAINTENANCE_NOT_SAVED_MESSAGE = 'The maintenance was not saved.';
+
+/**
+ * QA-440: logs maintenance (scheduled or unscheduled, reason required, limits as the
+ * database). No returned log = not saved.
+ */
+export async function logLabMaintenance(input: {
+  equipmentId: string;
+  maintenanceType: 'scheduled' | 'unscheduled';
+  reason: string;
+  performedBy?: string | null;
+  expectedReturnAt?: string | null;
+  notes?: string | null;
+}): Promise<void> {
+  const reason = input.reason.trim();
+  if (!reason) throw new Error('Maintenance reason is required.');
+  if (reason.length > LAB_MAINTENANCE_REASON_MAX_LENGTH) throw new Error('The reason is too long (500 characters at most).');
+  const { data, error } = await supabase.rpc('lab_log_maintenance', {
+    p_equipment_id: input.equipmentId,
+    p_maintenance_type: input.maintenanceType,
+    p_reason: reason,
+    p_performed_by: input.performedBy?.trim() || null,
+    p_expected_return_at: input.expectedReturnAt ?? null,
+    p_notes: input.notes?.trim() || null,
+  });
+  if (error) throw new Error(error.message || LAB_MAINTENANCE_NOT_SAVED_MESSAGE);
+  if (!(data as { id?: string } | null)?.id) throw new Error(LAB_MAINTENANCE_NOT_SAVED_MESSAGE);
+}
+
 /** Shown when the database returns no instrument: it is not back online. */
 export const LAB_EQUIPMENT_NOT_ONLINE_MESSAGE = 'The instrument was not brought back online.';
 
@@ -1435,15 +1468,7 @@ export function useLabOpsActions(onChange: () => void) {
       expectedReturnAt?: string | null;
       notes?: string | null;
     }) => {
-      const { error } = await supabase.rpc('lab_log_maintenance', {
-        p_equipment_id: input.equipmentId,
-        p_maintenance_type: input.maintenanceType,
-        p_reason: input.reason,
-        p_performed_by: input.performedBy ?? null,
-        p_expected_return_at: input.expectedReturnAt ?? null,
-        p_notes: input.notes ?? null,
-      });
-      if (error) throw error;
+      await logLabMaintenance(input);
       onChange();
     },
     [onChange],

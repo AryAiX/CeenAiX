@@ -3457,7 +3457,10 @@
       "reportTooLong": "The report text is too long (2000 characters at most each).",
       "reportNotReady": "A report can only be written once the study is waiting for its report.",
       "imagingRejectNotNew": "Only new imaging orders can be rejected.",
-      "onlineNeedsPassedQc": "Run a passing QC on this instrument before bringing it back online."
+      "onlineNeedsPassedQc": "Run a passing QC on this instrument before bringing it back online.",
+      "maintenanceReasonRequired": "Write the reason for the maintenance.",
+      "performedByTooLong": "The name is too long (100 characters at most).",
+      "returnInPast": "The expected return must be in the future."
     },
     "nabidhCard": {
       "title": "NABIDH submissions",
@@ -3870,6 +3873,30 @@
       "reagents": "Reagent levels",
       "maintenanceDue": "Maintenance due: {{date}}",
       "onlineNeedsQc": "The instrument goes back online only after a QC run on it has passed since it went out of use."
+    },
+    "maintenance": {
+      "title": "Log maintenance — {{name}}",
+      "type": "Type",
+      "types": {
+        "scheduled": "Scheduled",
+        "unscheduled": "Unscheduled (breakdown)"
+      },
+      "reason": "Reason",
+      "reasonPlaceholder": "Calibration, reagent change, service visit…",
+      "performedBy": "Done by (optional)",
+      "returnDate": "Expected back (optional)",
+      "returnTime": "Time",
+      "returnHint": "Dubai time.",
+      "notes": "Notes (optional)",
+      "cancel": "Cancel",
+      "confirm": "Log maintenance",
+      "saving": "Saving…"
+    },
+    "equipmentOnline": {
+      "title": "Mark Online — {{name}}",
+      "notes": "Notes (optional)",
+      "notesPlaceholder": "QC passed after service…",
+      "confirm": "Mark Online"
     }
   },
   "pharmacy": {

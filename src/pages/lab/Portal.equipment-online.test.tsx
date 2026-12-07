@@ -23,10 +23,9 @@ afterEach(async () => {
   await i18n.changeLanguage('en');
 });
 
-const lastMarkOnline = (page: HTMLElement) => {
-  const buttons = within(page).getAllByRole('button', { name: /Mark Online/ });
-  return buttons[buttons.length - 1];
-};
+// QA-440: the dialog is a real dialog, outside the page's main area.
+const confirmMarkOnline = () =>
+  within(screen.getByRole('dialog')).getByRole('button', { name: /Mark Online|إعادة إلى الخدمة/ });
 
 const renderEquipment = () => {
   vi.mocked(useLabOpsPortal).mockReturnValue({
@@ -53,14 +52,14 @@ describe('Bringing an instrument back online (QA-439)', () => {
     const page = renderEquipment();
 
     fireEvent.click(within(page).getByRole('button', { name: /Mark Online/ }));
-    expect(page).toHaveTextContent('The instrument goes back online only after a QC run on it has passed since it went out of use.');
+    expect(screen.getByRole('dialog')).toHaveTextContent('The instrument goes back online only after a QC run on it has passed since it went out of use.');
     await act(async () => {
-      fireEvent.click(lastMarkOnline(page));
+      fireEvent.click(confirmMarkOnline());
     });
 
-    expect(within(page).getAllByRole('alert')).toHaveLength(1);
-    expect(within(page).getByRole('alert')).toHaveTextContent('Run a passing QC on this instrument before bringing it back online.');
-    expect(within(page).getByRole('heading', { name: /Mark Online — QA Analyzer/ })).toBeInTheDocument();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.getByRole('alert')).toHaveTextContent('Run a passing QC on this instrument before bringing it back online.');
+    expect(screen.getByRole('dialog', { name: 'Mark Online — QA Analyzer' })).toBeInTheDocument();
   });
 
   it('treats an empty answer from the database as not saved', async () => {
@@ -70,11 +69,11 @@ describe('Bringing an instrument back online (QA-439)', () => {
 
     fireEvent.click(within(page).getByRole('button', { name: /Mark Online/ }));
     await act(async () => {
-      fireEvent.click(lastMarkOnline(page));
+      fireEvent.click(confirmMarkOnline());
     });
 
-    expect(within(page).getByRole('alert')).toBeInTheDocument();
-    expect(within(page).getByRole('heading', { name: /Mark Online — QA Analyzer/ })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Mark Online — QA Analyzer' })).toBeInTheDocument();
   });
 
   it('is in Arabic', async () => {
@@ -88,9 +87,9 @@ describe('Bringing an instrument back online (QA-439)', () => {
 
     fireEvent.click(within(page).getByRole('button', { name: /Mark Online/ }));
     await act(async () => {
-      fireEvent.click(lastMarkOnline(page));
+      fireEvent.click(confirmMarkOnline());
     });
 
-    expect(within(page).getByRole('alert')).toHaveTextContent('أجرِ ضبط جودة ناجحًا على هذا الجهاز قبل إعادته إلى الخدمة.');
+    expect(screen.getByRole('alert')).toHaveTextContent('أجرِ ضبط جودة ناجحًا على هذا الجهاز قبل إعادته إلى الخدمة.');
   });
 });
