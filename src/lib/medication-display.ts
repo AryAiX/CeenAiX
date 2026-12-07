@@ -100,24 +100,24 @@ function translateFrequency(t: TFunction, raw: string): string | null {
   return out === key ? null : out;
 }
 
-function translateDuration(t: TFunction, language: string, raw: string): string | null {
+function translateDuration(t: TFunction, raw: string): string | null {
   const trimmed = raw.trim();
   const days = trimmed.match(/^(\d+)\s*days?$/i);
   if (days) {
     const n = parseInt(days[1], 10);
-    return t('patient.dashboard.medDurationDays', {
-      count: formatLocaleDigits(n, language),
-    });
+    // A real number, so the right plural form is picked; Arabic digits are added by the i18n formatter.
+    return t('patient.dashboard.medDurationDays', { count: n });
   }
   const weeks = trimmed.match(/^(\d+)\s*weeks?$/i);
   if (weeks) {
     const n = parseInt(weeks[1], 10);
-    return t('patient.dashboard.medDurationWeeks', {
-      count: formatLocaleDigits(n, language),
-    });
+    return t('patient.dashboard.medDurationWeeks', { count: n });
   }
   return null;
 }
+
+/** "30 days" / "12 weeks" in the page language; anything else is returned as written. */
+export const localizeMedicationDuration = (t: TFunction, raw: string): string => translateDuration(t, raw) ?? raw;
 
 const normalizeAsciiDigits = (value: string) =>
   value
@@ -213,7 +213,7 @@ export const formatMedicationDetailLine = (
   if (row.durationFromVocab) {
     parts.push(row.durationFromVocab);
   } else if (row.duration) {
-    parts.push(translateDuration(t, language, row.duration) ?? row.duration);
+    parts.push(translateDuration(t, row.duration) ?? row.duration);
   }
   if (parts.length > 0) {
     return parts.join(' • ');

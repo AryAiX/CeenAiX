@@ -65,10 +65,11 @@ import {
   dateTimeFormatWithNumerals,
   formatLocaleDigits,
   formatLocaleGrouped,
+  formatLocaleNumberText,
   prescriptionStatusLabel,
   resolveLocale,
 } from '../../lib/i18n-ui';
-import { formatMedicationDetailLine } from '../../lib/medication-display';
+import { formatMedicationDetailLine, localizeMedicationDuration } from '../../lib/medication-display';
 import type { PrescriptionItem } from '../../types/database';
 
 type MedicationTab = 'active' | 'schedule' | 'reminders' | 'past' | 'costs';
@@ -671,6 +672,12 @@ export const PatientPrescriptions: React.FC = () => {
   };
 
   const digits = (value: number) => formatLocaleDigits(value, uiLang);
+  // "8:00 AM" in English, "٨:٠٠ ص" in Arabic, like the times on Appointments.
+  const clockParts = (value: string): [string, string] => {
+    const [clock, meridiem] = splitClockTime(value);
+    if (!uiLang.startsWith('ar')) return [clock, meridiem];
+    return [formatLocaleNumberText(clock, uiLang), meridiem === 'AM' ? 'ص' : meridiem === 'PM' ? 'م' : meridiem];
+  };
   const formLabel: Record<MedicineForm, string> = {
     tablet: t('patientUi.meds.formTablet'),
     capsule: t('patientUi.meds.formCapsule'),
@@ -1020,8 +1027,8 @@ export const PatientPrescriptions: React.FC = () => {
           {scheduleSummaryBlocks.map((block) => (
             <StatusPill key={block.key} tone={block.status === 'pending' ? 'amber' : 'grey'}>
               {block.status === 'pending'
-                ? t('patientUi.meds.blockPending', { time: block.time, count: digits(block.count) })
-                : t('patientUi.meds.blockScheduled', { time: block.time, count: digits(block.count) })}
+                ? t('patientUi.meds.blockPending', { time: clockParts(block.time).join(' ').trim(), count: digits(block.count) })
+                : t('patientUi.meds.blockScheduled', { time: clockParts(block.time).join(' ').trim(), count: digits(block.count) })}
             </StatusPill>
           ))}
           <StatusPill tone="green">{t('patientUi.meds.overall', { percent: digits(completion) })}</StatusPill>
@@ -1041,7 +1048,7 @@ export const PatientPrescriptions: React.FC = () => {
             <div className={`${BOX} divide-y divide-slate-100`}>
               {block.doses.map(({ row, doseIndex }) => {
                 const isTaken = takenItemIds.has(row.item.id);
-                const [clock, meridiem] = splitClockTime(block.time);
+                const [clock, meridiem] = clockParts(block.time);
                 return (
                   <div
                     key={`${row.item.id}-${doseIndex}`}
@@ -1158,7 +1165,7 @@ export const PatientPrescriptions: React.FC = () => {
               const isPaused = pausedReminderIds.has(reminder.id) || (dbReminders.get(reminder.id)?.isPaused ?? false);
               const isDeleted = deletedReminderIds.has(reminder.id);
               const time = dbReminders.get(reminder.id)?.time ?? reminder.time;
-              const [clock, meridiem] = splitClockTime(time);
+              const [clock, meridiem] = clockParts(time);
 
               if (isDeleted) {
                 return undoReminderId === reminder.id ? (
@@ -1371,7 +1378,11 @@ export const PatientPrescriptions: React.FC = () => {
                 <span className="block text-[13px] text-slate-500">
                   {t('patientUi.meds.pastLine', {
                     date: formatDate(prescription.prescribed_at),
-                    duration: item.duration ?? t('patient.prescriptions.durationNotRecorded'),
+                    duration: item.duration
+                      ? uiLang.startsWith('ar')
+                        ? localizeMedicationDuration(t, item.duration)
+                        : item.duration
+                      : t('patient.prescriptions.durationNotRecorded'),
                     doctor: prescription.doctorName,
                   })}
                 </span>

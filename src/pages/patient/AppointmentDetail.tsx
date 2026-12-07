@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { specialtyLabel } from '../../lib/specialty-label';
+import { formatMedicationDetailLine } from '../../lib/medication-display';
 import type { CSSProperties, ReactNode } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -484,7 +485,17 @@ export const PatientAppointmentDetail = () => {
                         {prescription.items.map((item) => (
                           <div key={item.id} className="rounded-xl bg-slate-50 p-3 text-sm">
                             <p className="font-semibold text-slate-900">{item.medication_name}</p>
-                            <p className="text-slate-500">{[item.dosage, item.frequency, item.duration].filter(Boolean).join(' - ')}</p>
+                            <p className="text-slate-500">
+                              {i18n.language.startsWith('ar')
+                                ? formatMedicationDetailLine(t, i18n.language, {
+                                    dosage: item.dosage,
+                                    frequency: item.frequency,
+                                    duration: item.duration,
+                                    detail: '',
+                                    emptyFallback: '',
+                                  })
+                                : [item.dosage, item.frequency, item.duration].filter(Boolean).join(' - ')}
+                            </p>
                           </div>
                         ))}
                       </div>

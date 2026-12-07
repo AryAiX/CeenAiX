@@ -203,6 +203,18 @@ const WESTERN_TO_ARABIC_INDIC: Record<string, string> = {
   '9': '٩',
 };
 
+/**
+ * Any text with numbers in it ("6.8", "8:00", "4.0 - 5.6"): Eastern Arabic-Indic digits in Arabic,
+ * unchanged in English. Letters, units and symbols are left as they are.
+ */
+export const formatLocaleNumberText = (text: string, language: string): string => {
+  if (!usesArabicEasternNumerals(language)) return text;
+  return text
+    .replace(/(\d),(?=\d{3}(?!\d))/g, '$1٬')
+    .replace(/(\d)\.(?=\d)/g, '$1٫')
+    .replace(/[0-9]/g, (d) => WESTERN_TO_ARABIC_INDIC[d] ?? d);
+};
+
 /** Phone strings: keep + and spacing; map ASCII digits to Eastern Arabic-Indic in Arabic UI */
 export const formatLocalePhoneDisplay = (phone: string, language: string): string => {
   if (!usesArabicEasternNumerals(language)) return phone;

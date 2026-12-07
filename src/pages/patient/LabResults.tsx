@@ -31,7 +31,14 @@ import { StatusPill, labResultsUi as lui, ui, type StatusTone } from '../../comp
 import { usePatientLabResults } from '../../hooks';
 import type { PatientLabOrderRecord, PatientLabTrendSeries } from '../../hooks/use-patient-lab-results';
 import { useAuth } from '../../lib/auth-context';
-import { dateTimeFormatWithNumerals, formatLocaleDecimal, formatLocaleDigits, resolveLocale } from '../../lib/i18n-ui';
+import {
+  dateTimeFormatWithNumerals,
+  formatLocaleDecimal,
+  formatLocaleDigits,
+  formatLocaleGrouped,
+  formatLocaleNumberText,
+  resolveLocale,
+} from '../../lib/i18n-ui';
 import { labItemDisplayStatus, summarizeLabItemForReport, type LabDisplayStatus } from '../../lib/lab-report-item';
 import { createPdfReport, drawPdfFooters, drawPdfHeader } from '../../lib/pdf-report';
 import { savePdf, saveTextFile } from '../../lib/save-file';
@@ -74,6 +81,19 @@ function formatDate(language: string, iso: string, long = false): string {
     ).format(new Date(iso));
   } catch {
     return iso;
+  }
+}
+
+/** Month label of a trend point: as stored ("Jun 2026") in English, in Arabic words and numbers in Arabic. */
+function trendPointLabel(language: string, point: { visitDate: string; label: string }): string {
+  if (!language.startsWith('ar')) return point.label;
+  try {
+    return new Intl.DateTimeFormat(
+      resolveLocale(language),
+      dateTimeFormatWithNumerals(language, { month: 'short', year: 'numeric' })
+    ).format(new Date(point.visitDate));
+  } catch {
+    return point.label;
   }
 }
 
@@ -351,6 +371,7 @@ const TrendChart = ({
   height,
   pad,
   formatValue,
+  language,
 }: {
   series: PatientLabTrendSeries;
   target: number;
@@ -360,6 +381,7 @@ const TrendChart = ({
   height: number;
   pad: number;
   formatValue: (value: number) => string;
+  language: string;
 }) => {
   const values = series.points.map((p) => p.value);
   const lo = Math.floor((Math.min(...values, target) - 0.5) * 2) / 2;
@@ -403,7 +425,7 @@ const TrendChart = ({
             {formatValue(p.value)}%
           </text>
           <text x={x(i)} y={height - 10} textAnchor="middle" fontSize={12} fill="#64748B">
-            {p.label}
+            {trendPointLabel(language, p)}
           </text>
         </g>
       ))}
@@ -524,6 +546,9 @@ export const PatientLabResults: React.FC = () => {
 
   const lang = i18n.language;
   const digits = (value: number) => formatLocaleDigits(value, lang);
+  // Money: commas for thousands, Arabic numbers in Arabic; fils are kept when there are any.
+  const amount = (value: number) =>
+    Number.isInteger(value) ? formatLocaleGrouped(value, lang) : formatLocaleNumberText(String(value), lang);
   // English keeps the lab's own word; Arabic shows the translated word for the same status.
   const statusLabel = (item: LabOrderItem) => {
     const stored = item.status_label?.trim();
@@ -758,7 +783,9 @@ export const PatientLabResults: React.FC = () => {
                       {trend && trend.points.length > 1 ? (
                         <p className="text-[13px] text-slate-500" dir="auto">
                           {t('patient.labResults.trendLabel')}:{' '}
-                          {trend.points.map((point) => `${point.label} ${point.value}`).join(' → ')}
+                          {trend.points
+                            .map((point) => `${trendPointLabel(lang, point)} ${formatLocaleNumberText(String(point.value), lang)}`)
+                            .join(lang.startsWith('ar') ? ' ← ' : ' → ')}
                         </p>
                       ) : null}
                       {item.patient_explanation ? <p className="text-sm text-slate-600">{item.patient_explanation}</p> : null}
@@ -858,16 +885,16 @@ export const PatientLabResults: React.FC = () => {
           </div>
           <div className="px-4 pb-4 pt-3">
             <div className="md:hidden">
-              <TrendChart series={hba1c} target={HBA1C_TARGET} targetLabel={targetLabel} ariaLabel={ariaLabel} width={330} height={190} pad={44} formatValue={formatValue} />
+              <TrendChart series={hba1c} target={HBA1C_TARGET} targetLabel={targetLabel} ariaLabel={ariaLabel} width={330} height={190} pad={44} formatValue={formatValue} language={lang} />
             </div>
             <div className="hidden md:block">
-              <TrendChart series={hba1c} target={HBA1C_TARGET} targetLabel={targetLabel} ariaLabel={ariaLabel} width={900} height={230} pad={90} formatValue={formatValue} />
+              <TrendChart series={hba1c} target={HBA1C_TARGET} targetLabel={targetLabel} ariaLabel={ariaLabel} width={900} height={230} pad={90} formatValue={formatValue} language={lang} />
             </div>
             <p className="mt-1 text-[13px] text-slate-500">
               {t('patientUi.labs.trendsSummary', {
-                first: first.label,
+                first: trendPointLabel(lang, first),
                 firstValue: formatValue(first.value),
-                last: last.label,
+                last: trendPointLabel(lang, last),
                 lastValue: formatValue(last.value),
                 delta: formatValue(Math.abs(hba1c.delta ?? 0)),
               })}
@@ -1199,15 +1226,15 @@ export const PatientLabResults: React.FC = () => {
                   <div className="px-4 pb-4 pt-3 text-sm">
                     <div className="flex justify-between gap-2.5 py-2">
                       <span className="text-slate-500">{t('patientUi.labs.selfPay')}</span>
-                      <b className="font-bold text-slate-900">AED {totalCost}</b>
+                      <b className="font-bold text-slate-900">AED {amount(totalCost)}</b>
                     </div>
                     <div className="flex justify-between gap-2.5 border-t border-slate-100 py-2">
                       <span className="text-slate-500">{t('patientUi.labs.insuranceCovers')}</span>
-                      <b className="font-bold text-slate-900">AED {totalInsurance}</b>
+                      <b className="font-bold text-slate-900">AED {amount(totalInsurance)}</b>
                     </div>
                     <div className="flex items-center justify-between gap-2.5 border-t border-slate-100 py-2">
                       <b className="font-bold text-slate-900">{t('patientUi.labs.yourCost')}</b>
-                      <b className="text-lg font-bold text-[#0A6A96]">AED {totalPatient}</b>
+                      <b className="text-lg font-bold text-[#0A6A96]">AED {amount(totalPatient)}</b>
                     </div>
                     <p className="mt-1 text-[13px] text-slate-500">{plain(t('patient.labResults.upcomingSummaryBillNote'))}</p>
                   </div>

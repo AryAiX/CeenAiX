@@ -7,7 +7,10 @@ import {
 } from './medication-display';
 
 const fakeT = ((key: string, options?: Record<string, unknown>) => {
-  const count = options?.count;
+  // The app's i18n formatter turns real numbers into Arabic digits; do the same here.
+  const rawCount = options?.count;
+  const count =
+    typeof rawCount === 'number' ? new Intl.NumberFormat('ar-AE', { numberingSystem: 'arab' }).format(rawCount) : rawCount;
   const dictionary: Record<string, string> = {
     'patient.dashboard.medUnitMg': 'ملغ',
     'patient.dashboard.medUnitMcg': 'مكغ',
