@@ -49,7 +49,7 @@ done
 remote_psql() {
   local quoted
   quoted="$(printf '%q ' "$@")"
-  ssh -i "${SSH_KEY_PATH}" -p "${SSH_PORT}" -o StrictHostKeyChecking="${SSH_STRICT}" -o BatchMode=yes \
+  ssh -i "${SSH_KEY_PATH}" -p "${SSH_PORT}" -o StrictHostKeyChecking="${SSH_STRICT}" -o BatchMode=yes -o ConnectTimeout=20 \
     "${SSH_TARGET}" \
     "sudo docker exec -i supabase-db psql -U supabase_admin -d postgres -X -v ON_ERROR_STOP=1 ${quoted}"
 }
