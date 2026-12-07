@@ -57,8 +57,20 @@ export const PatientNotifications: React.FC = () => {
   const [actionError, setActionError] = useState<string | null>(null);
   const [notificationFilter, setNotificationFilter] = useState<NotificationFilter>('all');
   const [dismissingId, setDismissingId] = useState<string | null>(null);
+  // Rows change on screen at once (fade out / turn read); the reload then runs quietly in the background.
+  const [leavingIds, setLeavingIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [hiddenIds, setHiddenIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [readIds, setReadIds] = useState<ReadonlySet<string>>(() => new Set());
+  const addTo = (setter: React.Dispatch<React.SetStateAction<ReadonlySet<string>>>, ids: string[]) =>
+    setter((previous) => new Set([...previous, ...ids]));
 
-  const storedNotifications = useMemo(() => data?.notifications ?? [], [data?.notifications]);
+  const storedNotifications = useMemo(
+    () =>
+      (data?.notifications ?? [])
+        .filter((n) => !hiddenIds.has(n.id))
+        .map((n) => (readIds.has(n.id) && !n.is_read ? { ...n, is_read: true } : n)),
+    [data?.notifications, hiddenIds, readIds]
+  );
 
   const filteredNotifications = useMemo(() => {
     if (notificationFilter === 'all') return storedNotifications;
@@ -82,6 +94,7 @@ export const PatientNotifications: React.FC = () => {
       setActionError(updateError.message);
       return;
     }
+    addTo(setReadIds, [notificationId]);
     refetch();
   };
 
@@ -101,6 +114,7 @@ export const PatientNotifications: React.FC = () => {
       setActionError(updateError.message);
       return;
     }
+    addTo(setReadIds, storedNotifications.filter((n) => !n.is_read).map((n) => n.id));
     refetch();
   };
 
@@ -120,7 +134,12 @@ export const PatientNotifications: React.FC = () => {
       setActionError(deleteError.message);
       return;
     }
-    refetch();
+    // Short fade, then the row is gone; no page reload flash (rezhina 2026-12-07).
+    addTo(setLeavingIds, [notificationId]);
+    window.setTimeout(() => {
+      addTo(setHiddenIds, [notificationId]);
+      refetch();
+    }, 200);
   };
 
   const titleBlock = (
@@ -132,7 +151,8 @@ export const PatientNotifications: React.FC = () => {
     </div>
   );
 
-  if (loading) {
+  // Skeleton only on the first load; later reloads keep the page on screen.
+  if (loading && !data) {
     return (
       <div className="mx-auto w-full max-w-6xl pb-6 lg:pb-24">
         {titleBlock}
@@ -365,9 +385,9 @@ export const PatientNotifications: React.FC = () => {
     return (
       <article
         key={notification.id}
-        className={`relative grid grid-cols-[40px_minmax(0,1fr)] gap-x-3 py-3.5 pe-0.5 ps-3.5 ${
+        className={`relative grid grid-cols-[40px_minmax(0,1fr)] gap-x-3 py-3.5 pe-0.5 ps-3.5 transition-opacity duration-200 motion-reduce:transition-none ${
           withDivider ? 'border-t border-[#EEF2F6]' : ''
-        }`}
+        } ${leavingIds.has(notification.id) ? 'pointer-events-none opacity-0' : ''}`}
       >
         {unread ? (
           <span
