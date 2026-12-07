@@ -46,7 +46,7 @@ const AppTile = ({ icon, label, onClick }: { icon: ReactNode; label: string; onC
   <button
     type="button"
     onClick={onClick}
-    className="flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 text-center text-sm font-semibold text-slate-800 transition hover:border-teal-400 hover:bg-teal-50/40"
+    className="flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-[14px] border border-slate-200 bg-white p-3 text-center text-sm font-semibold text-slate-800 transition hover:border-teal-400 hover:bg-teal-50/40"
   >
     {icon}
     <span className="leading-tight">{label}</span>
@@ -54,7 +54,7 @@ const AppTile = ({ icon, label, onClick }: { icon: ReactNode; label: string; onC
 );
 
 const SummaryRow = ({ icon, title, subtitle }: { icon: ReactNode; title: string; subtitle?: string }) => (
-  <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3">
+  <div className="flex items-center gap-3 rounded-[14px] border border-slate-200 bg-slate-50 p-3">
     {icon}
     <div className="min-w-0">
       <p className="truncate font-semibold text-slate-900">{title}</p>

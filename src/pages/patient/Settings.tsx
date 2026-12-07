@@ -207,7 +207,7 @@ export const PatientSettings = () => {
     </div>
   );
 
-  const box = `${BOX} mb-3.5 p-4 lg:p-5`;
+  const box = `${BOX} mb-3 p-4`;
 
   const renderComingSoonNote = () => (
     <Note className="mb-3 text-sm">{t('patient.settings.comingSoonNote')}</Note>
@@ -301,12 +301,11 @@ export const PatientSettings = () => {
                   updatePref('language', event.target.value);
                   void i18n.changeLanguage(event.target.value);
                 }}
-                className="min-h-[44px] w-full cursor-pointer appearance-none rounded-xl border border-slate-300 bg-white pe-9 ps-3.5 text-sm font-semibold text-slate-800 outline-none transition focus:border-[#0A6A96] focus:ring-[3px] focus:ring-[#D3ECF7] lg:w-60"
+                className={`${ui.select} lg:w-60`}
               >
                 <option value="en">English</option>
                 <option value="ar">العربية</option>
               </select>
-              <PathIcon name="chevronDown" size={16} className="pointer-events-none absolute end-2.5 text-slate-500" />
             </span>
           </div>
           <div className="border-t border-[#EEF2F6] pt-3.5">
@@ -480,7 +479,7 @@ export const PatientSettings = () => {
                     <button
                       type="button"
                       onClick={() => openPhoneSection(item.id)}
-                      className="flex w-full items-center gap-3 px-3.5 py-3 text-start transition hover:bg-slate-50"
+                      className="flex w-full items-center gap-3 px-4 py-3 text-start transition hover:bg-slate-50"
                     >
                       {tile(item.icon)}
                       <span className="min-w-0 flex-1">

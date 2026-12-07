@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { CheckCheck, ChevronDown, ChevronRight, Clock, Loader2, RefreshCcw, X } from 'lucide-react';
+import { CheckCheck, ChevronRight, Clock, Loader2, RefreshCcw, X } from 'lucide-react';
 import { Skeleton } from '../../components/Skeleton';
 import { DateTile } from '../../components/patient-ui/DateTile';
 import { ToneIcon, type ToneHue, type ToneIconName } from '../../components/patient-ui/ToneIcon';
@@ -18,8 +18,7 @@ import type { Notification } from '../../types';
 type NotificationFilter = 'all' | 'unread' | 'appointment' | 'medication' | 'lab_result';
 
 /** Box around each part of the page (patient redesign 2026-12): white, radius 20, thin edge, light shadow. */
-const BOX =
-  'rounded-[20px] border border-[#E8EDF3] bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.06),0_2px_8px_-4px_rgba(15,23,42,0.08)] sm:p-3.5';
+const BOX = ui.card;
 
 const TYPE_STYLE: Record<Notification['type'], { icon: ToneIconName; hue: ToneHue }> = {
   appointment: { icon: 'calendar', hue: 'teal' },
@@ -256,7 +255,7 @@ export const PatientNotifications: React.FC = () => {
           key={item.id}
           type="button"
           onClick={() => navigate(item.actionUrl)}
-          className="mb-1 flex w-full items-center gap-3 rounded-2xl border border-[#E8EDF3] bg-white p-2.5 text-start outline-none transition hover:bg-slate-50 focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7]"
+          className="mb-1 flex w-full items-center gap-3 rounded-[14px] border border-[#E8EDF3] bg-white p-2.5 text-start outline-none transition hover:bg-slate-50 focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7]"
         >
           <DateTile date={new Date(item.createdAt)} language={i18n.language} size="sm" />
           <span className="min-w-0 flex-1">
@@ -302,7 +301,7 @@ export const PatientNotifications: React.FC = () => {
         meta={t('patientUi.notifications.attentionHintShort', { defaultValue: 'Next 2 days' })}
       />
       {liveAttentionItems.length === 0 ? (
-        <div className="flex items-start gap-3 rounded-2xl bg-slate-50 p-3.5 ring-1 ring-inset ring-[#E8EDF3]">
+        <div className="flex items-start gap-3 rounded-[14px] bg-slate-50 p-3.5 ring-1 ring-inset ring-[#E8EDF3]">
           <ToneIcon name="bell" hue="navy" size={32} flat />
           <div>
             <b className="block text-base font-bold text-slate-900">
@@ -358,9 +357,7 @@ export const PatientNotifications: React.FC = () => {
             aria-label={t('patientUi.notifications.typeLabel', { defaultValue: 'Type' })}
             value={typeFilterActive ? notificationFilter : 'all'}
             onChange={(event) => setNotificationFilter(event.target.value as NotificationFilter)}
-            className={`h-12 w-full appearance-none rounded-[14px] border bg-white pe-8 ps-3 text-sm font-semibold outline-none focus:ring-[3px] focus:ring-[#D3ECF7] ${
-              typeFilterActive ? 'border-slate-800 text-slate-900' : 'border-slate-300 text-slate-700'
-            }`}
+            className={`${ui.select} ${typeFilterActive ? '!border-slate-800 font-semibold' : ''}`}
           >
             <option value="all">{t('patientUi.notifications.allTypes', { defaultValue: 'All types' })}</option>
             {filterOptions.slice(2).map((option) => (
@@ -369,7 +366,6 @@ export const PatientNotifications: React.FC = () => {
               </option>
             ))}
           </select>
-          <ChevronDown className="pointer-events-none absolute end-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
         </div>
       </div>
     </>

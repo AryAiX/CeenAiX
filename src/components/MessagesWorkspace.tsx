@@ -42,7 +42,7 @@ import {
 } from '../lib/messaging';
 import { Skeleton } from './Skeleton';
 import { ClinicContactPicker } from './ClinicContactPicker';
-import { appointmentUi } from './patient-ui/ui';
+import { appointmentUi, ui } from './patient-ui/ui';
 
 interface MessagesWorkspaceProps {
   role: 'patient' | 'doctor' | 'pharmacy' | 'clinic';
@@ -950,14 +950,14 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
                 ) : null}
               </div>
               <label className="relative mt-3.5 block">
-                <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
+                <Search className={ui.searchIcon} aria-hidden />
                 <input
                   type="search"
                   value={searchQuery}
                   onChange={(event) => setSearchQuery(event.target.value)}
                   placeholder={t('patient.messages.searchShort', { defaultValue: 'Search conversations' })}
                   aria-label={t(`${namespace}.searchPlaceholder`)}
-                  className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 pe-3 ps-[38px] text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#93C1F3] focus:bg-white focus:ring-[3px] focus:ring-[#E3EFFD]"
+                  className={`${ui.input.replace('focus:border-[#0A6A96]', 'focus:border-[#93C1F3]').replace('focus:ring-[#D3ECF7]', 'focus:ring-[#E3EFFD]')} ${ui.inputSearch}`}
                 />
               </label>
             </div>

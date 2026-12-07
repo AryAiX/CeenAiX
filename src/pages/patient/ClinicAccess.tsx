@@ -1,3 +1,4 @@
+import { ui } from '../../components/patient-ui/ui';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -51,7 +52,7 @@ export function PatientClinicAccess() {
   const past = consents.filter((c) => !pending.includes(c) && !approved.includes(c));
 
   const card = (consent: PatientRecordConsent, actions: React.ReactNode, detail: string) => (
-    <li key={consent.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-4">
+    <li key={consent.id} className={`${ui.card} flex flex-wrap items-center justify-between gap-3`}>
       <div className="flex items-center gap-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-50">
           <Building2 className="h-5 w-5 text-cyan-700" aria-hidden="true" />
@@ -66,8 +67,8 @@ export function PatientClinicAccess() {
   );
 
   return (
-    <div className="animate-fadeIn space-y-5">
-      <div className="rounded-2xl border border-gray-200 bg-white p-6">
+    <div className="animate-fadeIn space-y-3">
+      <div className={ui.card}>
         <div className="flex items-center gap-3">
           <ShieldCheck className="h-6 w-6 text-cyan-700" aria-hidden="true" />
           <h1 className="text-xl font-bold text-gray-900">{t('patient.clinicAccess.title')}</h1>
@@ -75,7 +76,7 @@ export function PatientClinicAccess() {
         <p className="mt-2 text-sm text-gray-600">{t('patient.clinicAccess.subtitle')}</p>
       </div>
 
-      <div className="rounded-2xl border border-gray-200 bg-white p-6">
+      <div className={ui.card}>
         <h2 className="flex items-center gap-2 font-semibold text-gray-900">
           <KeyRound className="h-4 w-4" aria-hidden="true" /> {t('patient.clinicAccess.codeTitle')}
         </h2>
@@ -97,12 +98,12 @@ export function PatientClinicAccess() {
             maxLength={12}
             dir="ltr"
             autoComplete="off"
-            className="h-10 w-40 rounded-lg border border-gray-200 px-3 font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-cyan-500"
+            className={`${ui.input} !w-44 font-mono tracking-widest`}
           />
           <button
             type="submit"
             disabled={!code.trim() || busyId === 'code'}
-            className="h-10 rounded-lg bg-cyan-700 px-4 text-sm font-semibold text-white hover:bg-cyan-800 disabled:opacity-60"
+            className={ui.btnPrimary}
           >
             {t('patient.clinicAccess.approveCode')}
           </button>
@@ -112,7 +113,7 @@ export function PatientClinicAccess() {
       {message ? (
         <div
           role={message.kind === 'error' ? 'alert' : 'status'}
-          className={`rounded-xl border px-4 py-3 text-sm ${message.kind === 'error' ? 'border-red-200 bg-red-50 text-red-700' : 'border-emerald-200 bg-emerald-50 text-emerald-700'}`}
+          className={`rounded-[14px] border px-3.5 py-3 text-sm ${message.kind === 'error' ? 'border-red-200 bg-red-50 text-red-700' : 'border-emerald-200 bg-emerald-50 text-emerald-700'}`}
         >
           {message.text}
         </div>
@@ -124,7 +125,7 @@ export function PatientClinicAccess() {
           <Skeleton className="h-20 rounded-xl" />
         </div>
       ) : error ? (
-        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div role="alert" className="rounded-[14px] border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-700">
           {t('patient.clinicAccess.loadFailed')}
         </div>
       ) : (
@@ -134,7 +135,7 @@ export function PatientClinicAccess() {
             {pending.length === 0 ? (
               <p className="text-sm text-gray-500">{t('patient.clinicAccess.nonePending')}</p>
             ) : (
-              <ul className="space-y-2">
+              <ul className="space-y-3">
                 {pending.map((c) =>
                   card(
                     c,
@@ -143,7 +144,7 @@ export function PatientClinicAccess() {
                         type="button"
                         disabled={busyId === c.id}
                         onClick={() => void run(c.id, { consentId: c.id, decision: 'approve' })}
-                        className="rounded-lg bg-cyan-700 px-3 py-1.5 text-sm font-semibold text-white hover:bg-cyan-800 disabled:opacity-60"
+                        className={ui.btnSmallPrimary}
                       >
                         {t('patient.clinicAccess.approve')}
                       </button>
@@ -151,7 +152,7 @@ export function PatientClinicAccess() {
                         type="button"
                         disabled={busyId === c.id}
                         onClick={() => void run(c.id, { consentId: c.id, decision: 'decline' })}
-                        className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+                        className={ui.btnSmallSecondary}
                       >
                         {t('patient.clinicAccess.decline')}
                       </button>
@@ -168,7 +169,7 @@ export function PatientClinicAccess() {
             {approved.length === 0 ? (
               <p className="text-sm text-gray-500">{t('patient.clinicAccess.noneApproved')}</p>
             ) : (
-              <ul className="space-y-2">
+              <ul className="space-y-3">
                 {approved.map((c) =>
                   card(
                     c,
@@ -176,7 +177,7 @@ export function PatientClinicAccess() {
                       type="button"
                       disabled={busyId === c.id}
                       onClick={() => void run(c.id, { consentId: c.id, decision: 'revoke' })}
-                      className="rounded-lg border border-red-200 px-3 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60"
+                      className={ui.btnSmallDanger}
                     >
                       {t('patient.clinicAccess.revoke')}
                     </button>,
@@ -190,7 +191,7 @@ export function PatientClinicAccess() {
           {past.length > 0 ? (
             <section aria-labelledby="clinic-access-past" className="space-y-3">
               <h2 id="clinic-access-past" className="font-semibold text-gray-900">{t('patient.clinicAccess.past')}</h2>
-              <ul className="space-y-2">
+              <ul className="space-y-3">
                 {past.map((c) => card(c, null, t(`patient.clinicAccess.status.${c.status}`, { date: formatDate(c.decidedAt ?? c.requestedAt) })))}
               </ul>
             </section>

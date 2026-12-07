@@ -220,7 +220,7 @@ export const PatientImaging = () => {
               key={study.id}
               type="button"
               onClick={() => openStudy(study.id)}
-              className="flex w-full items-start gap-3 px-3.5 py-3 text-start transition hover:bg-[#FAFBFF] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-[#D3ECF7] md:gap-3.5 md:px-[18px] md:py-3.5"
+              className="flex w-full items-start gap-3 px-4 py-3.5 text-start transition hover:bg-[#FAFBFF] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-[#D3ECF7] md:gap-3.5"
             >
               <ModalityTile modality={study.modality} />
               <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
@@ -269,7 +269,7 @@ export const PatientImaging = () => {
             <p className="max-w-[280px] text-sm leading-normal text-slate-300">{t('patient.imaging.viewerUnavailable')}</p>
           </div>
         </div>
-        <div className={`${BOX} px-4 py-4 md:px-[18px]`}>
+        <div className={`${BOX} p-4`}>
           <h3 className={`${ui.sectionTitle} mb-1.5`}>{t('patient.imaging.studyDetails')}</h3>
           <dl>
             {details.map(([term, value]) => (
@@ -299,7 +299,7 @@ export const PatientImaging = () => {
     return (
       <div className={`${BOX} mb-3 divide-y divide-[#EEF2F6] overflow-hidden`}>
         {releasedStudies.map((study) => (
-          <div key={study.id} className="flex items-center gap-3 px-3.5 py-3 md:gap-3.5 md:px-[18px] md:py-3.5">
+          <div key={study.id} className="flex items-center gap-3 px-4 py-3.5 md:gap-3.5">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#ECEEFD]">
               <LineMark name="file" tone="indigo" />
             </span>
@@ -331,7 +331,7 @@ export const PatientImaging = () => {
       <div className={`${BOX} mb-3 divide-y divide-[#EEF2F6] overflow-hidden`}>
         {studies.flatMap((study) =>
           study.findings.map((finding) => (
-            <div key={`${study.id}-${finding.label}`} className="flex flex-col gap-[3px] px-3.5 py-3 md:px-[18px] md:py-3.5">
+            <div key={`${study.id}-${finding.label}`} className="flex flex-col gap-[3px] px-4 py-3.5">
               <span className="flex items-start justify-between gap-2">
                 <b className={`${ui.itemTitle} min-w-0`}>{finding.label}</b>
                 <StatusPill tone={SEVERITY_TONE[finding.severity]}>{t(`patient.imaging.finding.${finding.severity}`)}</StatusPill>
@@ -351,7 +351,7 @@ export const PatientImaging = () => {
     return (
       <div className={`${BOX} mb-3 divide-y divide-[#EEF2F6] overflow-hidden`}>
         {scheduled.map((study) => (
-          <div key={study.id} className="flex items-center gap-3 px-3.5 py-3 md:gap-3.5 md:px-[18px] md:py-3.5">
+          <div key={study.id} className="flex items-center gap-3 px-4 py-3.5 md:gap-3.5">
             <ModalityTile modality={study.modality} />
             <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
               <b className={ui.itemTitle}>{study.studyName ?? t('patient.imaging.scheduledStudy')}</b>

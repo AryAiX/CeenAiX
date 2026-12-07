@@ -707,13 +707,12 @@ export const PatientDocuments = () => {
         value={sortOrder}
         onChange={(e) => setSortOrder(e.target.value as 'newest' | 'oldest' | 'alphabetical')}
         aria-label={t('patient.records.sortNewest', { defaultValue: 'Newest first' })}
-        className="min-h-[44px] w-full min-w-[160px] cursor-pointer appearance-none rounded-xl border border-slate-300 bg-white pe-9 ps-3.5 text-sm font-semibold text-slate-800 outline-none transition focus:border-[#0A6A96] focus:ring-[3px] focus:ring-[#D3ECF7]"
+        className={`${ui.select} min-w-[160px]`}
       >
         <option value="newest">{t('patient.records.sortNewest', { defaultValue: 'Newest first' })}</option>
         <option value="oldest">{t('patient.records.sortOldest', { defaultValue: 'Oldest first' })}</option>
         <option value="alphabetical">{t('patient.records.sortAlpha', { defaultValue: 'A → Z' })}</option>
       </select>
-      <PathIcon name="chevronDown" size={16} className="pointer-events-none absolute end-3 text-slate-500" />
     </span>
   );
 
@@ -840,17 +839,17 @@ export const PatientDocuments = () => {
       </div>
 
       {/* Find box: search, sort and grid/list (the six buttons above pick the category). */}
-      <div ref={findBoxRef} className={`${BOX} scroll-mt-20 p-3.5 md:p-4`}>
+      <div ref={findBoxRef} className={`${BOX} scroll-mt-20 p-4`}>
         <div className="flex flex-col gap-2 md:flex-row md:items-center">
           <label className="relative flex min-w-0 flex-1 items-center">
-            <PathIcon name="search" size={16} className="pointer-events-none absolute start-3 text-slate-400" />
+            <PathIcon name="search" size={16} className={ui.searchIcon} />
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               maxLength={FORM_FIELD_LIMITS.searchQuery}
               placeholder={t('patient.documents.searchPlaceholder')}
               aria-label={t('patient.documents.searchPlaceholder')}
-              className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white pe-3 ps-9 text-sm text-slate-900 outline-none transition focus:border-[#0A6A96] focus:ring-[3px] focus:ring-[#D3ECF7]"
+              className={`${ui.input} ${ui.inputSearch}`}
             />
           </label>
           <div className="flex items-center justify-between gap-2">
@@ -879,7 +878,7 @@ export const PatientDocuments = () => {
       {filtered.length === 0 ? (
         <EmptyBox icon="file" tone="ocean" title={t('patient.documents.noDocsTitle')} body={t('patient.documents.noDocsBody')} />
       ) : viewMode === 'grid' ? (
-        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 md:gap-3 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {filtered.map((doc) => (
             <button
               key={doc.id}
@@ -975,7 +974,7 @@ export const PatientDocuments = () => {
           onClose={() => setSelectedId(null)}
           closeLabel={t('shared.close')}
         >
-          <div className="my-3 rounded-2xl border border-[#EEF2F6] bg-slate-50 p-3.5">
+          <div className="my-3 rounded-[14px] border border-[#EEF2F6] bg-slate-50 p-3.5">
             <div className="mb-3 grid h-[110px] place-items-center rounded-[14px] border border-dashed border-slate-300 bg-white text-slate-400">
               <FileText aria-hidden="true" className="h-9 w-9" />
             </div>
@@ -1112,7 +1111,7 @@ export const PatientDocuments = () => {
                     setUploadTitle(file.name.replace(/\.[^.]+$/, ''));
                   }
                 }}
-                className="block min-h-[44px] w-full min-w-0 rounded-xl border border-slate-300 p-1 text-sm text-slate-600 file:me-3 file:min-h-[36px] file:rounded-[10px] file:border-0 file:bg-[#E8F4FA] file:px-3 file:text-sm file:font-semibold file:text-[#0A3558]"
+                className="block min-h-[48px] w-full min-w-0 rounded-[14px] border border-slate-300 p-1.5 text-sm text-slate-600 file:me-3 file:min-h-[36px] file:rounded-[10px] file:border-0 file:bg-[#E8F4FA] file:px-3 file:text-sm file:font-semibold file:text-[#0A3558]"
               />
             </label>
 
@@ -1122,7 +1121,7 @@ export const PatientDocuments = () => {
                 value={uploadTitle}
                 onChange={(event) => setUploadTitle(event.target.value)}
                 maxLength={FORM_FIELD_LIMITS.shortText}
-                className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900 outline-none focus:border-[#0A6A96] focus:ring-[3px] focus:ring-[#D3ECF7]"
+                className={ui.input}
                 placeholder={t('patient.documents.titlePlaceholder')}
               />
             </label>
@@ -1133,7 +1132,7 @@ export const PatientDocuments = () => {
                 <select
                   value={uploadCategory}
                   onChange={(event) => setUploadCategory(event.target.value as PatientVaultDocumentCategory)}
-                  className="min-h-[44px] w-full cursor-pointer appearance-none rounded-xl border border-slate-300 bg-white pe-9 ps-3 text-base text-slate-900 outline-none focus:border-[#0A6A96] focus:ring-[3px] focus:ring-[#D3ECF7]"
+                  className={ui.select}
                 >
                   <option value="upload">{t('patient.documents.categoryUploads')}</option>
                   <option value="lab-report">{t('patient.documents.categoryLab')}</option>
@@ -1143,7 +1142,6 @@ export const PatientDocuments = () => {
                   <option value="visit-note">{t('patient.documents.category.visit-note')}</option>
                   <option value="other">{t('patient.documents.category.other')}</option>
                 </select>
-                <PathIcon name="chevronDown" size={16} className="pointer-events-none absolute end-3 text-slate-500" />
               </span>
             </label>
 
@@ -1154,7 +1152,7 @@ export const PatientDocuments = () => {
                 onChange={(event) => setUploadDescription(event.target.value)}
                 rows={3}
                 maxLength={FORM_FIELD_LIMITS.clinicalNotes}
-                className="w-full resize-none rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 outline-none focus:border-[#0A6A96] focus:ring-[3px] focus:ring-[#D3ECF7]"
+                className={ui.textarea}
                 placeholder={t('patient.documents.descriptionPlaceholder')}
               />
             </label>

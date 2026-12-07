@@ -263,12 +263,12 @@ export const PatientAppointmentDetail = () => {
       </button>
 
       {actionError ? (
-        <div role="alert" className="rounded-2xl border border-red-100 bg-[#FEF3F2] px-4 py-3 text-sm text-[#B42318]">
+        <div role="alert" className="rounded-[14px] border border-red-100 bg-[#FEF3F2] px-3.5 py-3 text-sm text-[#B42318]">
           {actionError}
         </div>
       ) : null}
       {actionSuccess ? (
-        <div className="rounded-2xl border border-emerald-100 bg-[#ECFDF5] px-4 py-3 text-sm text-[#047857]">
+        <div className="rounded-[14px] border border-emerald-100 bg-[#ECFDF5] px-3.5 py-3 text-sm text-[#047857]">
           {actionSuccess}
         </div>
       ) : null}
@@ -472,7 +472,7 @@ export const PatientAppointmentDetail = () => {
               {data.prescriptions.length > 0 ? (
                 <div className="space-y-3">
                   {data.prescriptions.map((prescription) => (
-                    <div key={prescription.id} className="rounded-2xl border border-slate-100 p-3">
+                    <div key={prescription.id} className="rounded-[14px] border border-slate-100 p-3">
                       <div className="mb-2 flex items-center justify-between gap-3">
                         <span className="font-semibold text-slate-900">{prescription.status}</span>
                         <span className="text-[13px] text-slate-500">{new Date(prescription.prescribed_at).toLocaleDateString(locale, dtOpts({ month: 'short', day: 'numeric', year: 'numeric' }))}</span>
@@ -500,7 +500,7 @@ export const PatientAppointmentDetail = () => {
               {data.labOrders.length > 0 ? (
                 <div className="space-y-3">
                   {data.labOrders.map((labOrder) => (
-                    <div key={labOrder.id} className="rounded-2xl border border-slate-100 p-3">
+                    <div key={labOrder.id} className="rounded-[14px] border border-slate-100 p-3">
                       <div className="mb-2 flex items-center justify-between gap-3">
                         <span className="font-semibold text-slate-900">{labOrder.lab_order_code ?? t('patient.appointmentDetail.labOrder', { defaultValue: 'Lab order' })}</span>
                         <span className="text-[13px] font-semibold text-slate-600">{labOrder.status}</span>

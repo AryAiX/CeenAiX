@@ -761,7 +761,7 @@ export const PatientPrescriptions: React.FC = () => {
       }) || t('patient.prescriptions.frequencyDosing');
 
     return (
-      <article key={item.id} className={`${BOX} mb-3 p-3.5 md:p-4`} data-testid="medicine-card">
+      <article key={item.id} className={`${BOX} mb-3 p-4`} data-testid="medicine-card">
         <div className="flex flex-col gap-1.5 md:flex-row md:items-start md:justify-between md:gap-3">
           <div className="min-w-0">
             <h3 className="text-base font-bold leading-snug text-slate-900">
@@ -821,7 +821,7 @@ export const PatientPrescriptions: React.FC = () => {
         {open ? (
           <>
             <div className="mt-3 grid gap-3 md:grid-cols-3">
-              <div className="rounded-2xl border border-[#EEF2F6] bg-[#FAFBFC] p-3">
+              <div className="rounded-[14px] border border-[#EEF2F6] bg-[#FAFBFC] p-3">
                 <p className={`${MINI_LABEL} mb-1`}>{t('patient.prescriptions.dosingScheduleHeading')}</p>
                 {Array.from({ length: Math.min(4, slotCount) }).map((_, index) => {
                   const slot = slotNames[index];
@@ -850,7 +850,7 @@ export const PatientPrescriptions: React.FC = () => {
                 <p className="mt-1 text-[13px] text-slate-500">{t('patient.prescriptions.markedNote')}</p>
               </div>
 
-              <div className="rounded-2xl border border-[#EEF2F6] bg-[#FAFBFC] p-3">
+              <div className="rounded-[14px] border border-[#EEF2F6] bg-[#FAFBFC] p-3">
                 <p className={`${MINI_LABEL} mb-1`}>{t('patient.prescriptions.refillStatusHeading')}</p>
                 <div className={`text-lg font-bold leading-tight ${q == null ? 'text-slate-500' : supplyText}`}>
                   {q == null ? '—' : supplyLabel}
@@ -869,7 +869,7 @@ export const PatientPrescriptions: React.FC = () => {
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-[#EEF2F6] bg-[#FAFBFC] p-3">
+              <div className="rounded-[14px] border border-[#EEF2F6] bg-[#FAFBFC] p-3">
                 <p className={`${MINI_LABEL} mb-1.5`}>{t('patient.prescriptions.rxStatus')}</p>
                 <StatusPill tone={ph.tone}>{ph.title}</StatusPill>
                 <p className="mt-1.5 text-[13px] text-slate-500">{ph.body}</p>
@@ -989,7 +989,7 @@ export const PatientPrescriptions: React.FC = () => {
 
     return (
       <div>
-        <div className={`${BOX} mb-3 flex items-center gap-3 p-3 md:gap-3.5 md:p-4`}>
+        <div className={`${BOX} mb-3 flex items-center gap-3 p-4 md:gap-3.5`}>
           <LineMark name="check" tone="green" />
           <div className="min-w-0 flex-1">
             <b className={`block ${ui.itemTitle}`}>
@@ -1043,7 +1043,7 @@ export const PatientPrescriptions: React.FC = () => {
                 return (
                   <div
                     key={`${row.item.id}-${doseIndex}`}
-                    className="grid grid-cols-[52px_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-3.5 py-3 md:grid-cols-[64px_minmax(0,1fr)_auto] md:px-4"
+                    className="grid grid-cols-[52px_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-4 py-3.5 md:grid-cols-[64px_minmax(0,1fr)_auto]"
                   >
                     <span className="text-base font-bold leading-tight text-slate-800" dir="ltr">
                       {clock}
@@ -1122,7 +1122,7 @@ export const PatientPrescriptions: React.FC = () => {
 
     return (
       <div>
-        <div className={`${BOX} mb-3 flex items-center gap-3 p-3 md:gap-3.5 md:p-4`}>
+        <div className={`${BOX} mb-3 flex items-center gap-3 p-4 md:gap-3.5`}>
           <LineMark name="trend" tone="amber" />
           <div className="min-w-0 flex-1">
             <b className={`block ${ui.itemTitle}`}>
@@ -1187,7 +1187,7 @@ export const PatientPrescriptions: React.FC = () => {
                         value={toTimeInputValue(editingReminderTime)}
                         onChange={(event) => setEditingReminderTime(event.target.value)}
                         aria-label={t('patient.prescriptions.reminderEdit')}
-                        className="min-h-[40px] rounded-[10px] border border-slate-300 px-2 text-sm font-semibold outline-none focus:border-[#0A6A96] focus:ring-[3px] focus:ring-[#D3ECF7]"
+                        className={`${ui.input} !w-auto !px-2.5`}
                       />
                     ) : (
                       <>
@@ -1597,7 +1597,7 @@ export const PatientPrescriptions: React.FC = () => {
                 accent: false,
               },
             ].map((cell) => (
-              <div key={cell.key} className="rounded-2xl border border-[#EEF2F6] bg-[#FAFBFC] px-3.5 py-3">
+              <div key={cell.key} className="rounded-[14px] border border-[#EEF2F6] bg-[#FAFBFC] px-3.5 py-3">
                 <small className="text-[13px] font-semibold text-slate-500">{cell.label}</small>
                 <b className={`my-0.5 block text-[22px] font-bold ${cell.accent ? 'text-[#0A6A96]' : 'text-slate-900'}`}>
                   {cell.value}
@@ -1982,7 +1982,7 @@ export const PatientPrescriptions: React.FC = () => {
                 value={newMed.medication_name}
                 onChange={(e) => setNewMed((prev) => ({ ...prev, medication_name: e.target.value }))}
                 placeholder={t('patient.prescriptions.reportedPlaceholderName')}
-                className={`${ui.input} font-normal`}
+                className={ui.input}
               />
             </label>
             <div className="grid grid-cols-2 gap-3">
@@ -1993,7 +1993,7 @@ export const PatientPrescriptions: React.FC = () => {
                   value={newMed.dosage}
                   onChange={(e) => setNewMed((prev) => ({ ...prev, dosage: e.target.value }))}
                   placeholder={t('patient.prescriptions.reportedPlaceholderDosage')}
-                  className={`${ui.input} font-normal`}
+                  className={ui.input}
                 />
               </label>
               <label className="grid gap-1.5 text-sm font-semibold text-slate-800">
@@ -2003,7 +2003,7 @@ export const PatientPrescriptions: React.FC = () => {
                   value={newMed.frequency}
                   onChange={(e) => setNewMed((prev) => ({ ...prev, frequency: e.target.value }))}
                   placeholder={t('patient.prescriptions.reportedPlaceholderFrequency')}
-                  className={`${ui.input} font-normal`}
+                  className={ui.input}
                 />
               </label>
             </div>
@@ -2014,7 +2014,7 @@ export const PatientPrescriptions: React.FC = () => {
                 value={newMed.duration}
                 onChange={(e) => setNewMed((prev) => ({ ...prev, duration: e.target.value }))}
                 placeholder={t('patient.prescriptions.reportedPlaceholderDuration')}
-                className={`${ui.input} font-normal`}
+                className={ui.input}
               />
             </label>
             <label className="grid gap-1.5 text-sm font-semibold text-slate-800">
@@ -2024,7 +2024,7 @@ export const PatientPrescriptions: React.FC = () => {
                 onChange={(e) => setNewMed((prev) => ({ ...prev, instructions: e.target.value }))}
                 placeholder={t('patient.prescriptions.reportedPlaceholderInstructions')}
                 rows={2}
-                className={`${ui.input} py-2.5 font-normal`}
+                className={ui.textarea}
               />
             </label>
             <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-slate-800">

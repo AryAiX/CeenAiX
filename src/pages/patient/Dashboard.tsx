@@ -476,7 +476,7 @@ export const PatientDashboard: React.FC = () => {
   return (
     <div className="pb-4">
       {dashboardError ? (
-        <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="alert">
+        <div className="mb-4 rounded-[14px] border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-800" role="alert">
           <p>{t('patient.dashboard.loadError')}</p>
           <p className="mt-1 text-[13px] text-amber-900/80">{dashboardError}</p>
           <button
@@ -490,7 +490,7 @@ export const PatientDashboard: React.FC = () => {
       ) : null}
 
       {medicationLogError ? (
-        <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">
+        <div className="mb-4 rounded-[14px] border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-700" role="alert">
           {t('patient.prescriptions.medicationLogError', {
             defaultValue: 'We could not save that medication update: {{message}}',
             message: medicationLogError,
@@ -629,7 +629,7 @@ export const PatientDashboard: React.FC = () => {
             <Skeleton className="h-52 w-full rounded-[20px]" />
           ) : nextAppointment ? (
             <div
-              className={`${ui.card} px-3.5 py-3 xl:grid xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center xl:gap-x-4 xl:px-4`}
+              className={`${ui.card} px-4 py-3 xl:grid xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center xl:gap-x-4`}
             >
               {/* rezhina 2026-12-04: the same slim card as the Appointments list, no green wash.
                   Phone and narrow desktop: buttons under a thin line. Wide desktop: buttons on the right of the same row, about half the old height. */}
@@ -1229,7 +1229,7 @@ export const PatientDashboard: React.FC = () => {
                       type="button"
                       onClick={() => navigate(`/patient/messages?doctor=${member.doctorId}`)}
                       aria-label={`${localCopy.messageShort} ${member.doctorName}`}
-                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#1E6FD9] px-2 text-sm font-semibold text-white transition hover:bg-[#1A5CB8]"
+                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[14px] bg-[#1E6FD9] px-2 text-sm font-semibold text-white transition hover:bg-[#1A5CB8]"
                     >
                       <MessageSquare className="h-3.5 w-3.5" />
                       {localCopy.messageShort}
@@ -1238,7 +1238,7 @@ export const PatientDashboard: React.FC = () => {
                       type="button"
                       onClick={() => navigate(`/patient/appointments/book?doctor=${member.doctorId}`)}
                       aria-label={`${localCopy.bookApptShort} ${member.doctorName}`}
-                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 border border-teal-200 bg-white text-sm font-semibold text-teal-700 transition hover:bg-teal-50"
+                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[14px] px-2 border border-teal-200 bg-white text-sm font-semibold text-teal-700 transition hover:bg-teal-50"
                     >
                       <Calendar className="h-3.5 w-3.5" />
                       {localCopy.bookApptShort}
@@ -1379,12 +1379,12 @@ export const PatientDashboard: React.FC = () => {
           onClick={closeBpModal}
         >
           <div
-            className="my-auto max-h-full w-full max-w-sm overflow-y-auto rounded-2xl bg-white p-6 shadow-xl sheet-panel"
+            className="my-auto max-h-full w-full max-w-sm overflow-y-auto rounded-3xl bg-white p-5 shadow-xl sheet-panel"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-5 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-50">
+                <div className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-rose-50">
                   <Heart className="h-4 w-4 text-rose-500" />
                 </div>
                 <h2 className="text-[17px] font-bold text-slate-900">
@@ -1394,15 +1394,15 @@ export const PatientDashboard: React.FC = () => {
               <button
                 type="button"
                 onClick={closeBpModal}
-                className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+                className="grid h-11 w-11 place-items-center rounded-full bg-slate-100 text-slate-900 transition hover:bg-slate-200"
               >
-                <X className="h-4 w-4" />
+                <X className="h-5 w-5" />
               </button>
             </div>
 
             <div className="space-y-4">
               <div>
-                <label className="mb-1.5 block text-[13px] font-semibold text-slate-700">
+                <label className={`mb-1.5 block ${ui.fieldLabel}`}>
                   {isArabic ? 'الضغط الانقباضي (mmHg)' : 'Systolic (mmHg)'}
                 </label>
                 <input
@@ -1412,11 +1412,11 @@ export const PatientDashboard: React.FC = () => {
                   placeholder={isArabic ? 'مثال: 120' : 'e.g. 120'}
                   value={bpSystolic}
                   onChange={(e) => setBpSystolic(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none transition-colors focus:border-[#0A6A96] focus:ring-2 focus:ring-[#D3ECF7]"
+                  className={ui.input}
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-[13px] font-semibold text-slate-700">
+                <label className={`mb-1.5 block ${ui.fieldLabel}`}>
                   {isArabic ? 'الضغط الانبساطي (mmHg)' : 'Diastolic (mmHg)'}
                 </label>
                 <input
@@ -1426,11 +1426,11 @@ export const PatientDashboard: React.FC = () => {
                   placeholder={isArabic ? 'مثال: 80' : 'e.g. 80'}
                   value={bpDiastolic}
                   onChange={(e) => setBpDiastolic(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none transition-colors focus:border-[#0A6A96] focus:ring-2 focus:ring-[#D3ECF7]"
+                  className={ui.input}
                 />
               </div>
               {bpValidationError || bpSaveError ? (
-                <p className="rounded-lg bg-rose-50 px-3 py-2 text-[13px] font-medium text-rose-700" role="alert">
+                <p className="rounded-[14px] bg-rose-50 px-3.5 py-2.5 text-[13px] font-medium text-rose-700" role="alert">
                   {bpValidationError === 'systolicRange'
                     ? isArabic
                       ? `أدخل ضغطاً انقباضياً بين ${formatLocaleDigits(BP_LIMITS.systolicMin, i18n.language)} و${formatLocaleDigits(BP_LIMITS.systolicMax, i18n.language)}.`
@@ -1454,7 +1454,7 @@ export const PatientDashboard: React.FC = () => {
               <button
                 type="button"
                 onClick={closeBpModal}
-                className="flex-1 rounded-lg border border-slate-200 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50"
+                className={`${ui.btnSecondary} flex-1`}
               >
                 {isArabic ? 'إلغاء' : 'Cancel'}
               </button>
@@ -1462,7 +1462,7 @@ export const PatientDashboard: React.FC = () => {
                 type="button"
                 onClick={handleBpSave}
                 disabled={!bpIsComplete || bpSaving}
-                className="flex-1 rounded-lg bg-[#0A6A96] py-2 text-sm font-semibold text-white transition-colors hover:bg-[#08587D] disabled:cursor-not-allowed disabled:opacity-50"
+                className={`${ui.btnPrimary} flex-1`}
               >
                 {bpSaving ? (isArabic ? 'جارٍ الحفظ...' : 'Saving...') : isArabic ? 'حفظ' : 'Save'}
               </button>

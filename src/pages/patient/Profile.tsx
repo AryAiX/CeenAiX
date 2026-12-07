@@ -80,7 +80,7 @@ const SECTION_GRADIENT: Record<ProfileSectionId, string> = {
 
 const CARD =
   'rounded-[20px] border border-[#E8EDF3] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.06),0_2px_8px_-4px_rgba(15,23,42,0.08)]';
-const FIELD_WELL = 'flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-2 ring-1 ring-inset ring-[#E8EDF3]';
+const FIELD_WELL = 'flex items-center gap-3 rounded-[14px] bg-slate-50 px-3 py-2.5 ring-1 ring-inset ring-[#E8EDF3]';
 const BLOOD_TYPES = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 const FAMILY_FACES = ['from-orange-400 to-orange-700', 'from-amber-400 to-amber-600', 'from-rose-300 to-rose-600'];
 
@@ -106,7 +106,7 @@ const SectionAction = ({
     disabled={disabled}
     className={
       variant === 'desktop'
-        ? 'inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[14px] border border-white/35 bg-white/20 px-3.5 text-sm font-bold text-white transition hover:bg-white/30 disabled:cursor-not-allowed disabled:opacity-70'
+        ? 'inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[14px] border border-white/35 bg-white/20 px-3.5 text-sm font-semibold text-white transition hover:bg-white/30 disabled:cursor-not-allowed disabled:opacity-70'
         : `${ui.btnSmallSecondary} disabled:opacity-70`
     }
   >
@@ -180,7 +180,7 @@ const ProfileSection = ({
       </div>
       {action ? action('desktop') : null}
     </div>
-    <div id={`profile-${id}-body`} className={`${open ? 'block' : 'hidden'} p-3 lg:block lg:p-4`}>
+    <div id={`profile-${id}-body`} className={`${open ? 'block' : 'hidden'} p-4 lg:block`}>
       {children}
       {action ? (
         <div className="mt-3 flex justify-end border-t border-slate-100 pt-3 lg:hidden">{action('phone')}</div>
@@ -232,7 +232,7 @@ const SummaryTile = ({
   wide?: boolean;
 }) => (
   <div
-    className={`rounded-xl border bg-gradient-to-br px-3 py-2 text-start lg:px-3.5 lg:py-[11px] ${TILE_TONE[tone].box} ${
+    className={`rounded-[14px] border bg-gradient-to-br px-3 py-2.5 text-start ${TILE_TONE[tone].box} ${
       wide
         ? 'col-span-2 grid grid-cols-[auto_minmax(min-content,1fr)] items-center gap-x-3 lg:col-span-1'
         : 'lg:grid lg:grid-cols-[auto_minmax(min-content,1fr)] lg:items-center lg:gap-x-3'
@@ -701,7 +701,7 @@ export const Profile: React.FC = () => {
 
   const photoErrorFor = (...targets: PhotoUploadTarget[]) =>
     photoError && targets.includes(photoError.target) ? (
-      <p role="alert" className="my-3 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{photoError.message}</p>
+      <p role="alert" className="my-3 rounded-[14px] bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700">{photoError.message}</p>
     ) : null;
 
   const allergyTags = (records?.allergies ?? []).map((row) =>
@@ -775,7 +775,7 @@ export const Profile: React.FC = () => {
     />
   );
 
-  const personalInput = 'mt-1 min-h-[40px] w-full rounded-[10px] border border-slate-300 bg-white px-3 text-base font-medium text-slate-900 outline-none focus:border-[#0A6A96] focus:ring-[3px] focus:ring-[#D3ECF7]';
+  const personalInput = `${ui.input} mt-1`;
 
   const personalField = (
     id: string,
@@ -835,7 +835,7 @@ export const Profile: React.FC = () => {
   );
 
   const healthTile = (label: string, tags: string[], tone: 'allergy' | 'condition') => (
-    <div className="rounded-xl bg-slate-50 p-3 ring-1 ring-inset ring-[#E8EDF3]">
+    <div className="rounded-[14px] bg-slate-50 p-3 ring-1 ring-inset ring-[#E8EDF3]">
       <div className="mb-2 flex items-start justify-between gap-2">
         <small className="text-[13px] font-semibold text-slate-600">{label}</small>
         <Link
@@ -870,7 +870,7 @@ export const Profile: React.FC = () => {
   );
 
   const hero = (
-    <div className={`${CARD} grid grid-cols-[64px_minmax(0,1fr)] items-center gap-x-3.5 gap-y-3 px-3.5 py-3.5 lg:grid-cols-[84px_minmax(0,1fr)] lg:gap-4 lg:px-4 lg:py-[18px]`}>
+    <div className={`${CARD} grid grid-cols-[64px_minmax(0,1fr)] items-center gap-x-3.5 gap-y-3 p-4 lg:grid-cols-[84px_minmax(0,1fr)] lg:gap-4`}>
       <div className="relative h-16 w-16 lg:h-[84px] lg:w-[84px]">
         <div className="grid h-full w-full place-items-center overflow-hidden rounded-full border-[3px] border-white bg-gradient-to-br from-blue-500 via-blue-400 to-cyan-400 shadow-[0_0_0_3px_#EFF6FF,0_10px_18px_-10px_rgba(15,23,42,0.25)]">
           {profileImage ? (
@@ -983,7 +983,7 @@ export const Profile: React.FC = () => {
             {jumpCard}
           </div>
 
-          <div className="space-y-2 lg:space-y-3">
+          <div className="space-y-3">
             <ProfileSection
               id="personal"
               icon={User}
@@ -993,7 +993,7 @@ export const Profile: React.FC = () => {
               onToggle={() => toggleSection('personal')}
               action={personalAction}
             >
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid gap-2.5 sm:grid-cols-2">
                 {personalField(
                   'profile-full-name',
                   <User className="h-[18px] w-[18px]" />,
@@ -1048,7 +1048,7 @@ export const Profile: React.FC = () => {
                     id="profile-blood-type"
                     value={personalInfo.bloodType}
                     onChange={(e) => setPersonalInfo({ ...personalInfo, bloodType: e.target.value })}
-                    className={`${personalInput} rtl:text-right`}
+                    className={`${ui.select} mt-1 rtl:text-right`}
                     dir="ltr"
                   >
                     <option value="">{t('patient.profile.selectBloodType')}</option>
@@ -1164,7 +1164,7 @@ export const Profile: React.FC = () => {
                   <span>{t('patient.profile.noPlanLinked')}</span>
                 </div>
               )}
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid gap-2.5 sm:grid-cols-2">
                 {insuranceField(
                   'profile-ins-provider',
                   <Shield className="h-[18px] w-[18px]" />,
@@ -1344,7 +1344,7 @@ export const Profile: React.FC = () => {
                           value={newFamilyMember.name || ''}
                           maxLength={FORM_FIELD_LIMITS.personName}
                           onChange={(e) => setNewFamilyMember({ ...newFamilyMember, name: e.target.value })}
-                          className="w-full px-4 py-3 border-2 border-orange-200 rounded-xl focus:ring-4 focus:ring-orange-500/20 focus:border-orange-500 transition-all duration-200 bg-white font-medium"
+                          className={ui.input}
                           placeholder={t('patient.profile.phMemberName')}
                         />
                       </div>
@@ -1353,7 +1353,7 @@ export const Profile: React.FC = () => {
                         <select
                           value={newFamilyMember.relationship || ''}
                           onChange={(e) => setNewFamilyMember({ ...newFamilyMember, relationship: e.target.value })}
-                          className="w-full px-4 py-3 border-2 border-orange-200 rounded-xl focus:ring-4 focus:ring-orange-500/20 focus:border-orange-500 transition-all duration-200 bg-white font-medium"
+                          className={ui.select}
                         >
                           <option value="">{t('patient.profile.selectRelationship')}</option>
                           <option value="Spouse">{t('patient.profile.relSpouse')}</option>
@@ -1369,7 +1369,7 @@ export const Profile: React.FC = () => {
                           type="date"
                           value={newFamilyMember.dateOfBirth || ''}
                           onChange={(e) => setNewFamilyMember({ ...newFamilyMember, dateOfBirth: e.target.value })}
-                          className="w-full px-4 py-3 border-2 border-orange-200 rounded-xl focus:ring-4 focus:ring-orange-500/20 focus:border-orange-500 transition-all duration-200 bg-white font-medium"
+                          className={ui.input}
                         />
                       </div>
                       <div>
@@ -1378,7 +1378,7 @@ export const Profile: React.FC = () => {
                           type="text"
                           value={newFamilyMember.emiratesId || ''}
                           onChange={(e) => setNewFamilyMember({ ...newFamilyMember, emiratesId: e.target.value })}
-                          className="w-full px-4 py-3 border-2 border-orange-200 rounded-xl focus:ring-4 focus:ring-orange-500/20 focus:border-orange-500 transition-all duration-200 bg-white font-medium rtl:text-right"
+                          className={`${ui.input} rtl:text-right`}
                           placeholder="784-XXXX-XXXXXXX-X"
                           dir="ltr"
                         />
@@ -1388,7 +1388,7 @@ export const Profile: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => void addFamilyMember()}
-                        className="px-6 py-3 bg-gradient-to-r from-orange-600 to-amber-600 text-white rounded-xl hover:shadow-xl hover:scale-105 transition-all duration-200 font-semibold"
+                        className={ui.btnPrimary}
                       >
                         {t('patient.profile.addMember')}
                       </button>
@@ -1398,7 +1398,7 @@ export const Profile: React.FC = () => {
                           setShowAddFamily(false);
                           setNewFamilyMember({});
                         }}
-                        className="px-6 py-3 bg-white text-gray-700 border-2 border-gray-200 rounded-xl hover:bg-gray-50 transition-all duration-200 font-semibold"
+                        className={ui.btnSecondary}
                       >
                         {t('patient.profile.cancel')}
                       </button>
@@ -1440,10 +1440,10 @@ export const Profile: React.FC = () => {
           onClick={() => setConfirmDeleteFamilyId(null)}
         >
           <div
-            className="w-full max-w-sm overflow-hidden rounded-2xl bg-white shadow-2xl sheet-panel"
+            className="w-full max-w-sm overflow-hidden rounded-3xl bg-white shadow-2xl sheet-panel"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-6 py-5">
+            <div className="p-5">
               <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-red-100">
                 <Trash2 className="h-6 w-6 text-red-600" />
               </div>
@@ -1457,11 +1457,11 @@ export const Profile: React.FC = () => {
                 {' '}{t('patient.profile.removeFamilyConfirm', { defaultValue: 'will be removed from your family members. This cannot be undone.' })}
               </p>
             </div>
-            <div className="flex gap-3 border-t border-slate-100 px-6 py-4">
+            <div className="flex gap-3 border-t border-slate-100 px-5 py-4">
               <button
                 type="button"
                 onClick={() => setConfirmDeleteFamilyId(null)}
-                className="flex-1 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                className={`${ui.btnSecondary} flex-1`}
               >
                 {t('patient.profile.cancel', { defaultValue: 'Cancel' })}
               </button>
@@ -1471,7 +1471,7 @@ export const Profile: React.FC = () => {
                   void removeFamilyMember(confirmDeleteFamilyId);
                   setConfirmDeleteFamilyId(null);
                 }}
-                className="flex-1 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700"
+                className={`${ui.btnDangerSolid} flex-1`}
               >
                 {t('patient.records.remove', { defaultValue: 'Remove' })}
               </button>

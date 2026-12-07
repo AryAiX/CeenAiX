@@ -846,7 +846,7 @@ export const BookAppointment: React.FC = () => {
               placeholder={t('patient.book.searchPh')}
               aria-label={t('patient.book.search')}
               maxLength={FORM_FIELD_LIMITS.searchQuery}
-              className={`${ui.input} ps-10`}
+              className={`${ui.input} ${ui.inputSearch}`}
             />
           </div>
 
@@ -971,7 +971,7 @@ export const BookAppointment: React.FC = () => {
               placeholder={t('patient.book.searchPh')}
               aria-label={t('patient.book.search')}
               maxLength={FORM_FIELD_LIMITS.searchQuery}
-              className={`${ui.input} ps-10`}
+              className={`${ui.input} ${ui.inputSearch}`}
             />
           </div>
 
@@ -1048,7 +1048,7 @@ export const BookAppointment: React.FC = () => {
           {doctorSummaryRow(true)}
 
           {isRescheduling && rescheduleAppointment ? (
-            <div className="rounded-2xl border border-teal-100 bg-[#F0FDFA] px-4 py-3 text-sm text-slate-700">
+            <div className="rounded-[14px] border border-teal-100 bg-[#F0FDFA] px-3.5 py-3 text-sm text-slate-700">
               {t('patient.book.currentAppt')}{' '}
               <b className="font-semibold text-slate-900">
                 {new Date(rescheduleAppointment.scheduled_at).toLocaleString(
@@ -1300,7 +1300,7 @@ export const BookAppointment: React.FC = () => {
               onChange={(event) => setNotes(event.target.value)}
               rows={3}
               maxLength={2000}
-              className={`${ui.input} mt-1.5 py-3`}
+              className={`${ui.textarea} mt-1.5`}
               placeholder={t('patient.book.notesPh')}
             />
           </label>
@@ -1454,7 +1454,7 @@ export const BookAppointment: React.FC = () => {
         {feedback ? (
           <div
             role="alert"
-            className={`mb-4 rounded-2xl border px-4 py-3 text-sm ${
+            className={`mb-4 rounded-[14px] border px-3.5 py-3 text-sm ${
               feedback.type === 'success'
                 ? 'border-emerald-100 bg-[#ECFDF5] text-[#047857]'
                 : 'border-red-100 bg-[#FEF3F2] text-[#B42318]'
@@ -1557,5 +1557,5 @@ export const BookAppointment: React.FC = () => {
 };
 
 const Notice = ({ children }: { children: React.ReactNode }) => (
-  <div className="mb-4 rounded-2xl border border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-800">{children}</div>
+  <div className="mb-4 rounded-[14px] border border-amber-100 bg-amber-50 px-3.5 py-3 text-sm text-amber-800">{children}</div>
 );

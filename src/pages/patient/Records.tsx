@@ -129,9 +129,8 @@ const TypeIcon = ({ category, className = '' }: { category: RecordCategory; clas
 };
 
 /** Form fields: same height and edge everywhere; 16px text so iPhone does not zoom in. */
-const FIELD =
-  'min-h-[44px] w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-900 outline-none transition focus:border-[#0A6A96] focus:ring-[3px] focus:ring-[#D3ECF7]';
-const FIELD_LABEL = 'text-sm font-semibold text-slate-700';
+const FIELD = ui.input;
+const FIELD_LABEL = ui.fieldLabel;
 const OPTIONAL = 'text-[13px] font-normal text-slate-400';
 
 /**
@@ -745,7 +744,6 @@ export const PatientRecords: React.FC = () => {
   const selectWrap = (select: React.ReactNode) => (
     <span className="relative flex items-center">
       {select}
-      <PathIcon name="chevronDown" size={16} className="pointer-events-none absolute end-3 text-slate-500" />
     </span>
   );
 
@@ -791,7 +789,7 @@ export const PatientRecords: React.FC = () => {
                 onChange={(event) =>
                   setConditionForm((current) => ({ ...current, status: event.target.value as ConditionStatus }))
                 }
-                className={`${FIELD} cursor-pointer appearance-none pe-9`}
+                className={ui.select}
               >
                 <option value="active">{t('patient.records.statusActive')}</option>
                 <option value="chronic">{t('patient.records.statusChronic')}</option>
@@ -806,7 +804,7 @@ export const PatientRecords: React.FC = () => {
               maxLength={PATIENT_RECORD_FIELD_LIMITS.notes}
               value={conditionForm.notes}
               onChange={(event) => setConditionForm((current) => ({ ...current, notes: event.target.value }))}
-              className={`${FIELD} py-2.5`}
+              className={ui.textarea}
             />
           </label>
         </>
@@ -834,7 +832,7 @@ export const PatientRecords: React.FC = () => {
                 onChange={(event) =>
                   setAllergyForm((current) => ({ ...current, severity: event.target.value as AllergySeverity }))
                 }
-                className={`${FIELD} cursor-pointer appearance-none pe-9`}
+                className={ui.select}
               >
                 <option value="mild">{t('patient.records.severityMild')}</option>
                 <option value="moderate">{t('patient.records.severityModerate')}</option>
@@ -849,7 +847,7 @@ export const PatientRecords: React.FC = () => {
               maxLength={PATIENT_RECORD_FIELD_LIMITS.reaction}
               value={allergyForm.reaction}
               onChange={(event) => setAllergyForm((current) => ({ ...current, reaction: event.target.value }))}
-              className={`${FIELD} py-2.5`}
+              className={ui.textarea}
             />
           </label>
           <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-700 md:col-span-2">
@@ -1041,10 +1039,10 @@ export const PatientRecords: React.FC = () => {
         </section>
 
         {/* Toolbar: search, type filter, sort, count and the three Add buttons in one white box. */}
-        <div ref={toolbarRef} className={`${BOX} scroll-mt-3 p-3.5 md:p-4`}>
+        <div ref={toolbarRef} className={`${BOX} scroll-mt-3 p-4`}>
           <div className="flex flex-col gap-2 md:flex-row md:items-center">
             <label className="relative flex min-w-0 flex-1 items-center">
-              <PathIcon name="search" size={16} className="pointer-events-none absolute start-3 text-slate-400" />
+              <PathIcon name="search" size={16} className={ui.searchIcon} />
               <input
                 type="text"
                 placeholder={t('patient.records.searchPh')}
@@ -1052,7 +1050,7 @@ export const PatientRecords: React.FC = () => {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 maxLength={FORM_FIELD_LIMITS.searchQuery}
-                className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white pe-3 ps-9 text-sm text-slate-900 outline-none transition focus:border-[#0A6A96] focus:ring-[3px] focus:ring-[#D3ECF7]"
+                className={`${ui.input} ${ui.inputSearch}`}
               />
             </label>
             <div className="grid grid-cols-2 gap-2 md:flex">
@@ -1061,7 +1059,7 @@ export const PatientRecords: React.FC = () => {
                   value={filterType}
                   onChange={(e) => setFilterType(e.target.value as RecordCategoryFilter)}
                   aria-label={t('patient.records.filterAllRecords')}
-                  className="min-h-[44px] w-full min-w-0 cursor-pointer appearance-none rounded-xl border border-slate-300 bg-white pe-9 ps-3.5 text-sm font-semibold text-slate-800 outline-none transition focus:border-[#0A6A96] focus:ring-[3px] focus:ring-[#D3ECF7] md:min-w-[160px]"
+                  className={`${ui.select} md:min-w-[160px]`}
                 >
                   <option value="all">{t('patient.records.filterAllRecords')}</option>
                   <option value="condition">{t('patient.records.filterCondition')}</option>
@@ -1074,7 +1072,7 @@ export const PatientRecords: React.FC = () => {
                   value={sortOrder}
                   onChange={(e) => setSortOrder(e.target.value as 'newest' | 'oldest' | 'alphabetical')}
                   aria-label={t('patient.records.sortNewest')}
-                  className="min-h-[44px] w-full min-w-0 cursor-pointer appearance-none rounded-xl border border-slate-300 bg-white pe-9 ps-3.5 text-sm font-semibold text-slate-800 outline-none transition focus:border-[#0A6A96] focus:ring-[3px] focus:ring-[#D3ECF7] md:min-w-[160px]"
+                  className={`${ui.select} md:min-w-[160px]`}
                 >
                   <option value="newest">{t('patient.records.sortNewest')}</option>
                   <option value="oldest">{t('patient.records.sortOldest')}</option>

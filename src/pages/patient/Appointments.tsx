@@ -480,7 +480,7 @@ export const PatientAppointments: React.FC = () => {
 
   const renderNotes = (appointment: Appointment) =>
     appointment.notes ? (
-      <div className="flex items-start gap-2.5 rounded-2xl bg-slate-50 p-3">
+      <div className="flex items-start gap-2.5 rounded-[14px] bg-slate-50 p-3">
         <ToneIcon name="note" hue="slate" size={36} />
         <div className="min-w-0">
           <p className="text-sm font-semibold text-slate-900">{t('patient.appointments.preparationNotes')}</p>
@@ -579,7 +579,7 @@ export const PatientAppointments: React.FC = () => {
     return (
       <article
         key={appointment.id}
-        className={`${ui.card} px-3.5 py-3 xl:grid xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center xl:gap-x-4 xl:px-4`}
+        className={`${ui.card} px-4 py-3 xl:grid xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center xl:gap-x-4`}
       >
         <div className="flex min-w-0 items-start gap-3">
           <DateTile date={when} language={i18n.language} size="sm" muted={!upcoming} />
@@ -830,7 +830,7 @@ export const PatientAppointments: React.FC = () => {
             placeholder={t('patient.appointments.searchDoctorOrSpecialtyPh')}
             aria-label={t('patient.appointments.searchDoctorOrSpecialtyPh')}
             maxLength={FORM_FIELD_LIMITS.searchQuery}
-            className={`${ui.input} ps-10`}
+            className={`${ui.input} ${ui.inputSearch}`}
           />
         </div>
         <button
@@ -914,7 +914,7 @@ export const PatientAppointments: React.FC = () => {
             onChange={(event) => setSpecialtyQuery(event.target.value)}
             placeholder={t('patient.appointments.searchSpecialtyPh')}
             maxLength={FORM_FIELD_LIMITS.searchQuery}
-            className={`${ui.input} ps-10 text-sm`}
+            className={`${ui.input} ${ui.inputSearch}`}
           />
         </div>
         {specialtyChoices.length > 0 ? (
@@ -939,7 +939,7 @@ export const PatientAppointments: React.FC = () => {
             onChange={(event) => setProviderQuery(event.target.value)}
             placeholder={t('patient.appointments.searchProviderPh')}
             maxLength={FORM_FIELD_LIMITS.searchQuery}
-            className={`${ui.input} ps-10 text-sm`}
+            className={`${ui.input} ${ui.inputSearch}`}
           />
         </div>
         {providerChoices.length > 0 ? (
@@ -983,7 +983,7 @@ export const PatientAppointments: React.FC = () => {
               type="date"
               value={dateFrom}
               onChange={(event) => setDateFrom(event.target.value)}
-              className={`${ui.input} mt-1 block min-w-0 max-w-full appearance-none px-2.5 text-start text-sm [&::-webkit-date-and-time-value]:text-start`}
+              className={`${ui.input} mt-1 block max-w-full appearance-none !px-2.5 text-start [&::-webkit-date-and-time-value]:text-start`}
             />
           </label>
           <label className="block min-w-0 text-[13px] font-semibold text-slate-600">
@@ -992,7 +992,7 @@ export const PatientAppointments: React.FC = () => {
               type="date"
               value={dateTo}
               onChange={(event) => setDateTo(event.target.value)}
-              className={`${ui.input} mt-1 block min-w-0 max-w-full appearance-none px-2.5 text-start text-sm [&::-webkit-date-and-time-value]:text-start`}
+              className={`${ui.input} mt-1 block max-w-full appearance-none !px-2.5 text-start [&::-webkit-date-and-time-value]:text-start`}
             />
           </label>
         </div>
@@ -1074,7 +1074,7 @@ export const PatientAppointments: React.FC = () => {
         pastAppointments.length === 0 ? (
           <div className={`${ui.cardDashed} text-center text-sm text-slate-500`}>{t('patient.appointments.noPastBody')}</div>
         ) : (
-          <div className="space-y-2.5">{pastAppointments.map(renderAppointmentCard)}</div>
+          <div className="space-y-3">{pastAppointments.map(renderAppointmentCard)}</div>
         )
       ) : null}
     </section>
@@ -1109,10 +1109,10 @@ export const PatientAppointments: React.FC = () => {
         onClick={resetCancelModal}
       >
         <div
-          className="bg-white rounded-xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto sheet-panel"
+          className="bg-white rounded-3xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto sheet-panel"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center justify-between p-6 border-b border-gray-200">
+          <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
             <div className="flex items-center gap-3">
               <AlertCircle className="h-5 w-5 text-red-500" />
               <h2 className="text-[17px] font-bold text-gray-900">{t('patient.appointments.cancelModalTitle')}</h2>
@@ -1121,14 +1121,14 @@ export const PatientAppointments: React.FC = () => {
               type="button"
               onClick={resetCancelModal}
               aria-label={t('patient.appointments.cancelModalClose')}
-              className="p-1 hover:bg-gray-100 rounded-lg transition-colors"
+              className="grid h-11 w-11 place-items-center rounded-full bg-slate-100 text-slate-900 transition hover:bg-slate-200"
             >
               <X className="h-5 w-5 text-gray-500" />
             </button>
           </div>
 
-          <div className="p-6 space-y-5">
-            <div className="bg-slate-50 rounded-lg p-4 border border-slate-200">
+          <div className="space-y-5 p-5">
+            <div className="rounded-[14px] border border-slate-200 bg-slate-50 px-3.5 py-3">
               <p className="font-semibold text-slate-900">{doctorName}</p>
               <p className="text-sm text-slate-600 mt-1">
                 {appointmentDate.toLocaleDateString(
@@ -1153,7 +1153,7 @@ export const PatientAppointments: React.FC = () => {
                     key={reason.value}
                     type="button"
                     onClick={() => setCancelReason(reason.value)}
-                    className={`px-3 py-2 rounded-lg border text-sm font-semibold text-start transition-colors ${
+                    className={`min-h-[44px] rounded-[14px] border px-3 py-2 text-start text-sm font-semibold transition-colors ${
                       cancelReason === reason.value
                         ? 'border-teal-500 bg-teal-50 text-teal-700'
                         : 'border-gray-200 bg-white text-gray-700 hover:border-teal-300 hover:bg-teal-50/40'
@@ -1172,7 +1172,7 @@ export const PatientAppointments: React.FC = () => {
                 placeholder={t('patient.appointments.cancelReasonOtherPlaceholder')}
                 required
                 rows={3}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 resize-none"
+                className={ui.textarea}
               />
             ) : cancelReason !== '' ? (
               <textarea
@@ -1180,22 +1180,22 @@ export const PatientAppointments: React.FC = () => {
                 onChange={(e) => setCancelCustomReason(e.target.value)}
                 placeholder={t('patient.appointments.cancelReasonDetailsPlaceholder')}
                 rows={3}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 resize-none"
+                className={ui.textarea}
               />
             ) : null}
 
-            <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
+            <div className="flex items-start gap-2 rounded-[14px] border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-700">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{t('patient.appointments.cancelFeeWarning')}</span>
             </div>
           </div>
 
           {/* Stacked because the labels were cramped side by side on a phone, and a full-width target makes a mis-tap onto the destructive Confirm button less likely. */}
-          <div className="flex flex-col gap-3 px-6 pb-6 sm:flex-row">
+          <div className="flex flex-col gap-3 px-5 pb-5 sm:flex-row">
             <button
               type="button"
               onClick={resetCancelModal}
-              className="w-full sm:flex-1 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-sm font-semibold transition-colors"
+              className={`${ui.btnSecondary} w-full sm:flex-1`}
             >
               {t('patient.appointments.cancelKeepAppointment')}
             </button>
@@ -1212,7 +1212,7 @@ export const PatientAppointments: React.FC = () => {
                 await handleCancelAppointment(cancellingAppointmentId, reason);
                 resetCancelModal();
               }}
-              className="w-full sm:flex-1 px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className={`${ui.btnDangerSolid} w-full sm:flex-1`}
             >
               {isBusy ? (
                 <>
@@ -1286,10 +1286,10 @@ export const PatientAppointments: React.FC = () => {
         onClick={closeIntakeModal}
       >
         <div
-          className="bg-white rounded-xl shadow-xl w-full max-w-lg sheet-panel"
+          className="bg-white rounded-3xl shadow-xl w-full max-w-lg sheet-panel"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center justify-between p-6 border-b border-gray-200">
+          <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
             <div className="flex items-center gap-3">
               <ClipboardList className="h-5 w-5 text-teal-600" />
               <h2 className="text-[17px] font-bold text-gray-900">Pre-Visit Intake Summary</h2>
@@ -1298,14 +1298,14 @@ export const PatientAppointments: React.FC = () => {
               type="button"
               onClick={closeIntakeModal}
               aria-label="Close"
-              className="p-1 hover:bg-gray-100 rounded-lg transition-colors"
+              className="grid h-11 w-11 place-items-center rounded-full bg-slate-100 text-slate-900 transition hover:bg-slate-200"
             >
               <X className="h-5 w-5 text-gray-500" />
             </button>
           </div>
 
-          <div className="p-6 space-y-5">
-            <div className="flex gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <div className="space-y-5 p-5">
+            <div className="flex gap-4 rounded-[14px] border border-slate-200 bg-slate-50 px-3.5 py-3">
               <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-teal-500 to-teal-600 text-white font-semibold text-lg">
                 {doctorProfile ? getDoctorInitials(doctorName) : <User className="h-6 w-6" />}
               </div>
@@ -1333,14 +1333,14 @@ export const PatientAppointments: React.FC = () => {
 
             <div>
               <h3 className="mb-2 text-base font-bold text-gray-900">Reason for Visit</h3>
-              <div className="rounded-lg border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900">
+              <div className="rounded-[14px] border border-teal-200 bg-teal-50 px-3.5 py-3 text-sm text-teal-900">
                 {appointment.chief_complaint ?? <span className="text-teal-500 italic">No reason provided</span>}
               </div>
             </div>
 
             <div>
               <h3 className="mb-2 text-base font-bold text-gray-900">Additional Notes</h3>
-              <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+              <div className="rounded-[14px] border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm text-slate-700">
                 {appointment.notes
                   ? <span className="whitespace-pre-wrap">{appointment.notes}</span>
                   : <span className="text-slate-400 italic">No additional notes provided</span>}
@@ -1350,7 +1350,7 @@ export const PatientAppointments: React.FC = () => {
             {preVisitAssessment ? (
               <div>
                 <h3 className="mb-2 text-base font-bold text-gray-900">Pre-Visit Assessment</h3>
-                <div className="rounded-lg border border-gray-200 bg-white px-4 py-3 space-y-3">
+                <div className="space-y-3 rounded-[14px] border border-slate-200 bg-white px-3.5 py-3">
                   <div className="flex items-center gap-2">
                     <ClipboardList className="h-4 w-4 text-teal-600" />
                     <span className="text-sm font-medium text-gray-700">
@@ -1368,7 +1368,7 @@ export const PatientAppointments: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => { navigate(`/patient/pre-visit/${preVisitAssessment.id}`); closeIntakeModal(); }}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-teal-200 bg-white px-3 py-1.5 text-sm font-semibold text-teal-700 transition hover:bg-teal-50"
+                          className={ui.btnSmallSecondary}
                         >
                           <Pencil className="h-4 w-4" aria-hidden="true" />
                           Edit Intake Form
@@ -1384,7 +1384,7 @@ export const PatientAppointments: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => { navigate(`/patient/pre-visit/${preVisitAssessment.id}`); closeIntakeModal(); }}
-                        className="rounded-lg bg-teal-600 px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-teal-700"
+                        className={ui.btnSmallPrimary}
                       >
                         Complete Intake Form
                       </button>
@@ -1395,18 +1395,18 @@ export const PatientAppointments: React.FC = () => {
             ) : null}
           </div>
 
-          <div className="flex gap-3 px-6 pb-6">
+          <div className="flex gap-3 px-5 pb-5">
             <button
               type="button"
               onClick={closeIntakeModal}
-              className="flex-1 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-semibold text-sm transition-colors"
+              className={`${ui.btnSecondary} flex-1`}
             >
               Close
             </button>
             <button
               type="button"
               onClick={() => { navigate(`/patient/messages?doctor=${appointment.doctor_id}`); closeIntakeModal(); }}
-              className="flex-1 px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg font-semibold text-sm transition-colors flex items-center justify-center gap-2"
+              className={`${ui.btnPrimary} flex-1`}
             >
               <MessageSquare className="h-4 w-4" />
               Message Doctor
@@ -1450,7 +1450,7 @@ export const PatientAppointments: React.FC = () => {
   );
 
   const banner = (text: string) => (
-    <div className="mb-3 flex items-center gap-2.5 rounded-2xl border border-emerald-100 bg-[#ECFDF5] px-4 py-3 text-sm font-medium text-[#047857]">
+    <div className="mb-3 flex items-center gap-2.5 rounded-[14px] border border-emerald-100 bg-[#ECFDF5] px-3.5 py-3 text-sm font-medium text-[#047857]">
       <CheckCircle className="h-5 w-5 shrink-0" />
       {text}
     </div>
@@ -1518,7 +1518,7 @@ export const PatientAppointments: React.FC = () => {
         {feedback ? (
           <div
             role="alert"
-            className={`mb-3 rounded-2xl border px-4 py-3 text-sm ${
+            className={`mb-3 rounded-[14px] border px-3.5 py-3 text-sm ${
               feedback.type === 'success'
                 ? 'border-emerald-100 bg-[#ECFDF5] text-[#047857]'
                 : 'border-red-100 bg-[#FEF3F2] text-[#B42318]'
@@ -1529,7 +1529,7 @@ export const PatientAppointments: React.FC = () => {
         ) : null}
 
         {error || doctorProfilesError ? (
-          <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="alert">
+          <div className="mb-4 rounded-[14px] border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-800" role="alert">
             <p>{t('patient.appointments.loadError')}</p>
             {error ? <p className="mt-1 text-[13px] text-amber-900/80">{error}</p> : null}
             {doctorProfilesError ? <p className="mt-1 text-[13px] text-amber-900/80">{doctorProfilesError}</p> : null}
@@ -1619,7 +1619,7 @@ export const PatientAppointments: React.FC = () => {
                     <p className="text-sm text-slate-500">{t('patient.appointments.noUpcomingBody')}</p>
                   </div>
                 ) : (
-                  <div className="space-y-2.5">{upcomingAppointments.map(renderAppointmentCard)}</div>
+                  <div className="space-y-3">{upcomingAppointments.map(renderAppointmentCard)}</div>
                 )}
               </section>
             ) : null}
@@ -1627,7 +1627,7 @@ export const PatientAppointments: React.FC = () => {
             {statusFilter !== 'upcoming' && statusFilter !== 'completed' && cancelledAppointments.length > 0 ? (
               <section>
                 {sectionHeading(t('patient.appointments.filterCancelled'), cancelledAppointments.length)}
-                <div className="space-y-2.5">{cancelledAppointments.map(renderAppointmentCard)}</div>
+                <div className="space-y-3">{cancelledAppointments.map(renderAppointmentCard)}</div>
               </section>
             ) : null}
 
@@ -1640,7 +1640,7 @@ export const PatientAppointments: React.FC = () => {
                       {t('patient.appointments.noPastBody')}
                     </div>
                   ) : (
-                    <div className="space-y-2.5">{pastAppointments.map(renderAppointmentCard)}</div>
+                    <div className="space-y-3">{pastAppointments.map(renderAppointmentCard)}</div>
                   )}
                 </section>
               ) : (

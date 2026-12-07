@@ -867,7 +867,7 @@ export const PatientLabResults: React.FC = () => {
             {insights.map((insight) => (
               <div
                 key={insight.title}
-                className="rounded-2xl border border-[#EEF2F6] bg-white p-3.5 shadow-[0_6px_14px_-10px_rgba(15,23,42,0.2)]"
+                className="rounded-[14px] border border-[#EEF2F6] bg-white p-3.5"
               >
                 <b className="mb-1 flex items-start gap-2 text-base font-bold text-slate-900">
                   <i className="mt-[7px] h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: insight.dot }} />
@@ -926,7 +926,7 @@ export const PatientLabResults: React.FC = () => {
             value={historySort}
             onChange={(e) => setHistorySort(e.target.value as 'newest' | 'oldest')}
             aria-label={t('patientUi.labs.sortLabel')}
-            className={`${ui.input} !w-auto max-sm:!w-full`}
+            className={`${ui.select} !w-auto max-sm:!w-full`}
           >
             <option value="newest">{t('patient.labResults.historyFilterNewest')}</option>
             <option value="oldest">{t('patient.labResults.historyFilterOldest')}</option>
@@ -1239,7 +1239,7 @@ export const PatientLabResults: React.FC = () => {
                     </label>
                     <label className="grid gap-1.5">
                       <span className="text-sm font-semibold text-slate-700">{t('patient.labResults.upcomingPreferredTime')}</span>
-                      <select value={bookingTime} onChange={(event) => setBookingTime(event.target.value)} className={ui.input}>
+                      <select value={bookingTime} onChange={(event) => setBookingTime(event.target.value)} className={ui.select}>
                         {Array.from({ length: 28 }).map((_, i) => {
                           const totalMinutes = 7 * 60 + i * 30;
                           const hours = Math.floor(totalMinutes / 60);

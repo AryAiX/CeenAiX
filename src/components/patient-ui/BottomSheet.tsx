@@ -59,7 +59,7 @@ export const BottomSheet = ({
           </button>
         </div>
         <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-5 pb-1 pt-3">{children}</div>
-        {footer ? <div className="shrink-0 border-t border-slate-100 bg-white px-4 pb-5 pt-3">{footer}</div> : null}
+        {footer ? <div className="shrink-0 border-t border-slate-100 bg-white px-5 pb-5 pt-3">{footer}</div> : null}
       </div>
     </div>,
     document.body

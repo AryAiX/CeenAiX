@@ -31,6 +31,9 @@ const STATUS_TONE: Record<PatientInsuranceActivity['status'], StatusTone> = {
 };
 
 /** Navy note (pre-authorization guidance, contact insurer). */
+/** Insurance text boxes: the shared box, with the navy focus ring this section already uses. */
+const navyField = (cls: string) => cls.replace('focus:border-[#0A6A96]', 'focus:border-[#1D4ED8]').replace('focus:ring-[#D3ECF7]', 'focus:ring-[#DBE6F7]');
+
 const NAVY_NOTE = 'flex items-start gap-2.5 rounded-[14px] border border-[#DCE5F2] bg-[#F1F5FB] px-3 py-2.5 text-sm leading-snug text-[#1E3A5F]';
 
 /** Small navy icon tile used beside benefits and documents. */
@@ -348,11 +351,11 @@ export const PatientInsurance = () => {
 
   const numbersBox = (
     <div className="min-w-0">
-      <div className="grid grid-cols-2 overflow-hidden rounded-2xl md:max-xl:grid-cols-4 border border-t-[3px] border-[#D3DCE8] border-t-[#1E3A8A] bg-[linear-gradient(180deg,#F3F7FC_0%,#F7F9FD_100%)] shadow-[0_1px_2px_rgba(15,23,42,0.05),0_8px_16px_-12px_rgba(30,58,95,0.45)]">
+      <div className="grid grid-cols-2 overflow-hidden rounded-[20px] md:max-xl:grid-cols-4 border border-t-[3px] border-[#D3DCE8] border-t-[#1E3A8A] bg-[linear-gradient(180deg,#F3F7FC_0%,#F7F9FD_100%)] shadow-[0_1px_2px_rgba(15,23,42,0.05),0_8px_16px_-12px_rgba(30,58,95,0.45)]">
         {stats.map((stat, index) => (
           <div
             key={stat.icon}
-            className={`flex min-w-0 flex-col gap-1 border-[#DCE3EC] px-3 py-2.5 md:gap-2 md:px-4 md:py-3.5 ${
+            className={`flex min-w-0 flex-col gap-1 border-[#DCE3EC] px-3 py-2.5 md:gap-2 ${
               index % 2 === 0 ? 'border-e' : index === 1 ? 'md:max-xl:border-e' : ''
             } ${index < 2 ? 'border-b md:max-xl:border-b-0' : ''}`}
           >
@@ -388,7 +391,7 @@ export const PatientInsurance = () => {
   );
 
   const renderClaimsTab = () => (
-    <div className={`${BOX} mb-3 p-4 md:p-5`}>
+    <div className={`${BOX} mb-3 p-4`}>
       <div className="mb-3 grid grid-cols-3 gap-2">
         {[
           { label: t('patient.insurance.totalActivity'), value: totals.total },
@@ -409,23 +412,23 @@ export const PatientInsurance = () => {
 
       <div className="flex flex-col gap-2 md:flex-row">
         <label className="relative flex min-w-0 flex-1 items-center">
-          <PathIcon name="search" size={16} className="pointer-events-none absolute start-3 text-slate-400" />
+          <PathIcon name="search" size={16} className={ui.searchIcon} />
           <input
             value={search}
             maxLength={FORM_FIELD_LIMITS.searchQuery}
             onChange={(event) => setSearch(event.target.value)}
             placeholder={t('patient.insurance.searchActivity')}
             aria-label={t('patient.insurance.searchActivity')}
-            className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white pe-3 ps-9 text-sm text-slate-900 outline-none transition focus:border-[#1D4ED8] focus:ring-[3px] focus:ring-[#DBE6F7]"
+            className={`${navyField(ui.input)} ${ui.inputSearch}`}
           />
         </label>
         <span className="relative flex items-center self-start md:self-auto">
-          <PathIcon name="filter" size={16} className="pointer-events-none absolute start-3 text-slate-500" />
+          <PathIcon name="filter" size={16} className="pointer-events-none absolute start-3.5 text-slate-500" />
           <select
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}
             aria-label={t('patient.insurance.filterAll')}
-            className="min-h-[44px] cursor-pointer appearance-none rounded-xl border border-slate-300 bg-white pe-9 ps-9 text-sm font-semibold text-slate-800 outline-none transition focus:border-[#1D4ED8] focus:ring-[3px] focus:ring-[#DBE6F7]"
+            className={`${navyField(ui.select)} !w-auto !ps-10`}
           >
             <option value="all">{t('patient.insurance.filterAll')}</option>
             <option value="approved">{t('patient.insurance.statusApproved')}</option>
@@ -433,7 +436,6 @@ export const PatientInsurance = () => {
             <option value="review">{t('patient.insurance.statusReview')}</option>
             <option value="denied">{t('patient.insurance.statusDenied')}</option>
           </select>
-          <PathIcon name="chevronDown" size={16} className="pointer-events-none absolute end-2.5 text-slate-500" />
         </span>
       </div>
 
@@ -500,7 +502,7 @@ export const PatientInsurance = () => {
           {t('patient.insurance.preauthInfo')}
         </span>
       </div>
-      <div className={`${BOX} mb-3 px-4 py-1 md:px-5`}>
+      <div className={`${BOX} mb-3 px-4 py-1`}>
         {[
           t('patient.insurance.preauthItemImaging'),
           t('patient.insurance.preauthItemBrandedMeds'),
@@ -524,7 +526,7 @@ export const PatientInsurance = () => {
   );
 
   const renderBenefitsTab = () => (
-    <div className={`${BOX} mb-3 px-4 py-1 md:px-5`}>
+    <div className={`${BOX} mb-3 px-4 py-1`}>
       <div className="grid md:grid-cols-2 md:gap-x-7">
         {benefits.map((benefit, index) => (
           <div
@@ -608,7 +610,7 @@ export const PatientInsurance = () => {
   };
 
   const renderDocumentsTab = () => (
-    <div className={`${BOX} mb-3 px-4 py-1 md:px-5`}>
+    <div className={`${BOX} mb-3 px-4 py-1`}>
       {documents.map((doc) => (
         <div key={doc.key} className="flex flex-wrap items-center gap-3 border-t border-[#EEF2F6] py-3.5 first:border-t-0 md:flex-nowrap">
           <NavyTile name={doc.icon} />
@@ -647,7 +649,7 @@ export const PatientInsurance = () => {
       <div className="hidden md:block">
         {contactNote}
         {/* Narrower screens (tablet, small laptop): card on top, the 4 numbers in one row under it. */}
-        <div className={`${BOX} mb-3.5 grid gap-5 p-5 xl:grid-cols-[minmax(0,400px)_minmax(0,1fr)] xl:items-center xl:gap-7`}>
+        <div className={`${BOX} mb-3 grid gap-5 p-4 xl:grid-cols-[minmax(0,400px)_minmax(0,1fr)] xl:items-center xl:gap-7`}>
           <div className="mx-auto w-full max-w-[440px] xl:max-w-none">{insuranceCard}</div>
           {numbersBox}
         </div>
@@ -656,7 +658,7 @@ export const PatientInsurance = () => {
         {insuranceCard}
         <div className="my-3 grid grid-cols-2 gap-2">{renderActions('phone')}</div>
         {contactNote}
-        <div className={`${BOX} mb-3.5 p-3`}>{numbersBox}</div>
+        <div className={`${BOX} mb-3 p-4`}>{numbersBox}</div>
       </div>
 
       <SectionTabs

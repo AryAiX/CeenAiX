@@ -34,8 +34,23 @@ export const ui = {
   chip: 'inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition',
   chipOn: 'border-slate-800 bg-slate-800 text-white',
   chipOff: 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50',
+  /**
+   * ONE text-box look on every patient page (rezhina 2026-12-07, "padding and text boxes consistent all around"):
+   * 48px tall, radius 14, grey-300 edge, 14px side padding, 16px regular text (16 also stops iPhone zooming in).
+   * Search boxes add `inputSearch` (icon 14px in, text 40px in); drop-downs use `select` (chevron drawn by CSS,
+   * see .field-chevron in index.css); long text uses `textarea`; the words above a box use `fieldLabel`.
+   */
   input:
-    'min-h-[48px] w-full rounded-[14px] border border-slate-300 bg-white px-3.5 text-base text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.05)] outline-none focus:border-[#0A6A96] focus:ring-[3px] focus:ring-[#D3ECF7]',
+    'min-h-[48px] w-full min-w-0 rounded-[14px] border border-slate-300 bg-white px-3.5 text-base font-normal text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.05)] outline-none transition placeholder:text-slate-400 focus:border-[#0A6A96] focus:ring-[3px] focus:ring-[#D3ECF7]',
+  /** Extra classes for a search box: put the icon at `searchIcon`. */
+  inputSearch: '!ps-10',
+  searchIcon: 'pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400',
+  select:
+    'field-chevron min-h-[48px] w-full min-w-0 cursor-pointer appearance-none rounded-[14px] border border-slate-300 bg-white pe-10 ps-3.5 text-base font-normal text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.05)] outline-none transition focus:border-[#0A6A96] focus:ring-[3px] focus:ring-[#D3ECF7]',
+  textarea:
+    'block min-h-[96px] w-full min-w-0 resize-none rounded-[14px] border border-slate-300 bg-white px-3.5 py-3 text-base font-normal text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.05)] outline-none transition placeholder:text-slate-400 focus:border-[#0A6A96] focus:ring-[3px] focus:ring-[#D3ECF7]',
+  /** Words above a text box: 14 semibold, 6px above the box (use inside a `grid gap-1.5` / `flex flex-col gap-1.5` label). */
+  fieldLabel: 'text-sm font-semibold text-slate-700',
   /** Phone 22px (just under the top-bar logo's weight), desktop 26px. */
   pageTitle: 'text-[22px] font-bold leading-tight tracking-[-0.02em] text-slate-900 lg:text-[26px]',
   /** Line under the page title: 4px below it, 14 phone / 15 desktop, same line height on every page (review 3A, 2026-12-04). */

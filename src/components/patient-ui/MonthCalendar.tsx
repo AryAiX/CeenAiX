@@ -144,7 +144,7 @@ export const MonthCalendar = ({
 
       {legend ? <div className="mt-3 flex flex-wrap gap-x-3.5 gap-y-1.5 px-1 text-[13px] text-slate-500">{legend}</div> : null}
       {hint ? (
-        <div className="mt-2 flex items-center gap-2 rounded-[10px] border border-teal-100 bg-[#F0FDFA] px-2.5 py-2 text-sm font-medium text-teal-800">
+        <div className="mt-2 flex items-center gap-2 rounded-[14px] border border-teal-100 bg-[#F0FDFA] px-3 py-2.5 text-sm font-medium text-teal-800">
           <Info className="h-4 w-4 shrink-0 text-teal-700" />
           <span>{hint}</span>
         </div>

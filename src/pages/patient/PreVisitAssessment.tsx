@@ -1,3 +1,4 @@
+import { ui } from '../../components/patient-ui/ui';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertCircle, CheckCircle2, Loader2, Save, Sparkles } from 'lucide-react';
@@ -569,7 +570,7 @@ export const PatientPreVisitAssessment: React.FC = () => {
                           maxLength={FORM_FIELD_LIMITS.clinicalNotes}
                           value={textValue}
                           onChange={(event) => updateAnswer(question, event.target.value)}
-                          className="w-full rounded-2xl border border-gray-200 px-4 py-3 text-sm text-gray-900 outline-none transition focus:border-ceenai-cyan focus:ring-2 focus:ring-ceenai-cyan/20"
+                          className={ui.textarea}
                           placeholder={t('patient.preVisit.typeAnswerPh', { defaultValue: 'Type your answer' })}
                         />
                       ) : null}
@@ -580,7 +581,7 @@ export const PatientPreVisitAssessment: React.FC = () => {
                           maxLength={question.type === 'number' ? undefined : FORM_FIELD_LIMITS.shortText}
                           value={textValue}
                           onChange={(event) => updateAnswer(question, event.target.value)}
-                          className="w-full rounded-2xl border border-gray-200 px-4 py-3 text-sm text-gray-900 outline-none transition focus:border-ceenai-cyan focus:ring-2 focus:ring-ceenai-cyan/20"
+                          className={ui.input}
                           placeholder={t('patient.preVisit.typeAnswerPh', { defaultValue: 'Type your answer' })}
                         />
                       ) : null}
