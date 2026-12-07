@@ -3619,6 +3619,10 @@
       "cannotClear": "A saved result can't be emptied ({{tests}}). Enter the correct value instead. Nothing was saved.",
       "criticalWaiting": "Doctor not told yet: {{tests}}",
       "noCriticalWaiting": "None waiting"
+    },
+    "resultsList": {
+      "searchLabel": "Search samples",
+      "searchPlaceholder": "Sample ID, patient or test"
     }
   },
   "pharmacy": {

@@ -1838,6 +1838,16 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
   const [saving, setSaving] = useState<'idle' | 'draft'>('idle');
   const [resultsError, setResultsError] = useState<string | null>(null);
   const [resultsNotice, setResultsNotice] = useState<string | null>(null);
+  // QA-421: the sample list showed every sample at once, with no search.
+  const [listSearch, setListSearch] = useState('');
+  const [listLimit, setListLimit] = useState(LAB_QUEUE_PAGE_SIZE);
+  const listQuery = normalizeSearchText(listSearch);
+  const listMatches = listQuery
+    ? candidates.filter((sample) =>
+        normalizeSearchText([sample.orderCode, sample.patientName, ...sample.testNames].join(' ')).includes(listQuery)
+      )
+    : candidates;
+  const listShown = listMatches.slice(0, listLimit);
   const meta = context.data?.facilityMeta;
 
   // Reset the draft buffer when the selected sample changes so values from
@@ -1930,8 +1940,22 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
       {/* Left rail: sample selector */}
       <aside className="w-64 shrink-0 overflow-y-auto border-r border-slate-200 bg-white p-3">
         <div className="mb-2 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">Pending Samples</div>
+        <input
+          type="search"
+          value={listSearch}
+          onChange={(event) => {
+            setListSearch(event.target.value);
+            setListLimit(LAB_QUEUE_PAGE_SIZE);
+          }}
+          aria-label={tr('lab.resultsList.searchLabel')}
+          placeholder={tr('lab.resultsList.searchPlaceholder')}
+          className="mb-2 w-full rounded-lg border border-slate-200 px-2 py-1.5 text-xs focus:border-indigo-400 focus:outline-none"
+        />
+        <p className="mb-2 text-[11px] text-slate-500">
+          {tr('lab.queue.showing', { shown: listShown.length, total: listMatches.length })}
+        </p>
         <div className="space-y-1.5">
-          {candidates.map((s) => (
+          {listShown.map((s) => (
             <button type="button"
               key={s.id}
               onClick={() => setSelectedId(s.id)}
@@ -1947,6 +1971,15 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
             </button>
           ))}
         </div>
+        {listMatches.length > listShown.length ? (
+          <button
+            type="button"
+            onClick={() => setListLimit((current) => current + LAB_QUEUE_PAGE_SIZE)}
+            className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50"
+          >
+            {tr('lab.queue.showMore', { remaining: listMatches.length - listShown.length })}
+          </button>
+        ) : null}
       </aside>
 
       {/* Main: result entry workspace */}

@@ -3773,6 +3773,10 @@
       "cannotClear": "لا يمكن إفراغ نتيجة محفوظة ({{tests}}). أدخل القيمة الصحيحة بدلًا من ذلك. لم يُحفظ شيء.",
       "criticalWaiting": "لم يُبلَّغ الطبيب بعد: {{tests}}",
       "noCriticalWaiting": "لا شيء بانتظار الإبلاغ"
+    },
+    "resultsList": {
+      "searchLabel": "البحث في العينات",
+      "searchPlaceholder": "رقم العينة أو المريض أو الفحص"
     }
   },
   "pharmacy": {
