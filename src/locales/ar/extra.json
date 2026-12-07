@@ -3846,7 +3846,28 @@
       "inMaintenance_few": "{{count}} أجهزة قيد الصيانة",
       "inMaintenance_many": "{{count}} جهازًا قيد الصيانة",
       "inMaintenance_other": "{{count}} جهاز قيد الصيانة",
-      "runsTitle": "تشغيلات ضبط الجودة"
+      "runsTitle": "تشغيلات ضبط الجودة",
+      "when": "{{date}} {{time}}",
+      "lastRun": "آخر تشغيل لضبط الجودة: {{when}} · {{department}} · {{result}}",
+      "noRuns": "لا توجد تشغيلات لضبط الجودة بعد",
+      "result": {
+        "passed": "ضمن النطاق المقبول",
+        "warning": "على الحد — راقب عن كثب",
+        "failed": "خارج النطاق المقبول"
+      },
+      "underMaintenance": "{{name}} ({{type}}) — قيد الصيانة",
+      "maintenanceLog": "عرض سجل الصيانة",
+      "viewLog": "عرض السجل",
+      "lotLevel": "الدفعة {{lot}} · {{level}}",
+      "columns": {
+        "time": "الوقت",
+        "department": "القسم",
+        "instrument": "الجهاز",
+        "lot": "دفعة ضبط الجودة",
+        "level": "المستوى",
+        "result": "النتيجة",
+        "action": "الإجراء"
+      }
     },
     "qcLog": {
       "open": "تسجيل تشغيل ضبط جودة جديد",

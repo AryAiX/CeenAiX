@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Activity,
@@ -48,6 +48,7 @@ import { autoResultFlag, initialFlagChoice, RESULT_FLAG_CHOICES, resultFlagTone 
 import { printTubeLabel } from './print-tube-label';
 import { labActionErrorMessage } from './lab-errors';
 import { QcLogDialog } from './QcLogDialog';
+import { QC_RESULT_LABEL } from './qc-log';
 import { QcReviewDialog } from './QcReviewDialog';
 import { RejectOrderDialog } from './RejectOrderDialog';
 
@@ -2239,13 +2240,91 @@ const QualityControlView = ({ context }: { context: LabPageContext }) => {
     .filter((e) => e.department === 'laboratory')
     .map((e) => e.name);
   const [showQcRunModal, setShowQcRunModal] = useState(false);
+  const isPhone = useIsPhone();
+  const lastRun = runs[0];
+
+  // QA-429: dates and times in Dubai time and the page language, words translated.
+  const runWhen = (value: string) =>
+    t('lab.qcPage.when', { date: formatLabDayMonth(value, i18n.language), time: formatLabTime(value, i18n.language) });
+  const levelText = (label: string) => {
+    const match = /^Level (\d+)$/.exec(label);
+    return match ? t('lab.qcLog.levelOption', { count: Number(match[1]) }) : label;
+  };
+  const resultBadge = (run: LabPortalQcRun) => (
+    <>
+      <Pill className={
+        run.status === 'passed'
+          ? 'bg-emerald-100 text-emerald-700 ring-emerald-200'
+          : run.status === 'failed'
+          ? 'bg-rose-100 text-rose-700 ring-rose-200'
+          : 'bg-amber-100 text-amber-700 ring-amber-200'
+      }>
+        {t(`lab.qcPage.result.${run.status}`)}
+      </Pill>
+      {/* A label typed by hand (not one of the three standard ones) is shown as recorded. */}
+      {!Object.values(QC_RESULT_LABEL).includes(run.resultLabel) ? (
+        <div className="mt-1 text-xs text-slate-500">{run.resultLabel}</div>
+      ) : null}
+      {/* QA-428: the measured value, target and SD are saved and shown. */}
+      {run.resultValue !== null ? (
+        <div className="mt-1 text-xs text-slate-500">
+          {t('lab.qcLog.measured', {
+            value: formatLocaleDigits(run.resultValue, i18n.language),
+            unit: run.unit ?? '',
+          }).trim()}
+          {run.targetValue !== null
+            ? ` · ${t(run.sdValue !== null ? 'lab.qcLog.targetSd' : 'lab.qcLog.targetOnly', {
+                target: formatLocaleDigits(run.targetValue, i18n.language),
+                sd: run.sdValue !== null ? formatLocaleDigits(run.sdValue, i18n.language) : '',
+              })}`
+            : ''}
+        </div>
+      ) : null}
+    </>
+  );
+  const runAction = (run: LabPortalQcRun) =>
+    // QA-425: a failed run is reviewed once, with the corrective action recorded.
+    run.status === 'failed' ? (
+      run.reviewedAt ? (
+        <div className="text-xs">
+          <div className="font-bold text-slate-700">
+            {t('lab.qcReview.reviewedOn', {
+              date: formatLabDayMonth(run.reviewedAt, i18n.language),
+              time: formatLabTime(run.reviewedAt, i18n.language),
+            })}
+            {run.failureAction ? ` · ${t(`lab.qcReview.actions.${run.failureAction}`)}` : ''}
+          </div>
+          {run.failureNotes ? <div className="text-slate-500">{run.failureNotes}</div> : null}
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setReviewRun(run)}
+          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700 hover:bg-rose-100"
+        >
+          {t('lab.qcReview.button')}
+        </button>
+      )
+    ) : run.status === 'warning' ? (
+      <Link to="/lab/equipment" className="text-xs font-bold text-amber-700">
+        {t('lab.qcPage.viewLog')}
+      </Link>
+    ) : (
+      // QA-426: "Levey-Jennings" linked to Analytics, which has no such chart.
+      <span className="text-xs text-slate-400">—</span>
+    );
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="text-xs font-bold text-slate-500">
-          Last QC: {formatTimeShort(runs[0]?.runAt)} · {runs[0]?.department ?? 'Lab'} ·{' '}
-          {runs[0]?.resultLabel ?? 'No runs yet'}
+          {lastRun
+            ? t('lab.qcPage.lastRun', {
+                when: runWhen(lastRun.runAt),
+                department: t(`lab.qcPage.department.${lastRun.department}`),
+                result: t(`lab.qcPage.result.${lastRun.status}`),
+              })
+            : t('lab.qcPage.noRuns')}
         </div>
         <button
           type="button"
@@ -2282,7 +2361,9 @@ const QualityControlView = ({ context }: { context: LabPageContext }) => {
 
       {labMaintenance ? (
         <SectionCard className="border-amber-200 bg-amber-50">
-          <h2 className="font-['Plus_Jakarta_Sans'] text-lg font-bold text-amber-950">{labMaintenance.name} ({labMaintenance.equipmentType}) — Under Maintenance</h2>
+          <h2 className="font-['Plus_Jakarta_Sans'] text-lg font-bold text-amber-950">
+            {t('lab.qcPage.underMaintenance', { name: labMaintenance.name, type: labMaintenance.equipmentType })}
+          </h2>
           {/* QA-426: only what is recorded (the ETA, reason and "rerouted to Sysmex CA-600 ✅" were fixed text). */}
           {labMaintenance.maintenanceDueAt ? (
             <p className="mt-1 text-sm text-amber-800">
@@ -2293,106 +2374,68 @@ const QualityControlView = ({ context }: { context: LabPageContext }) => {
             </p>
           ) : null}
           {labMaintenance.alert ? <p className="mt-1 text-sm text-amber-800">{labMaintenance.alert}</p> : null}
-          <a
-            href="/lab/equipment"
+          <Link
+            to="/lab/equipment"
             className="mt-3 inline-flex rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs font-bold text-amber-800 hover:bg-amber-100"
           >
-            View Maintenance Log →
-          </a>
+            {t('lab.qcPage.maintenanceLog')}
+          </Link>
         </SectionCard>
       ) : null}
 
       <SectionCard>
         <h2 className="mb-1 font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">{t('lab.qcPage.runsTitle')}</h2>
         <p className="mb-3 text-xs text-slate-500">{t('lab.queue.showing', { shown: shownRuns.length, total: runs.length })}</p>
+        {isPhone ? (
+          // QA-429: on a phone each run is a card (the 7-column table ran off the screen).
+          <ul className="space-y-2">
+            {shownRuns.map((run) => (
+              <li key={run.id} className="rounded-xl border border-slate-100 bg-white p-3 text-sm">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-slate-900">{run.instrumentName}</div>
+                    <div className="text-xs text-slate-500">
+                      {runWhen(run.runAt)} · {t(`lab.qcPage.department.${run.department}`)}
+                    </div>
+                    <div className="text-xs text-slate-500">
+                      {t('lab.qcPage.lotLevel', { lot: run.lotNumber, level: levelText(run.levelLabel) })}
+                    </div>
+                  </div>
+                  <div>{resultBadge(run)}</div>
+                </div>
+                <div className="mt-2">{runAction(run)}</div>
+              </li>
+            ))}
+          </ul>
+        ) : (
         <div className="overflow-x-auto rounded-xl border border-slate-100">
           <table className="min-w-full text-sm">
-            <thead className="bg-slate-50 text-left text-[11px] uppercase tracking-[0.16em] text-slate-400">
+            <thead className="bg-slate-50 text-start text-[11px] uppercase tracking-[0.16em] text-slate-400 rtl:tracking-normal">
               <tr>
-                <th className="px-3 py-2">Time</th>
-                <th className="px-3 py-2">Department</th>
-                <th className="px-3 py-2">Instrument</th>
-                <th className="px-3 py-2">QC Lot</th>
-                <th className="px-3 py-2">Level</th>
-                <th className="px-3 py-2">Result</th>
-                <th className="px-3 py-2">Action</th>
+                {(['time', 'department', 'instrument', 'lot', 'level', 'result', 'action'] as const).map((column) => (
+                  <th key={column} scope="col" className="px-3 py-2 text-start">
+                    {t(`lab.qcPage.columns.${column}`)}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 bg-white">
               {shownRuns.map((run) => (
                 <tr key={run.id}>
-                  <td className="px-3 py-2 text-slate-500">{formatTimeShort(run.runAt)}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-slate-500">{runWhen(run.runAt)}</td>
                   {/* QA-426: every lab run was labelled "Chemistry". */}
                   <td className="px-3 py-2 text-slate-600">{t(`lab.qcPage.department.${run.department}`)}</td>
                   <td className="px-3 py-2 font-semibold text-slate-900">{run.instrumentName}</td>
                   <td className="px-3 py-2 font-['DM_Mono'] text-xs text-slate-500">{run.lotNumber}</td>
-                  <td className="px-3 py-2 text-slate-600">{run.levelLabel}</td>
-                  <td className="px-3 py-2">
-                    <Pill className={
-                      run.status === 'passed'
-                        ? 'bg-emerald-100 text-emerald-700 ring-emerald-200'
-                        : run.status === 'failed'
-                        ? 'bg-rose-100 text-rose-700 ring-rose-200'
-                        : 'bg-amber-100 text-amber-700 ring-amber-200'
-                    }>
-                      {run.resultLabel}
-                    </Pill>
-                    {/* QA-428: the measured value, target and SD are saved and shown. */}
-                    {run.resultValue !== null ? (
-                      <div className="mt-1 text-xs text-slate-500">
-                        {t('lab.qcLog.measured', {
-                          value: formatLocaleDigits(run.resultValue, i18n.language),
-                          unit: run.unit ?? '',
-                        }).trim()}
-                        {run.targetValue !== null
-                          ? ` · ${t(run.sdValue !== null ? 'lab.qcLog.targetSd' : 'lab.qcLog.targetOnly', {
-                              target: formatLocaleDigits(run.targetValue, i18n.language),
-                              sd: run.sdValue !== null ? formatLocaleDigits(run.sdValue, i18n.language) : '',
-                            })}`
-                          : ''}
-                      </div>
-                    ) : null}
-                  </td>
-                  <td className="px-3 py-2 text-slate-600">
-                    {/* QA-425: a failed run is reviewed once, with the corrective action recorded. */}
-                    {run.status === 'failed' ? (
-                      run.reviewedAt ? (
-                        <div className="text-xs">
-                          <div className="font-bold text-slate-700">
-                            {t('lab.qcReview.reviewedOn', {
-                              date: formatLabDayMonth(run.reviewedAt, i18n.language),
-                              time: formatLabTime(run.reviewedAt, i18n.language),
-                            })}
-                            {run.failureAction ? ` · ${t(`lab.qcReview.actions.${run.failureAction}`)}` : ''}
-                          </div>
-                          {run.failureNotes ? <div className="text-slate-500">{run.failureNotes}</div> : null}
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setReviewRun(run)}
-                          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700 hover:bg-rose-100"
-                        >
-                          {t('lab.qcReview.button')}
-                        </button>
-                      )
-                    ) : run.status === 'warning' ? (
-                      <a
-                        href="/lab/equipment"
-                        className="text-xs font-bold text-amber-700"
-                      >
-                        View Log
-                      </a>
-                    ) : (
-                      // QA-426: "Levey-Jennings" linked to Analytics, which has no such chart.
-                      <span className="text-xs text-slate-400">—</span>
-                    )}
-                  </td>
+                  <td className="px-3 py-2 text-slate-600">{levelText(run.levelLabel)}</td>
+                  <td className="px-3 py-2">{resultBadge(run)}</td>
+                  <td className="px-3 py-2 text-slate-600">{runAction(run)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        )}
         {runs.length > shownRuns.length ? (
           <div className="mt-3 flex justify-center">
             <button

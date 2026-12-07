@@ -3684,7 +3684,28 @@
       "number": "{{count}}",
       "inMaintenance_one": "{{count}} instrument in maintenance",
       "inMaintenance_other": "{{count}} instruments in maintenance",
-      "runsTitle": "QC runs"
+      "runsTitle": "QC runs",
+      "when": "{{date}} {{time}}",
+      "lastRun": "Last QC run: {{when}} · {{department}} · {{result}}",
+      "noRuns": "No QC runs yet",
+      "result": {
+        "passed": "Within acceptable range",
+        "warning": "Borderline — monitor closely",
+        "failed": "Outside acceptable range"
+      },
+      "underMaintenance": "{{name}} ({{type}}) — under maintenance",
+      "maintenanceLog": "View maintenance log",
+      "viewLog": "View log",
+      "lotLevel": "Lot {{lot}} · {{level}}",
+      "columns": {
+        "time": "Time",
+        "department": "Department",
+        "instrument": "Instrument",
+        "lot": "QC lot",
+        "level": "Level",
+        "result": "Result",
+        "action": "Action"
+      }
     },
     "qcLog": {
       "open": "Log New QC Run",

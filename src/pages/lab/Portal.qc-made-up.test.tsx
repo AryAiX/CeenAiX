@@ -47,7 +47,8 @@ describe('Lab QC made-up content (QA-426)', () => {
       equipment: [labEquipment({ name: 'QA Coag', equipmentType: 'Coagulation', status: 'maintenance', alert: 'Probe blocked' })],
     });
 
-    expect(page).toHaveTextContent('QA Coag (Coagulation) — Under Maintenance');
+    // QA-429: the heading is translated (was fixed English "— Under Maintenance").
+    expect(page).toHaveTextContent('QA Coag (Coagulation) — under maintenance');
     expect(page).toHaveTextContent('Probe blocked');
     expect(page).not.toHaveTextContent(/ETA: 3:00 PM|ISI calibration|Sysmex CA-600|All coagulation samples/);
   });
