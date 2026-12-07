@@ -50,8 +50,9 @@ export interface StatCellProps {
 const STRIP_TONE = {
   violet:
     'bg-[linear-gradient(180deg,#F9F6FF_0%,#fff_100%)] before:bg-[linear-gradient(90deg,rgba(109,63,216,0)_4px,#6D3FD8_24px,#6D3FD8_calc(100%-24px),rgba(109,63,216,0)_calc(100%-4px))]',
+  /** Medications: line in the lighter golden amber (rezhina 2026-12-07, option I). */
   amber:
-    'bg-[linear-gradient(180deg,#FFFAF3_0%,#fff_100%)] before:bg-[linear-gradient(90deg,rgba(194,101,12,0)_4px,#C2650C_24px,#C2650C_calc(100%-24px),rgba(194,101,12,0)_calc(100%-4px))]',
+    'bg-[linear-gradient(180deg,#FFFAF3_0%,#fff_100%)] before:bg-[linear-gradient(90deg,rgba(217,154,46,0)_4px,#D99A2E_24px,#D99A2E_calc(100%-24px),rgba(217,154,46,0)_calc(100%-4px))]',
   /** CeenAiX ocean blue, for pages with no section colour of their own (My Health, approved demo v16). */
   ocean:
     'bg-[linear-gradient(180deg,#F4FAFD_0%,#fff_100%)] before:bg-[linear-gradient(90deg,rgba(10,106,150,0)_4px,#0A6A96_24px,#0A6A96_calc(100%-24px),rgba(10,106,150,0)_calc(100%-4px))]',

@@ -1068,8 +1068,8 @@ export const PatientDashboard: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => void handleMarkTaken(medication.id)}
-                          // Medications amber, like the Medications page buttons (review 7A).
-                          className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-[14px] bg-gradient-to-b from-[#C2650C] to-[#8E3F0B] px-3 text-sm font-semibold text-white transition hover:from-[#B45309] hover:to-[#7C3708]"
+                          // Medications lighter golden amber, same as Mark taken on the Medications page (rezhina 2026-12-07, option I).
+                          className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-[14px] bg-gradient-to-b from-[#D99A2E] to-[#B98020] px-3 text-sm font-semibold text-white transition hover:from-[#CF9028] hover:to-[#AE771C]"
                         >
                           <CheckCircle2 className="h-4 w-4" />
                           {isArabic ? 'تأكيد' : 'Mark taken'}

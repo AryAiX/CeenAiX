@@ -86,6 +86,15 @@ export const medicationsUi = withMainButtons(
   'shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_8px_18px_-8px_rgba(142,63,11,0.7)]',
 );
 
+/**
+ * Medications lighter golden amber (rezhina 2026-12-07, option I): Mark taken (Dashboard + Today's Schedule) and
+ * Add Medication. Other Medications buttons keep the deep amber above until she decides.
+ */
+export const medicationsGoldUi = withMainButtons(
+  'from-[#D99A2E] to-[#B98020] hover:from-[#CF9028] hover:to-[#AE771C]',
+  'shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_8px_18px_-8px_rgba(185,128,32,0.7)]',
+);
+
 /** Lab results: deep violet main buttons (rezhina 2026-12-02). */
 export const labResultsUi = withMainButtons(
   'from-[#7C4DE6] to-[#4C2A9E] hover:from-[#6E3FD8] hover:to-[#40238A]',

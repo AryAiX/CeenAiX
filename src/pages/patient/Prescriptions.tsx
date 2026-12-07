@@ -33,7 +33,7 @@ import {
   plain,
   type MedicineForm,
 } from '../../components/patient-ui/SectionParts';
-import { StatusPill, initialsOf, medicationsUi as mui, ui, type StatusTone } from '../../components/patient-ui/ui';
+import { StatusPill, initialsOf, medicationsUi as mui, medicationsGoldUi as goldUi, ui, type StatusTone } from '../../components/patient-ui/ui';
 import { lastSevenIsoDates, useMedicationLogs } from '../../hooks/use-medication-logs';
 import {
   assignPatientPrescriptionPharmacy,
@@ -1080,7 +1080,7 @@ export const PatientPrescriptions: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => void handleMarkScheduleTaken(row.item.id, doseIndex)}
-                          className={ui.btnSmallSecondary}
+                          className={goldUi.btnSmallPrimary}
                         >
                           {t('patient.prescriptions.markTodayTaken')}
                         </button>
@@ -1812,7 +1812,7 @@ export const PatientPrescriptions: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowAddModal(true)}
-            className={`${mui.btnSmallPrimary} col-span-2 mt-2 justify-self-center md:mt-0`}
+            className={`${goldUi.btnSmallPrimary} col-span-2 mt-2 justify-self-center md:mt-0`}
           >
             <Plus className="h-4 w-4" />
             {t('patient.prescriptions.reportedAdd')}
@@ -1965,7 +1965,7 @@ export const PatientPrescriptions: React.FC = () => {
                 type="button"
                 onClick={() => void handleAddMedication()}
                 disabled={savingMed || !newMed.medication_name.trim()}
-                className={mui.btnPrimary}
+                className={goldUi.btnPrimary}
               >
                 {savingMed ? t('patient.prescriptions.reportedSaving') : t('patient.prescriptions.reportedAdd')}
               </button>
