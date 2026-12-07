@@ -1647,7 +1647,7 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
       </div>
 
       <div className="flex-1 space-y-4 overflow-y-auto p-5">
-        {filtered.length === 0 ? <EmptyState label="No orders match this filter." /> : (
+        {filtered.length === 0 ? <EmptyState label={t('lab.orders.empty')} /> : (
           <p className="text-sm text-slate-600">{t('lab.queue.showing', { shown: visibleOrders.length, total: filtered.length })}</p>
         )}
 
@@ -1662,7 +1662,7 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
               key={sample.id}
               className={`relative overflow-hidden rounded-2xl border ${accent.border} ${accent.bg} bg-white p-5 shadow-sm`}
             >
-              <span className={`absolute left-0 top-0 h-full w-1.5 ${accent.bar}`} aria-hidden="true" />
+              <span className={`absolute start-0 top-0 h-full w-1.5 ${accent.bar}`} aria-hidden="true" />
 
               <div className="flex flex-wrap items-center gap-2">
                 {/* QA-410: the real order code (was renamed LAB→ORD), the real date (was "Today" on any day),
@@ -1679,10 +1679,10 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
 
               <div className="mt-4 grid gap-4 lg:grid-cols-2">
                 <div className="rounded-xl bg-slate-50/80 p-4 ring-1 ring-slate-100">
-                  <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">PATIENT</div>
+                  <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400 rtl:tracking-normal">{t('lab.orders.patient')}</div>
                   <div className="mt-2 text-base font-bold text-slate-900">{sample.patientName}</div>
                   <div className="text-sm text-slate-600">
-                    {ageGenderLabel(sample.patientAge, sample.patientGender)}
+                    {formatLabAgeGender(sample.patientAge, sample.patientGender, t)}
                     {sample.bloodType ? (
                       <span> · <span className={`font-bold ${bloodTypeColor(sample.bloodType)}`}>{sample.bloodType}</span></span>
                     ) : null}
@@ -1694,7 +1694,7 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
                   ) : null}
                 </div>
                 <div className="rounded-xl bg-slate-50/80 p-4 ring-1 ring-slate-100">
-                  <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">DOCTOR</div>
+                  <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400 rtl:tracking-normal">{t('lab.orders.doctor')}</div>
                   <div className="mt-2 text-base font-bold text-slate-900">{sample.doctorName ?? '—'}</div>
                   <div className="text-sm text-slate-600">
                     {[sample.doctorSpecialty, sample.clinicName].filter(Boolean).join(' · ')}
@@ -1708,28 +1708,28 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
 
               {sample.clinicalNotes ? (
                 <div className="mt-4 rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-900">
-                  <span className="font-bold">Clinical Notes:</span> {sample.clinicalNotes}
+                  <span className="font-bold">{t('lab.orders.clinicalNotes')}</span> {sample.clinicalNotes}
                 </div>
               ) : null}
 
               {sample.tests.length > 0 ? (
                 <div className="mt-4">
-                  <div className="mb-2 text-xs font-bold text-slate-700">Tests Ordered</div>
+                  <div className="mb-2 text-xs font-bold text-slate-700">{t('lab.orders.testsOrdered')}</div>
                   <div className="overflow-x-auto rounded-xl border border-slate-100">
                     <table className="min-w-full text-sm">
-                      <thead className="bg-slate-50 text-left text-[11px] uppercase tracking-[0.16em] text-slate-400">
+                      <thead className="bg-slate-50 text-start text-[11px] uppercase tracking-[0.16em] text-slate-400 rtl:tracking-normal">
                         <tr>
-                          <th className="px-3 py-2">Test Name</th>
-                          <th className="px-3 py-2">LOINC Code</th>
-                          <th className="px-3 py-2">Specimen</th>
-                          <th className="px-3 py-2">TAT</th>
+                          <th className="px-3 py-2 text-start">{t('lab.orders.col.test')}</th>
+                          <th className="px-3 py-2 text-start">{t('lab.orders.col.loinc')}</th>
+                          <th className="px-3 py-2 text-start">{t('lab.orders.col.specimen')}</th>
+                          <th className="px-3 py-2 text-start">{t('lab.orders.col.tat')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 bg-white">
                         {sample.tests.map((t) => (
                           <tr key={`${sample.id}-${t.testName}`}>
                             <td className="px-3 py-2 font-semibold text-slate-900">{t.testName}</td>
-                            <td className="px-3 py-2 font-['DM_Mono'] text-xs text-indigo-600">{t.loincCode ?? '—'}</td>
+                            <td className="px-3 py-2 font-['DM_Mono'] text-xs text-indigo-600" dir="ltr">{t.loincCode ?? '—'}</td>
                             <td className="px-3 py-2 text-slate-600">{t.specimen ?? '—'}</td>
                             <td className="px-3 py-2 text-slate-600">{t.targetTat ?? '—'}</td>
                           </tr>
@@ -1742,7 +1742,7 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
 
               <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-slate-600">
                 {sample.specimenSummary ? (
-                  <span><span className="font-bold">Specimen:</span> {sample.specimenSummary}</span>
+                  <span>{t('lab.orders.specimen', { value: sample.specimenSummary })}</span>
                 ) : null}
                 {/* QA-410: "Fasting: Not required" was shown when nothing was recorded. */}
                 <span>
@@ -1778,7 +1778,7 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
                 {canRejectLabOrder(sample) ? (
                   <button type="button"
                     onClick={() => setRejectTarget(sample)}
-                    className="ml-auto rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="ms-auto rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {t('lab.reject.button')}
                   </button>

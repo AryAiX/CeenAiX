@@ -3574,7 +3574,19 @@
         "completed": "Completed",
         "rejected": "Rejected",
         "all": "All"
-      }
+      },
+      "empty": "No orders in this tab.",
+      "patient": "Patient",
+      "doctor": "Doctor",
+      "clinicalNotes": "Clinical notes:",
+      "testsOrdered": "Tests ordered",
+      "col": {
+        "test": "Test",
+        "loinc": "LOINC code",
+        "specimen": "Specimen",
+        "tat": "TAT"
+      },
+      "specimen": "Specimen: {{value}}"
     }
   },
   "pharmacy": {

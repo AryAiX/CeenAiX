@@ -3724,7 +3724,19 @@
         "completed": "مكتملة",
         "rejected": "مرفوضة",
         "all": "الكل"
-      }
+      },
+      "empty": "لا طلبات في هذا التبويب.",
+      "patient": "المريض",
+      "doctor": "الطبيب",
+      "clinicalNotes": "ملاحظات سريرية:",
+      "testsOrdered": "الفحوصات المطلوبة",
+      "col": {
+        "test": "الفحص",
+        "loinc": "رمز LOINC",
+        "specimen": "العينة",
+        "tat": "مدة الإنجاز"
+      },
+      "specimen": "العينة: {{value}}"
     }
   },
   "pharmacy": {
