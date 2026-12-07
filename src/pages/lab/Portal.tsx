@@ -29,6 +29,7 @@ import { useLabOpsActions, useLabOpsPortal } from '../../hooks';
 import type {
   LabPortalData,
   LabPortalSample,
+  LabResultFlag,
   LabPortalEquipment,
   LabPriority,
   LabDepartment,
@@ -42,6 +43,7 @@ import { canRejectLabOrder, pendingCriticalItemIds, releaseBlock } from './queue
 import { formatLabAgeGender, formatLabDayMonth, formatLabTat, formatLabTime } from './lab-format';
 import { SAMPLE_STAGES, sampleStage, sampleStageBadge, type SampleStage } from './sample-stage';
 import { ReleaseConfirmDialog } from './ReleaseConfirmDialog';
+import { autoResultFlag, initialFlagChoice, RESULT_FLAG_CHOICES, resultFlagTone } from './result-flag';
 import { printTubeLabel } from './print-tube-label';
 import { RejectOrderDialog } from './RejectOrderDialog';
 
@@ -1830,6 +1832,9 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
   const selected = candidates.find((s) => s.id === selectedId) ?? candidates[0];
   const [instrument, setInstrument] = useState('Roche Cobas 6000');
   const [resultDrafts, setResultDrafts] = useState<Record<string, string>>({});
+  // QA-415: the flag per test ('' = Auto from the reference range).
+  const [flagDrafts, setFlagDrafts] = useState<Record<string, LabResultFlag | ''>>({});
+  const { t: tr } = useTranslation();
   const [saving, setSaving] = useState<'idle' | 'draft' | 'release' | 'verify'>('idle');
   const [resultsError, setResultsError] = useState<string | null>(null);
   const [resultsNotice, setResultsNotice] = useState<string | null>(null);
@@ -1840,40 +1845,35 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
   const selectedId2 = selected?.id ?? null;
   useEffect(() => {
     setResultDrafts({});
+    setFlagDrafts({});
     setResultsError(null);
     setResultsNotice(null);
   }, [selectedId2]);
 
+  const flagChoiceFor = (test: LabPortalSample['tests'][number]) => flagDrafts[test.itemId] ?? initialFlagChoice(test);
+
   const draftFor = (itemId: string, existing: string | null) =>
     resultDrafts[itemId] ?? existing ?? '';
 
+  // QA-415: each changed result is saved with its flag (the lab's choice, or Auto from the range).
   const persistDrafts = async () => {
     if (!selected) return [] as string[];
-    const entries = Object.entries(resultDrafts).filter(([, value]) => value.trim().length > 0);
-    const itemsById = new Map(selected.tests.map((test) => [test.itemId, test] as const));
+    const changedIds = new Set([...Object.keys(resultDrafts), ...Object.keys(flagDrafts)]);
     const saved: string[] = [];
-    for (const [itemId, value] of entries) {
-      const test = itemsById.get(itemId);
-      if (!test) continue;
-      const numeric = Number.parseFloat(value);
-      const referenceMin = test.referenceMin ? Number.parseFloat(test.referenceMin) : null;
-      const referenceMax = test.referenceMax ? Number.parseFloat(test.referenceMax) : null;
-      const referenceText =
-        test.referenceText ??
-        (referenceMin != null && referenceMax != null ? `${referenceMin}-${referenceMax}` : null);
-      const isAbnormal =
-        !Number.isNaN(numeric) && referenceMin != null && referenceMax != null
-          ? numeric < referenceMin || numeric > referenceMax
-          : Boolean(test.isAbnormal);
-      await context.actions.saveItemResult({
-        itemId,
-        resultValue: value.trim(),
+    for (const test of selected.tests) {
+      if (!changedIds.has(test.itemId)) continue;
+      const value = draftFor(test.itemId, test.resultValue).trim();
+      if (!value) continue;
+      const choice = flagChoiceFor(test);
+      await context.actions.recordItemResult({
+        itemId: test.itemId,
+        resultValue: value,
         resultUnit: test.resultUnit,
-        referenceRange: referenceText,
-        isAbnormal,
+        flag: choice === '' ? null : choice,
       });
-      saved.push(itemId);
+      saved.push(test.itemId);
     }
+    if (saved.length > 0) context.refresh();
     return saved;
   };
 
@@ -2043,7 +2043,7 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
               </div>
               <div className="grid gap-3 md:grid-cols-2">
                 {selected.tests.map((t) => (
-                  <label key={`entry-${t.itemId}`} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                  <div key={`entry-${t.itemId}`} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                     <div className="font-bold text-sm text-slate-900">{t.testName}</div>
                     <div className="font-['DM_Mono'] text-[10px] text-slate-500">LOINC: {t.loincCode ?? '—'}</div>
                     <div className="mt-2 flex items-center gap-2">
@@ -2058,13 +2058,43 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
                           }))
                         }
                         placeholder="Value"
+                        aria-label={tr('lab.resultFlag.valueLabel', { test: t.testName })}
                         maxLength={FORM_FIELD_LIMITS.shortText}
                         className="w-24 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm"
                       />
                       <span className="text-xs text-slate-500">{t.resultUnit ?? '—'}</span>
                     </div>
                     <div className="mt-1.5 text-[10px] text-slate-500">Ref: {t.referenceText ?? '—'}</div>
-                  </label>
+                    {(() => {
+                      const choice = flagChoiceFor(t);
+                      const auto = autoResultFlag(draftFor(t.itemId, t.resultValue), t);
+                      const effective = choice === '' ? auto : choice;
+                      return (
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <select
+                            aria-label={tr('lab.resultFlag.label', { test: t.testName })}
+                            value={choice}
+                            onChange={(event) =>
+                              setFlagDrafts((current) => ({ ...current, [t.itemId]: event.target.value as LabResultFlag | '' }))
+                            }
+                            className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs"
+                          >
+                            <option value="">{tr('lab.resultFlag.auto')}</option>
+                            {RESULT_FLAG_CHOICES.map((flag) => (
+                              <option key={flag} value={flag}>{tr(`lab.resultFlag.flag.${flag}`)}</option>
+                            ))}
+                          </select>
+                          {effective ? (
+                            <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ring-1 ${resultFlagTone[effective]}`}>
+                              {tr(`lab.resultFlag.flag.${effective}`)}
+                            </span>
+                          ) : (
+                            <span className="text-[10px] text-slate-400">{tr('lab.resultFlag.none')}</span>
+                          )}
+                        </div>
+                      );
+                    })()}
+                  </div>
                 ))}
               </div>
               <div className="mt-4 grid grid-cols-3 gap-3 text-sm">

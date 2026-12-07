@@ -3441,7 +3441,9 @@
       "testsNotResulted": "Some tests on this order don't have results yet.",
       "rejectHasResults": "This order already has results, so it can't be rejected.",
       "rejectReasonRequired": "Write a reason for rejecting this order.",
-      "reasonTooLong": "The reason is too long (500 characters at most)."
+      "reasonTooLong": "The reason is too long (500 characters at most).",
+      "resultValueRequired": "Enter a result value.",
+      "resultNotOwned": "This test is not assigned to your lab."
     },
     "nabidhCard": {
       "title": "NABIDH submissions",
@@ -3587,6 +3589,19 @@
         "tat": "TAT"
       },
       "specimen": "Specimen: {{value}}"
+    },
+    "resultFlag": {
+      "label": "Flag for {{test}}",
+      "valueLabel": "Result for {{test}}",
+      "auto": "Auto (from reference range)",
+      "none": "No flag (no reference range)",
+      "flag": {
+        "N": "Normal",
+        "H": "High",
+        "L": "Low",
+        "HH": "Critical high",
+        "LL": "Critical low"
+      }
     }
   },
   "pharmacy": {

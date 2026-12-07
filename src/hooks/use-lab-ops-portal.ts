@@ -1016,6 +1016,36 @@ export function useLabOpsPortal(userId: string | null | undefined) {
   }, [memoizedUserId]);
 }
 
+/** N normal, H high, L low, HH critical high, LL critical low (same values as the database). */
+export type LabResultFlag = 'N' | 'H' | 'L' | 'HH' | 'LL';
+
+/** Shown when the database returns no saved result. */
+export const LAB_RESULT_NOT_SAVED_MESSAGE = 'The result was not saved.';
+
+/**
+ * QA-415: saves one result through lab_record_item_result, which stores the flag and the
+ * category (the old save never did, so a critical result was never "critical"). flag null =
+ * the database works it out from the stored reference range. No returned row = not saved.
+ */
+export async function recordLabItemResult(input: {
+  itemId: string;
+  resultValue: string;
+  resultUnit: string | null;
+  flag: LabResultFlag | null;
+}): Promise<void> {
+  const value = input.resultValue.trim();
+  if (!value) throw new Error('Enter a result value.');
+  const { data, error } = await supabase.rpc('lab_record_item_result', {
+    target_item_id: input.itemId,
+    result_value: value,
+    result_unit: input.resultUnit,
+    result_flag: input.flag,
+  });
+  if (error) throw new Error(error.message || LAB_RESULT_NOT_SAVED_MESSAGE);
+  const saved = data as { id?: string; status?: string } | null;
+  if (saved?.id !== input.itemId || saved.status !== 'resulted') throw new Error(LAB_RESULT_NOT_SAVED_MESSAGE);
+}
+
 /** Shown when the database returns no changed order: the sample was not marked collected. */
 export const LAB_SAMPLE_NOT_COLLECTED_MESSAGE = 'The sample was not marked as collected.';
 
@@ -1326,6 +1356,14 @@ export function useLabOpsActions(onChange: () => void) {
     [onChange],
   );
 
+  /** QA-415: see recordLabItemResult. */
+  const recordItemResult = useCallback(
+    async (input: Parameters<typeof recordLabItemResult>[0]) => {
+      await recordLabItemResult(input);
+    },
+    [],
+  );
+
   /** QA-408: see markLabSampleCollected. */
   const markSampleCollected = useCallback(
     async (orderId: string) => {
@@ -1349,6 +1387,7 @@ export function useLabOpsActions(onChange: () => void) {
       claimSample,
       confirmSpecimen,
       markSampleCollected,
+      recordItemResult,
       startProcessing,
       releaseOrder,
       rejectOrder,
@@ -1367,6 +1406,7 @@ export function useLabOpsActions(onChange: () => void) {
       claimSample,
       confirmSpecimen,
       markSampleCollected,
+      recordItemResult,
       startProcessing,
       releaseOrder,
       rejectOrder,
