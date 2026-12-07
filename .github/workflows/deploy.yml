@@ -16,6 +16,10 @@ name: Release
 #   AZURE_UAE_HOST        VM public IP or DNS name (SSH target host)
 #   AZURE_UAE_SSH_KEY     CI deploy key authorized for azureuser on the VM
 #   AZURE_UAE_SSH_KNOWN_HOSTS  pinned `ssh-keyscan` line(s) for AZURE_UAE_HOST
+#   AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID
+#                         OIDC identity that may only manage the VM's NSG. Port 22 is
+#                         closed to the Internet; each Azure job opens it for the
+#                         runner's IP and always closes it (scripts/azure-uae-ci-ssh-access.sh).
 #   VERCEL_TOKEN_B64, VERCEL_ORG_ID, VERCEL_PROJECT_ID
 #   VITE_SUPABASE_PROD_URL, VITE_SUPABASE_PROD_ANON_KEY (must point at api.uae.ceenaix.com)
 
@@ -37,6 +41,14 @@ on:
         required: true
         default: true
         type: boolean
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: release-production
+  cancel-in-progress: false
 
 jobs:
   release-plan:
@@ -60,6 +72,9 @@ jobs:
           AZURE_UAE_HOST: ${{ secrets.AZURE_UAE_HOST }}
           AZURE_UAE_SSH_KEY: ${{ secrets.AZURE_UAE_SSH_KEY }}
           AZURE_UAE_SSH_KNOWN_HOSTS: ${{ secrets.AZURE_UAE_SSH_KNOWN_HOSTS }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
           VERCEL_TOKEN_B64: ${{ secrets.VERCEL_TOKEN_B64 }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
@@ -102,6 +117,9 @@ jobs:
             require_secret AZURE_UAE_HOST
             require_secret AZURE_UAE_SSH_KEY
             require_secret AZURE_UAE_SSH_KNOWN_HOSTS
+            require_secret AZURE_CLIENT_ID
+            require_secret AZURE_TENANT_ID
+            require_secret AZURE_SUBSCRIPTION_ID
           fi
 
           if [[ "${run_web}" == "true" ]]; then
@@ -150,6 +168,21 @@ jobs:
           printf '%s\n' "$AZURE_UAE_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/azure_uae ~/.ssh/known_hosts
 
+      - name: Sign in to Azure (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Open SSH for this runner
+        env:
+          AZURE_UAE_HOST: ${{ secrets.AZURE_UAE_HOST }}
+        run: |
+          AZURE_UAE_SSH_KEY_PATH="$HOME/.ssh/azure_uae" \
+          AZURE_UAE_SSH_STRICT_HOST_KEY_CHECKING=yes \
+            bash scripts/azure-uae-ci-ssh-access.sh open
+
       - name: Apply pending migrations on the VM database
         env:
           AZURE_UAE_HOST: ${{ secrets.AZURE_UAE_HOST }}
@@ -158,6 +191,10 @@ jobs:
           AZURE_UAE_SSH_KEY_PATH="$HOME/.ssh/azure_uae" \
           AZURE_UAE_SSH_STRICT_HOST_KEY_CHECKING=yes \
             bash scripts/azure-uae-apply-migrations.sh
+
+      - name: Close SSH for this runner
+        if: always()
+        run: bash scripts/azure-uae-ci-ssh-access.sh close
 
   azure-uae-functions:
     name: Azure UAE Edge Functions
@@ -182,6 +219,21 @@ jobs:
           printf '%s\n' "$AZURE_UAE_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/azure_uae ~/.ssh/known_hosts
 
+      - name: Sign in to Azure (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Open SSH for this runner
+        env:
+          AZURE_UAE_HOST: ${{ secrets.AZURE_UAE_HOST }}
+        run: |
+          AZURE_UAE_SSH_KEY_PATH="$HOME/.ssh/azure_uae" \
+          AZURE_UAE_SSH_STRICT_HOST_KEY_CHECKING=yes \
+            bash scripts/azure-uae-ci-ssh-access.sh open
+
       - name: Deploy Edge Function source and restart the functions runtime
         env:
           AZURE_UAE_HOST: ${{ secrets.AZURE_UAE_HOST }}
@@ -190,6 +242,10 @@ jobs:
           AZURE_UAE_SSH_KEY_PATH="$HOME/.ssh/azure_uae" \
           AZURE_UAE_SSH_STRICT_HOST_KEY_CHECKING=yes \
             bash scripts/azure-uae-deploy-vm.sh
+
+      - name: Close SSH for this runner
+        if: always()
+        run: bash scripts/azure-uae-ci-ssh-access.sh close
 
   prod-deploy:
     name: Production Web (www.ceenaix.com)

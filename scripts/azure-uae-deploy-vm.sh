@@ -81,12 +81,14 @@ ssh_base=(
   -p "${SSH_PORT}"
   -o StrictHostKeyChecking="${SSH_STRICT}"
   -o BatchMode=yes
+  -o ConnectTimeout=20
 )
 scp_base=(
   -i "${SSH_KEY_PATH}"
   -P "${SSH_PORT}"
   -o StrictHostKeyChecking="${SSH_STRICT}"
   -o BatchMode=yes
+  -o ConnectTimeout=20
 )
 remote="${USER_NAME}@${HOST}"
 

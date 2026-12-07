@@ -170,6 +170,15 @@ Required GitHub secrets (environment `production`):
   `StrictHostKeyChecking=yes`. If the VM is rebuilt or its IP changes, update all
   three. The old pilot IP `20.74.136.137` has been reassigned by Azure to another
   machine, so never fall back to it.
+- `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`: OIDC sign-in for
+  the Entra app `gh-ceenaix-release-nsg`. It holds only **Network Contributor** on
+  `vm-ceenaix-prod-uae-nsg`, and its federated credential trusts only
+  `repo:AryAiX/CeenAiX:environment:production`. Port 22 is open only to the admin
+  IP (`allow-ssh-admin`). Each Azure job adds a temporary `gh-release-*` rule for
+  the runner's IP, then always removes it
+  ([`scripts/azure-uae-ci-ssh-access.sh`](../../scripts/azure-uae-ci-ssh-access.sh)).
+  If a run is killed before cleanup, delete leftover `gh-release-*` rules by hand.
+  The workflow's `concurrency` group allows one release at a time.
 - `VERCEL_TOKEN_B64`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`
 - `VITE_SUPABASE_PROD_URL` (must be `https://api.uae.ceenaix.com`),
   `VITE_SUPABASE_PROD_ANON_KEY` (the self-hosted anon key)
@@ -215,7 +224,7 @@ everything:
 4. [`scripts/azure-uae-bootstrap.sh`](../../scripts/azure-uae-bootstrap.sh) predates
    the live design (it references Kong, a web root, and an old SITE_URL). Update it
    before using it to rebuild the VM.
-5. Restrict SSH to a stable admin IP or Azure Bastion.
+5. SSH is restricted to the admin IP `172.56.232.205` (NSG rule `allow-ssh-admin`). Update the rule if that IP changes, or move to Azure Bastion.
 6. Decide the audio and transcript residency for the AI Recorder (separate
    compliance track).
 7. Option 2 (managed Postgres) timing, before meaningful patient load.
