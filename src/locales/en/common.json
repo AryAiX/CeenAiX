@@ -2300,8 +2300,10 @@
     },
     "notifications": {
       "unread": "unread",
-      "attentionHint": "Visits in the next 2 days, unread messages and new lab results.",
-      "logHint": "Every notification sent to you, newest first.",
+      "allRead": "All read",
+      "subtitleShort": "Updates from your care team, all in one place.",
+      "attentionHintShort": "Next 2 days",
+      "logHintShort": "Newest first",
       "allCaughtUp": "You're all caught up",
       "emptyTitle": "No notifications yet",
       "noUnreadTitle": "No unread notifications",

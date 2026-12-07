@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { Calendar, CheckCheck, ChevronDown, ChevronRight, Clock, Loader2, RefreshCcw, Sparkles, X } from 'lucide-react';
+import { CheckCheck, ChevronDown, ChevronRight, Clock, Loader2, RefreshCcw, X } from 'lucide-react';
 import { Skeleton } from '../../components/Skeleton';
+import { DateTile } from '../../components/patient-ui/DateTile';
 import { ToneIcon, type ToneHue, type ToneIconName } from '../../components/patient-ui/ToneIcon';
 import { EmptyInline } from '../../components/patient-ui/SectionParts';
 import { ui } from '../../components/patient-ui/ui';
@@ -35,15 +36,14 @@ const DERIVED_STYLE: Record<Exclude<PatientDerivedNotification['kind'], 'upcomin
 const isSameDay = (left: Date, right: Date) =>
   left.getFullYear() === right.getFullYear() && left.getMonth() === right.getMonth() && left.getDate() === right.getDate();
 
-const BoxHeader = ({ icon, title, hint }: { icon: React.ReactNode; title: string; hint: string }) => (
-  <div className="mb-3">
-    <div className="flex items-center gap-2.5">
-      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-[linear-gradient(150deg,#F1F8FC,#CFE6F3)] text-[#0A6A96]">
-        {icon}
-      </span>
-      <h2 className={ui.sectionTitle}>{title}</h2>
-    </div>
-    <p className="mt-1 text-sm leading-[1.45] text-slate-500 lg:ps-[42px]">{hint}</p>
+/**
+ * Box title with its short note on the same line (approved option B, 2026-12-07):
+ * no icon tile (the bell repeated the top bar) and no description line underneath.
+ */
+const BoxHeader = ({ title, meta }: { title: string; meta: string }) => (
+  <div className="mb-2.5 flex items-baseline gap-2.5">
+    <h2 className={ui.sectionTitle}>{title}</h2>
+    <span className="ms-auto whitespace-nowrap text-[13px] font-semibold text-slate-500">{meta}</span>
   </div>
 );
 
@@ -125,7 +125,9 @@ export const PatientNotifications: React.FC = () => {
   const titleBlock = (
     <div className="min-w-0">
       <h1 className={ui.pageTitle}>{t('patient.notifications.title')}</h1>
-      <p className={ui.pageSubtitle}>{t('patient.notifications.subtitle')}</p>
+      <p className={ui.pageSubtitle}>
+        {t('patientUi.notifications.subtitleShort', { defaultValue: 'Updates from your care team, all in one place.' })}
+      </p>
     </div>
   );
 
@@ -207,10 +209,20 @@ export const PatientNotifications: React.FC = () => {
     </>
   );
 
+  // Small label instead of a big number in its own box (approved option B, 2026-12-07).
   const unreadLabel = (
-    <span className="me-1 whitespace-nowrap text-sm font-semibold text-slate-600">
-      <b className="me-[5px] text-[22px] font-extrabold text-slate-900">{digits(unreadCount)}</b>
-      {t('patientUi.notifications.unread', { defaultValue: 'unread' })}
+    <span
+      className={`inline-flex min-h-[28px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[13px] font-semibold ${
+        unreadCount > 0 ? 'bg-[#EAF5FB] text-[#0A6A96]' : 'bg-slate-100 text-slate-600'
+      }`}
+    >
+      <span
+        aria-hidden="true"
+        className={`h-[7px] w-[7px] rounded-full ${unreadCount > 0 ? 'bg-[#0A6A96]' : 'bg-slate-400'}`}
+      />
+      {unreadCount > 0
+        ? `${digits(unreadCount)} ${t('patientUi.notifications.unread', { defaultValue: 'unread' })}`
+        : t('patientUi.notifications.allRead', { defaultValue: 'All read' })}
     </span>
   );
 
@@ -223,20 +235,18 @@ export const PatientNotifications: React.FC = () => {
           key={item.id}
           type="button"
           onClick={() => navigate(item.actionUrl)}
-          className="mb-1 flex w-full items-start gap-3 rounded-2xl bg-[linear-gradient(135deg,#0F766E,#0D9488_60%,#14B8A6)] p-3.5 text-start text-white shadow-[0_12px_24px_-14px_rgba(15,118,110,0.9)] outline-none transition hover:brightness-105 focus-visible:ring-[3px] focus-visible:ring-teal-200 lg:rounded-[14px] lg:py-3 lg:shadow-[0_6px_14px_-10px_rgba(15,118,110,0.7)]"
+          className="mb-1 flex w-full items-center gap-3 rounded-2xl border border-[#E8EDF3] bg-white p-2.5 text-start outline-none transition hover:bg-slate-50 focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7]"
         >
-          <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-teal-600">
-            <Calendar className="h-5 w-5" />
-          </span>
+          <DateTile date={new Date(item.createdAt)} language={i18n.language} size="sm" />
           <span className="min-w-0 flex-1">
-            <b className="block text-base font-bold leading-[1.3] [text-wrap:balance]">{item.title}</b>
-            <span className="block truncate text-sm text-teal-100">{item.body}</span>
-            <em className="mt-1.5 inline-flex items-center gap-[5px] rounded-lg bg-white px-2.5 py-0.5 text-[13px] font-bold not-italic text-slate-900">
+            <b className="block text-base font-bold leading-[1.3] text-slate-900 [text-wrap:balance]">{item.title}</b>
+            <span className="block truncate text-sm text-slate-600">{item.body}</span>
+            <em className="mt-0.5 inline-flex items-center gap-[5px] text-[13px] font-bold not-italic text-teal-700">
               <Clock className="h-[13px] w-[13px]" />
               {visitWhen(item.createdAt)}
             </em>
           </span>
-          <ChevronRight className="h-[22px] w-[22px] shrink-0 self-center rtl:rotate-180 lg:h-5 lg:w-5" />
+          <ChevronRight className="h-5 w-5 shrink-0 self-center text-slate-400 rtl:rotate-180" />
         </button>
       );
     }
@@ -267,11 +277,8 @@ export const PatientNotifications: React.FC = () => {
   const attentionBox = (
     <section className={BOX}>
       <BoxHeader
-        icon={<Sparkles className="h-[17px] w-[17px]" />}
         title={t('patient.notifications.liveAttention')}
-        hint={t('patientUi.notifications.attentionHint', {
-          defaultValue: 'Visits in the next 2 days, unread messages and new lab results.',
-        })}
+        meta={t('patientUi.notifications.attentionHintShort', { defaultValue: 'Next 2 days' })}
       />
       {liveAttentionItems.length === 0 ? (
         <div className="flex items-start gap-3 rounded-2xl bg-slate-50 p-3.5 ring-1 ring-inset ring-[#E8EDF3]">
@@ -299,7 +306,7 @@ export const PatientNotifications: React.FC = () => {
         role="tab"
         aria-selected={active}
         onClick={() => setNotificationFilter(option.value)}
-        className={`min-h-[48px] flex-auto whitespace-nowrap rounded-[11px] px-2.5 text-sm font-semibold transition ${
+        className={`min-h-[40px] flex-auto whitespace-nowrap rounded-[11px] px-2.5 text-sm font-semibold transition ${
           active ? 'bg-slate-800 text-white shadow-sm' : 'text-slate-600 hover:bg-white/70'
         }`}
       >
@@ -330,7 +337,7 @@ export const PatientNotifications: React.FC = () => {
             aria-label={t('patientUi.notifications.typeLabel', { defaultValue: 'Type' })}
             value={typeFilterActive ? notificationFilter : 'all'}
             onChange={(event) => setNotificationFilter(event.target.value as NotificationFilter)}
-            className={`h-14 w-full appearance-none rounded-[14px] border bg-white pe-8 ps-3 text-sm font-semibold outline-none focus:ring-[3px] focus:ring-[#D3ECF7] ${
+            className={`h-12 w-full appearance-none rounded-[14px] border bg-white pe-8 ps-3 text-sm font-semibold outline-none focus:ring-[3px] focus:ring-[#D3ECF7] ${
               typeFilterActive ? 'border-slate-800 text-slate-900' : 'border-slate-300 text-slate-700'
             }`}
           >
@@ -482,14 +489,8 @@ export const PatientNotifications: React.FC = () => {
   const logBox = (
     <section className={BOX}>
       <BoxHeader
-        icon={
-          <svg viewBox="0 0 24 24" className="h-[17px] w-[17px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-            <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-          </svg>
-        }
         title={t('patient.notifications.logTitle')}
-        hint={t('patientUi.notifications.logHint', { defaultValue: 'Every notification sent to you, newest first.' })}
+        meta={t('patientUi.notifications.logHintShort', { defaultValue: 'Newest first' })}
       />
       {filters}
       {logBody}
@@ -506,9 +507,8 @@ export const PatientNotifications: React.FC = () => {
           {summaryButtons}
         </div>
       </div>
-      <div
-        className={`mb-3 mt-4 flex items-center gap-1.5 rounded-[20px] border border-[#E8EDF3] bg-white px-3 py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.06),0_2px_8px_-4px_rgba(15,23,42,0.08)] lg:hidden`}
-      >
+      {/* Phone: one slim line under the title, with no box around it (approved option B, 2026-12-07). */}
+      <div className="mb-3.5 mt-3 flex items-center gap-2 lg:hidden">
         {unreadLabel}
         <span className="flex-1" />
         {summaryButtons}
