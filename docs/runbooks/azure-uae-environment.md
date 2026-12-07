@@ -221,9 +221,11 @@ everything:
    `https://api.uae.ceenaix.com` (checked 2026-12-07).
 3. The **US Supabase Cloud project** is frozen read-only and kept as a rollback
    for 1–2 weeks after cutover. Then shut it down.
-4. [`scripts/azure-uae-bootstrap.sh`](../../scripts/azure-uae-bootstrap.sh) predates
-   the live design (it references Kong, a web root, and an old SITE_URL). Update it
-   before using it to rebuild the VM.
+4. [`scripts/azure-uae-bootstrap.sh`](../../scripts/azure-uae-bootstrap.sh) matches the
+   live VM as of 2026-12-07: Caddy, Envoy `api-gw`, email templates, the backup cron,
+   and `SITE_URL=https://www.ceenaix.com`. It still fetches upstream `master`, while the
+   live stack is from about 2026-11-30 (`versions.md`: studio `2026.11.30`, gotrue
+   `v2.199.0`). Set `SUPABASE_REF` to a known-good commit when rebuilding.
 5. SSH is restricted to the admin IP `172.56.232.205` (NSG rule `allow-ssh-admin`). Update the rule if that IP changes, or move to Azure Bastion.
 6. Decide the audio and transcript residency for the AI Recorder (separate
    compliance track).
