@@ -9,6 +9,7 @@ import { AddToCalendarSheet, DirectionsSheet } from '../../components/patient-ui
 import { DateTile } from '../../components/patient-ui/DateTile';
 import { ToneIcon, type ToneHue, type ToneIconName } from '../../components/patient-ui/ToneIcon';
 import { InitialsAvatar, StatusPill, appointmentUi as ui, type StatusTone } from '../../components/patient-ui/ui';
+import { BottomSheet } from '../../components/patient-ui/BottomSheet';
 import { Skeleton } from '../../components/Skeleton';
 import { usePatientAppointmentDetail } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
@@ -101,6 +102,7 @@ export const PatientAppointmentDetail = () => {
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<'cancel' | null>(null);
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const [directionsOpen, setDirectionsOpen] = useState(false);
 
   const locale = resolveLocale(i18n.language);
@@ -136,12 +138,6 @@ export const PatientAppointmentDetail = () => {
 
   const cancelAppointment = async () => {
     if (!appointment) return;
-    const confirmed = window.confirm(
-      t('patient.appointmentDetail.cancelConfirm', {
-        defaultValue: 'Cancel this appointment? This cannot be undone from this screen.',
-      })
-    );
-    if (!confirmed) return;
 
     setActionError(null);
     setActionSuccess(null);
@@ -150,6 +146,7 @@ export const PatientAppointmentDetail = () => {
       p_appointment_id: appointment.id,
     });
     setBusyAction(null);
+    setCancelConfirmOpen(false);
 
     if (cancelError) {
       setActionError(cancelError.message);
@@ -541,7 +538,7 @@ export const PatientAppointmentDetail = () => {
           {isCancellable ? (
             <button
               type="button"
-              onClick={() => void cancelAppointment()}
+              onClick={() => setCancelConfirmOpen(true)}
               disabled={busyAction === 'cancel'}
               className={`${ui.btnDanger} w-full`}
             >
@@ -552,6 +549,45 @@ export const PatientAppointmentDetail = () => {
           ) : null}
         </div>
       </div>
+
+      {/* Our own window instead of the browser's confirm box; same question, same result. */}
+      {cancelConfirmOpen ? (
+        <BottomSheet
+          title={t('patient.appointments.cancelModalTitle', { defaultValue: 'Cancel appointment' })}
+          onClose={() => {
+            if (busyAction !== 'cancel') setCancelConfirmOpen(false);
+          }}
+          footer={
+            // Stacked on a phone, like the cancel window on the Appointments list.
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <button
+                type="button"
+                disabled={busyAction === 'cancel'}
+                onClick={() => setCancelConfirmOpen(false)}
+                className={`${ui.btnSecondary} w-full sm:flex-1`}
+              >
+                {t('patient.appointments.cancelKeepAppointment', { defaultValue: 'Keep appointment' })}
+              </button>
+              <button
+                type="button"
+                disabled={busyAction === 'cancel'}
+                onClick={() => void cancelAppointment()}
+                className={`${ui.btnDangerSolid} w-full sm:flex-1`}
+              >
+                {busyAction === 'cancel'
+                  ? t('patient.appointmentDetail.cancelling', { defaultValue: 'Cancelling...' })
+                  : t('patient.appointments.cancelConfirm', { defaultValue: 'Confirm cancellation' })}
+              </button>
+            </div>
+          }
+        >
+          <p className="pb-3 text-sm leading-normal text-slate-600">
+            {t('patient.appointmentDetail.cancelConfirm', {
+              defaultValue: 'Cancel this appointment? This cannot be undone from this screen.',
+            })}
+          </p>
+        </BottomSheet>
+      ) : null}
 
       {calendarOpen ? (
         <AddToCalendarSheet

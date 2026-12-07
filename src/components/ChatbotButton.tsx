@@ -26,13 +26,15 @@ export const ChatbotButton: React.FC = () => {
     <>
       {/* Floating chatbot button */}
       {/* Patients on phones reach the AI Assistant from the top bar, so the floating button cannot cover page buttons (QA-108). */}
-      <div className={`chatbot-fab fixed bottom-[calc(1.5rem+var(--safe-bottom))] right-6 z-50${role === 'patient' ? ' hidden lg:block' : ''}`}>
+      {/* Patient: the button sits at the far end from the side menu (right in English, left in Arabic), so in Arabic it
+          no longer covers the menu's Collapse button. */}
+      <div className={`chatbot-fab fixed bottom-[calc(1.5rem+var(--safe-bottom))] z-50 ${role === 'patient' ? 'end-6 hidden lg:block' : 'right-6'}`}>
         <div className="relative">
           {/* Tooltip */}
           {showTooltip && (
-            <div className="absolute bottom-full right-0 mb-2 px-4 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg whitespace-nowrap animate-fade-in">
+            <div className={`absolute bottom-full ${role === 'patient' ? 'end-0' : 'right-0'} mb-2 px-4 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg whitespace-nowrap animate-fade-in`}>
               {t('chatbot.tooltip', { defaultValue: 'Chat with AI Health Assistant' })}
-              <div className="absolute bottom-0 right-6 transform translate-y-1/2 rotate-45 w-2 h-2 bg-gray-900"></div>
+              <div className={`absolute bottom-0 ${role === 'patient' ? 'end-6' : 'right-6'} transform translate-y-1/2 rotate-45 w-2 h-2 bg-gray-900`}></div>
             </div>
           )}
 

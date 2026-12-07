@@ -657,7 +657,8 @@ export const PatientDashboard: React.FC = () => {
               className={`${ui.card} px-4 py-3 xl:grid xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center xl:gap-x-4`}
             >
               {/* rezhina 2026-12-04: the same slim card as the Appointments list, no green wash.
-                  Phone and narrow desktop: buttons under a thin line. Wide desktop: buttons on the right of the same row, about half the old height. */}
+                  Phone and narrow desktop: buttons under a thin line. Wide desktop: buttons on the right of the same row, about half the old height.
+                  Same button order everywhere, main button last: directions, Reschedule, View details (as on the Appointments list). */}
               <div className="flex min-w-0 items-start gap-3">
                 <DateTile date={nextAppointmentDate} language={i18n.language} size="sm" />
                 <div className="min-w-0 flex-1">
@@ -689,33 +690,33 @@ export const PatientDashboard: React.FC = () => {
                 </div>
               </div>
               <div
-                className={`mt-2.5 grid ${nextAppointment.type !== 'virtual' ? 'grid-cols-[1fr_1fr_40px]' : 'grid-cols-2'} gap-2 border-t border-slate-100 pt-2.5 xl:mt-0 xl:flex xl:items-center xl:border-0 xl:pt-0`}
+                className={`mt-2.5 grid ${nextAppointment.type !== 'virtual' ? 'grid-cols-[40px_1fr_1fr]' : 'grid-cols-2'} gap-2 border-t border-slate-100 pt-2.5 xl:mt-0 xl:flex xl:items-center xl:border-0 xl:pt-0`}
               >
-                <button
-                  type="button"
-                  onClick={() => navigate(`/patient/appointments/${nextAppointment.id}`)}
-                  className={`${appointmentUi.btnSmallPrimary} whitespace-nowrap xl:order-3`}
-                >
-                  {t('patient.appointments.viewDetails', { defaultValue: 'View details' })}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigate(`/patient/appointments/book?reschedule=${nextAppointment.id}`)}
-                  className={`${ui.btnSmallSecondary} whitespace-nowrap xl:order-2`}
-                >
-                  {t('patient.appointments.reschedule')}
-                </button>
                 {nextAppointment.type !== 'virtual' ? (
                   <button
                     type="button"
                     onClick={() => setDirectionsOpen(true)}
                     aria-label={localCopy.directions}
                     title={localCopy.directions}
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-[14px] border border-[#35746E] xl:order-1 bg-white text-teal-700 outline-none transition hover:bg-teal-50 focus-visible:ring-[3px] focus-visible:ring-teal-200"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-[14px] border border-[#35746E] bg-white text-teal-700 outline-none transition hover:bg-teal-50 focus-visible:ring-[3px] focus-visible:ring-teal-200"
                   >
                     <MapPin className="h-4 w-4" />
                   </button>
                 ) : null}
+                <button
+                  type="button"
+                  onClick={() => navigate(`/patient/appointments/book?reschedule=${nextAppointment.id}`)}
+                  className={`${ui.btnSmallSecondary} whitespace-nowrap`}
+                >
+                  {t('patient.appointments.reschedule')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate(`/patient/appointments/${nextAppointment.id}`)}
+                  className={`${appointmentUi.btnSmallPrimary} whitespace-nowrap`}
+                >
+                  {t('patient.appointments.viewDetails', { defaultValue: 'View details' })}
+                </button>
               </div>
 
             </div>

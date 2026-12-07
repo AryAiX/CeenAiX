@@ -51,6 +51,8 @@ import { selectMedicalCitations } from '../../lib/medical-citations';
 import { AiDataConsentCard } from '../../components/ai/AiDataConsentCard';
 import { MedicalSources } from '../../components/ai/MedicalSources';
 import { BotFace } from '../../components/ai/BotFace';
+import { BottomSheet } from '../../components/patient-ui/BottomSheet';
+import { ui } from '../../components/patient-ui/ui';
 import { dateTimeFormatWithNumerals, formatLocaleDecimal, formatLocaleDigits, resolveLocale } from '../../lib/i18n-ui';
 import {
   applyCanonicalUpdateRequests,
@@ -219,6 +221,7 @@ export const PatientAIChat: React.FC = () => {
   const [sendError, setSendError] = useState<string | null>(null);
   const [isSending, setIsSending] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
   const [recordUpdateFeedback, setRecordUpdateFeedback] = useState<string | null>(null);
   const [isApplyingRecordUpdates, setIsApplyingRecordUpdates] = useState(false);
   const [feedbackByMessageId, setFeedbackByMessageId] = useState<Record<string, AiChatFeedbackRating>>({});
@@ -553,9 +556,7 @@ export const PatientAIChat: React.FC = () => {
   };
 
   const handleClearConversation = () => {
-    if (typeof window !== 'undefined' && !window.confirm(t('patient.aiChat.clearChatConfirm'))) {
-      return;
-    }
+    setClearConfirmOpen(false);
     startNewSession();
   };
 
@@ -780,7 +781,7 @@ export const PatientAIChat: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={handleClearConversation}
+              onClick={() => setClearConfirmOpen(true)}
               className={iconButton}
               title={t('patient.aiChat.clearChat')}
               aria-label={t('patient.aiChat.clearChat')}
@@ -1393,6 +1394,26 @@ export const PatientAIChat: React.FC = () => {
           ) : null}
         </div>
       </main>
+
+      {/* Our own window instead of the browser's confirm box; same question, same result. */}
+      {clearConfirmOpen ? (
+        <BottomSheet
+          title={t('patient.aiChat.clearChat')}
+          onClose={() => setClearConfirmOpen(false)}
+          footer={
+            <div className="flex gap-2.5 [&>*]:min-w-0 [&>*]:flex-1 [&>*]:whitespace-nowrap max-sm:[&>*]:!px-2.5">
+              <button type="button" onClick={() => setClearConfirmOpen(false)} className={ui.btnSecondary}>
+                {t('shared.cancel')}
+              </button>
+              <button type="button" onClick={handleClearConversation} className={ui.btnDangerSolid}>
+                {t('patient.aiChat.clearChat')}
+              </button>
+            </div>
+          }
+        >
+          <p className="pb-3 text-sm leading-normal text-slate-600">{t('patient.aiChat.clearChatConfirm')}</p>
+        </BottomSheet>
+      ) : null}
     </div>
   );
 };
