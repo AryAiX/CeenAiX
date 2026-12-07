@@ -3443,7 +3443,8 @@
       "rejectReasonRequired": "Write a reason for rejecting this order.",
       "reasonTooLong": "The reason is too long (500 characters at most).",
       "resultValueRequired": "Enter a result value.",
-      "resultNotOwned": "This test is not assigned to your lab."
+      "resultNotOwned": "This test is not assigned to your lab.",
+      "resultsLocked": "These results were already released, so they can't be changed."
     },
     "nabidhCard": {
       "title": "NABIDH submissions",
@@ -3602,6 +3603,10 @@
         "HH": "Critical high",
         "LL": "Critical low"
       }
+    },
+    "resultsLocked": {
+      "released": "Released to the patient on {{date}} at {{time}}. Results can't be changed here.",
+      "reviewed": "Reviewed by the doctor. Results can't be changed here."
     }
   },
   "pharmacy": {

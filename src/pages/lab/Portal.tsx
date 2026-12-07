@@ -45,6 +45,7 @@ import { SAMPLE_STAGES, sampleStage, sampleStageBadge, type SampleStage } from '
 import { ReleaseConfirmDialog } from './ReleaseConfirmDialog';
 import { autoResultFlag, initialFlagChoice, RESULT_FLAG_CHOICES, resultFlagTone } from './result-flag';
 import { printTubeLabel } from './print-tube-label';
+import { labActionErrorMessage } from './lab-errors';
 import { RejectOrderDialog } from './RejectOrderDialog';
 
 // ============================================================================
@@ -1834,7 +1835,7 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
   const [resultDrafts, setResultDrafts] = useState<Record<string, string>>({});
   // QA-415: the flag per test ('' = Auto from the reference range).
   const [flagDrafts, setFlagDrafts] = useState<Record<string, LabResultFlag | ''>>({});
-  const { t: tr } = useTranslation();
+  const { t: tr, i18n } = useTranslation();
   const [saving, setSaving] = useState<'idle' | 'draft' | 'release' | 'verify'>('idle');
   const [resultsError, setResultsError] = useState<string | null>(null);
   const [resultsNotice, setResultsNotice] = useState<string | null>(null);
@@ -1851,6 +1852,8 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
   }, [selectedId2]);
 
   const flagChoiceFor = (test: LabPortalSample['tests'][number]) => flagDrafts[test.itemId] ?? initialFlagChoice(test);
+  // QA-416: a released or reviewed order is read-only (the database refuses changes too).
+  const isLocked = !!selected && (!!selected.releasedAt || selected.status === 'reviewed');
 
   const draftFor = (itemId: string, existing: string | null) =>
     resultDrafts[itemId] ?? existing ?? '';
@@ -1890,7 +1893,7 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
           : 'Nothing to save — enter at least one value first.'
       );
     } catch (error) {
-      setResultsError(error instanceof Error ? error.message : 'Failed to save drafts.');
+      setResultsError(labActionErrorMessage(error, tr));
     } finally {
       setSaving('idle');
     }
@@ -1907,7 +1910,7 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
       setResultsNotice('Results verified and released to the requesting doctor.');
       setResultDrafts({});
     } catch (error) {
-      setResultsError(error instanceof Error ? error.message : 'Failed to release results.');
+      setResultsError(labActionErrorMessage(error, tr));
     } finally {
       setSaving('idle');
     }
@@ -1924,7 +1927,7 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
       setResultsNotice('Results released — the requesting doctor will be notified via the standard alert.');
       setResultDrafts({});
     } catch (error) {
-      setResultsError(error instanceof Error ? error.message : 'Failed to release results.');
+      setResultsError(labActionErrorMessage(error, tr));
     } finally {
       setSaving('idle');
     }
@@ -2041,6 +2044,16 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
                 <h2 className="font-['Plus_Jakarta_Sans'] text-lg font-bold text-slate-900">Result Entry — All Panels</h2>
                 <p className="text-sm text-slate-500">{selected.patientName} · {selected.orderCode}</p>
               </div>
+              {isLocked ? (
+                <p role="status" className="mb-3 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-800">
+                  {selected.releasedAt
+                    ? tr('lab.resultsLocked.released', {
+                        date: formatLabDayMonth(selected.releasedAt, i18n.language),
+                        time: formatLabTime(selected.releasedAt, i18n.language),
+                      })
+                    : tr('lab.resultsLocked.reviewed')}
+                </p>
+              ) : null}
               <div className="grid gap-3 md:grid-cols-2">
                 {selected.tests.map((t) => (
                   <div key={`entry-${t.itemId}`} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
@@ -2058,6 +2071,7 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
                           }))
                         }
                         placeholder="Value"
+                        disabled={isLocked}
                         aria-label={tr('lab.resultFlag.valueLabel', { test: t.testName })}
                         maxLength={FORM_FIELD_LIMITS.shortText}
                         className="w-24 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm"
@@ -2073,6 +2087,7 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
                         <div className="mt-2 flex flex-wrap items-center gap-2">
                           <select
                             aria-label={tr('lab.resultFlag.label', { test: t.testName })}
+                            disabled={isLocked}
                             value={choice}
                             onChange={(event) =>
                               setFlagDrafts((current) => ({ ...current, [t.itemId]: event.target.value as LabResultFlag | '' }))
@@ -2125,6 +2140,7 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
                   {resultsNotice}
                 </div>
               ) : null}
+              {isLocked ? null : (
               <div className="mt-4 flex flex-wrap justify-end gap-2">
                 <button type="button"
                   onClick={() => void handleSaveDraft()}
@@ -2148,6 +2164,7 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
                   {saving === 'verify' ? 'Verifying…' : 'Verify & Release'}
                 </button>
               </div>
+              )}
             </SectionCard>
           </div>
         </div>

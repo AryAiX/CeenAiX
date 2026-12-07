@@ -4,10 +4,11 @@ import type { TFunction } from 'i18next';
  * Plain, translated messages for lab saves. The raw error goes to the console only.
  * QA-383: reasons from lab_mark_critical_value_notified.
  * QA-396: reasons from lab_release_order.
- * QA-415: reasons from lab_record_item_result.
+ * QA-415: reasons from lab_record_item_result; QA-416: the released-results lock.
  * QA-406: reasons from lab_reject_order (before the general "too long" / "not found").
  */
 const KNOWN_REASONS: Array<{ match: string; key: string }> = [
+  { match: 'Results of a released order', key: 'lab.errors.resultsLocked' },
   { match: 'Enter a result value', key: 'lab.errors.resultValueRequired' },
   { match: 'Lab item not found or not assigned to your lab', key: 'lab.errors.resultNotOwned' },
   { match: 'Only orders without results can be rejected', key: 'lab.errors.rejectHasResults' },
