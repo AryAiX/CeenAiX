@@ -3,13 +3,20 @@ name: Release
 # Production release: manual (Actions → Release) or push to main with `[release]` in
 # the commit message. Dev deploys via the Build workflow (ci.yml).
 #
-# Existing prod secrets: SUPABASE_ACCESS_TOKEN, SUPABASE_PROD_PROJECT_REF,
-# VERCEL_* , VITE_SUPABASE_PROD_* .
-# Optional existing prod secret: SUPABASE_RESEND_SMTP_PASSWORD.
+# Production runs on the self-hosted Supabase stack on Azure UAE North
+# (api.uae.ceenaix.com). Supabase Cloud (US) is retired and is no longer touched by
+# this workflow.
 #
-# Azure UAE optional secrets: AZURE_UAE_HOST, AZURE_UAE_SSH_KEY,
-# AZURE_UAE_SUPABASE_URL, AZURE_UAE_SUPABASE_ANON_KEY,
-# AZURE_UAE_SUPABASE_FUNCTIONS_URL, AZURE_UAE_POSTGRES_PASSWORD.
+# Release order:
+#   1. azure-uae-migrations  SQL migrations, via SSH + `docker exec` into supabase-db
+#   2. azure-uae-functions   Edge Function source copied to the VM, functions restarted
+#   3. prod-deploy           Vercel production web build (www.ceenaix.com), only after 1-2
+#
+# Required GitHub secrets (environment: production):
+#   AZURE_UAE_HOST        VM public IP or DNS name (SSH target host)
+#   AZURE_UAE_SSH_KEY     private key for the azureuser account on the VM
+#   VERCEL_TOKEN_B64, VERCEL_ORG_ID, VERCEL_PROJECT_ID
+#   VITE_SUPABASE_PROD_URL, VITE_SUPABASE_PROD_ANON_KEY (must point at api.uae.ceenaix.com)
 
 on:
   push:
@@ -17,23 +24,17 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: Release target to deploy
+        description: "Release target: production = Azure backend + Vercel web; azure-uae = Azure backend only"
         required: true
         default: production
         type: choice
         options:
           - production
           - azure-uae
-          - all
       apply_azure_uae_migrations:
-        description: Apply Azure UAE database migrations before Azure web/functions deploy
+        description: Apply pending SQL migrations to the Azure UAE database before deploying functions
         required: true
         default: true
-        type: boolean
-      skip_prod_migration_check:
-        description: "Emergency only: skip production DB migrations, cleanup, and verification"
-        required: true
-        default: false
         type: boolean
 
 jobs:
@@ -44,46 +45,38 @@ jobs:
     environment:
       name: production
     outputs:
-      run_production: ${{ steps.plan.outputs.run_production }}
-      run_azure_uae: ${{ steps.plan.outputs.run_azure_uae }}
-      run_azure_uae_migrations: ${{ steps.plan.outputs.run_azure_uae_migrations }}
+      run_web: ${{ steps.plan.outputs.run_web }}
+      run_backend: ${{ steps.plan.outputs.run_backend }}
+      run_migrations: ${{ steps.plan.outputs.run_migrations }}
 
     steps:
       - name: Validate selected target and required secrets
         id: plan
         env:
           TARGET: ${{ inputs.target || 'production' }}
-          APPLY_AZURE_UAE_MIGRATIONS: ${{ inputs.apply_azure_uae_migrations || false }}
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          SUPABASE_PROD_PROJECT_REF: ${{ secrets.SUPABASE_PROD_PROJECT_REF }}
+          # Empty on push events (no inputs); treat empty as the default (true).
+          APPLY_MIGRATIONS: ${{ inputs.apply_azure_uae_migrations }}
+          AZURE_UAE_HOST: ${{ secrets.AZURE_UAE_HOST }}
+          AZURE_UAE_SSH_KEY: ${{ secrets.AZURE_UAE_SSH_KEY }}
           VERCEL_TOKEN_B64: ${{ secrets.VERCEL_TOKEN_B64 }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
           VITE_SUPABASE_PROD_URL: ${{ secrets.VITE_SUPABASE_PROD_URL }}
           VITE_SUPABASE_PROD_ANON_KEY: ${{ secrets.VITE_SUPABASE_PROD_ANON_KEY }}
-          AZURE_UAE_HOST: ${{ secrets.AZURE_UAE_HOST }}
-          AZURE_UAE_SSH_KEY: ${{ secrets.AZURE_UAE_SSH_KEY }}
-          AZURE_UAE_SUPABASE_URL: ${{ secrets.AZURE_UAE_SUPABASE_URL }}
-          AZURE_UAE_SUPABASE_ANON_KEY: ${{ secrets.AZURE_UAE_SUPABASE_ANON_KEY }}
-          AZURE_UAE_SUPABASE_FUNCTIONS_URL: ${{ secrets.AZURE_UAE_SUPABASE_FUNCTIONS_URL }}
-          AZURE_UAE_POSTGRES_PASSWORD: ${{ secrets.AZURE_UAE_POSTGRES_PASSWORD }}
         run: |
           set -euo pipefail
 
-          run_production=false
-          run_azure_uae=false
-          run_azure_uae_migrations=false
+          run_web=false
+          run_backend=false
+          run_migrations=false
 
           case "${TARGET}" in
             production)
-              run_production=true
+              run_web=true
+              run_backend=true
               ;;
             azure-uae)
-              run_azure_uae=true
-              ;;
-            all)
-              run_production=true
-              run_azure_uae=true
+              run_backend=true
               ;;
             *)
               echo "Unsupported release target: ${TARGET}" >&2
@@ -91,8 +84,8 @@ jobs:
               ;;
           esac
 
-          if [[ "${run_azure_uae}" == "true" && "${APPLY_AZURE_UAE_MIGRATIONS}" == "true" ]]; then
-            run_azure_uae_migrations=true
+          if [[ "${run_backend}" == "true" && ( -z "${APPLY_MIGRATIONS}" || "${APPLY_MIGRATIONS}" == "true" ) ]]; then
+            run_migrations=true
           fi
 
           missing=()
@@ -103,26 +96,17 @@ jobs:
             fi
           }
 
-          if [[ "${run_production}" == "true" ]]; then
-            require_secret SUPABASE_ACCESS_TOKEN
-            require_secret SUPABASE_PROD_PROJECT_REF
+          if [[ "${run_backend}" == "true" ]]; then
+            require_secret AZURE_UAE_HOST
+            require_secret AZURE_UAE_SSH_KEY
+          fi
+
+          if [[ "${run_web}" == "true" ]]; then
             require_secret VERCEL_TOKEN_B64
             require_secret VERCEL_ORG_ID
             require_secret VERCEL_PROJECT_ID
             require_secret VITE_SUPABASE_PROD_URL
             require_secret VITE_SUPABASE_PROD_ANON_KEY
-          fi
-
-          if [[ "${run_azure_uae}" == "true" ]]; then
-            require_secret AZURE_UAE_HOST
-            require_secret AZURE_UAE_SSH_KEY
-            require_secret AZURE_UAE_SUPABASE_URL
-            require_secret AZURE_UAE_SUPABASE_ANON_KEY
-            require_secret AZURE_UAE_SUPABASE_FUNCTIONS_URL
-
-            if [[ "${run_azure_uae_migrations}" == "true" ]]; then
-              require_secret AZURE_UAE_POSTGRES_PASSWORD
-            fi
           fi
 
           if (( ${#missing[@]} > 0 )); then
@@ -132,53 +116,81 @@ jobs:
           fi
 
           {
-            echo "run_production=${run_production}"
-            echo "run_azure_uae=${run_azure_uae}"
-            echo "run_azure_uae_migrations=${run_azure_uae_migrations}"
+            echo "run_web=${run_web}"
+            echo "run_backend=${run_backend}"
+            echo "run_migrations=${run_migrations}"
           } >> "${GITHUB_OUTPUT}"
 
           echo "Release target: ${TARGET}"
-          echo "Production release: ${run_production}"
-          echo "Azure UAE release: ${run_azure_uae}"
-          echo "Azure UAE migrations: ${run_azure_uae_migrations}"
+          echo "Web (Vercel) release: ${run_web}"
+          echo "Azure UAE backend release: ${run_backend}"
+          echo "Azure UAE migrations: ${run_migrations}"
 
-  prod-supabase:
-    name: Production Supabase
+  azure-uae-migrations:
+    name: Azure UAE Migrations
     needs: release-plan
-    if: ${{ needs.release-plan.result == 'success' && needs.release-plan.outputs.run_production == 'true' }}
+    if: ${{ needs.release-plan.result == 'success' && needs.release-plan.outputs.run_migrations == 'true' }}
     runs-on: ubuntu-latest
     environment:
       name: production
-      url: https://supabase.com/dashboard/project/ziykaxyadcdmyakzvjff
 
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-
-      - uses: supabase/setup-cli@v1
-        with:
-          version: latest
-
-      - name: Install release tools
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq jq postgresql-client
-
-      - name: Sync production Supabase
+      - name: Configure SSH key
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          SUPABASE_PROD_PROJECT_REF: ${{ secrets.SUPABASE_PROD_PROJECT_REF }}
-          SUPABASE_PROD_DB_PASSWORD: ${{ secrets.SUPABASE_PROD_DB_PASSWORD }}
-          SUPABASE_RESEND_SMTP_PASSWORD: ${{ secrets.SUPABASE_RESEND_SMTP_PASSWORD }}
-          SKIP_PROD_MIGRATION_CHECK: ${{ inputs.skip_prod_migration_check || false }}
-        run: bash scripts/prod-release-supabase.sh
+          AZURE_UAE_SSH_KEY: ${{ secrets.AZURE_UAE_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$AZURE_UAE_SSH_KEY" > ~/.ssh/azure_uae
+          chmod 600 ~/.ssh/azure_uae
+
+      - name: Apply pending migrations on the VM database
+        env:
+          AZURE_UAE_HOST: ${{ secrets.AZURE_UAE_HOST }}
+        run: |
+          AZURE_UAE_SSH_TARGET="azureuser@${AZURE_UAE_HOST}" \
+          AZURE_UAE_SSH_KEY_PATH="$HOME/.ssh/azure_uae" \
+            bash scripts/azure-uae-apply-migrations.sh
+
+  azure-uae-functions:
+    name: Azure UAE Edge Functions
+    needs:
+      - release-plan
+      - azure-uae-migrations
+    if: ${{ always() && needs.release-plan.result == 'success' && needs.release-plan.outputs.run_backend == 'true' && (needs.azure-uae-migrations.result == 'success' || needs.azure-uae-migrations.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure SSH key
+        env:
+          AZURE_UAE_SSH_KEY: ${{ secrets.AZURE_UAE_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$AZURE_UAE_SSH_KEY" > ~/.ssh/azure_uae
+          chmod 600 ~/.ssh/azure_uae
+
+      - name: Deploy Edge Function source and restart the functions runtime
+        env:
+          AZURE_UAE_HOST: ${{ secrets.AZURE_UAE_HOST }}
+        run: |
+          AZURE_UAE_HOST="${AZURE_UAE_HOST}" \
+          AZURE_UAE_SSH_KEY_PATH="$HOME/.ssh/azure_uae" \
+            bash scripts/azure-uae-deploy-vm.sh
 
   prod-deploy:
-    name: Production Deploy (www.ceenaix.com)
-    needs: prod-supabase
+    name: Production Web (www.ceenaix.com)
+    needs:
+      - release-plan
+      - azure-uae-functions
+    if: ${{ always() && needs.release-plan.result == 'success' && needs.release-plan.outputs.run_web == 'true' && (needs.azure-uae-functions.result == 'success' || needs.azure-uae-functions.result == 'skipped') }}
     runs-on: ubuntu-latest
+    environment:
+      name: production
 
     steps:
       - uses: actions/checkout@v4
@@ -248,91 +260,3 @@ jobs:
           VERCEL_TOKEN_B64: ${{ secrets.VERCEL_TOKEN_B64 }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-
-  azure-uae-migrations:
-    name: Azure UAE Migrations
-    needs:
-      - release-plan
-      - prod-deploy
-    if: ${{ always() && needs.release-plan.outputs.run_azure_uae_migrations == 'true' && (needs.prod-deploy.result == 'success' || needs.prod-deploy.result == 'skipped') }}
-    runs-on: ubuntu-latest
-    environment:
-      name: production
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-
-      - name: Install Postgres client
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
-
-      - name: Configure SSH key
-        env:
-          AZURE_UAE_SSH_KEY: ${{ secrets.AZURE_UAE_SSH_KEY }}
-        run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$AZURE_UAE_SSH_KEY" > ~/.ssh/azure_uae
-          chmod 600 ~/.ssh/azure_uae
-
-      - name: Apply self-host migrations through SSH tunnel
-        env:
-          AZURE_UAE_HOST: ${{ secrets.AZURE_UAE_HOST }}
-          AZURE_UAE_POSTGRES_PASSWORD: ${{ secrets.AZURE_UAE_POSTGRES_PASSWORD }}
-          AZURE_UAE_MIGRATION_MODE: psql
-        run: |
-          ssh -i ~/.ssh/azure_uae -o StrictHostKeyChecking=accept-new \
-            -fN -L 6543:localhost:5432 "azureuser@${AZURE_UAE_HOST}"
-          AZURE_UAE_POSTGRES_PASSWORD_ENCODED="$(python - <<'PY'
-          import os
-          from urllib.parse import quote
-          print(quote(os.environ["AZURE_UAE_POSTGRES_PASSWORD"], safe=""))
-          PY
-          )"
-          AZURE_UAE_DB_URL="postgresql://postgres:${AZURE_UAE_POSTGRES_PASSWORD_ENCODED}@127.0.0.1:6543/postgres" \
-            bash scripts/azure-uae-apply-migrations.sh
-
-  azure-uae-deploy:
-    name: Azure UAE Web and Functions
-    needs:
-      - release-plan
-      - prod-deploy
-      - azure-uae-migrations
-    if: ${{ always() && needs.release-plan.outputs.run_azure_uae == 'true' && (needs.prod-deploy.result == 'success' || needs.prod-deploy.result == 'skipped') && (needs.azure-uae-migrations.result == 'success' || needs.azure-uae-migrations.result == 'skipped') }}
-    runs-on: ubuntu-latest
-    environment:
-      name: production
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-
-      - run: npm ci
-
-      - name: Build Azure UAE web bundle
-        env:
-          VITE_SUPABASE_URL: ${{ secrets.AZURE_UAE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.AZURE_UAE_SUPABASE_ANON_KEY }}
-          VITE_SUPABASE_FUNCTIONS_URL: ${{ secrets.AZURE_UAE_SUPABASE_FUNCTIONS_URL }}
-          VITE_PREVIEW_PIN_GATE: "false"
-        run: npm run build
-
-      - name: Configure SSH key
-        env:
-          AZURE_UAE_SSH_KEY: ${{ secrets.AZURE_UAE_SSH_KEY }}
-        run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$AZURE_UAE_SSH_KEY" > ~/.ssh/azure_uae
-          chmod 600 ~/.ssh/azure_uae
-
-      - name: Deploy web bundle and Edge Function source
-        env:
-          AZURE_UAE_HOST: ${{ secrets.AZURE_UAE_HOST }}
-        run: AZURE_UAE_SSH_KEY_PATH="$HOME/.ssh/azure_uae" bash scripts/azure-uae-deploy-vm.sh
