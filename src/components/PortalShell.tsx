@@ -75,8 +75,6 @@ interface PortalNavItem {
   action?: () => void;
   /** Patient side menu (option B, 2026-12): icon colour = that section's own colour. */
   hue?: string;
-  /** Patient side menu: a small gap follows this item, splitting the list into groups. */
-  groupEnd?: boolean;
 }
 
 const isActivePath = (pathname: string, href?: string) => {
@@ -295,14 +293,14 @@ export const PortalShell = ({
   if (role === 'patient') {
     const patientNavItems: PortalNavItem[] = [
       { id: 'dashboard', label: t('nav.dashboard'), icon: LayoutDashboard, href: '/patient/dashboard', hue: '#0A6A96' },
-      { id: 'appointments', label: t('nav.appointments'), icon: Calendar, href: '/patient/appointments', hue: '#0F766E', groupEnd: true },
+      { id: 'appointments', label: t('nav.appointments'), icon: Calendar, href: '/patient/appointments', hue: '#0F766E' },
       { id: 'my-health', label: t('nav.myHealth'), icon: Heart, href: '/patient/records', hue: '#0A6A96' },
       { id: 'medications', label: t('nav.medications'), icon: Pill, href: '/patient/prescriptions', hue: '#B45309' },
       { id: 'lab-results', label: t('nav.labResults'), icon: Activity, href: '/patient/lab-results', hue: '#6E3FD8' },
       { id: 'imaging', label: t('nav.imagingScans'), icon: Scan, href: '/patient/imaging', hue: '#3F4FD6' },
-      { id: 'documents', label: t('nav.documents'), icon: FolderOpen, href: '/patient/documents', hue: '#0A6A96', groupEnd: true },
+      { id: 'documents', label: t('nav.documents'), icon: FolderOpen, href: '/patient/documents', hue: '#0A6A96' },
       { id: 'messages', label: t('nav.messages'), icon: MessageSquare, href: '/patient/messages', badge: unreadMessagesCount > 0 ? unreadMessagesCount : undefined, hue: '#1E6FD9' },
-      { id: 'ai-assistant', label: t('nav.aiAssistant'), icon: Bot, href: '/patient/ai-chat', hue: '#0078A8', groupEnd: true },
+      { id: 'ai-assistant', label: t('nav.aiAssistant'), icon: Bot, href: '/patient/ai-chat', hue: '#0078A8' },
       { id: 'insurance', label: t('nav.insurance'), icon: ShieldCheck, href: '/patient/insurance', hue: '#1E3A5F' },
     ];
 
@@ -323,8 +321,8 @@ export const PortalShell = ({
 
     /*
      * Patient side menu redesign (2026-12, rezhina option B): one row size everywhere (44 high, 14px, 20px icons),
-     * icons in their section's colour, the live cyan-to-blue gradient for the selected page (unchanged), small gaps
-     * between groups, plain grey hover. In Arabic the document is already rtl, so rows are not reversed again.
+     * icons in their section's colour, the live cyan-to-blue gradient for the selected page (unchanged), plain grey
+     * hover. No gaps between groups (rezhina 12-07: rows evenly spaced). In Arabic the document is already rtl, so rows are not reversed again.
      */
     const patientActiveRowClass = `${isArabic ? 'bg-gradient-to-l' : 'bg-gradient-to-r'} from-cyan-600 to-blue-600 text-white shadow-md shadow-cyan-500/20`;
     // No colour transition on menu rows: the gradient (a background image) switches at once, so a fading text colour
@@ -382,7 +380,6 @@ export const PortalShell = ({
               />
             ) : null}
           </button>
-          {item.groupEnd ? <div aria-hidden="true" className="h-2.5" /> : null}
         </Fragment>
       );
     };
@@ -423,7 +420,6 @@ export const PortalShell = ({
               </span>
             ) : null}
           </button>
-          {item.groupEnd ? <div aria-hidden="true" className="h-2" /> : null}
         </Fragment>
       );
     };
