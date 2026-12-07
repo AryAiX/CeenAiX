@@ -18,7 +18,7 @@ import {
   dateTimeFormatWithNumerals,
   formatLocaleDigits,
   labOrderStatusLabel,
-  preVisitStatusLabel,
+  patientPreVisitStatusLabel,
   prescriptionStatusLabel,
   resolveLocale,
 } from '../../lib/i18n-ui';
@@ -413,7 +413,7 @@ export const PatientAppointmentDetail = () => {
                 <div className="space-y-3 text-sm text-slate-600">
                   <p>
                     <span className="font-semibold text-slate-900">{t('patient.appointments.preVisitPrefix', { defaultValue: 'Status:' })}</span>{' '}
-                    {preVisitStatusLabel(t, data.preVisitAssessment.status)}
+                    {patientPreVisitStatusLabel(t, data.preVisitAssessment.status)}
                   </p>
                   {data.preVisitSummary?.summary_text ? <p>{data.preVisitSummary.summary_text}</p> : null}
                   {summaryPoints.length > 0 ? (

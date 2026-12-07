@@ -15,20 +15,14 @@ import {
   stageCanonicalUpdateRequests,
 } from '../../lib/canonical-record-updates';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
-import { formatPreVisitStatus, type PreVisitAnswerDraft, type PreVisitTemplateQuestionDraft } from '../../lib/pre-visit';
+import { getAutofillLabel, type PreVisitAnswerDraft, type PreVisitTemplateQuestionDraft } from '../../lib/pre-visit';
 import { buildPatientMemoryValue } from '../../lib/patient-memory';
 import { supabase } from '../../lib/supabase';
-import { dateTimeFormatWithNumerals, resolveLocale } from '../../lib/i18n-ui';
+import { dateTimeFormatWithNumerals, patientPreVisitStatusLabel, resolveLocale } from '../../lib/i18n-ui';
 
-const formatAppointmentLabel = (
-  scheduledAt: string,
-  doctorName: string,
-  chiefComplaint: string | null,
-  language: string
-) => {
-  const locale = resolveLocale(language);
-  const dateLabel = new Date(scheduledAt).toLocaleString(
-    locale,
+const formatAppointmentDate = (scheduledAt: string, language: string) =>
+  new Date(scheduledAt).toLocaleString(
+    resolveLocale(language),
     dateTimeFormatWithNumerals(language, {
       weekday: 'short',
       month: 'short',
@@ -39,8 +33,24 @@ const formatAppointmentLabel = (
     })
   );
 
+// Sent to the AI summary as plain text, so its wording stays as it is. The
+// line the patient reads on the page comes from the locale files instead.
+const formatAppointmentLabel = (
+  scheduledAt: string,
+  doctorName: string,
+  chiefComplaint: string | null,
+  language: string
+) => {
+  const dateLabel = formatAppointmentDate(scheduledAt, language);
+
   return chiefComplaint ? `${dateLabel} with ${doctorName} for ${chiefComplaint}` : `${dateLabel} with ${doctorName}`;
 };
+
+const NONE_PROVIDED = 'None provided';
+
+// A phone number inside right-to-left text gets its groups reordered
+// ("4567 123 50 971+"), so in Arabic it is kept left-to-right.
+const PHONE_LIKE = /(\+?\d[\d\s()-]{5,}\d)/;
 
 const getRequiredQuestionIssues = (
   questions: PreVisitTemplateQuestionDraft[],
@@ -84,6 +94,57 @@ export const PatientPreVisitAssessment: React.FC = () => {
   const [isCompleting, setIsCompleting] = useState(false);
   const [showCanonicalUpdateReview, setShowCanonicalUpdateReview] = useState(false);
   const questionRefs = useRef<Record<string, HTMLElement | null>>({});
+  const isArabic = i18n.language.startsWith('ar');
+
+  // The save and finish steps can fail with a technical English message. In
+  // Arabic the patient gets the plain Arabic sentence instead.
+  const failureMessage = (caught: unknown, fallback: string) =>
+    !isArabic && caught instanceof Error ? caught.message : fallback;
+
+  // Where a prefilled answer came from ("From your record: Blood type").
+  const autofillLabelFor = (answer: PreVisitAnswerDraft | undefined) => {
+    const label = answer?.autofillLabel ?? null;
+    const source = answer?.autofillSource ?? null;
+
+    if (!label || !source || label !== getAutofillLabel(source)) {
+      return label;
+    }
+    if (source.startsWith('patient_memory.ai_chat_message.')) {
+      return t('patient.preVisit.autofillFromChat');
+    }
+    if (source.startsWith('patient_memory.pre_visit_answer.')) {
+      return t('patient.preVisit.autofillFromAnswer');
+    }
+
+    const fieldKey = `patient.preVisit.autofillFields.${source.replace(/\./g, '_')}`;
+    return i18n.exists(fieldKey)
+      ? t('patient.preVisit.autofillFromRecord', { field: t(fieldKey) })
+      : t('patient.preVisit.autofilled');
+  };
+
+  const recordFieldLabel = (targetField: string, fallback: string) =>
+    t(`patient.preVisit.recordFields.${targetField.replace(/\./g, '_')}`, { defaultValue: fallback });
+
+  const reviewValue = (value: Parameters<typeof formatCanonicalValueForReview>[0]) => {
+    const text = formatCanonicalValueForReview(value);
+
+    if (text === NONE_PROVIDED) {
+      return t('patient.preVisit.noneProvided');
+    }
+    if (!isArabic) {
+      return text;
+    }
+
+    return text.split(PHONE_LIKE).map((part, index) =>
+      index % 2 === 1 ? (
+        <span key={index} dir="ltr">
+          {part}
+        </span>
+      ) : (
+        part
+      )
+    );
+  };
   const canonicalReviewRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -293,12 +354,12 @@ export const PatientPreVisitAssessment: React.FC = () => {
       setFeedback(null);
       setIsSaving(true);
       await persistAssessment('in_progress');
-      setFeedback({ type: 'success', message: 'Progress saved. You can come back later from your appointment card or AI chat.' });
+      setFeedback({ type: 'success', message: t('patient.preVisit.savedProgress') });
       await refetch();
     } catch (error) {
       setFeedback({
         type: 'error',
-        message: error instanceof Error ? error.message : 'Unable to save your pre-visit answers.',
+        message: failureMessage(error, t('patient.preVisit.saveFailed')),
       });
     } finally {
       setIsSaving(false);
@@ -346,7 +407,9 @@ export const PatientPreVisitAssessment: React.FC = () => {
     if (requiredErrors.length > 0) {
       setFeedback({
         type: 'error',
-        message: `Please finish the required items: ${requiredErrors.join(', ')}`,
+        message: t('patient.preVisit.finishRequired', {
+          items: requiredErrors.join(t('patient.preVisit.listSeparator')),
+        }),
       });
 
       const firstBlockingQuestion = requiredIssues[0]?.key
@@ -380,7 +443,7 @@ export const PatientPreVisitAssessment: React.FC = () => {
         setShowCanonicalUpdateReview(true);
         setFeedback({
           type: 'success',
-          message: 'Review the detected record updates below before finishing this intake.',
+          message: t('patient.preVisit.reviewUpdatesFirst'),
         });
         await refetch();
         return;
@@ -403,10 +466,7 @@ export const PatientPreVisitAssessment: React.FC = () => {
     } catch (error) {
       setFeedback({
         type: 'error',
-        message:
-          error instanceof Error
-            ? error.message
-            : 'Unable to complete your pre-visit assessment right now.',
+        message: failureMessage(error, t('patient.preVisit.completeFailed')),
       });
     } finally {
       setIsCompleting(false);
@@ -444,10 +504,7 @@ export const PatientPreVisitAssessment: React.FC = () => {
     } catch (error) {
       setFeedback({
         type: 'error',
-        message:
-          error instanceof Error
-            ? error.message
-            : 'Unable to finish your pre-visit assessment right now.',
+        message: failureMessage(error, t('patient.preVisit.finishFailed')),
       });
     } finally {
       setIsCompleting(false);
@@ -457,8 +514,8 @@ export const PatientPreVisitAssessment: React.FC = () => {
   return (
     <>
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Pre-Visit Intake</h1>
-        <p className="mt-1 text-sm text-slate-500">Review any autofilled details, complete the missing questions, and send a summary to your doctor before the visit.</p>
+        <h1 className="text-2xl font-bold text-slate-900">{t('patient.preVisit.pageTitle')}</h1>
+        <p className="mt-1 text-sm text-slate-500">{t('patient.preVisit.pageSubtitle')}</p>
       </div>
 
       <div className="mx-auto w-full max-w-5xl">
@@ -468,7 +525,7 @@ export const PatientPreVisitAssessment: React.FC = () => {
           </div>
         ) : error ? (
           <div className="rounded-3xl border border-red-200 bg-red-50 p-6 text-sm text-red-700" role="alert">
-            <p>{error}</p>
+            <p>{isArabic ? t('patient.preVisit.loadError') : error}</p>
             <button
               type="button"
               onClick={() => void refetch()}
@@ -479,38 +536,38 @@ export const PatientPreVisitAssessment: React.FC = () => {
           </div>
         ) : !data ? (
           <div className="rounded-3xl border border-dashed border-gray-300 bg-white p-10 text-center shadow-sm">
-            <p className="text-lg font-semibold text-gray-900">Pre-visit assessment not found</p>
-            <p className="mt-2 text-sm text-gray-600">
-              This intake may have been removed or you may no longer have access to it.
-            </p>
+            <p className="text-lg font-semibold text-gray-900">{t('patient.preVisit.notFoundTitle')}</p>
+            <p className="mt-2 text-sm text-gray-600">{t('patient.preVisit.notFoundBody')}</p>
           </div>
         ) : (
           <div className="space-y-6">
             <section className="grid gap-4 rounded-3xl bg-white p-6 shadow-sm md:grid-cols-[1.2fr_0.8fr]">
               <div>
                 <p className="text-sm font-semibold text-cyan-700">
-                  {formatPreVisitStatus(data.assessment.status)}
+                  {patientPreVisitStatusLabel(t, data.assessment.status)}
                 </p>
-                <h2 className="mt-2 text-2xl font-bold text-gray-900">{data.assessment.templateTitle}</h2>
+                <h2 className="mt-2 text-2xl font-bold text-gray-900">
+                  <bdi>{data.assessment.templateTitle}</bdi>
+                </h2>
                 <p className="mt-2 text-sm text-gray-600">
-                  {formatAppointmentLabel(
-                    data.assessment.appointment.scheduledAt,
-                    data.assessment.appointment.doctorName,
-                    data.assessment.appointment.chiefComplaint,
-                    i18n.language
+                  {t(
+                    data.assessment.appointment.chiefComplaint
+                      ? 'patient.preVisit.appointmentLineReason'
+                      : 'patient.preVisit.appointmentLine',
+                    {
+                      date: formatAppointmentDate(data.assessment.appointment.scheduledAt, i18n.language),
+                      doctor: data.assessment.appointment.doctorName,
+                      reason: data.assessment.appointment.chiefComplaint ?? '',
+                    }
                   )}
                 </p>
               </div>
               <div className="rounded-2xl border border-cyan-100 bg-cyan-50/70 p-4 text-sm text-cyan-900">
-                <p className="font-semibold">How this works</p>
+                <p className="font-semibold">{t('patient.preVisit.howTitle')}</p>
                 <ul className="mt-3 space-y-2 text-cyan-950">
-                  <li>Known details from your record are prefilled when possible.</li>
-                  <li>Autofilled answers still need your confirmation before completion.</li>
-                  <li>
-                    {aiConsentGiven
-                      ? 'Once complete, an AI summary is prepared for your doctor.'
-                      : 'Your answers go to your doctor. An AI summary is only prepared if you allow the AI assistant to use your information.'}
-                  </li>
+                  <li>{t('patient.preVisit.how1')}</li>
+                  <li>{t('patient.preVisit.how2')}</li>
+                  <li>{aiConsentGiven ? t('patient.preVisit.how3Ai') : t('patient.preVisit.how3NoAi')}</li>
                 </ul>
               </div>
             </section>
@@ -536,6 +593,7 @@ export const PatientPreVisitAssessment: React.FC = () => {
                 const textValue = answer?.answerText ?? '';
                 const multiValue = Array.isArray(answer?.answerJson) ? (answer?.answerJson as string[]) : [];
                 const showAutofillPrompt = Boolean(answer?.autofilled && !answer.confirmedByPatient);
+                const autofillLabel = autofillLabelFor(answer);
 
                 return (
                   <article
@@ -548,16 +606,18 @@ export const PatientPreVisitAssessment: React.FC = () => {
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <h3 className="text-lg font-semibold text-gray-900">
-                          {question.label}
-                          {question.required ? <span className="ml-1 text-red-500">*</span> : null}
+                          <bdi>{question.label}</bdi>
+                          {question.required ? <span className="ms-1 text-red-500">*</span> : null}
                         </h3>
                         {question.helpText ? (
-                          <p className="mt-1 text-sm text-gray-600">{question.helpText}</p>
+                          <p className="mt-1 text-sm text-gray-600">
+                            <bdi>{question.helpText}</bdi>
+                          </p>
                         ) : null}
                       </div>
                       {showAutofillPrompt ? (
                         <span className="rounded-full border border-cyan-200 bg-cyan-50 px-3 py-1 text-xs font-semibold text-cyan-800">
-                          {answer?.autofillLabel ??
+                          {autofillLabel ??
                             t('patient.preVisit.autofilled', { defaultValue: 'Autofilled from your record' })}
                         </span>
                       ) : null}
@@ -615,7 +675,7 @@ export const PatientPreVisitAssessment: React.FC = () => {
                               key={option.value}
                               type="button"
                               onClick={() => updateAnswer(question, option.value)}
-                              className={`rounded-2xl border px-4 py-3 text-left text-sm font-medium transition ${
+                              className={`rounded-2xl border px-4 py-3 text-start text-sm font-medium transition ${
                                 textValue === option.value
                                   ? 'border-cyan-500 bg-cyan-50 text-cyan-800'
                                   : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
@@ -664,8 +724,8 @@ export const PatientPreVisitAssessment: React.FC = () => {
                       <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-cyan-100 bg-cyan-50/60 px-4 py-3 text-sm text-cyan-900">
                         <AlertCircle className="h-4 w-4" />
                         <span>
-                          Review this autofilled answer before completing the intake.
-                          {answer?.autofillLabel ? ` ${answer.autofillLabel}.` : ''}
+                          {t('patient.preVisit.reviewAutofill')}
+                          {autofillLabel ? ` ${autofillLabel}.` : ''}
                         </span>
                         <button
                           type="button"
@@ -673,7 +733,7 @@ export const PatientPreVisitAssessment: React.FC = () => {
                           className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-semibold text-cyan-800 shadow-sm transition hover:shadow"
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" />
-                          Confirm
+                          {t('patient.preVisit.confirm')}
                         </button>
                       </div>
                     ) : null}
@@ -692,11 +752,8 @@ export const PatientPreVisitAssessment: React.FC = () => {
                     <AlertCircle className="h-5 w-5" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <h2 className="text-lg font-semibold text-gray-900">Review record updates before you finish</h2>
-                    <p className="mt-1 text-sm text-gray-700">
-                      Confirm which answers should update your record for future autofill. Medication changes stay
-                      patient-reported so your doctor can review them first.
-                    </p>
+                    <h2 className="text-lg font-semibold text-gray-900">{t('patient.preVisit.updatesTitle')}</h2>
+                    <p className="mt-1 text-sm text-gray-700">{t('patient.preVisit.updatesBody')}</p>
                   </div>
                 </div>
 
@@ -704,7 +761,9 @@ export const PatientPreVisitAssessment: React.FC = () => {
                   {data.pendingCanonicalUpdates.map((update) => (
                     <article key={update.id} className="rounded-2xl border border-amber-200 bg-white px-4 py-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="text-sm font-semibold text-gray-900">{update.displayLabel}</h3>
+                        <h3 className="text-sm font-semibold text-gray-900">
+                          {recordFieldLabel(update.targetField, update.displayLabel)}
+                        </h3>
                         <span
                           className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
                             update.requiresDoctorReview
@@ -712,17 +771,19 @@ export const PatientPreVisitAssessment: React.FC = () => {
                               : 'bg-emerald-50 text-emerald-700'
                           }`}
                         >
-                          {update.requiresDoctorReview ? 'Doctor review' : 'Update record'}
+                          {update.requiresDoctorReview
+                            ? t('patient.aiChat.badgeDoctorReview')
+                            : t('patient.aiChat.badgeUpdateRecord')}
                         </span>
                       </div>
                       <div className="mt-3 grid gap-3 md:grid-cols-2">
                         <div className="rounded-2xl bg-gray-50 px-4 py-3">
-                          <p className="text-xs font-semibold text-gray-500">Current</p>
-                          <p className="mt-1 text-sm text-gray-700">{formatCanonicalValueForReview(update.currentValue)}</p>
+                          <p className="text-xs font-semibold text-gray-500">{t('patient.aiChat.fieldCurrent')}</p>
+                          <p className="mt-1 text-sm text-gray-700">{reviewValue(update.currentValue)}</p>
                         </div>
                         <div className="rounded-2xl bg-cyan-50/70 px-4 py-3">
-                          <p className="text-xs font-semibold text-cyan-700">New answer</p>
-                          <p className="mt-1 text-sm text-gray-900">{formatCanonicalValueForReview(update.proposedValue)}</p>
+                          <p className="text-xs font-semibold text-cyan-700">{t('patient.preVisit.newAnswer')}</p>
+                          <p className="mt-1 text-sm text-gray-900">{reviewValue(update.proposedValue)}</p>
                         </div>
                       </div>
                     </article>
@@ -737,7 +798,7 @@ export const PatientPreVisitAssessment: React.FC = () => {
                     className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-ceenai-cyan to-ceenai-blue px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {isCompleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                    Apply updates and finish
+                    {t('patient.preVisit.applyAndFinish')}
                   </button>
                   <button
                     type="button"
@@ -745,7 +806,7 @@ export const PatientPreVisitAssessment: React.FC = () => {
                     disabled={isSaving || isCompleting}
                     className="rounded-full border border-gray-200 px-4 py-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    Finish without record updates
+                    {t('patient.preVisit.finishWithoutUpdates')}
                   </button>
                 </div>
               </section>
@@ -758,24 +819,25 @@ export const PatientPreVisitAssessment: React.FC = () => {
                     <Sparkles className="h-5 w-5" />
                   </div>
                   <div>
-                    <h2 className="text-lg font-semibold text-gray-900">Latest summary for your doctor</h2>
+                    <h2 className="text-lg font-semibold text-gray-900">{t('patient.preVisit.summaryTitle')}</h2>
                     <p className="text-sm text-gray-600">
-                      Generated{' '}
-                      {new Date(data.assessment.summary.generatedAt).toLocaleString(
-                        locale,
-                        dtOpts({
-                          month: 'short',
-                          day: 'numeric',
-                          year: 'numeric',
-                          hour: 'numeric',
-                          minute: '2-digit',
-                        })
-                      )}
+                      {t('patient.preVisit.summaryGenerated', {
+                        date: new Date(data.assessment.summary.generatedAt).toLocaleString(
+                          locale,
+                          dtOpts({
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric',
+                            hour: 'numeric',
+                            minute: '2-digit',
+                          })
+                        ),
+                      })}
                     </p>
                   </div>
                 </div>
                 <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-gray-700">
-                  {data.assessment.summary.summaryText}
+                  <bdi>{data.assessment.summary.summaryText}</bdi>
                 </p>
               </section>
             ) : null}
@@ -784,9 +846,9 @@ export const PatientPreVisitAssessment: React.FC = () => {
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="text-sm text-gray-600">
                   {requiredErrors.length > 0 ? (
-                    <span>{requiredErrors.length} required item(s) still need attention.</span>
+                    <span>{t('patient.preVisit.requiredLeft', { count: requiredErrors.length })}</span>
                   ) : (
-                    <span>All required questions are ready to submit.</span>
+                    <span>{t('patient.preVisit.allReady')}</span>
                   )}
                 </div>
                 <div className="flex flex-wrap gap-3">
@@ -795,7 +857,7 @@ export const PatientPreVisitAssessment: React.FC = () => {
                     onClick={() => navigate('/patient/appointments')}
                     className="rounded-full border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
                   >
-                    Back to appointments
+                    {t('patient.appointmentDetail.backToAppointments')}
                   </button>
                   <button
                     type="button"
@@ -804,7 +866,7 @@ export const PatientPreVisitAssessment: React.FC = () => {
                     className="inline-flex items-center gap-2 rounded-full border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                    Save progress
+                    {t('patient.preVisit.saveProgress')}
                   </button>
                   <button
                     type="button"
@@ -817,7 +879,7 @@ export const PatientPreVisitAssessment: React.FC = () => {
                     ) : (
                       <Sparkles className="h-4 w-4" />
                     )}
-                    Complete intake
+                    {t('patient.preVisit.complete')}
                   </button>
                 </div>
               </div>

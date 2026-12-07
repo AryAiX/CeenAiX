@@ -1,5 +1,8 @@
+import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
-import { formatLocaleGrouped, formatLocaleNumberText } from './i18n-ui';
+import arExtra from '../locales/ar/extra.json';
+import enExtra from '../locales/en/extra.json';
+import { formatLocaleGrouped, formatLocaleNumberText, patientPreVisitStatusLabel, preVisitStatusLabel } from './i18n-ui';
 
 describe('formatLocaleNumberText', () => {
   it('leaves English text as it is', () => {
@@ -18,5 +21,31 @@ describe('formatLocaleGrouped', () => {
   it('adds thousands separators in both languages', () => {
     expect(formatLocaleGrouped(150000, 'en')).toBe('150,000');
     expect(formatLocaleGrouped(150000, 'ar')).toBe('١٥٠٬٠٠٠');
+  });
+});
+
+describe('patientPreVisitStatusLabel', () => {
+  const lookup = (source: unknown): TFunction =>
+    ((key: string) =>
+      key.split('.').reduce<unknown>(
+        (node, part) => (node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined),
+        source
+      ) ?? key) as unknown as TFunction;
+
+  it('reads the same in English as the shared status words', () => {
+    const t = lookup(enExtra);
+    for (const status of ['not_started', 'in_progress', 'completed', 'reviewed']) {
+      expect(patientPreVisitStatusLabel(t, status)).toBe(preVisitStatusLabel(t, status));
+    }
+  });
+
+  it('uses the feminine Arabic words that go with the patient form name', () => {
+    const t = lookup(arExtra);
+    expect(patientPreVisitStatusLabel(t, 'not_started')).toBe('لم تبدأ');
+    expect(patientPreVisitStatusLabel(t, 'completed')).toBe('مكتملة');
+  });
+
+  it('falls back to the raw status for an unknown value', () => {
+    expect(patientPreVisitStatusLabel(lookup(enExtra), 'archived')).toBe('archived');
   });
 });

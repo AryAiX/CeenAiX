@@ -68,6 +68,17 @@ export const preVisitStatusLabel = (t: TFunction, status: string) => {
   return label === key ? status : label;
 };
 
+/**
+ * Patient pages call the form "استمارة ما قبل الزيارة" (a feminine word) in
+ * Arabic, so its status words have their own keys. English is the same as
+ * `preVisitStatusLabel`.
+ */
+export const patientPreVisitStatusLabel = (t: TFunction, status: string) => {
+  const key = `patient.preVisit.status.${status}`;
+  const label = t(key);
+  return label === key ? preVisitStatusLabel(t, status) : label;
+};
+
 export const prescriptionStatusLabel = (t: TFunction, status: string) => {
   const key = `shared.prescriptionStatus.${status}`;
   const label = t(key);
