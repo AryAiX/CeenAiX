@@ -2215,6 +2215,7 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
 // ============================================================================
 
 const QualityControlView = ({ context }: { context: LabPageContext }) => {
+  const { t } = useTranslation();
   const data = context.data;
   const runs = data?.qcRuns ?? [];
   const passed = runs.filter((r) => r.status === 'passed').length;
@@ -2268,7 +2269,7 @@ const QualityControlView = ({ context }: { context: LabPageContext }) => {
         status: 'passed',
       });
     } catch (error) {
-      setQcError(error instanceof Error ? error.message : 'Failed to log QC run.');
+      setQcError(labActionErrorMessage(error, t));
     } finally {
       setQcSaving(false);
     }

@@ -3590,7 +3590,10 @@
       "reasonTooLong": "السبب طويل جدًا (٥٠٠ حرف كحدّ أقصى).",
       "resultValueRequired": "أدخل قيمة النتيجة.",
       "resultNotOwned": "هذا الفحص غير مُسند إلى مختبرك.",
-      "resultsLocked": "أُرسلت هذه النتائج من قبل، لذا لا يمكن تغييرها."
+      "resultsLocked": "أُرسلت هذه النتائج من قبل، لذا لا يمكن تغييرها.",
+      "qcUnknownInstrument": "اختر أحد أجهزة مختبرك.",
+      "qcFieldsRequired": "أدخل دفعة ضبط الجودة والمستوى والنتيجة.",
+      "qcFieldTooLong": "أحد حقول ضبط الجودة طويل جدًا."
     },
     "nabidhCard": {
       "title": "إرسالات نابض (NABIDH)",

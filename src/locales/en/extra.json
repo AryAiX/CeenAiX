@@ -3444,7 +3444,10 @@
       "reasonTooLong": "The reason is too long (500 characters at most).",
       "resultValueRequired": "Enter a result value.",
       "resultNotOwned": "This test is not assigned to your lab.",
-      "resultsLocked": "These results were already released, so they can't be changed."
+      "resultsLocked": "These results were already released, so they can't be changed.",
+      "qcUnknownInstrument": "Choose one of your lab's instruments.",
+      "qcFieldsRequired": "Enter the QC lot, level and result.",
+      "qcFieldTooLong": "A QC field is too long."
     },
     "nabidhCard": {
       "title": "NABIDH submissions",
