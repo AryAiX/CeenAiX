@@ -3623,6 +3623,26 @@
     "resultsList": {
       "searchLabel": "Search samples",
       "searchPlaceholder": "Sample ID, patient or test"
+    },
+    "resultsPage": {
+      "empty": "No samples are waiting for results.",
+      "samples": "Samples",
+      "sampleInfo": "Sample info",
+      "sampleId": "Sample ID",
+      "type": "Type",
+      "collected": "Collected",
+      "received": "Received",
+      "doctor": "Requesting doctor",
+      "testsOrdered": "Tests ordered",
+      "entryTitle": "Result entry",
+      "valuePlaceholder": "Value",
+      "loinc": "LOINC: {{code}}",
+      "reference": "Ref: {{range}}",
+      "abnormal": "Abnormal",
+      "flaggedCount": "{{flagged}} of {{total}} flagged",
+      "critical": "Critical",
+      "signOff": "Release",
+      "technician": "Technician"
     }
   },
   "pharmacy": {

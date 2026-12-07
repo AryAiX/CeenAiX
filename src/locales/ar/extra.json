@@ -3777,6 +3777,26 @@
     "resultsList": {
       "searchLabel": "البحث في العينات",
       "searchPlaceholder": "رقم العينة أو المريض أو الفحص"
+    },
+    "resultsPage": {
+      "empty": "لا توجد عينات بانتظار النتائج.",
+      "samples": "العينات",
+      "sampleInfo": "معلومات العينة",
+      "sampleId": "رقم العينة",
+      "type": "النوع",
+      "collected": "وقت الجمع",
+      "received": "وقت الاستلام",
+      "doctor": "الطبيب الطالب",
+      "testsOrdered": "الفحوصات المطلوبة",
+      "entryTitle": "إدخال النتائج",
+      "valuePlaceholder": "القيمة",
+      "loinc": "LOINC: {{code}}",
+      "reference": "المرجع: {{range}}",
+      "abnormal": "غير طبيعي",
+      "flaggedCount": "{{flagged}} من {{total}} مُعلَّمة",
+      "critical": "حرجة",
+      "signOff": "الإصدار",
+      "technician": "الفني"
     }
   },
   "pharmacy": {

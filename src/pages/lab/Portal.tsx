@@ -1930,7 +1930,7 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
   if (!selected) {
     return (
       <div className="h-full overflow-y-auto p-5">
-        <EmptyState label="No samples available for result entry." />
+        <EmptyState label={tr('lab.resultsPage.empty')} />
       </div>
     );
   }
@@ -1938,8 +1938,8 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
   return (
     <div className="flex h-full overflow-hidden">
       {/* Left rail: sample selector */}
-      <aside className="w-64 shrink-0 overflow-y-auto border-r border-slate-200 bg-white p-3">
-        <div className="mb-2 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">Pending Samples</div>
+      <aside className="w-64 shrink-0 overflow-y-auto border-e border-slate-200 bg-white p-3">
+        <div className="mb-2 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400 rtl:tracking-normal">{tr('lab.resultsPage.samples')}</div>
         <input
           type="search"
           value={listSearch}
@@ -1959,9 +1959,9 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
             <button type="button"
               key={s.id}
               onClick={() => setSelectedId(s.id)}
-              className={`w-full rounded-lg p-2 text-left transition ${selectedId === s.id || (!selectedId && s.id === candidates[0]?.id) ? 'bg-indigo-50 ring-1 ring-indigo-200' : 'hover:bg-slate-50'}`}
+              className={`w-full rounded-lg p-2 text-start transition ${selectedId === s.id || (!selectedId && s.id === candidates[0]?.id) ? 'bg-indigo-50 ring-1 ring-indigo-200' : 'hover:bg-slate-50'}`}
             >
-              <div className="font-['DM_Mono'] text-xs font-bold text-slate-700">{s.orderCode}</div>
+              <div className="font-['DM_Mono'] text-xs font-bold text-slate-700" dir="ltr">{s.orderCode}</div>
               <div className="mt-0.5 text-sm font-semibold text-slate-900">{s.patientName}</div>
               {/* QA-419: the real stage (QA-399), and "critical" only while the doctor has not been told. */}
               <Pill className={`mt-1 ${sampleStageBadge[sampleStage(s)]}`}>{tr(`lab.stage.${sampleStage(s)}`)}</Pill>
@@ -1991,22 +1991,22 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
               <h2 className="font-['Plus_Jakarta_Sans'] text-xl font-bold text-slate-900">{selected.patientName}</h2>
               <p className="text-sm text-slate-500">
                 {/* QA-418: no made-up "PT-xxx" patient number. */}
-                {ageGenderLabel(selected.patientAge, selected.patientGender)}{selected.bloodType ? ` · ${selected.bloodType}` : ''}
+                {formatLabAgeGender(selected.patientAge, selected.patientGender, tr)}{selected.bloodType ? ` · ${selected.bloodType}` : ''}
               </p>
               {selected.insurancePlan ? <p className="mt-1 text-xs text-slate-500">{selected.insurancePlan}</p> : null}
             </SectionCard>
             <SectionCard>
-              <div className="mb-2 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">SAMPLE INFO</div>
+              <div className="mb-2 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400 rtl:tracking-normal">{tr('lab.resultsPage.sampleInfo')}</div>
               <dl className="space-y-2 text-sm">
-                <div className="flex justify-between"><dt className="text-slate-500">Sample ID</dt><dd className="font-['DM_Mono'] font-bold text-slate-900">{selected.orderCode}</dd></div>
+                <div className="flex justify-between"><dt className="text-slate-500">{tr('lab.resultsPage.sampleId')}</dt><dd className="font-['DM_Mono'] font-bold text-slate-900" dir="ltr">{selected.orderCode}</dd></div>
                 {/* QA-418: the recorded specimen (was always "Venous blood — EDTA + SST"). */}
-                <div className="flex justify-between"><dt className="text-slate-500">Type</dt><dd className="text-slate-700">{selected.specimenSummary ?? tr('lab.common.notRecorded')}</dd></div>
-                <div className="flex justify-between"><dt className="text-slate-500">Collected</dt><dd className="text-slate-700">{formatTimeShort(selected.collectedAt)}</dd></div>
-                <div className="flex justify-between"><dt className="text-slate-500">Received</dt><dd className="text-slate-700">{formatTimeShort(selected.receivedAt)}</dd></div>
+                <div className="flex justify-between"><dt className="text-slate-500">{tr('lab.resultsPage.type')}</dt><dd className="text-slate-700">{selected.specimenSummary ?? tr('lab.common.notRecorded')}</dd></div>
+                <div className="flex justify-between"><dt className="text-slate-500">{tr('lab.resultsPage.collected')}</dt><dd className="text-slate-700">{formatLabTime(selected.collectedAt, i18n.language)}</dd></div>
+                <div className="flex justify-between"><dt className="text-slate-500">{tr('lab.resultsPage.received')}</dt><dd className="text-slate-700">{selected.receivedAt ? formatLabTime(selected.receivedAt, i18n.language) : tr('lab.common.notRecorded')}</dd></div>
               </dl>
             </SectionCard>
             <SectionCard>
-              <div className="mb-2 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">REQUESTING DOCTOR</div>
+              <div className="mb-2 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400 rtl:tracking-normal">{tr('lab.resultsPage.doctor')}</div>
               <p className="font-bold text-slate-900">{selected.doctorName ?? '—'}</p>
               <p className="text-sm text-slate-600">{[selected.doctorSpecialty, selected.clinicName].filter(Boolean).join(' · ')}</p>
               {selected.doctorDhaLicense ? (
@@ -2017,7 +2017,7 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
               ) : null}
             </SectionCard>
             <SectionCard>
-              <div className="mb-2 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">TESTS ORDERED</div>
+              <div className="mb-2 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400 rtl:tracking-normal">{tr('lab.resultsPage.testsOrdered')}</div>
               <div className="space-y-2">
                 {selected.tests.map((t) => (
                   <div key={`order-${t.testName}`} className="rounded-lg bg-slate-50 p-2">
@@ -2038,7 +2038,7 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
 
             <SectionCard>
               <div className="mb-3">
-                <h2 className="font-['Plus_Jakarta_Sans'] text-lg font-bold text-slate-900">Result Entry — All Panels</h2>
+                <h2 className="font-['Plus_Jakarta_Sans'] text-lg font-bold text-slate-900">{tr('lab.resultsPage.entryTitle')}</h2>
                 <p className="text-sm text-slate-500">{selected.patientName} · {selected.orderCode}</p>
               </div>
               {isLocked ? (
@@ -2055,7 +2055,7 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
                 {selected.tests.map((t) => (
                   <div key={`entry-${t.itemId}`} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                     <div className="font-bold text-sm text-slate-900">{t.testName}</div>
-                    <div className="font-['DM_Mono'] text-[10px] text-slate-500">LOINC: {t.loincCode ?? '—'}</div>
+                    <div className="font-['DM_Mono'] text-[10px] text-slate-500">{tr('lab.resultsPage.loinc', { code: t.loincCode ?? '—' })}</div>
                     <div className="mt-2 flex items-center gap-2">
                       <input
                         type="text"
@@ -2067,7 +2067,7 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
                             [t.itemId]: event.target.value,
                           }))
                         }
-                        placeholder="Value"
+                        placeholder={tr('lab.resultsPage.valuePlaceholder')}
                         disabled={isLocked}
                         aria-label={tr('lab.resultFlag.valueLabel', { test: t.testName })}
                         maxLength={FORM_FIELD_LIMITS.shortText}
@@ -2075,7 +2075,7 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
                       />
                       <span className="text-xs text-slate-500">{t.resultUnit ?? '—'}</span>
                     </div>
-                    <div className="mt-1.5 text-[10px] text-slate-500">Ref: {t.referenceText ?? '—'}</div>
+                    <div className="mt-1.5 text-[10px] text-slate-500">{tr('lab.resultsPage.reference', { range: t.referenceText ?? '—' })}</div>
                     {(() => {
                       const choice = flagChoiceFor(t);
                       const auto = autoResultFlag(draftFor(t.itemId, t.resultValue), t);
@@ -2110,10 +2110,10 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
                 ))}
               </div>
               <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
-                <div className="rounded-lg bg-slate-50 p-2.5"><div className="text-xs text-slate-500">Abnormal</div><div className="font-bold text-slate-900">{selected.tests.filter((t) => t.isAbnormal).length} of {selected.tests.length} flagged</div></div>
+                <div className="rounded-lg bg-slate-50 p-2.5"><div className="text-xs text-slate-500">{tr('lab.resultsPage.abnormal')}</div><div className="font-bold text-slate-900">{tr('lab.resultsPage.flaggedCount', { flagged: selected.tests.filter((test) => test.isAbnormal).length, total: selected.tests.length })}</div></div>
                 {/* QA-419: the critical results still waiting for the doctor to be told (was any critical result, forever). */}
                 <div className="rounded-lg bg-slate-50 p-2.5">
-                  <div className="text-xs text-slate-500">Critical</div>
+                  <div className="text-xs text-slate-500">{tr('lab.resultsPage.critical')}</div>
                   <div className="font-bold text-slate-900">
                     {pendingCriticalTests.length > 0
                       ? tr('lab.resultsRelease.criticalWaiting', { tests: pendingCriticalTests.join(', ') })
@@ -2124,10 +2124,10 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
             </SectionCard>
 
             <SectionCard>
-              <div className="mb-3 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">VERIFICATION SIGN-OFF</div>
+              <div className="mb-3 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400 rtl:tracking-normal">{tr('lab.resultsPage.signOff')}</div>
               <div className="grid gap-3 md:grid-cols-2">
                 <div className="rounded-lg bg-slate-50 p-3 text-sm">
-                  <div className="text-xs text-slate-500">Technician</div>
+                  <div className="text-xs text-slate-500">{tr('lab.resultsPage.technician')}</div>
                   <div className="font-bold text-slate-900">
                     {[selected.technicianName ?? meta?.technicianName ?? tr('lab.queue.notAssigned'), meta?.technicianCredentials].filter(Boolean).join(' · ')}
                   </div>
