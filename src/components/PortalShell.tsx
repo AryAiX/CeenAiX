@@ -739,9 +739,11 @@ export const PortalShell = ({
                   <AlertTriangle className="h-4 w-4 shrink-0" />
                   <span className="font-medium">{isArabic ? 'تنبيه حساسية:' : 'Allergy alert:'}</span>
                   <span className="text-red-600">
-                    {(patientDashboardAlerts ?? [])
-                      .map((alert) => (alert.reaction ? `${alert.allergen} (${alert.reaction})` : alert.allergen))
-                      .join(' · ')}
+                    <bdi>
+                      {(patientDashboardAlerts ?? [])
+                        .map((alert) => (alert.reaction ? `${alert.allergen} (${alert.reaction})` : alert.allergen))
+                        .join(' · ')}
+                    </bdi>
                   </span>
                 </div>
                 <button

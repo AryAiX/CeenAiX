@@ -32,7 +32,7 @@ import {
   type BloodPressureValidationError,
 } from '../../hooks';
 import {
-  appointmentStatusLabel,
+  patientAppointmentStatusLabel,
   dateTimeFormatWithNumerals,
   formatLocaleDecimal,
   formatLocaleDigits,
@@ -94,8 +94,8 @@ const AI_HEALTH_TIPS_EN = [
 const AI_HEALTH_TIPS_AR = [
   'يساعد شرب كميات كافية من الماء في تنظيم ضغط الدم. احرص على تناول ٨ أكواب على مدار اليوم.',
   'المشي لمدة ٢٠ دقيقة بعد الوجبات يقلل بشكل ملحوظ من مستوى السكر في الدم بعد الأكل.',
-  'النوم المنتظم من ٧ إلى ٨ ساعات يوميًا يدعم صحة ضغط الدم والتمثيل الغذائي.',
-  'تقليل تناول الصوديوم إلى أقل من ٢٬٣٠٠ ملغ يوميًا قد يخفض الضغط الانقباضي بمقدار ٥ ملم زئبق.',
+  'النوم المنتظم من ٧ إلى ٨ ساعات يومياً يدعم صحة ضغط الدم والتمثيل الغذائي.',
+  'تقليل تناول الصوديوم إلى أقل من ٢٬٣٠٠ ملغ يومياً قد يخفض الضغط الانقباضي بمقدار ٥ ملم زئبق.',
   'هرمونات التوتر ترفع نسبة السكر في الدم مباشرة. تمارين التنفس أو التأمل تساعد في التحكم بالارتفاعات اليومية.',
 ];
 
@@ -665,7 +665,7 @@ export const PatientDashboard: React.FC = () => {
                   <div className="flex items-center gap-2">
                     <p className="text-[17px] font-bold leading-tight text-slate-900">{nextAppointmentTime}</p>
                     <span className="ms-auto shrink-0">
-                      <StatusPill tone={nextAppointmentStatusTone}>{appointmentStatusLabel(t, nextAppointment.status)}</StatusPill>
+                      <StatusPill tone={nextAppointmentStatusTone}>{patientAppointmentStatusLabel(t, nextAppointment.status)}</StatusPill>
                     </span>
                   </div>
                   <p className="mt-0.5 truncate text-sm text-slate-600">
@@ -1158,7 +1158,7 @@ export const PatientDashboard: React.FC = () => {
                         </span>
                       </span>
                       <span className={`line-clamp-2 block text-sm ${!msg.isRead ? 'font-medium text-slate-700' : 'text-slate-600'}`}>
-                        {messagePreview}
+                        <bdi>{messagePreview}</bdi>
                       </span>
                     </button>
                   );

@@ -457,7 +457,9 @@ export const PatientInsurance = () => {
               >
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-                    <b className={`${ui.rowTitle} ${denied ? 'text-slate-600 line-through decoration-slate-400' : ''}`}>{item.service}</b>
+                    <b className={`${ui.rowTitle} ${denied ? 'text-slate-600 line-through decoration-slate-400' : ''}`}>
+                      <bdi>{item.service}</bdi>
+                    </b>
                     <StatusPill tone={STATUS_TONE[item.status]}>{t(`patient.insurance.status.${item.status}`)}</StatusPill>
                   </div>
                   <div className="mt-0.5 text-[13px] text-slate-500">

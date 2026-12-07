@@ -893,7 +893,9 @@ export const PatientDocuments = () => {
               </span>
               <span className="flex min-w-0 flex-1 flex-col">
                 <b className={`${ui.itemTitle} line-clamp-2`}>{doc.name}</b>
-                <span className="mt-0.5 line-clamp-2 text-sm text-slate-600">{doc.contains}</span>
+                <span className="mt-0.5 line-clamp-2 text-sm text-slate-600">
+                  <bdi>{doc.contains}</bdi>
+                </span>
                 <span className="mt-2 text-[13px] leading-snug text-slate-500">
                   {formatDate(doc.date)} · {doc.issuedBy}
                 </span>

@@ -900,7 +900,7 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
       <div className="text-sm leading-[1.55]">
         {parts.map((part, index) =>
           part.type === 'text' ? (
-            <span key={`text-${index}`}>{renderPatientInlineText(part.value, isOwn)}</span>
+            <bdi key={`text-${index}`}>{renderPatientInlineText(part.value, isOwn)}</bdi>
           ) : (
             renderPatientActionChip(part.action, isOwn)
           )
@@ -1033,7 +1033,7 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
                             </span>
                           </span>
                           <span className={`mt-0.5 line-clamp-2 text-sm leading-snug ${unread ? 'text-slate-800' : 'text-slate-600'}`}>
-                            {conversation.lastMessagePreview ?? t(`${namespace}.emptyPreview`)}
+                            <bdi>{conversation.lastMessagePreview ?? t(`${namespace}.emptyPreview`)}</bdi>
                           </span>
                           <span className="mt-1.5 flex items-center justify-between gap-2 text-[13px] text-slate-500">
                             <span className="min-w-0 truncate">{conversation.subject ?? t(`${namespace}.defaultSubject`)}</span>

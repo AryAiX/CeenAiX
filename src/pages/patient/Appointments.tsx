@@ -41,7 +41,7 @@ import { useAppointments, usePatientPreVisitAssessments, useQuery } from '../../
 import { useAuth } from '../../lib/auth-context';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import {
-  appointmentStatusLabel,
+  patientAppointmentStatusLabel,
   dateTimeFormatWithNumerals,
   formatLocaleDigits,
   patientPreVisitStatusLabel,
@@ -91,6 +91,8 @@ export const PatientAppointments: React.FC = () => {
   const { t, i18n } = useTranslation('common');
   const locale = resolveLocale(i18n.language);
   const dtOpts = (options: Intl.DateTimeFormatOptions) => dateTimeFormatWithNumerals(i18n.language, options);
+  // Arabic dates in the windows read "٨ ديسمبر" like every other page; English keeps "Dec 08".
+  const windowDay: 'numeric' | '2-digit' = i18n.language.startsWith('ar') ? 'numeric' : '2-digit';
   const { user } = useAuth();
   const {
     data: appointmentsData,
@@ -588,7 +590,7 @@ export const PatientAppointments: React.FC = () => {
             <div className="flex items-center gap-2">
               <p className="text-[17px] font-bold leading-tight text-slate-900">{timeLabel}</p>
               <span className="ms-auto shrink-0">
-                <StatusPill tone={statusToneFor(appointment)}>{appointmentStatusLabel(t, appointment.status)}</StatusPill>
+                <StatusPill tone={statusToneFor(appointment)}>{patientAppointmentStatusLabel(t, appointment.status)}</StatusPill>
               </span>
             </div>
             <p className="mt-0.5 truncate text-sm text-slate-600">
@@ -626,7 +628,7 @@ export const PatientAppointments: React.FC = () => {
               <p className="mt-1.5 flex items-start gap-1.5 text-[13px] text-slate-600">
                 <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
                 <span className="line-clamp-2">
-                  <b className="font-semibold text-slate-800">{t('patient.appointments.preparationNotes')}:</b> {appointment.notes}
+                  <b className="font-semibold text-slate-800">{t('patient.appointments.preparationNotes')}:</b> <bdi>{appointment.notes}</bdi>
                 </span>
               </p>
             ) : null}
@@ -1137,7 +1139,7 @@ export const PatientAppointments: React.FC = () => {
               <p className="text-sm text-slate-600 mt-1">
                 {appointmentDate.toLocaleDateString(
                   locale,
-                  dtOpts({ month: 'long', day: '2-digit', year: 'numeric' })
+                  dtOpts({ month: 'long', day: windowDay, year: 'numeric' })
                 )}
                 {' · '}
                 {appointmentDate.toLocaleTimeString(
@@ -1319,7 +1321,7 @@ export const PatientAppointments: React.FC = () => {
                 <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-700">
                   <span className="flex items-center gap-1">
                     <Calendar className="h-3.5 w-3.5 text-teal-600" />
-                    {appointmentDate.toLocaleDateString(locale, dtOpts({ month: 'short', day: '2-digit', year: 'numeric' }))}
+                    {appointmentDate.toLocaleDateString(locale, dtOpts({ month: 'short', day: windowDay, year: 'numeric' }))}
                   </span>
                   <span className="flex items-center gap-1">
                     <Clock className="h-3.5 w-3.5 text-teal-600" />
@@ -1338,7 +1340,7 @@ export const PatientAppointments: React.FC = () => {
             <div>
               <h3 className="mb-2 text-base font-bold text-gray-900">{t('patient.appointments.reason')}</h3>
               <div className="rounded-[14px] border border-teal-200 bg-teal-50 px-3.5 py-3 text-sm text-teal-900">
-                {appointment.chief_complaint ?? <span className="text-teal-500 italic">{t('patient.preVisit.windowNoReason')}</span>}
+                {appointment.chief_complaint ? <bdi>{appointment.chief_complaint}</bdi> : <span className="text-teal-500 italic">{t('patient.preVisit.windowNoReason')}</span>}
               </div>
             </div>
 
@@ -1346,7 +1348,7 @@ export const PatientAppointments: React.FC = () => {
               <h3 className="mb-2 text-base font-bold text-gray-900">{t('patient.book.notesLabel')}</h3>
               <div className="rounded-[14px] border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm text-slate-700">
                 {appointment.notes
-                  ? <span className="whitespace-pre-wrap">{appointment.notes}</span>
+                  ? <bdi className="whitespace-pre-wrap">{appointment.notes}</bdi>
                   : <span className="text-slate-400 italic">{t('patient.preVisit.windowNoNotes')}</span>}
               </div>
             </div>

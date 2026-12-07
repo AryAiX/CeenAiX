@@ -246,12 +246,16 @@ export const PatientImaging = () => {
             >
               <ModalityTile modality={study.modality} />
               <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
-                <b className={ui.itemTitle}>{study.studyType}</b>
+                <b className={ui.itemTitle}>
+                <bdi>{study.studyType}</bdi>
+              </b>
                 <span className="text-[13px] leading-snug text-slate-500">
                   <span className="whitespace-nowrap">{formatDate(study.date)}</span> · {study.facility}
                 </span>
                 {study.status === 'reviewed' ? (
-                  <span className="text-sm leading-normal text-slate-700 max-md:line-clamp-2">{study.impression}</span>
+                  <span className="text-sm leading-normal text-slate-700 max-md:line-clamp-2">
+                    <bdi>{study.impression}</bdi>
+                  </span>
                 ) : null}
                 <span className="mt-1.5 md:hidden">{pill}</span>
               </span>
@@ -281,7 +285,9 @@ export const PatientImaging = () => {
         <div className="rounded-[20px] bg-[#0F172A] p-4 text-white">
           <div className="mb-3 flex items-start justify-between gap-2.5">
             <span className="min-w-0">
-              <b className="block text-base font-bold leading-snug">{selectedStudy.studyType}</b>
+              <b className="block text-base font-bold leading-snug">
+                <bdi>{selectedStudy.studyType}</bdi>
+              </b>
               <small className="text-[13px] tabular-nums tracking-[0.01em] text-slate-400">{selectedStudy.accessionNumber}</small>
             </span>
             <LineMark name="eye" tone="indigo" className="!text-[#A5B4FC]" />
@@ -297,7 +303,9 @@ export const PatientImaging = () => {
             {details.map(([term, value]) => (
               <div key={term} className="border-t border-[#EEF2F6] py-[9px] first:border-t-0">
                 <dt className="text-[13px] text-slate-500">{term}</dt>
-                <dd className="mt-0.5 text-sm font-semibold leading-normal text-slate-900">{value}</dd>
+                <dd className="mt-0.5 text-sm font-semibold leading-normal text-slate-900">
+                  <bdi>{value}</bdi>
+                </dd>
               </div>
             ))}
           </dl>
@@ -326,7 +334,9 @@ export const PatientImaging = () => {
               <LineMark name="file" tone="indigo" />
             </span>
             <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
-              <b className={ui.itemTitle}>{study.studyType}</b>
+              <b className={ui.itemTitle}>
+                <bdi>{study.studyType}</bdi>
+              </b>
               <span className="text-[13px] tabular-nums tracking-[0.01em] text-slate-500">{study.accessionNumber}</span>
             </span>
             <button
@@ -355,10 +365,14 @@ export const PatientImaging = () => {
           study.findings.map((finding) => (
             <div key={`${study.id}-${finding.label}`} className="flex flex-col gap-[3px] px-4 py-3.5">
               <span className="flex items-start justify-between gap-2">
-                <b className={`${ui.itemTitle} min-w-0`}>{finding.label}</b>
+                <b className={`${ui.itemTitle} min-w-0`}>
+                  <bdi>{finding.label}</bdi>
+                </b>
                 <StatusPill tone={SEVERITY_TONE[finding.severity]}>{t(`patient.imaging.finding.${finding.severity}`)}</StatusPill>
               </span>
-              <span className="text-sm leading-normal text-slate-700">{finding.value}</span>
+              <span className="text-sm leading-normal text-slate-700">
+                <bdi>{finding.value}</bdi>
+              </span>
             </div>
           ))
         )}
@@ -376,7 +390,9 @@ export const PatientImaging = () => {
           <div key={study.id} className="flex items-center gap-3 px-4 py-3.5 md:gap-3.5">
             <ModalityTile modality={study.modality} />
             <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
-              <b className={ui.itemTitle}>{study.studyName ?? t('patient.imaging.scheduledStudy')}</b>
+              <b className={ui.itemTitle}>
+                <bdi>{study.studyName ?? t('patient.imaging.scheduledStudy')}</bdi>
+              </b>
               <span className="text-[13px] leading-snug text-slate-500">
                 <span className="whitespace-nowrap">{formatDate(study.scheduledAt ?? new Date().toISOString())}</span> ·{' '}
                 {study.clinicName ?? t('patient.imaging.facilityNotRecorded')}
@@ -430,7 +446,7 @@ export const PatientImaging = () => {
           label={t('patient.imaging.tabViewer')}
           sub={
             selectedStudy
-              ? nameWithoutModality(selectedStudy.studyType, selectedStudy.modality)
+              ? <bdi>{nameWithoutModality(selectedStudy.studyType, selectedStudy.modality)}</bdi>
               : t('patientUi.imaging.boxes.noStudyOpen')
           }
           onClick={() => setActiveTab('viewer')}

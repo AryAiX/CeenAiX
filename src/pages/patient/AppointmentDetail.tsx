@@ -14,7 +14,7 @@ import { Skeleton } from '../../components/Skeleton';
 import { usePatientAppointmentDetail } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
 import {
-  appointmentStatusLabel,
+  patientAppointmentStatusLabel,
   dateTimeFormatWithNumerals,
   formatLocaleDigits,
   labOrderStatusLabel,
@@ -300,7 +300,7 @@ export const PatientAppointmentDetail = () => {
                 <p className="text-[22px] font-bold leading-tight tracking-tight text-slate-900">
                   {scheduledAt?.toLocaleTimeString(locale, dtOpts({ hour: 'numeric', minute: '2-digit' })) ?? ''}
                 </p>
-                <StatusPill tone={statusTone}>{appointmentStatusLabel(t, appointment.status)}</StatusPill>
+                <StatusPill tone={statusTone}>{patientAppointmentStatusLabel(t, appointment.status)}</StatusPill>
               </div>
               <p className="text-sm text-slate-600">
                 {scheduledAt?.toLocaleDateString(locale, dtOpts({ weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })) ?? ''}
@@ -340,7 +340,7 @@ export const PatientAppointmentDetail = () => {
                 {reasonParts.length > 0 ? (
                   reasonParts.map((part) => (
                     <span key={part} className="rounded-full bg-slate-100 px-2.5 py-1 text-[13px] font-semibold text-slate-800">
-                      {part}
+                      <bdi>{part}</bdi>
                     </span>
                   ))
                 ) : (
@@ -354,7 +354,9 @@ export const PatientAppointmentDetail = () => {
                 <p className="text-[13px] font-medium text-slate-500">
                   {t('patient.appointments.preparationNotes', { defaultValue: 'Preparation notes' })}
                 </p>
-                <p className="mt-0.5 whitespace-pre-wrap text-sm text-slate-700">{appointment.notes}</p>
+                <p className="mt-0.5 whitespace-pre-wrap text-sm text-slate-700">
+                  <bdi>{appointment.notes}</bdi>
+                </p>
               </DetailRow>
             ) : null}
           </div>
@@ -457,7 +459,9 @@ export const PatientAppointmentDetail = () => {
                   ].map(([label, value]) => value ? (
                     <div key={label}>
                       <h3 className={ui.itemTitle}>{label}</h3>
-                      <p className="mt-1 whitespace-pre-wrap">{value}</p>
+                      <p className="mt-1 whitespace-pre-wrap">
+                        <bdi>{value}</bdi>
+                      </p>
                     </div>
                   ) : null)}
                 </div>

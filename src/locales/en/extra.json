@@ -213,6 +213,7 @@
       "time": "Time",
       "location": "Location",
       "reason": "Reason for visit",
+      "statusInProgress": "In progress",
       "preVisitPrefix": "Pre-visit intake:",
       "reviewIntake": "Review intake",
       "continueIntake": "Continue intake",

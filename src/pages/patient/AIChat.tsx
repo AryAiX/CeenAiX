@@ -1383,7 +1383,9 @@ export const PatientAIChat: React.FC = () => {
                       <span className="text-sm font-bold">{formatShortDate(session.lastMessageAt, lang)}</span>
                       <span className="text-[13px] text-white/60 ailt:text-slate-500">{t('patient.aiChat.previous')}</span>
                     </span>
-                    <span className="mt-0.5 line-clamp-2 text-[13px] text-white/60 ailt:text-slate-500">{session.preview}</span>
+                    <span className="mt-0.5 line-clamp-2 text-[13px] text-white/60 ailt:text-slate-500">
+                      <bdi>{session.preview}</bdi>
+                    </span>
                   </button>
                 ))}
                 {!loading && sessions.length === 0 ? (

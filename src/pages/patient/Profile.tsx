@@ -857,7 +857,7 @@ export const Profile: React.FC = () => {
                   : 'bg-gradient-to-b from-amber-50 to-amber-100 text-amber-700'
               }`}
             >
-              {tag}
+              <bdi>{tag}</bdi>
             </span>
           ))
         ) : (

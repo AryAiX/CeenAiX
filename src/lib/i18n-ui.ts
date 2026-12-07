@@ -62,6 +62,13 @@ export const appointmentStatusLabel = (t: TFunction, status: string) => {
   return label === key ? status.replace(/_/g, ' ') : label;
 };
 
+/**
+ * Patient pages: a visit that is happening now reads "جارٍ الآن" in Arabic.
+ * Every other status, and all English, is the same as `appointmentStatusLabel`.
+ */
+export const patientAppointmentStatusLabel = (t: TFunction, status: string) =>
+  status === 'in_progress' ? t('patient.appointments.statusInProgress') : appointmentStatusLabel(t, status);
+
 export const preVisitStatusLabel = (t: TFunction, status: string) => {
   const key = `shared.preVisitStatus.${status}`;
   const label = t(key);

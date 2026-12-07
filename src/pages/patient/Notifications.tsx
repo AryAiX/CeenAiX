@@ -283,7 +283,9 @@ export const PatientNotifications: React.FC = () => {
         <ToneIcon name={style.icon} hue={style.hue} size={40} flat />
         <span className="min-w-0 flex-1">
           <b className="block text-base font-bold leading-[1.3] text-slate-900">{item.title}</b>
-          <span className="mt-0.5 block text-sm leading-[1.45] text-slate-600">{item.body}</span>
+          <span className="mt-0.5 block text-sm leading-[1.45] text-slate-600">
+            <bdi>{item.body}</bdi>
+          </span>
           <em className="mt-1.5 inline-flex items-center gap-[5px] text-[13px] font-semibold not-italic text-slate-500">
             <Clock className="h-[13px] w-[13px]" />
             {formatRelativeTime(t, item.createdAt)}
@@ -402,7 +404,9 @@ export const PatientNotifications: React.FC = () => {
             ) : null}
           </div>
           {notification.body ? (
-            <p className="mt-[3px] text-sm leading-normal text-slate-700">{notification.body}</p>
+            <p className="mt-[3px] text-sm leading-normal text-slate-700">
+              <bdi>{notification.body}</bdi>
+            </p>
           ) : null}
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             <span className="flex items-center gap-[5px] text-[13px] font-semibold text-slate-600">

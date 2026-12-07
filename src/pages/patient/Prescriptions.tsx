@@ -1820,7 +1820,7 @@ export const PatientPrescriptions: React.FC = () => {
             <h2 id="reported-medications-title" className={`${ui.sectionTitle}`}>
               {t('patient.prescriptions.reportedTitle')}
             </h2>
-            <p className="mt-0.5 text-sm text-slate-500">{plain(t('patient.prescriptions.reportedSubtitle').replace(' — ', ', '))}</p>
+            <p className="mt-0.5 text-sm text-slate-500">{plain(t('patient.prescriptions.reportedSubtitle').replace(' — ', i18n.language.startsWith('ar') ? '، ' : ', '))}</p>
           </div>
           <button
             type="button"

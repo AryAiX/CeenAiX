@@ -2,7 +2,14 @@ import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 import arExtra from '../locales/ar/extra.json';
 import enExtra from '../locales/en/extra.json';
-import { formatLocaleGrouped, formatLocaleNumberText, patientPreVisitStatusLabel, preVisitStatusLabel } from './i18n-ui';
+import {
+  appointmentStatusLabel,
+  formatLocaleGrouped,
+  formatLocaleNumberText,
+  patientAppointmentStatusLabel,
+  patientPreVisitStatusLabel,
+  preVisitStatusLabel,
+} from './i18n-ui';
 
 describe('formatLocaleNumberText', () => {
   it('leaves English text as it is', () => {
@@ -24,14 +31,14 @@ describe('formatLocaleGrouped', () => {
   });
 });
 
-describe('patientPreVisitStatusLabel', () => {
-  const lookup = (source: unknown): TFunction =>
-    ((key: string) =>
-      key.split('.').reduce<unknown>(
-        (node, part) => (node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined),
-        source
-      ) ?? key) as unknown as TFunction;
+const lookup = (source: unknown): TFunction =>
+  ((key: string) =>
+    key.split('.').reduce<unknown>(
+      (node, part) => (node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined),
+      source
+    ) ?? key) as unknown as TFunction;
 
+describe('patientPreVisitStatusLabel', () => {
   it('reads the same in English as the shared status words', () => {
     const t = lookup(enExtra);
     for (const status of ['not_started', 'in_progress', 'completed', 'reviewed']) {
@@ -47,5 +54,21 @@ describe('patientPreVisitStatusLabel', () => {
 
   it('falls back to the raw status for an unknown value', () => {
     expect(patientPreVisitStatusLabel(lookup(enExtra), 'archived')).toBe('archived');
+  });
+});
+
+describe('patientAppointmentStatusLabel', () => {
+  it('reads the same in English as the shared status words', () => {
+    const t = lookup(enExtra);
+    for (const status of ['scheduled', 'confirmed', 'in_progress', 'completed', 'cancelled', 'no_show']) {
+      expect(patientAppointmentStatusLabel(t, status)).toBe(appointmentStatusLabel(t, status));
+    }
+  });
+
+  it('says a visit is happening now in plain Arabic on patient pages only', () => {
+    const t = lookup(arExtra);
+    expect(patientAppointmentStatusLabel(t, 'in_progress')).toBe('جارٍ الآن');
+    expect(appointmentStatusLabel(t, 'in_progress')).toBe('قيد التنفيذ');
+    expect(patientAppointmentStatusLabel(t, 'completed')).toBe(appointmentStatusLabel(t, 'completed'));
   });
 });
