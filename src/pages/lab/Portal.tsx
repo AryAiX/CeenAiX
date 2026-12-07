@@ -2889,6 +2889,16 @@ const ImagingOrdersPage = ({ context }: { context: LabPageContext }) => {
 
 type ReportTab = 'pending' | 'draft' | 'done';
 
+const REPORT_CHECKLIST_ITEMS = [
+  'indication',
+  'regions',
+  'impression',
+  'icd10',
+  'comparison',
+  'recommendations',
+  'measurements',
+] as const;
+
 /**
  * QA-430: the report text is saved with every button (the textareas were never read, so a
  * report was released without what was typed). The impression is required to submit or
@@ -2899,12 +2909,13 @@ const RadiologyReportForm = ({ study, context }: { study: LabPortalImagingStudy;
   const [findings, setFindings] = useState(study.findings ?? '');
   const [impression, setImpression] = useState(study.impression ?? '');
   const [recommendations, setRecommendations] = useState(study.recommendations ?? '');
+  const [checklist, setChecklist] = useState<Record<string, boolean>>(study.reportChecklist ?? {});
   const [saving, setSaving] = useState<'idle' | 'draft' | 'preliminary'>('idle');
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [signing, setSigning] = useState(false);
   const released = study.status === 'released';
-  const content = () => ({ findings, impression, recommendations });
+  const content = () => ({ findings, impression, recommendations, reportChecklist: checklist });
 
   const save = async (kind: 'draft' | 'preliminary') => {
     setError(null);
@@ -2992,26 +3003,24 @@ const RadiologyReportForm = ({ study, context }: { study: LabPortalImagingStudy;
       </SectionCard>
 
       <SectionCard>
-        <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">REPORT CHECKLIST</div>
-        <div className="mt-3 space-y-1.5">
-          {[
-            'Clinical indication referenced',
-            'All anatomical regions documented',
-            'Impression section complete',
-            'ICD-10 coded',
-            'Comparison study referenced',
-            'Recommendations included',
-          ].map((item) => (
-            <div key={item} className="flex items-center gap-2 text-sm text-slate-700">
-              <span className="text-emerald-600">✅</span>
-              <span>{item}</span>
-            </div>
-          ))}
-          <div className="flex items-center gap-2 text-sm text-slate-700">
-            <span className="text-slate-400">○</span>
-            <span>QA: measurements consistent with viewer</span>
+        {/* QA-434: the checklist was all ✅ whatever was written. The radiologist ticks it; it is saved with the report. */}
+        <fieldset disabled={released}>
+          <legend className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400 rtl:tracking-normal">
+            {t('lab.report.checklist')}
+          </legend>
+          <div className="mt-3 space-y-1.5">
+            {REPORT_CHECKLIST_ITEMS.map((item) => (
+              <label key={item} className="flex items-center gap-2 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={Boolean(checklist[item])}
+                  onChange={(event) => setChecklist((current) => ({ ...current, [item]: event.target.checked }))}
+                />
+                {t(`lab.report.checklistItems.${item}`)}
+              </label>
+            ))}
           </div>
-        </div>
+        </fieldset>
         {error ? (
           <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700" role="alert">
             {error}
@@ -3077,6 +3086,7 @@ const RadiologyReportForm = ({ study, context }: { study: LabPortalImagingStudy;
 };
 
 const RadiologyReportsPage = ({ context }: { context: LabPageContext }) => {
+  const { t } = useTranslation();
   const studies = context.data?.imagingStudies ?? [];
   const meta = context.data?.facilityMeta;
   const pending = studies.filter((s) => s.status === 'report_pending');
@@ -3093,8 +3103,13 @@ const RadiologyReportsPage = ({ context }: { context: LabPageContext }) => {
     <div className="flex h-full overflow-hidden">
       <aside className="w-80 shrink-0 overflow-y-auto border-r border-slate-200 bg-white p-4">
         <div className="mb-4 rounded-xl bg-gradient-to-br from-indigo-50 to-blue-50 p-4">
-          <h2 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">{meta?.radiologistName ?? 'Dr. Rania Al Suwaidi'} {meta?.radiologistCredentials ? meta.radiologistCredentials : 'FRCR'}</h2>
-          <p className="mt-1 text-xs text-slate-600">Radiologist on duty · {pending.length} reports in queue</p>
+          {/* QA-434: a made-up radiologist ("Dr. Rania Al Suwaidi FRCR") was shown as on duty. */}
+          {meta?.radiologistName ? (
+            <h2 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">
+              {[meta.radiologistName, meta.radiologistCredentials].filter(Boolean).join(' ')}
+            </h2>
+          ) : null}
+          <p className="mt-1 text-xs text-slate-600">{t('lab.report.inQueue', { count: pending.length })}</p>
           {overdueCount > 0 ? <p className="mt-1 text-xs font-bold text-red-600">{overdueCount} overdue</p> : null}
           <button type="button"
             onClick={() => {
@@ -3156,46 +3171,25 @@ const RadiologyReportsPage = ({ context }: { context: LabPageContext }) => {
                 {selected.studyName} · {selected.patientName} · {ageGenderLabel(selected.patientAge, selected.patientGender)}
               </h2>
               <p className="text-sm text-slate-500">{selected.accession}</p>
-              <p className="text-sm text-slate-500">{selected.doctorName} · {selected.doctorSpecialty ?? 'Clinician'} · {selected.clinicName}</p>
+              <p className="text-sm text-slate-500">
+                {[selected.doctorName, selected.doctorSpecialty, selected.clinicName].filter(Boolean).join(' · ')}
+              </p>
             </div>
 
-            <SectionCard>
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
-                <div className="flex flex-wrap gap-2 text-xs">
-                  {['W/L', 'Zoom', 'Pan', 'Measure', 'Compare'].map((tool) => (
-                    <button type="button" key={tool} disabled title="Imaging tools — coming soon" className="cursor-not-allowed rounded-lg bg-slate-100 px-3 py-1.5 font-bold text-slate-500 opacity-80">{tool}</button>
-                  ))}
-                </div>
-                <div className="text-xs">
-                  <span className="font-bold text-slate-700">TAT:</span> {formatTat(selected.tatMinutes)} <span className="text-slate-500">· Target: &lt;3h</span>
-                </div>
-              </div>
-
-              <div className="mt-4 flex h-72 items-center justify-center rounded-xl bg-slate-950 text-center text-slate-300">
-                <div>
-                  <div className="text-4xl">⬛</div>
-                  <div className="mt-2 text-sm font-bold">{selected.modality} Viewer · Slice 45/120</div>
-                </div>
-              </div>
-
-              <div className="mt-3 flex flex-wrap gap-2 text-xs">
-                {['Lung', 'Mediastinum', 'Bone', 'Liver'].map((view) => (
-                  <button type="button" key={view} disabled title="Anatomy presets — coming soon" className="cursor-not-allowed rounded-lg bg-slate-100 px-3 py-1.5 font-bold text-slate-500 opacity-80">{view}</button>
-                ))}
-              </div>
-
-              <div className="mt-3 flex items-center justify-between text-xs">
-                <button type="button" disabled title="Slice navigation — coming soon" className="cursor-not-allowed rounded-lg bg-slate-100 px-3 py-1.5 font-bold text-slate-500 opacity-80">◀ Prev</button>
-                <span className="font-bold text-slate-700">45 / 120</span>
-                <button type="button" disabled title="Slice navigation — coming soon" className="cursor-not-allowed rounded-lg bg-slate-100 px-3 py-1.5 font-bold text-slate-500 opacity-80">Next ▶</button>
-              </div>
-            </SectionCard>
+            {/* QA-434: a fake viewer ("Slice 45/120"), disabled tools and a made-up "Target <3h" were shown. */}
+            {selected.tatMinutes !== null ? (
+              <p className="text-xs text-slate-500">{t('lab.report.tat', { value: formatTat(selected.tatMinutes) })}</p>
+            ) : null}
 
             <SectionCard>
               <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">CLINICAL INDICATION</div>
               <p className="mt-2 text-sm text-slate-700">{selected.clinicalIndication ?? 'No indication on file.'}</p>
-              <div className="mt-3 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">Technique</div>
-              <p className="mt-2 text-sm text-slate-700">{selected.modality} performed{selected.contrast ? ` with ${selected.contrast}` : ''}.</p>
+              {/* QA-434: "<modality> performed" was written for the radiologist; only what is recorded. */}
+              <div className="mt-3 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">{t('lab.report.modality')}</div>
+              <p className="mt-2 text-sm text-slate-700">
+                {selected.modality}
+                {selected.contrast ? ` · ${t('lab.report.contrast', { contrast: selected.contrast })}` : ''}
+              </p>
             </SectionCard>
 
             <RadiologyReportForm key={selected.id} study={selected} context={context} />

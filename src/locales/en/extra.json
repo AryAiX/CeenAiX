@@ -3764,7 +3764,22 @@
       "preliminarySaved": "Preliminary report saved.",
       "released": "Report signed and released to the patient and the requesting doctor.",
       "releasedLocked": "This report is signed and released. It can no longer be changed.",
-      "releasedLockedOn": "Signed and released {{date}} {{time}}. It can no longer be changed."
+      "releasedLockedOn": "Signed and released {{date}} {{time}}. It can no longer be changed.",
+      "inQueue_one": "{{count}} report waiting",
+      "inQueue_other": "{{count}} reports waiting",
+      "tat": "Turnaround so far: {{value}}",
+      "modality": "Modality",
+      "contrast": "contrast: {{contrast}}",
+      "checklist": "Report checklist",
+      "checklistItems": {
+        "indication": "Clinical indication referenced",
+        "regions": "All anatomical regions documented",
+        "impression": "Impression section complete",
+        "icd10": "ICD-10 coded",
+        "comparison": "Comparison study referenced",
+        "recommendations": "Recommendations included",
+        "measurements": "Measurements checked against the images"
+      }
     },
     "reportSign": {
       "title": "Sign and release this report?",
