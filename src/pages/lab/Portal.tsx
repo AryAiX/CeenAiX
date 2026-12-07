@@ -2307,7 +2307,7 @@ const QualityControlView = ({ context }: { context: LabPageContext }) => {
         <SectionCard className="border-emerald-200 bg-emerald-50">
           <div className="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-600">QC PASS ✅</div>
           <div className="mt-2 font-['Plus_Jakarta_Sans'] text-3xl font-bold text-emerald-800">{passed}/{runs.length}</div>
-          <div className="mt-2 text-xs text-emerald-700">All instruments today</div>
+          {/* QA-426: no "All instruments today" claim. */}
         </SectionCard>
         <SectionCard className="border-amber-200 bg-amber-50">
           <div className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-700">MAINTENANCE ⚠️</div>
@@ -2317,15 +2317,26 @@ const QualityControlView = ({ context }: { context: LabPageContext }) => {
         <SectionCard className="border-rose-200 bg-rose-50">
           <div className="text-[10px] font-black uppercase tracking-[0.18em] text-rose-600">FAILURES</div>
           <div className="mt-2 font-['Plus_Jakarta_Sans'] text-3xl font-bold text-rose-800">{failures}</div>
-          <div className="mt-2 text-xs text-rose-700">No QC failures today ✅</div>
+          {/* QA-426: "No QC failures today ✅" showed even with failures. */}
+          <div className="mt-2 text-xs text-rose-700">
+            {failures === 0 ? t('lab.qcPage.noFailures') : t('lab.qcPage.failuresToReview', { count: runs.filter((r) => r.status === 'failed' && !r.reviewedAt).length })}
+          </div>
         </SectionCard>
       </div>
 
       {labMaintenance ? (
         <SectionCard className="border-amber-200 bg-amber-50">
           <h2 className="font-['Plus_Jakarta_Sans'] text-lg font-bold text-amber-950">{labMaintenance.name} ({labMaintenance.equipmentType}) — Under Maintenance</h2>
-          <p className="mt-1 text-sm text-amber-800">Since {formatTimeShort(labMaintenance.maintenanceDueAt)} · ETA: 3:00 PM · Reason: Daily maintenance + ISI calibration</p>
-          <p className="mt-2 text-sm text-amber-800">Samples rerouted to Sysmex CA-600 backup analyzer. ✅ All coagulation samples being processed.</p>
+          {/* QA-426: only what is recorded (the ETA, reason and "rerouted to Sysmex CA-600 ✅" were fixed text). */}
+          {labMaintenance.maintenanceDueAt ? (
+            <p className="mt-1 text-sm text-amber-800">
+              {t('lab.qcPage.maintenanceDue', {
+                date: formatLabDayMonth(labMaintenance.maintenanceDueAt, i18n.language),
+                time: formatLabTime(labMaintenance.maintenanceDueAt, i18n.language),
+              })}
+            </p>
+          ) : null}
+          {labMaintenance.alert ? <p className="mt-1 text-sm text-amber-800">{labMaintenance.alert}</p> : null}
           <a
             href="/lab/equipment"
             className="mt-3 inline-flex rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs font-bold text-amber-800 hover:bg-amber-100"
@@ -2354,7 +2365,8 @@ const QualityControlView = ({ context }: { context: LabPageContext }) => {
               {runs.map((run) => (
                 <tr key={run.id}>
                   <td className="px-3 py-2 text-slate-500">{formatTimeShort(run.runAt)}</td>
-                  <td className="px-3 py-2 text-slate-600 capitalize">{run.department === 'laboratory' ? 'Chemistry' : run.department}</td>
+                  {/* QA-426: every lab run was labelled "Chemistry". */}
+                  <td className="px-3 py-2 text-slate-600">{t(`lab.qcPage.department.${run.department}`)}</td>
                   <td className="px-3 py-2 font-semibold text-slate-900">{run.instrumentName}</td>
                   <td className="px-3 py-2 font-['DM_Mono'] text-xs text-slate-500">{run.lotNumber}</td>
                   <td className="px-3 py-2 text-slate-600">{run.levelLabel}</td>
@@ -2400,12 +2412,8 @@ const QualityControlView = ({ context }: { context: LabPageContext }) => {
                         View Log
                       </a>
                     ) : (
-                      <a
-                        href="/lab/analytics"
-                        className="text-xs font-bold text-indigo-600"
-                      >
-                        Levey-Jennings
-                      </a>
+                      // QA-426: "Levey-Jennings" linked to Analytics, which has no such chart.
+                      <span className="text-xs text-slate-400">—</span>
                     )}
                   </td>
                 </tr>

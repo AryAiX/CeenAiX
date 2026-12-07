@@ -3821,6 +3821,20 @@
       "confirm": "حفظ المراجعة",
       "saving": "جارٍ الحفظ…",
       "reviewedOn": "روجع {{date}} {{time}}"
+    },
+    "qcPage": {
+      "noFailures": "لا توجد تشغيلات فاشلة",
+      "failuresToReview_zero": "لا تشغيلات فاشلة بانتظار المراجعة",
+      "failuresToReview_one": "تشغيل فاشل واحد بانتظار المراجعة",
+      "failuresToReview_two": "تشغيلان فاشلان بانتظار المراجعة",
+      "failuresToReview_few": "{{count}} تشغيلات فاشلة بانتظار المراجعة",
+      "failuresToReview_many": "{{count}} تشغيلًا فاشلًا بانتظار المراجعة",
+      "failuresToReview_other": "{{count}} تشغيل فاشل بانتظار المراجعة",
+      "maintenanceDue": "موعد الصيانة {{date}} {{time}}",
+      "department": {
+        "laboratory": "المختبر",
+        "radiology": "الأشعة"
+      }
     }
   },
   "pharmacy": {

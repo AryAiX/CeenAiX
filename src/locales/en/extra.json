@@ -3667,6 +3667,16 @@
       "confirm": "Save review",
       "saving": "Saving…",
       "reviewedOn": "Reviewed {{date}} {{time}}"
+    },
+    "qcPage": {
+      "noFailures": "No failed runs",
+      "failuresToReview_one": "{{count}} failed run to review",
+      "failuresToReview_other": "{{count}} failed runs to review",
+      "maintenanceDue": "Maintenance due {{date}} {{time}}",
+      "department": {
+        "laboratory": "Laboratory",
+        "radiology": "Radiology"
+      }
     }
   },
   "pharmacy": {
