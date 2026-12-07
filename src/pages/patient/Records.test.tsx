@@ -230,7 +230,7 @@ describe('PatientRecords', () => {
     expect(dose).toHaveAttribute('min', '1');
     await user.clear(dose);
     await user.type(dose, '2');
-    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => {
       expect(updateBuilder.update).toHaveBeenCalledWith({
         vaccine_name: 'Influenza',

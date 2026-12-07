@@ -1458,7 +1458,7 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
                 >
                   <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3 pe-3 ps-5 pt-4">
                     <h3 id="messages-profile-title" className="text-[17px] font-bold text-slate-900">
-                      {t('messaging.profileTitle')}
+                      {t('patient.messages.profileTitle')}
                     </h3>
                     <button
                       type="button"

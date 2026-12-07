@@ -166,7 +166,7 @@ describe('PatientAIChat', () => {
     render(<PatientAIChat />);
 
     expect(screen.getAllByText('Ask CeenAI').length).toBeGreaterThan(0);
-    expect(screen.getByText('Your Personal Health Assistant')).toBeInTheDocument();
+    expect(screen.getByText('Your personal health assistant')).toBeInTheDocument();
     expect(screen.getByText(/Hi Parnia!/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Attach file' })).toBeInTheDocument();
     expect(

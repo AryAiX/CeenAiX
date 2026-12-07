@@ -5,12 +5,23 @@ import type { MedicalCitation } from '../../lib/medical-citations';
 interface MedicalSourcesProps {
   citations: MedicalCitation[];
   tone?: 'dark' | 'light';
-  /** `askCeenai`: the patient Ask CeenAI answer look (dark by default, light inside `.ai-lt`). */
-  variant?: 'default' | 'askCeenai';
+  /**
+   * `askCeenai`: the patient Ask CeenAI answer look (dark by default, light inside `.ai-lt`).
+   * `patientPage`: on a white patient page box (Lab results). No all caps, 13px text, links in the page colour.
+   */
+  variant?: 'default' | 'askCeenai' | 'patientPage';
+  /** `patientPage` only: Tailwind text colour class for the links (the section's own colour). */
+  linkClassName?: string;
   className?: string;
 }
 
-export const MedicalSources = ({ citations, tone = 'dark', variant = 'default', className = '' }: MedicalSourcesProps) => {
+export const MedicalSources = ({
+  citations,
+  tone = 'dark',
+  variant = 'default',
+  linkClassName = 'text-[#0A6A96]',
+  className = '',
+}: MedicalSourcesProps) => {
   const { t } = useTranslation();
   if (citations.length === 0) return null;
 
@@ -39,6 +50,39 @@ export const MedicalSources = ({ citations, tone = 'dark', variant = 'default', 
           ))}
         </ul>
         <p className="mt-1.5 text-[13px] leading-relaxed text-white/45 ailt:text-slate-500">
+          {t('ai.sources.note', {
+            defaultValue: 'General health information from these sources. It does not replace advice from your doctor.',
+          })}
+        </p>
+      </div>
+    );
+  }
+
+  if (variant === 'patientPage') {
+    return (
+      <div className={className} data-testid="medical-sources">
+        <p className="flex items-center gap-1.5 text-[13px] font-bold text-slate-500">
+          <BookOpen className="h-3.5 w-3.5" aria-hidden />
+          {t('ai.sources.title', { defaultValue: 'Sources' })}
+        </p>
+        <ul className="mt-1.5 space-y-1.5">
+          {citations.map((citation) => (
+            <li key={citation.id} dir="ltr" className="text-start">
+              <a
+                href={citation.url}
+                target="_blank"
+                rel="noreferrer noopener"
+                className={`inline-flex items-start gap-1 text-[13px] font-medium underline-offset-2 hover:underline ${linkClassName}`}
+              >
+                <span>
+                  {citation.title} <span className="font-normal text-slate-500">— {citation.publisher}</span>
+                </span>
+                <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+              </a>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 text-[13px] leading-relaxed text-slate-500">
           {t('ai.sources.note', {
             defaultValue: 'General health information from these sources. It does not replace advice from your doctor.',
           })}

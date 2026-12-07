@@ -1236,17 +1236,17 @@ export const PatientPrescriptions: React.FC = () => {
                       <>
                         <button
                           type="button"
-                          onClick={() => void handleSaveReminderTime(reminder.id)}
-                          className={mui.btnSmallPrimary}
-                        >
-                          {t('patient.prescriptions.reminderTimeSave')}
-                        </button>
-                        <button
-                          type="button"
                           onClick={() => setEditingReminderId(null)}
                           className={ui.btnSmallSecondary}
                         >
                           {t('patient.prescriptions.reminderTimeCancel')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleSaveReminderTime(reminder.id)}
+                          className={mui.btnSmallPrimary}
+                        >
+                          {t('patient.prescriptions.reminderTimeSave')}
                         </button>
                       </>
                     ) : (

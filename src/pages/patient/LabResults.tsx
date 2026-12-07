@@ -778,8 +778,9 @@ export const PatientLabResults: React.FC = () => {
           </div>
 
           <MedicalSources
-            tone="light"
-            className="mx-4 mt-1 border-t border-slate-100 pb-2 pt-3"
+            variant="patientPage"
+            linkClassName="text-[#5B33B6]"
+            className="mx-4 mt-1 border-t border-slate-100 pb-3 pt-3"
             citations={selectLabResultCitations(latestVisit.parentItems.map((item) => item.test_name))}
           />
         </div>

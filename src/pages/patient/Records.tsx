@@ -1271,7 +1271,10 @@ export const PatientRecords: React.FC = () => {
           onClose={tryCloseForm}
           closeLabel={t('patient.records.closeForm')}
           footer={
-            <div className="flex gap-2.5 max-sm:[&>*]:min-w-0 max-sm:[&>*]:flex-1 max-sm:[&>*]:whitespace-nowrap max-sm:[&>*]:!px-2.5">
+            <div className="flex gap-2.5 [&>*]:min-w-0 [&>*]:flex-1 [&>*]:whitespace-nowrap max-sm:[&>*]:!px-2.5">
+              <button type="button" onClick={tryCloseForm} className={ui.btnSecondary}>
+                {t('patient.records.cancel')}
+              </button>
               <button type="submit" form="record-form" disabled={submittingForm !== null} className={ui.btnPrimary}>
                 <Check aria-hidden="true" className="h-4 w-4" />
                 {submittingForm !== null
@@ -1279,9 +1282,6 @@ export const PatientRecords: React.FC = () => {
                   : editingRecordId
                     ? t('patient.records.saveChanges')
                     : formTitles[activeForm].save}
-              </button>
-              <button type="button" onClick={tryCloseForm} className={ui.btnSecondary}>
-                {t('patient.records.cancel')}
               </button>
             </div>
           }
@@ -1298,7 +1298,7 @@ export const PatientRecords: React.FC = () => {
 
       {confirmDeleteRecord ? (
         <BottomSheet
-          title={t('patient.records.removeTitle', { category: recordCategoryLabel(confirmDeleteRecord.category) })}
+          title={t('patient.records.removeTitle', { category: recordCategoryLabel(confirmDeleteRecord.category).toLocaleLowerCase() })}
           onClose={() => setConfirmDeleteRecord(null)}
           footer={
             <div className="flex gap-2.5 [&>*]:min-w-0 [&>*]:flex-1 [&>*]:whitespace-nowrap max-sm:[&>*]:!px-2.5">

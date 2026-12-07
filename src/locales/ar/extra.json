@@ -340,6 +340,7 @@
       "encryptedBadge": "مُشفَّرة طرفاً إلى طرف",
       "searchShort": "ابحث في المحادثات",
       "profileLink": "الملف الشخصي",
+      "profileTitle": "تفاصيل الملف الشخصي",
       "messageOptions": "خيارات الرسالة",
       "conversations": "المحادثات",
       "conversationCount_zero": "{{count}} محادثة",

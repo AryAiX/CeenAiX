@@ -737,7 +737,7 @@ export const PortalShell = ({
               >
                 <div className={`flex items-center gap-2.5 text-sm text-red-700 ${isArabic ? 'flex-row-reverse' : ''}`}>
                   <AlertTriangle className="h-4 w-4 shrink-0" />
-                  <span className="font-medium">{isArabic ? 'تنبيه حساسية:' : 'Allergy Alert:'}</span>
+                  <span className="font-medium">{isArabic ? 'تنبيه حساسية:' : 'Allergy alert:'}</span>
                   <span className="text-red-600">
                     {(patientDashboardAlerts ?? [])
                       .map((alert) => (alert.reaction ? `${alert.allergen} (${alert.reaction})` : alert.allergen))

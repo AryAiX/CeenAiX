@@ -1292,7 +1292,7 @@ export const PatientAppointments: React.FC = () => {
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
             <div className="flex items-center gap-3">
               <ClipboardList className="h-5 w-5 text-teal-600" />
-              <h2 className="text-[17px] font-bold text-gray-900">Pre-Visit Intake Summary</h2>
+              <h2 className="text-[17px] font-bold text-gray-900">Pre-visit intake summary</h2>
             </div>
             <button
               type="button"
@@ -1332,14 +1332,14 @@ export const PatientAppointments: React.FC = () => {
             </div>
 
             <div>
-              <h3 className="mb-2 text-base font-bold text-gray-900">Reason for Visit</h3>
+              <h3 className="mb-2 text-base font-bold text-gray-900">Reason for visit</h3>
               <div className="rounded-[14px] border border-teal-200 bg-teal-50 px-3.5 py-3 text-sm text-teal-900">
                 {appointment.chief_complaint ?? <span className="text-teal-500 italic">No reason provided</span>}
               </div>
             </div>
 
             <div>
-              <h3 className="mb-2 text-base font-bold text-gray-900">Additional Notes</h3>
+              <h3 className="mb-2 text-base font-bold text-gray-900">Additional notes</h3>
               <div className="rounded-[14px] border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm text-slate-700">
                 {appointment.notes
                   ? <span className="whitespace-pre-wrap">{appointment.notes}</span>
@@ -1349,7 +1349,7 @@ export const PatientAppointments: React.FC = () => {
 
             {preVisitAssessment ? (
               <div>
-                <h3 className="mb-2 text-base font-bold text-gray-900">Pre-Visit Assessment</h3>
+                <h3 className="mb-2 text-base font-bold text-gray-900">Pre-visit assessment</h3>
                 <div className="space-y-3 rounded-[14px] border border-slate-200 bg-white px-3.5 py-3">
                   <div className="flex items-center gap-2">
                     <ClipboardList className="h-4 w-4 text-teal-600" />
@@ -1371,7 +1371,7 @@ export const PatientAppointments: React.FC = () => {
                           className={ui.btnSmallSecondary}
                         >
                           <Pencil className="h-4 w-4" aria-hidden="true" />
-                          Edit Intake Form
+                          Edit intake form
                         </button>
                       ) : null}
                     </div>
@@ -1386,7 +1386,7 @@ export const PatientAppointments: React.FC = () => {
                         onClick={() => { navigate(`/patient/pre-visit/${preVisitAssessment.id}`); closeIntakeModal(); }}
                         className={ui.btnSmallPrimary}
                       >
-                        Complete Intake Form
+                        Complete intake form
                       </button>
                     </div>
                   )}
@@ -1409,7 +1409,7 @@ export const PatientAppointments: React.FC = () => {
               className={`${ui.btnPrimary} flex-1`}
             >
               <MessageSquare className="h-4 w-4" />
-              Message Doctor
+              Message doctor
             </button>
           </div>
         </div>

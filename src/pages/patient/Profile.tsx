@@ -1387,13 +1387,6 @@ export const Profile: React.FC = () => {
                     <div className="mt-6 flex gap-3">
                       <button
                         type="button"
-                        onClick={() => void addFamilyMember()}
-                        className={ui.btnPrimary}
-                      >
-                        {t('patient.profile.addMember')}
-                      </button>
-                      <button
-                        type="button"
                         onClick={() => {
                           setShowAddFamily(false);
                           setNewFamilyMember({});
@@ -1401,6 +1394,13 @@ export const Profile: React.FC = () => {
                         className={ui.btnSecondary}
                       >
                         {t('patient.profile.cancel')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void addFamilyMember()}
+                        className={ui.btnPrimary}
+                      >
+                        {t('patient.profile.addMember')}
                       </button>
                     </div>
                   </div>
