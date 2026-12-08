@@ -4223,6 +4223,10 @@
           "high": "Critically high",
           "low": "Critically low"
         }
+      },
+      "imaging": {
+        "section": "{{label}} ({{count}})",
+        "more": "See all in the Imaging Queue →"
       }
     }
   },

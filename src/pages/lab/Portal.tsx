@@ -140,21 +140,6 @@ const nabidhBadge: Record<NabidhStatus, string> = {
 const formatNumber = (value: number | null | undefined) =>
   typeof value === 'number' ? value.toLocaleString() : '0';
 
-const formatTimeShort = (value: string | null | undefined) => {
-  if (!value) return '—';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-};
-
-const formatTat = (minutes: number | null | undefined) => {
-  if (typeof minutes !== 'number') return '—';
-  if (minutes < 60) return `${minutes}m`;
-  // Hosted uses decimal hour format (e.g. "2.5h", "4.8h") for TAT badges/labels
-  const decimal = Math.round((minutes / 60) * 10) / 10;
-  return `${decimal}h`;
-};
-
 const ageGenderLabel = (age: number | null, gender: string | null) => {
   const genderInitial = gender ? gender.charAt(0).toUpperCase() : '';
   if (age && genderInitial) return `${age}${genderInitial}`;
@@ -782,8 +767,10 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
   const cardStudies = modalityFilter === ALL_MODALITIES ? studies : studies.filter((s) => s.modality === modalityFilter);
   const scanningCount = studies.filter((s) => s.status === 'scanning').length;
   const activeStudies = cardStudies.filter((s) => s.status === 'scanning');
-  const reportPending = cardStudies.filter((s) => s.status === 'report_pending').slice(0, 2);
-  const scheduledStudies = cardStudies.filter((s) => s.status === 'scheduled').slice(0, 3);
+  // QA-392: the section counts are the real totals (they counted only the rows shown).
+  const reportPending = cardStudies.filter((s) => s.status === 'report_pending');
+  const scheduledStudies = cardStudies.filter((s) => s.status === 'scheduled');
+  const IMAGING_CARD_ROWS = 3;
   const labEquipment = (data?.equipment ?? []).filter((e) => e.department === 'laboratory').slice(0, 4);
   const radiologyEquipment = (data?.equipment ?? []).filter((e) => e.department === 'radiology').slice(0, 7);
 
@@ -1022,11 +1009,15 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
               ))}
             </div>
           ) : null}
+          {/* QA-392: like the Imaging Queue (QA-436): "… remaining" was a stored number, the room fell
+              back to "Scanner", and "🔴 OVERDUE" used a made-up 240-minute limit. */}
           {activeStudies.length > 0 ? (
-            <div className="mb-3">
-              <div className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">ACTIVE NOW</div>
+            <div className="mb-3" data-testid="dashboard-imaging-scanning">
+              <div className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400 rtl:tracking-normal">
+                {t('lab.home.imaging.section', { label: t('lab.imagingQueue.sections.active'), count: activeStudies.length })}
+              </div>
               <div className="space-y-3">
-                {activeStudies.slice(0, 3).map((study) => (
+                {activeStudies.slice(0, IMAGING_CARD_ROWS).map((study) => (
                   <article key={study.id} className="rounded-xl bg-slate-50 p-3">
                     <div className="mb-2 flex items-center justify-between text-xs">
                       <span className="font-['DM_Mono'] font-bold text-violet-700">{study.progressPercent}%</span>
@@ -1035,43 +1026,48 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
                     <ProgressMeter value={study.progressPercent} tone="accent-violet-500" />
                     <div className="mt-2 text-sm font-bold text-slate-900">{study.patientName} <span className="text-xs font-normal text-slate-500">· {ageGenderLabel(study.patientAge, study.patientGender)}</span></div>
                     <div className="text-xs text-slate-500">{study.studyName}</div>
-                    <div className="mt-1 text-xs text-slate-500">{study.room ?? 'Scanner'} · {formatTat(study.tatMinutes)} remaining</div>
+                    {study.room ? <div className="mt-1 text-xs text-slate-500">{study.room}</div> : null}
                   </article>
                 ))}
               </div>
             </div>
           ) : null}
           {reportPending.length > 0 ? (
-            <div className="mb-3">
-              <div className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">REPORT PENDING ({reportPending.length})</div>
+            <div className="mb-3" data-testid="dashboard-imaging-report-pending">
+              <div className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400 rtl:tracking-normal">
+                {t('lab.home.imaging.section', { label: t('lab.imagingQueue.sections.reportPending'), count: reportPending.length })}
+              </div>
               <div className="space-y-2">
-                {reportPending.map((study) => {
-                  const overdue = (study.tatMinutes ?? 0) > 240;
-                  return (
-                    <div key={study.id} className="flex items-center justify-between rounded-xl bg-slate-50 p-3 text-sm">
-                      <div>
-                        <div className="font-bold text-slate-900">{study.modality}</div>
-                        <div className="text-xs text-slate-700">{study.patientName}</div>
-                        <div className="text-xs text-slate-500">{study.studyName}</div>
-                      </div>
-                      <div className={`text-xs font-bold ${overdue ? 'text-red-600' : 'text-amber-600'}`}>
-                        {formatTat(study.tatMinutes)} {overdue ? '🔴 OVERDUE' : '⚠️'}
-                      </div>
+                {reportPending.slice(0, IMAGING_CARD_ROWS).map((study) => (
+                  <div key={study.id} className="flex items-center justify-between rounded-xl bg-slate-50 p-3 text-sm">
+                    <div>
+                      <div className="font-bold text-slate-900">{study.modality}</div>
+                      <div className="text-xs text-slate-700">{study.patientName}</div>
+                      <div className="text-xs text-slate-500">{study.studyName}</div>
                     </div>
-                  );
-                })}
+                    {study.tatMinutes !== null ? (
+                      <div className="text-xs font-bold text-slate-600">{formatLabTat(study.tatMinutes, t)}</div>
+                    ) : null}
+                  </div>
+                ))}
               </div>
             </div>
           ) : null}
           {scheduledStudies.length > 0 ? (
-            <div>
-              <div className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">SCHEDULED ({scheduledStudies.length})</div>
+            <div data-testid="dashboard-imaging-scheduled">
+              <div className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400 rtl:tracking-normal">
+                {t('lab.home.imaging.section', { label: t('lab.imagingQueue.sections.scheduled'), count: scheduledStudies.length })}
+              </div>
               <div className="space-y-2">
-                {scheduledStudies.map((study) => (
+                {scheduledStudies.slice(0, IMAGING_CARD_ROWS).map((study) => (
                   <div key={study.id} className="rounded-xl bg-slate-50 p-3 text-sm">
                     <div className="flex items-center justify-between">
                       <div className="font-bold text-slate-900">{study.modality}</div>
-                      <div className="text-xs font-bold text-slate-600">{formatTimeShort(study.scheduledAt)}</div>
+                      <div className="text-xs font-bold text-slate-600">
+                        {study.scheduledAt
+                          ? `${formatLabDayMonth(study.scheduledAt, i18n.language)} · ${formatLabTime(study.scheduledAt, i18n.language)}`
+                          : '—'}
+                      </div>
                     </div>
                     <div className="text-xs text-slate-700">{study.patientName}</div>
                     {study.alerts && study.alerts.length > 0 ? <div className="text-xs text-amber-700">⚠️ {study.alerts[0]}</div> : null}
@@ -1079,6 +1075,15 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
                 ))}
               </div>
             </div>
+          ) : null}
+          {Math.max(activeStudies.length, reportPending.length, scheduledStudies.length) > IMAGING_CARD_ROWS ? (
+            <button
+              type="button"
+              onClick={() => navigate('/lab/imaging/queue')}
+              className="mt-3 w-full rounded-xl bg-slate-50 px-4 py-2.5 text-center text-xs font-bold text-blue-600 hover:bg-slate-100"
+            >
+              {t('lab.home.imaging.more')}
+            </button>
           ) : null}
         </SectionCard>
 
