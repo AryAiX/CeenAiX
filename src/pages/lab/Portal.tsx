@@ -3570,6 +3570,7 @@ const EquipmentPage = ({ context, department }: { context: LabPageContext; depar
 // ============================================================================
 
 const NabidhPage = ({ context }: { context: LabPageContext }) => {
+  const { t } = useTranslation();
   const events = context.data?.nabidhEvents ?? [];
   const labEvents = events.filter((e) => e.resourceType === 'Observation' || e.resourceType === 'DiagnosticReport');
   const radEvents = events.filter((e) => e.resourceType === 'ImagingStudy' || (e.resourceType === 'DiagnosticReport' && e.referenceCode.includes('RAD')));
@@ -3581,11 +3582,6 @@ const NabidhPage = ({ context }: { context: LabPageContext }) => {
   const radSubmitted = radEvents.filter((e) => e.status === 'submitted').length;
   const radPending = radEvents.filter((e) => e.status === 'pending').length;
   const meta = context.data?.facilityMeta;
-
-  const submitAllPending = () => {
-    const pendingIds = events.filter((e) => e.status !== 'submitted').map((e) => e.id);
-    void context.actions.markNabidhSubmittedBulk(pendingIds);
-  };
 
   return (
     <div className="space-y-4">
@@ -3646,14 +3642,7 @@ const NabidhPage = ({ context }: { context: LabPageContext }) => {
                 </div>
                 <h4 className="mt-1 text-sm font-bold text-slate-900">{event.patientName}</h4>
                 <p className="text-xs text-slate-500">{event.reason ?? 'Awaiting submission'}</p>
-                {event.status === 'pending' && event.reason?.toLowerCase().includes('critical') ? (
-                  <button type="button"
-                    onClick={() => void context.actions.markNabidhSubmitted(event.id)}
-                    className="mt-2 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-bold text-white"
-                  >
-                    📞 Notify First
-                  </button>
-                ) : null}
+                {/* QA-445: "Notify First" marked the event as submitted to NABIDH (nothing was sent, nobody notified). */}
               </article>
             ))}
           </div>
@@ -3693,9 +3682,11 @@ const NabidhPage = ({ context }: { context: LabPageContext }) => {
               <div><div className="font-bold text-slate-900">DiagnosticReport (radiology)</div><div className="font-['DM_Mono'] text-emerald-700">25 ✅</div></div>
             </div>
           </div>
-          <button type="button" onClick={submitAllPending} className="mt-3 w-full rounded-xl bg-violet-600 px-4 py-2 text-sm font-bold text-white hover:bg-violet-700">
-            📤 Submit All {pending + failed} Pending
-          </button>
+          {/* QA-445: "Submit All Pending" marked events as submitted without sending them. Only the
+              NABIDH service records a submission, after NABIDH's reply. */}
+          {pending + failed > 0 ? (
+            <p className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600">{t('lab.nabidh.sentByService')}</p>
+          ) : null}
         </SectionCard>
       </div>
 

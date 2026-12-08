@@ -3,6 +3,7 @@ import type {
   LabPortalData,
   LabPortalEquipment,
   LabPortalImagingStudy,
+  LabPortalNabidhEvent,
   LabPortalQcRun,
   LabPortalSample,
 } from '../../hooks';
@@ -209,5 +210,18 @@ export const labImagingStudy = (overrides: Partial<LabPortalImagingStudy> = {}):
   doctorSpecialty: null,
   sourceLabel: null,
   releasedAt: null,
+  ...overrides,
+});
+
+export const labNabidhEvent = (overrides: Partial<LabPortalNabidhEvent> = {}): LabPortalNabidhEvent => ({
+  id: 'nabidh-1',
+  labId: 'lab-1',
+  resourceType: 'Observation',
+  referenceCode: 'NAB-0001',
+  patientName: 'Test Patient One',
+  status: 'pending',
+  reason: null,
+  submittedAt: null,
+  createdAt: '2026-12-08T05:00:00.000Z',
   ...overrides,
 });

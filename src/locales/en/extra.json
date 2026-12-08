@@ -3917,6 +3917,9 @@
       "low_other": "{{count}} reagents below 50%",
       "item": "{{instrument}}: {{reagent}} {{percent}}%",
       "percent": "{{percent}}%"
+    },
+    "nabidh": {
+      "sentByService": "Events are sent to NABIDH by the NABIDH service. They show as submitted only after NABIDH accepts them."
     }
   },
   "pharmacy": {

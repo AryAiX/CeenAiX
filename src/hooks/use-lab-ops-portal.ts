@@ -1423,30 +1423,8 @@ export function useLabOpsActions(onChange: () => void) {
     [onChange],
   );
 
-  const markNabidhSubmitted = useCallback(
-    async (eventId: string) => {
-      const { error } = await supabase
-        .from('lab_portal_nabidh_events')
-        .update({ status: 'submitted', submitted_at: new Date().toISOString(), reason: null })
-        .eq('id', eventId);
-      if (error) throw error;
-      onChange();
-    },
-    [onChange],
-  );
-
-  const markNabidhSubmittedBulk = useCallback(
-    async (eventIds: string[]) => {
-      if (eventIds.length === 0) return;
-      const { error } = await supabase
-        .from('lab_portal_nabidh_events')
-        .update({ status: 'submitted', submitted_at: new Date().toISOString(), reason: null })
-        .in('id', eventIds);
-      if (error) throw error;
-      onChange();
-    },
-    [onChange],
-  );
+  // QA-445: markNabidhSubmitted / markNabidhSubmittedBulk removed. They marked events as
+  // submitted to NABIDH without sending anything; only the server records a submission now.
 
   /**
    * Advance an imaging study's lifecycle status (e.g. report_pending →
@@ -1576,8 +1554,6 @@ export function useLabOpsActions(onChange: () => void) {
       reviewQcFailure,
       logMaintenance,
       markEquipmentOnline,
-      markNabidhSubmitted,
-      markNabidhSubmittedBulk,
       markCriticalValueNotified,
       setImagingStudyStatus,
       rejectImagingStudy,
@@ -1591,8 +1567,6 @@ export function useLabOpsActions(onChange: () => void) {
       reviewQcFailure,
       logMaintenance,
       markEquipmentOnline,
-      markNabidhSubmitted,
-      markNabidhSubmittedBulk,
       markCriticalValueNotified,
       setImagingStudyStatus,
       rejectImagingStudy,

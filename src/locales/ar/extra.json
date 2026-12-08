@@ -4095,6 +4095,9 @@
       "low_other": "{{count}} كاشف أقل من ٥٠٪",
       "item": "{{instrument}}: {{reagent}} {{percent}}٪",
       "percent": "{{percent}}٪"
+    },
+    "nabidh": {
+      "sentByService": "تُرسل الأحداث إلى نابض عبر خدمة نابض، ولا تظهر كمُرسلة إلا بعد قبول نابض لها."
     }
   },
   "pharmacy": {
