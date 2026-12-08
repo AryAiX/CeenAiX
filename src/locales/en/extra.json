@@ -4003,6 +4003,13 @@
       "minutes_other": "{{count}} min",
       "criticalPending": "⚠️ Waiting to be notified",
       "criticalNotified": "✅ Notified"
+    },
+    "licence": {
+      "valid": "✅ Valid — expires {{expiry}}",
+      "expiring": "⚠️ Expires soon — {{expiry}}",
+      "expired": "❌ Expired — {{expiry}}",
+      "unknown": "Expiry: {{expiry}} (could not be checked)",
+      "missing": "No expiry date recorded"
     }
   },
   "pharmacy": {

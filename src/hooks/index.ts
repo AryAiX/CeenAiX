@@ -119,6 +119,7 @@ export type {
   LabPortalCriticalValue,
   LabResultFlag,
   LabPortalMaintenanceLog,
+  LabFacilityMeta,
   LabPortalData,
   LabPortalEquipment,
   LabPortalImagingStudy,

@@ -43,6 +43,7 @@ import type {
 } from '../../hooks';
 import { CriticalNotifyDialog } from './CriticalNotifyDialog';
 import { MaintenanceDialog, MarkOnlineDialog } from './EquipmentDialogs';
+import { licenceStatus, type LicenceStatus } from './licence-status';
 import { analyticsFigures, type AnalyticsPeriod, type AnalyticsScope } from './analytics-figures';
 import {
   CRITICAL_NOTIFY_TARGET_MINUTES,
@@ -4061,6 +4062,25 @@ const AnalyticsView = ({ data }: { data: LabPortalData | null }) => {
 // PROFILE
 // ============================================================================
 
+const LICENCE_TONE: Record<LicenceStatus, string> = {
+  valid: 'text-emerald-700',
+  expiring: 'text-amber-700',
+  expired: 'text-rose-700',
+  unknown: 'text-slate-600',
+  missing: 'text-slate-500',
+};
+
+/** QA-455: the licence status from its recorded expiry (was "✅ Valid" whatever the date). */
+const LicenceStatusLine = ({ expiry }: { expiry: string | null | undefined }) => {
+  const { t } = useTranslation();
+  const status = licenceStatus(expiry);
+  return (
+    <p className={`mt-1 text-sm font-semibold ${LICENCE_TONE[status]}`}>
+      {t(`lab.licence.${status}`, { expiry: expiry?.trim() ?? '' })}
+    </p>
+  );
+};
+
 const PROFILE_TABS = ['🏥 Facility Info', '🧪 Lab Accreditation', '🩻 Radiology Accreditation', '📋 Test & Imaging Menu', '👥 Staff', '⚙️ Integrations'] as const;
 
 const ProfilePage = ({ data }: { data: LabPortalData | null }) => {
@@ -4117,13 +4137,13 @@ const ProfilePage = ({ data }: { data: LabPortalData | null }) => {
           <SectionCard>
             <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">🧪 DHA Lab License</h3>
             <p className="mt-2 font-['DM_Mono'] text-sm font-bold text-slate-900">{meta?.dhaLabLicense ?? '—'}</p>
-            <p className="mt-1 text-sm text-emerald-700">✅ Valid — expires {meta?.dhaLabExpiry ?? '—'}</p>
+            <LicenceStatusLine expiry={meta?.dhaLabExpiry} />
             <p className="mt-1 text-xs text-slate-500">{meta?.dhaLabAccreditations ?? '—'}</p>
           </SectionCard>
           <SectionCard>
             <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">🩻 DHA Radiology License</h3>
             <p className="mt-2 font-['DM_Mono'] text-sm font-bold text-slate-900">{meta?.dhaRadiologyLicense ?? '—'}</p>
-            <p className="mt-1 text-sm text-emerald-700">✅ Valid — expires {meta?.dhaRadiologyExpiry ?? '—'}</p>
+            <LicenceStatusLine expiry={meta?.dhaRadiologyExpiry} />
             <p className="mt-1 text-xs text-slate-500">{meta?.dhaRadiologyAccreditations ?? '—'}</p>
           </SectionCard>
         </div>
