@@ -800,7 +800,17 @@ export function useLabOpsPortal(userId: string | null | undefined) {
         ? supabase.from('lab_portal_settings').select('*').eq('lab_id', labId).order('section', { ascending: true })
         : supabase.from('lab_portal_settings').select('*').limit(0),
       labId
-        ? supabase.from('lab_portal_critical_values').select('*').eq('lab_id', labId).order('observed_at', { ascending: false })
+        ? // QA-393: every critical value, page by page (stopped at the first 1,000, so the banner and
+          // the counts could miss pending values).
+          fetchAllPages<CriticalValueRow>((from, to) =>
+            supabase
+              .from('lab_portal_critical_values')
+              .select('*')
+              .eq('lab_id', labId)
+              .order('observed_at', { ascending: false })
+              .order('id', { ascending: true })
+              .range(from, to)
+          ).then(({ rows }) => ({ data: rows, error: null }), (error: unknown) => ({ data: null, error }))
         : supabase.from('lab_portal_critical_values').select('*').limit(0),
       labId
         ? supabase.from('lab_portal_top_metrics').select('*').eq('lab_id', labId).order('sort_order', { ascending: true })
