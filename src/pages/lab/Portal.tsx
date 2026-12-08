@@ -349,6 +349,25 @@ const PageHeader = ({ page, context }: { page: LabPage; context: LabPageContext 
   );
 };
 
+const LICENCE_BADGE_TONE: Record<LicenceStatus, string> = {
+  valid: 'bg-emerald-400/20 text-emerald-200',
+  expiring: 'bg-amber-400/25 text-amber-100',
+  expired: 'bg-rose-500/30 text-rose-100',
+  unknown: 'bg-white/10 text-indigo-100',
+  missing: 'bg-white/10 text-indigo-100',
+};
+
+/** QA-460: a DHA licence badge from its recorded expiry. */
+const LicenceBadge = ({ kind, expiry }: { kind: 'lab' | 'radiology'; expiry: string | null | undefined }) => {
+  const { t } = useTranslation();
+  const status = licenceStatus(expiry);
+  return (
+    <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${LICENCE_BADGE_TONE[status]}`}>
+      {t(`lab.licenceBadge.${status}`, { kind: t(`lab.licenceBadge.kind.${kind}`) })}
+    </span>
+  );
+};
+
 const LabShell = ({ page, context, children }: { page: LabPage; context: LabPageContext; children: ReactNode }) => {
   const { profile, signOut } = useAuth();
   const navigate = useNavigate();
@@ -402,14 +421,16 @@ const LabShell = ({ page, context, children }: { page: LabPage; context: LabPage
             ) : null}
             {facility?.address || facility?.city ? (
               <div className="text-[10px] text-indigo-200/90">
-                {[facility?.address, facility?.city].filter(Boolean).join(' · ')} · DHA Licensed ✅
+                {[facility?.address, facility?.city].filter(Boolean).join(' · ')}
               </div>
             ) : null}
+            {/* QA-460: the licence badges come from the recorded expiry (they were always ✅). */}
             <div className="mt-1 flex flex-wrap gap-1.5">
-              <span className="rounded bg-emerald-400/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-200">DHA Lab ✅</span>
-              <span className="rounded bg-blue-400/20 px-1.5 py-0.5 text-[10px] font-semibold text-blue-100">DHA Radiology ✅</span>
+              <LicenceBadge kind="lab" expiry={meta?.dhaLabExpiry} />
+              <LicenceBadge kind="radiology" expiry={meta?.dhaRadiologyExpiry} />
             </div>
-            <div className="mt-2 text-[10px] text-indigo-200">{displayName} · Day Shift</div>
+            {/* QA-460: "Day Shift" was fixed text. */}
+            <div className="mt-2 text-[10px] text-indigo-200">{displayName}</div>
           </div>
         ) : null}
 
@@ -463,7 +484,6 @@ const LabShell = ({ page, context, children }: { page: LabPage; context: LabPage
               </div>
               <div className="text-red-200">{formatNumber(context.data?.metrics.criticalUnnotified)} critical unnotified</div>
               <div className="text-violet-200">{formatNumber(context.data?.metrics.nabidhPending)} NABIDH pending</div>
-              <div className="mt-1 text-[10px] text-indigo-300/70">v2.4.1 · Production</div>
             </div>
           ) : null}
           <button type="button"

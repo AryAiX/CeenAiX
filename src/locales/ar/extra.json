@@ -4298,7 +4298,18 @@
         "After 15 minutes": "بعد ١٥ دقيقة"
       }
     },
-    "loadingWorkspace": "جارٍ تحميل مساحة عمل المختبر والأشعة…"
+    "loadingWorkspace": "جارٍ تحميل مساحة عمل المختبر والأشعة…",
+    "licenceBadge": {
+      "kind": {
+        "lab": "ترخيص المختبر",
+        "radiology": "ترخيص الأشعة"
+      },
+      "valid": "{{kind}} ✅",
+      "expiring": "{{kind}} ⚠️ ينتهي قريبًا",
+      "expired": "{{kind}} ❌ منتهي",
+      "unknown": "{{kind}}: لم يُتحقق من الانتهاء",
+      "missing": "{{kind}}: لا يوجد تاريخ انتهاء"
+    }
   },
   "pharmacy": {
     "queue": {},

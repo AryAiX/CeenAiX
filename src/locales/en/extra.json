@@ -4065,7 +4065,18 @@
       "choices": "Choices: {{choices}}",
       "text": {}
     },
-    "loadingWorkspace": "Loading the Lab & Radiology workspace…"
+    "loadingWorkspace": "Loading the Lab & Radiology workspace…",
+    "licenceBadge": {
+      "kind": {
+        "lab": "DHA Lab",
+        "radiology": "DHA Radiology"
+      },
+      "valid": "{{kind}} ✅",
+      "expiring": "{{kind}} ⚠️ expires soon",
+      "expired": "{{kind}} ❌ expired",
+      "unknown": "{{kind}}: expiry not checked",
+      "missing": "{{kind}}: no expiry recorded"
+    }
   },
   "pharmacy": {
     "queue": {},
