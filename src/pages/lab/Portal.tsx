@@ -144,13 +144,6 @@ const nabidhBadge: Record<NabidhStatus, string> = {
 const formatNumber = (value: number | null | undefined) =>
   typeof value === 'number' ? value.toLocaleString() : '0';
 
-const formatDateShort = (value: string | null | undefined) => {
-  if (!value) return '—';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-};
-
 const formatTimeShort = (value: string | null | undefined) => {
   if (!value) return '—';
   const date = new Date(value);
@@ -3612,9 +3605,9 @@ const NabidhOpenList = ({ kind, events }: { kind: 'lab' | 'radiology'; events: L
     <>
       <div className="mb-3">
         <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">
-          {kind === 'lab' ? '🧪 Lab Results' : '🩻 Radiology Reports'}
+          {kind === 'lab' ? t('lab.nabidh.labResults') : t('lab.nabidh.radiologyReports')}
         </h3>
-        <p className="text-sm text-slate-500">Submitted: {sent}/{events.length} · {percent}%</p>
+        <p className="text-sm text-slate-500">{t('lab.nabidh.submittedOf', { sent, total: events.length, percent })}</p>
         <p className="text-xs text-slate-500">
           {t('lab.nabidh.openCounts', {
             pending: events.filter((e) => e.status === 'pending').length,
@@ -3628,10 +3621,10 @@ const NabidhOpenList = ({ kind, events }: { kind: 'lab' | 'radiology'; events: L
           <article key={event.id} className="rounded-xl bg-slate-50 p-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-['DM_Mono'] text-xs font-bold text-slate-700">{event.referenceCode}</span>
-              <Pill className={nabidhBadge[event.status]}>{event.status}</Pill>
+              <Pill className={nabidhBadge[event.status]}>{t(`lab.nabidh.status.${event.status}`)}</Pill>
             </div>
             <h4 className="mt-1 text-sm font-bold text-slate-900">{event.patientName}</h4>
-            <p className="text-xs text-slate-500">{event.reason ?? 'Awaiting submission'}</p>
+            <p className="text-xs text-slate-500">{event.reason ?? t('lab.nabidh.awaiting')}</p>
           </article>
         ))}
       </div>
@@ -3651,7 +3644,7 @@ const NabidhOpenList = ({ kind, events }: { kind: 'lab' | 'radiology'; events: L
 };
 
 const NabidhPage = ({ context }: { context: LabPageContext }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const events = context.data?.nabidhEvents ?? [];
   // QA-447: lab and radiology split once (DiagnosticReport counted in both), real failed counts.
   const summary = summarizeNabidh(events);
@@ -3665,6 +3658,9 @@ const NabidhPage = ({ context }: { context: LabPageContext }) => {
     .filter((e) => e.status === 'submitted' && e.submittedAt && calendarDayKeyInTimeZone(e.submittedAt, CLINIC_TIME_ZONE) === todayKey)
     .sort((left, right) => new Date(right.submittedAt ?? 0).getTime() - new Date(left.submittedAt ?? 0).getTime());
   const [historyLimit, setHistoryLimit] = useState(LAB_QUEUE_PAGE_SIZE);
+  const isPhone = useIsPhone();
+  const runWhen = (value: string) =>
+    t('lab.qcPage.when', { date: formatLabDayMonth(value, i18n.language), time: formatLabTime(value, i18n.language) });
   const meta = context.data?.facilityMeta;
 
   return (
@@ -3674,22 +3670,22 @@ const NabidhPage = ({ context }: { context: LabPageContext }) => {
           <div className="flex items-center gap-3">
             <div className="text-3xl">🇦🇪</div>
             <div>
-              <h2 className="font-['Plus_Jakarta_Sans'] text-lg font-bold text-slate-900">NABIDH Health Information Exchange</h2>
+              <h2 className="font-['Plus_Jakarta_Sans'] text-lg font-bold text-slate-900">{t('lab.nabidh.title')}</h2>
               {/* QA-448: "Real-time submission" and "✅ Connected · Last sync: 12 seconds ago" were fixed text. */}
               <p className="text-sm text-slate-500">{t('lab.nabidh.subtitle')}</p>
             </div>
           </div>
-          <div className="text-right">
-            <div className="font-['DM_Mono'] text-xs font-bold text-slate-700">{meta?.nabidhVendorId ?? '—'}</div>
-            <div className="text-xs text-slate-500">Vendor ID</div>
+          <div className="text-end">
+            <div className="font-['DM_Mono'] text-xs font-bold text-slate-700" dir="ltr">{meta?.nabidhVendorId ?? '—'}</div>
+            <div className="text-xs text-slate-500">{t('lab.nabidh.vendorId')}</div>
           </div>
         </div>
       </SectionCard>
 
       <div className="grid gap-3 md:grid-cols-4">
-        <KpiTile label="✅" value={`${submitted}/${events.length}`} caption="submitted" tone="emerald" />
-        <KpiTile label="⏳" value={pending} caption="pending" tone="amber" />
-        <KpiTile label="❌" value={failed} caption="failed" tone="rose" />
+        <KpiTile label="✅" value={`${submitted}/${events.length}`} caption={t('lab.nabidh.kpi.submitted')} tone="emerald" />
+        <KpiTile label="⏳" value={pending} caption={t('lab.nabidh.kpi.pending')} tone="amber" />
+        <KpiTile label="❌" value={failed} caption={t('lab.nabidh.kpi.failed')} tone="rose" />
         {(() => {
           const lastSubmitted = events
             .filter((event) => event.status === 'submitted' && event.submittedAt)
@@ -3701,8 +3697,8 @@ const NabidhPage = ({ context }: { context: LabPageContext }) => {
           return (
             <KpiTile
               label="📤"
-              value={lastSubmitted?.submittedAt ? formatTimeShort(lastSubmitted.submittedAt) : '—'}
-              caption="last submitted"
+              value={lastSubmitted?.submittedAt ? runWhen(lastSubmitted.submittedAt) : '—'}
+              caption={t('lab.nabidh.kpi.lastSubmitted')}
               tone="slate"
             />
           );
@@ -3736,31 +3732,46 @@ const NabidhPage = ({ context }: { context: LabPageContext }) => {
           {/* QA-446: "Export Log" saved every event's patient name to a CSV file (and text starting with
               "=" could run as a formula). Removed for now, as the queue CSV export. */}
         </div>
+        {/* QA-449: translated, Dubai time, start/end columns, cards on a phone. */}
+        {isPhone ? (
+          <ul className="mt-3 space-y-2">
+            {submittedToday.slice(0, historyLimit).map((event) => (
+              <li key={event.id} className="rounded-xl border border-slate-100 bg-white p-3 text-sm">
+                <div className="font-semibold text-slate-900">{event.patientName}</div>
+                <div className="text-xs text-slate-500">
+                  {runWhen(event.submittedAt ?? event.createdAt)} · {event.resourceType}
+                </div>
+                <div className="font-['DM_Mono'] text-xs text-slate-500" dir="ltr">{event.referenceCode}</div>
+              </li>
+            ))}
+          </ul>
+        ) : (
         <div className="mt-3 overflow-x-auto rounded-xl border border-slate-100">
           <table className="min-w-full text-sm">
-            <thead className="bg-slate-50 text-left text-[11px] uppercase tracking-[0.16em] text-slate-400">
+            <thead className="bg-slate-50 text-[11px] uppercase tracking-[0.16em] text-slate-400 rtl:tracking-normal">
               <tr>
-                <th className="px-3 py-2">Date / Time</th>
-                <th className="px-3 py-2">Patient</th>
-                <th className="px-3 py-2">Resource Type</th>
-                <th className="px-3 py-2">Status</th>
-                <th className="px-3 py-2">NABIDH Reference</th>
+                {(['when', 'patient', 'resource', 'status', 'reference'] as const).map((column) => (
+                  <th key={column} scope="col" className="px-3 py-2 text-start">
+                    {t(`lab.nabidh.columns.${column}`)}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 bg-white">
               {/* QA-447: today in Dubai time (it listed everything ever submitted), 50 at a time. */}
               {submittedToday.slice(0, historyLimit).map((event) => (
                 <tr key={event.id}>
-                  <td className="px-3 py-2 text-slate-500">{formatDateShort(event.submittedAt ?? event.createdAt)} · {formatTimeShort(event.submittedAt ?? event.createdAt)}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-slate-500">{runWhen(event.submittedAt ?? event.createdAt)}</td>
                   <td className="px-3 py-2 font-semibold text-slate-900">{event.patientName}</td>
                   <td className="px-3 py-2 text-slate-600">{event.resourceType}</td>
-                  <td className="px-3 py-2"><span className="text-emerald-600">✅</span></td>
-                  <td className="px-3 py-2 font-['DM_Mono'] text-xs text-slate-500">{event.referenceCode}</td>
+                  <td className="px-3 py-2 text-emerald-700">{t('lab.nabidh.status.submitted')}</td>
+                  <td className="px-3 py-2 font-['DM_Mono'] text-xs text-slate-500" dir="ltr">{event.referenceCode}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        )}
         {submittedToday.length > historyLimit ? (
           <div className="mt-3 flex justify-center">
             <button

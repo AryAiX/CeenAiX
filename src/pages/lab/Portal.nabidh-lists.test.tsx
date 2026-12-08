@@ -60,8 +60,9 @@ describe('NABIDH lists and counts (QA-447)', () => {
       labNabidhEvent({ id: 'd', resourceType: 'ImagingStudy', referenceCode: 'IMG-1', status: 'submitted', submittedAt: '2026-12-08T05:00:00.000Z' }),
     ]);
 
-    const lab = panel(page, '🧪 Lab Results');
-    const rad = panel(page, '🩻 Radiology Reports');
+    // QA-449: the panel titles are translated ("Lab results", "Radiology reports").
+    const lab = panel(page, '🧪 Lab results');
+    const rad = panel(page, '🩻 Radiology reports');
     expect(lab).toHaveTextContent('Submitted: 0/2');
     expect(lab).toHaveTextContent('1 pending · 1 failed');
     expect(rad).toHaveTextContent('Submitted: 1/2');

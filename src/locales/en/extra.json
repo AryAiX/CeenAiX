@@ -3925,7 +3925,31 @@
       "openCounts": "{{pending}} pending · {{failed}} failed",
       "subtitle": "National Unified Health Record · FHIR R4",
       "resourcesSubmitted": "FHIR resources submitted",
-      "noneSubmitted": "None submitted yet."
+      "noneSubmitted": "None submitted yet.",
+      "title": "NABIDH Health Information Exchange",
+      "vendorId": "Vendor ID",
+      "labResults": "🧪 Lab results",
+      "radiologyReports": "🩻 Radiology reports",
+      "submittedOf": "Submitted: {{sent}}/{{total}} · {{percent}}%",
+      "awaiting": "Waiting to be sent",
+      "status": {
+        "pending": "Pending",
+        "submitted": "Submitted",
+        "failed": "Failed"
+      },
+      "kpi": {
+        "submitted": "submitted",
+        "pending": "pending",
+        "failed": "failed",
+        "lastSubmitted": "last submitted"
+      },
+      "columns": {
+        "when": "Date / time",
+        "patient": "Patient",
+        "resource": "Resource type",
+        "status": "Status",
+        "reference": "NABIDH reference"
+      }
     }
   },
   "pharmacy": {

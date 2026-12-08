@@ -4107,7 +4107,31 @@
       "openCounts": "{{pending}} قيد الانتظار · {{failed}} فاشلة",
       "subtitle": "السجل الصحي الوطني الموحد · FHIR R4",
       "resourcesSubmitted": "موارد FHIR المُرسلة",
-      "noneSubmitted": "لم يُرسل شيء بعد."
+      "noneSubmitted": "لم يُرسل شيء بعد.",
+      "title": "منصة نابض لتبادل المعلومات الصحية",
+      "vendorId": "رقم المورّد",
+      "labResults": "🧪 نتائج المختبر",
+      "radiologyReports": "🩻 تقارير الأشعة",
+      "submittedOf": "المُرسل: {{sent}}/{{total}} · {{percent}}٪",
+      "awaiting": "بانتظار الإرسال",
+      "status": {
+        "pending": "قيد الانتظار",
+        "submitted": "مُرسل",
+        "failed": "فاشل"
+      },
+      "kpi": {
+        "submitted": "مُرسلة",
+        "pending": "قيد الانتظار",
+        "failed": "فاشلة",
+        "lastSubmitted": "آخر إرسال"
+      },
+      "columns": {
+        "when": "التاريخ / الوقت",
+        "patient": "المريض",
+        "resource": "نوع المورد",
+        "status": "الحالة",
+        "reference": "مرجع نابض"
+      }
     }
   },
   "pharmacy": {
