@@ -19,6 +19,7 @@ import { getAutofillLabel, type PreVisitAnswerDraft, type PreVisitTemplateQuesti
 import { buildPatientMemoryValue } from '../../lib/patient-memory';
 import { supabase } from '../../lib/supabase';
 import { dateTimeFormatWithNumerals, patientPreVisitStatusLabel, resolveLocale } from '../../lib/i18n-ui';
+import { patientVisitReasonLine } from '../../lib/patient-visit-reason';
 
 const formatAppointmentDate = (scheduledAt: string, language: string) =>
   new Date(scheduledAt).toLocaleString(
@@ -557,7 +558,7 @@ export const PatientPreVisitAssessment: React.FC = () => {
                     {
                       date: formatAppointmentDate(data.assessment.appointment.scheduledAt, i18n.language),
                       doctor: data.assessment.appointment.doctorName,
-                      reason: data.assessment.appointment.chiefComplaint ?? '',
+                      reason: patientVisitReasonLine(t, i18n.language, data.assessment.appointment.chiefComplaint ?? ''),
                     }
                   )}
                 </p>

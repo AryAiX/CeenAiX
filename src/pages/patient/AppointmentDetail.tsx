@@ -24,6 +24,7 @@ import {
 } from '../../lib/i18n-ui';
 import { supabase } from '../../lib/supabase';
 import type { AppointmentStatus } from '../../types';
+import { patientVisitReasonLabel } from '../../lib/patient-visit-reason';
 
 const ACTIVE_STATUSES = new Set<AppointmentStatus>(['scheduled', 'confirmed', 'in_progress']);
 const CANCELLABLE_STATUSES = new Set<AppointmentStatus>(['scheduled', 'confirmed']);
@@ -340,7 +341,7 @@ export const PatientAppointmentDetail = () => {
                 {reasonParts.length > 0 ? (
                   reasonParts.map((part) => (
                     <span key={part} className="rounded-full bg-slate-100 px-2.5 py-1 text-[13px] font-semibold text-slate-800">
-                      <bdi>{part}</bdi>
+                      <bdi>{patientVisitReasonLabel(t, i18n.language, part)}</bdi>
                     </span>
                   ))
                 ) : (

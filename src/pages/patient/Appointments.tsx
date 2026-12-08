@@ -50,6 +50,7 @@ import {
 } from '../../lib/i18n-ui';
 import { supabase } from '../../lib/supabase';
 import type { Appointment, AppointmentStatus } from '../../types';
+import { patientVisitReasonLabel, patientVisitReasonLine } from '../../lib/patient-visit-reason';
 
 interface DoctorAppointmentProfile {
   userId: string;
@@ -606,7 +607,10 @@ export const PatientAppointments: React.FC = () => {
               {' · '}
               {specialty}
             </p>
-            <p className="mt-0.5 truncate text-[13px] text-slate-500">
+            {/* The place keeps its own direction, so a long English address is cut at its end ("Dubai, Dubai Healthc…")
+                and not at its start in Arabic (review item 29). */}
+            <p className="mt-0.5 flex min-w-0 items-baseline text-[13px] text-slate-500">
+              <span className="shrink-0 whitespace-nowrap">
               {relative ? (
                 <>
                   <span className="font-semibold text-teal-700">{relative}</span>
@@ -621,13 +625,21 @@ export const PatientAppointments: React.FC = () => {
               {typeLabel}
               {' · '}
               {t('shared.minutesUnit', { count: appointment.duration_minutes })}
-              {!isTeleconsult ? ` · ${clinicName}${clinicAddress && doctorProfile?.city ? `, ${clinicAddress}` : ''}` : ''}
+              </span>
+              {!isTeleconsult ? (
+                <>
+                  <span className="shrink-0 whitespace-pre">{' · '}</span>
+                  <span dir="auto" className="min-w-0 truncate rtl:text-right">
+                    {`${clinicName}${clinicAddress && doctorProfile?.city ? `, ${clinicAddress}` : ''}`}
+                  </span>
+                </>
+              ) : null}
             </p>
             {reasons.length > 0 ? (
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {reasons.map((reason) => (
                   <span key={reason} className="rounded-full bg-slate-100 px-2 py-0.5 text-[13px] font-semibold text-slate-700">
-                    {reason}
+                    <bdi>{patientVisitReasonLabel(t, i18n.language, reason)}</bdi>
                   </span>
                 ))}
               </div>
@@ -1350,7 +1362,7 @@ export const PatientAppointments: React.FC = () => {
             <div>
               <h3 className="mb-2 text-base font-bold text-gray-900">{t('patient.appointments.reason')}</h3>
               <div className="rounded-[14px] border border-teal-200 bg-teal-50 px-3.5 py-3 text-sm text-teal-900">
-                {appointment.chief_complaint ? <bdi>{appointment.chief_complaint}</bdi> : <span className="text-teal-500 italic">{t('patient.preVisit.windowNoReason')}</span>}
+                {appointment.chief_complaint ? <bdi>{patientVisitReasonLine(t, i18n.language, appointment.chief_complaint)}</bdi> : <span className="text-teal-500 italic">{t('patient.preVisit.windowNoReason')}</span>}
               </div>
             </div>
 
