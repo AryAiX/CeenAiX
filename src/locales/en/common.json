@@ -2383,6 +2383,12 @@
         "note": "Starting a new booking clears the unfinished one.",
         "continue": "Continue booking",
         "startNew": "Start new booking"
+      },
+      "reasons": {
+        "checkup": "Check-up",
+        "followUp": "Follow-up visit",
+        "newSymptom": "New symptom",
+        "refill": "Prescription refill"
       }
     },
     "notifications": {

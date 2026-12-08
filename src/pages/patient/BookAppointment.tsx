@@ -1169,14 +1169,15 @@ export const BookAppointment: React.FC = () => {
           setReasonOtherOpen(true);
         }
       };
+      // Compact on purpose (rezhina 2026-12-08): the whole step fits one iPhone screen.
       return (
-        <div className="space-y-5">
+        <div className="space-y-4">
           <div>
-            <p className="mb-2.5 text-sm font-semibold text-slate-900">
+            <p className="mb-2 text-sm font-semibold text-slate-900">
               {t('patient.book.reasonLabel')}{' '}
               <span className="font-normal text-slate-500">· {t('patientUi.book.pickAny', { defaultValue: 'pick any that fit' })}</span>
             </p>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2">
               {REASON_CHIPS.map((chip) => {
                 const active = picked.includes(chip.value);
                 return (
@@ -1190,19 +1191,17 @@ export const BookAppointment: React.FC = () => {
                         joinReason(active ? picked.filter((value) => value !== chip.value) : [...picked, chip.value], extra)
                       )
                     }
-                    className={`relative flex min-h-[112px] flex-col justify-between rounded-[20px] border bg-white p-3.5 text-start transition ${
-                      active
-                        ? 'border-slate-800 shadow-[0_0_0_1px_#1E293B]'
-                        : 'border-slate-200 shadow-[0_1px_2px_rgba(15,23,42,0.05)] hover:border-slate-300'
+                    className={`relative flex min-h-[80px] flex-col justify-between rounded-[20px] border-[1.5px] bg-white px-3 py-2.5 text-start shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition ${
+                      active ? 'border-slate-800' : 'border-slate-200 hover:border-slate-300'
                     }`}
                   >
-                    <ToneIcon name={chip.icon} hue={chip.hue} size={44} />
-                    <span className="mt-3 text-base font-semibold leading-tight text-slate-900">
+                    <ToneIcon name={chip.icon} hue={chip.hue} size={32} />
+                    <span className="mt-1.5 text-base font-semibold leading-tight text-slate-900">
                       {t(chip.labelKey, { defaultValue: chip.value })}
                     </span>
                     <span
                       aria-hidden="true"
-                      className={`absolute end-3 top-3 grid h-6 w-6 place-items-center rounded-md border-2 ${
+                      className={`absolute end-2.5 top-2.5 grid h-[22px] w-[22px] place-items-center rounded-md border-2 ${
                         active ? 'border-slate-800 bg-slate-800 text-white' : 'border-slate-300 bg-white'
                       }`}
                     >
@@ -1216,24 +1215,22 @@ export const BookAppointment: React.FC = () => {
                 role="checkbox"
                 aria-checked={otherOn}
                 onClick={toggleOther}
-                className={`relative col-span-2 flex min-h-[72px] items-center gap-3 rounded-[20px] border bg-white p-3.5 pe-12 text-start transition ${
-                  otherOn
-                    ? 'border-slate-800 shadow-[0_0_0_1px_#1E293B]'
-                    : 'border-slate-200 shadow-[0_1px_2px_rgba(15,23,42,0.05)] hover:border-slate-300'
+                className={`relative col-span-2 flex min-h-[80px] items-center gap-2.5 rounded-[20px] border-[1.5px] bg-white px-3 py-2.5 pe-11 text-start shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition ${
+                  otherOn ? 'border-slate-800' : 'border-slate-200 hover:border-slate-300'
                 }`}
               >
-                <ToneIcon name="plus" hue="slate" size={44} />
+                <ToneIcon name="plus" hue="slate" size={32} />
                 <span className="min-w-0">
                   <span className="block text-base font-semibold leading-tight text-slate-900">
                     {t('patientUi.book.somethingElse', { defaultValue: 'Something else' })}
                   </span>
-                  <span className="mt-0.5 block text-sm text-slate-500">
+                  <span className="mt-0.5 block text-[13px] text-slate-500">
                     {t('patientUi.book.describeOwnWords', { defaultValue: 'Describe it in your own words' })}
                   </span>
                 </span>
                 <span
                   aria-hidden="true"
-                  className={`absolute end-3 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-md border-2 ${
+                  className={`absolute end-2.5 top-1/2 grid h-[22px] w-[22px] -translate-y-1/2 place-items-center rounded-md border-2 ${
                     otherOn ? 'border-slate-800 bg-slate-800 text-white' : 'border-slate-300 bg-white'
                   }`}
                 >
@@ -1266,9 +1263,9 @@ export const BookAppointment: React.FC = () => {
             <textarea
               value={notes}
               onChange={(event) => setNotes(event.target.value)}
-              rows={3}
+              rows={2}
               maxLength={2000}
-              className={`${ui.textarea} mt-1.5`}
+              className={`${ui.textarea} mt-1.5 !min-h-[80px]`}
               placeholder={t('patient.book.notesPh')}
             />
           </label>
