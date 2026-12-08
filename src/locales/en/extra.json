@@ -4056,6 +4056,13 @@
         "manager": "Manager",
         "receptionist": "Receptionist"
       }
+    },
+    "settings": {
+      "notInUse": "These settings are recorded for your lab but are not in use in the portal yet, so they can't be changed here.",
+      "none": "No settings recorded for this lab.",
+      "section": "{{section}} settings",
+      "off": "off",
+      "choices": "Choices: {{choices}}"
     }
   },
   "pharmacy": {

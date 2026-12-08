@@ -4359,7 +4359,12 @@ const ProfilePage = ({ data }: { data: LabPortalData | null }) => {
 // SETTINGS
 // ============================================================================
 
+/**
+ * QA-458: the settings looked like buttons and switches but saved nothing, and nothing in the
+ * portal uses them. They are shown as read-only values with a note until they are wired up.
+ */
 const SettingsPage = ({ data }: { data: LabPortalData | null }) => {
+  const { t } = useTranslation();
   const sectionGroups = useMemo(() => {
     const settings = data?.settings ?? [];
     const map = new Map<string, typeof settings>();
@@ -4373,37 +4378,34 @@ const SettingsPage = ({ data }: { data: LabPortalData | null }) => {
 
   return (
     <div className="space-y-4">
+      <p className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600" role="note">
+        {t('lab.settings.notInUse')}
+      </p>
+      {sectionGroups.length === 0 ? <EmptyState label={t('lab.settings.none')} /> : null}
       {sectionGroups.map(([section, items]) => (
         <SectionCard key={section}>
-          <h2 className="mb-4 font-['Plus_Jakarta_Sans'] text-lg font-bold text-slate-900">{section} Settings</h2>
-          <div className="space-y-4">
-            {items.map((setting) => (
-              <div key={setting.id} className="border-b border-slate-100 pb-4 last:border-b-0 last:pb-0">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <div className="font-semibold text-slate-900">{setting.label}</div>
-                    <div className="mt-1 text-xs text-slate-500">{setting.value}</div>
-                  </div>
-                  {setting.options.length > 0 ? (
-                    <div className="flex flex-wrap gap-2">
-                      {setting.options.map((opt) => (
-                        <button type="button"
-                          key={opt.id}
-                          className={`rounded-lg px-3 py-1.5 text-xs font-bold ${opt.isSelected ? 'bg-indigo-600 text-white' : 'border border-slate-200 bg-white text-slate-600'}`}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                  ) : (
-                    <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${setting.enabled ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
-                      {setting.enabled ? 'On' : 'Off'}
-                    </span>
-                  )}
+          <h2 className="mb-4 font-['Plus_Jakarta_Sans'] text-lg font-bold text-slate-900">
+            {t('lab.settings.section', { section })}
+          </h2>
+          <dl className="space-y-4">
+            {items.map((setting) => {
+              const selected = setting.options.find((option) => option.isSelected);
+              return (
+                <div key={setting.id} className="border-b border-slate-100 pb-4 last:border-b-0 last:pb-0">
+                  <dt className="font-semibold text-slate-900">{setting.label}</dt>
+                  <dd className="mt-1 text-sm text-slate-600">
+                    {setting.options.length > 0 ? selected?.label ?? setting.value : setting.value}
+                    {setting.options.length === 0 && !setting.enabled ? ` · ${t('lab.settings.off')}` : ''}
+                  </dd>
+                  {setting.options.length > 1 ? (
+                    <dd className="mt-1 text-xs text-slate-400">
+                      {t('lab.settings.choices', { choices: setting.options.map((option) => option.label).join(' · ') })}
+                    </dd>
+                  ) : null}
                 </div>
-              </div>
-            ))}
-          </div>
+              );
+            })}
+          </dl>
         </SectionCard>
       ))}
     </div>
