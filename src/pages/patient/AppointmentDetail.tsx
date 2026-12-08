@@ -408,8 +408,8 @@ export const PatientAppointmentDetail = () => {
             <ListRow
               icon="clipboard"
               hue="teal"
-              title={t('patient.appointmentDetail.preVisit', { defaultValue: 'Pre-visit intake' })}
-              empty={data.preVisitAssessment ? null : t('patient.appointmentDetail.noPreVisit', { defaultValue: 'No intake form is attached to this appointment.' })}
+              title={t('patient.appointmentDetail.preVisit', { defaultValue: 'Pre-visit form' })}
+              empty={data.preVisitAssessment ? null : t('patient.appointmentDetail.noPreVisit', { defaultValue: 'No pre-visit form is attached to this appointment.' })}
             >
               {data.preVisitAssessment ? (
                 <div className="space-y-3 text-sm text-slate-600">
@@ -435,8 +435,10 @@ export const PatientAppointmentDetail = () => {
                   >
                     <ClipboardList className="h-4 w-4" />
                     {data.preVisitAssessment.status === 'completed' || data.preVisitAssessment.status === 'reviewed'
-                      ? t('patient.appointments.reviewIntake', { defaultValue: 'Review intake' })
-                      : t('patient.appointments.continueIntake', { defaultValue: 'Continue intake' })}
+                      ? t('patient.appointments.reviewIntake', { defaultValue: 'Review form' })
+                      : data.preVisitAssessment.status === 'not_started'
+                        ? t('patient.appointments.startIntake', { defaultValue: 'Start form' })
+                        : t('patient.appointments.continueIntake', { defaultValue: 'Continue form' })}
                   </button>
                 </div>
               ) : null}

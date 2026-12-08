@@ -656,7 +656,9 @@ export const PatientAppointments: React.FC = () => {
                 >
                   {preVisitAssessment.status === 'completed' || preVisitAssessment.status === 'reviewed'
                     ? t('patient.appointments.reviewIntake')
-                    : t('patient.appointments.continueIntake')}
+                    : preVisitAssessment.status === 'not_started'
+                      ? t('patient.appointments.startIntake')
+                      : t('patient.appointments.continueIntake')}
                 </button>
               </p>
             ) : null}
