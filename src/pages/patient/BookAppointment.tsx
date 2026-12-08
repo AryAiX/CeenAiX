@@ -9,7 +9,13 @@ import { ToneIcon, type ToneHue, type ToneIconName } from '../../components/pati
 import { InitialsAvatar, appointmentUi as ui } from '../../components/patient-ui/ui';
 import { EmptyBox } from '../../components/patient-ui/SectionParts';
 import { Skeleton } from '../../components/Skeleton';
-import { useBookableDoctors, useDoctorBookingAvailability, useQuery, useSpecializations } from '../../hooks';
+import {
+  prefetchPatientAppointmentDetail,
+  useBookableDoctors,
+  useDoctorBookingAvailability,
+  useQuery,
+  useSpecializations,
+} from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
 import { clearBookingDraft, readBookingDraft, writeBookingDraft, type BookingDraft } from '../../lib/booking-draft';
 import { generateAvailableTimeSlots, type AvailableTimeSlot } from '../../lib/appointment-booking';
@@ -530,72 +536,85 @@ export const BookAppointment: React.FC = () => {
         ? rescheduleAppointment?.id ?? null
         : bookingResult.data?.id ?? null;
 
-      if (appointmentId && !isRescheduling) {
-        const appointmentActionUrl = `/patient/appointments/${appointmentId}`;
-        await supabase.from('notifications').insert({
-          user_id: user.id,
-          type: 'appointment',
-          title: 'Appointment confirmed!',
-          body: `Your appointment with ${selectedDoctor.fullName} has been confirmed for ${new Date(selectedSlot.iso).toLocaleDateString(locale, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })} at ${new Date(selectedSlot.iso).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })}.`,
-          action_url: appointmentActionUrl,
-        });
+      // The notices, the pre-visit form lookup and loading the details page run side by side,
+      // so "Booking…" is shorter and the details page opens without grey loading boxes.
+      const notifyWork = (async () => {
+        if (appointmentId && !isRescheduling) {
+          const appointmentActionUrl = `/patient/appointments/${appointmentId}`;
+          await supabase.from('notifications').insert({
+            user_id: user.id,
+            type: 'appointment',
+            title: 'Appointment confirmed!',
+            body: `Your appointment with ${selectedDoctor.fullName} has been confirmed for ${new Date(selectedSlot.iso).toLocaleDateString(locale, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })} at ${new Date(selectedSlot.iso).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })}.`,
+            action_url: appointmentActionUrl,
+          });
 
-        // Notify clinic staff
-        const { data: staffData } = await supabase
-          .from('facility_staff')
-          .select('facility_id')
-          .eq('doctor_user_id', selectedDoctor.userId)
-          .eq('is_active', true)
-          .eq('invitation_status', 'accepted')
-          .maybeSingle();
+          // Notify clinic staff
+          const { data: staffData } = await supabase
+            .from('facility_staff')
+            .select('facility_id')
+            .eq('doctor_user_id', selectedDoctor.userId)
+            .eq('is_active', true)
+            .eq('invitation_status', 'accepted')
+            .maybeSingle();
 
-        if (staffData?.facility_id) {
-          const apptDateStr = new Date(selectedSlot.iso).toLocaleDateString('en-AE', { weekday: 'short', month: 'short', day: 'numeric' });
-          const apptTimeStr = new Date(selectedSlot.iso).toLocaleTimeString('en-AE', { hour: '2-digit', minute: '2-digit', hour12: false });
-          await notifyClinicStaff(
-            staffData.facility_id,
-            'New Appointment Booked',
-            `A patient has booked an appointment with ${selectedDoctor.fullName} on ${apptDateStr} at ${apptTimeStr}.`
-          );
+          if (staffData?.facility_id) {
+            const apptDateStr = new Date(selectedSlot.iso).toLocaleDateString('en-AE', { weekday: 'short', month: 'short', day: 'numeric' });
+            const apptTimeStr = new Date(selectedSlot.iso).toLocaleTimeString('en-AE', { hour: '2-digit', minute: '2-digit', hour12: false });
+            await notifyClinicStaff(
+              staffData.facility_id,
+              'New Appointment Booked',
+              `A patient has booked an appointment with ${selectedDoctor.fullName} on ${apptDateStr} at ${apptTimeStr}.`
+            );
+          }
         }
-      }
 
-      if (appointmentId && isRescheduling) {
-        const appointmentActionUrl = `/patient/appointments/${appointmentId}`;
-        await supabase.from('notifications').insert({
-          user_id: user.id,
-          type: 'appointment',
-          title: 'Appointment rescheduled!',
-          body: `Your appointment with ${selectedDoctor.fullName} has been rescheduled to ${new Date(selectedSlot.iso).toLocaleDateString(locale, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })} at ${new Date(selectedSlot.iso).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })}.`,
-          action_url: appointmentActionUrl,
-        });
+        if (appointmentId && isRescheduling) {
+          const appointmentActionUrl = `/patient/appointments/${appointmentId}`;
+          await supabase.from('notifications').insert({
+            user_id: user.id,
+            type: 'appointment',
+            title: 'Appointment rescheduled!',
+            body: `Your appointment with ${selectedDoctor.fullName} has been rescheduled to ${new Date(selectedSlot.iso).toLocaleDateString(locale, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })} at ${new Date(selectedSlot.iso).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })}.`,
+            action_url: appointmentActionUrl,
+          });
 
-        // Notify clinic staff
-        const { data: rescheduleStaffData } = await supabase
-          .from('facility_staff')
-          .select('facility_id')
-          .eq('doctor_user_id', selectedDoctor.userId)
-          .eq('is_active', true)
-          .eq('invitation_status', 'accepted')
-          .maybeSingle();
+          // Notify clinic staff
+          const { data: rescheduleStaffData } = await supabase
+            .from('facility_staff')
+            .select('facility_id')
+            .eq('doctor_user_id', selectedDoctor.userId)
+            .eq('is_active', true)
+            .eq('invitation_status', 'accepted')
+            .maybeSingle();
 
-        if (rescheduleStaffData?.facility_id) {
-          const apptDateStr = new Date(selectedSlot.iso).toLocaleDateString('en-AE', { weekday: 'short', month: 'short', day: 'numeric' });
-          const apptTimeStr = new Date(selectedSlot.iso).toLocaleTimeString('en-AE', { hour: '2-digit', minute: '2-digit', hour12: false });
-          await notifyClinicStaff(
-            rescheduleStaffData.facility_id,
-            'Appointment Rescheduled',
-            `A patient rescheduled their appointment with ${selectedDoctor.fullName} to ${apptDateStr} at ${apptTimeStr}.`
-          );
+          if (rescheduleStaffData?.facility_id) {
+            const apptDateStr = new Date(selectedSlot.iso).toLocaleDateString('en-AE', { weekday: 'short', month: 'short', day: 'numeric' });
+            const apptTimeStr = new Date(selectedSlot.iso).toLocaleTimeString('en-AE', { hour: '2-digit', minute: '2-digit', hour12: false });
+            await notifyClinicStaff(
+              rescheduleStaffData.facility_id,
+              'Appointment Rescheduled',
+              `A patient rescheduled their appointment with ${selectedDoctor.fullName} to ${apptDateStr} at ${apptTimeStr}.`
+            );
+          }
         }
-      }
+      })();
+      const preVisitWork =
+        appointmentId && !isRescheduling
+          ? supabase
+              .from('appointment_pre_visit_assessments')
+              .select('id')
+              .eq('appointment_id', appointmentId)
+              .maybeSingle()
+          : Promise.resolve(null);
+      const [, preVisitResult] = await Promise.all([
+        notifyWork,
+        preVisitWork,
+        appointmentId ? prefetchPatientAppointmentDetail(user.id, appointmentId) : Promise.resolve(),
+      ]);
 
-      if (appointmentId && !isRescheduling) {
-        const { data: preVisitAssessment, error: preVisitAssessmentError } = await supabase
-          .from('appointment_pre_visit_assessments')
-          .select('id')
-          .eq('appointment_id', appointmentId)
-          .maybeSingle();
+      if (preVisitResult) {
+        const { data: preVisitAssessment, error: preVisitAssessmentError } = preVisitResult;
 
         if (preVisitAssessmentError) {
           setFeedback({ type: 'error', message: preVisitAssessmentError.message });
@@ -738,6 +757,14 @@ export const BookAppointment: React.FC = () => {
     const firstOpen = dayStrip.find(({ count }) => count > 0);
     if (firstOpen) setSelectedDate(firstOpen.date);
   }, [availabilityData, availabilityLoading, dayStrip, selectedDate, step]);
+
+  // Times are still on their way: loading (or still the previous doctor's), or loaded with an open day that is
+  // about to be picked by itself.
+  const availabilityPending =
+    availabilityLoading || (Boolean(availabilityData) && (availabilityData?.doctorId ?? null) !== (selectedDoctorId ?? null));
+  const timesLoading =
+    availabilityPending ||
+    (!selectedDate && !availabilityError && (!availabilityData || dayStrip.some(({ count }) => count > 0)));
 
   const slotGroups = useMemo(() => {
     const groups: Array<{ key: 'morning' | 'afternoon' | 'evening'; label: string; slots: AvailableTimeSlot[] }> = [
@@ -1053,7 +1080,7 @@ export const BookAppointment: React.FC = () => {
                 {t('patientUi.book.fullMonth', { defaultValue: 'See full month' })}
               </button>
             </div>
-            {availabilityLoading ? (
+            {availabilityPending ? (
               <Skeleton className="h-[84px] w-full rounded-[20px]" />
             ) : (
               <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0">
@@ -1100,7 +1127,15 @@ export const BookAppointment: React.FC = () => {
 
           <div>
             <p className="mb-2 text-sm font-semibold text-slate-900">{t('patient.book.slotsTitle')}</p>
-            {!selectedDate ? (
+            {timesLoading ? (
+              // While the free times load (and until the first open day is picked by itself), show grey
+              // time buttons instead of the "Select a date" sentence.
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4" aria-hidden="true">
+                {Array.from({ length: 6 }, (_, index) => (
+                  <Skeleton key={index} className="h-12 w-full rounded-[14px]" />
+                ))}
+              </div>
+            ) : !selectedDate ? (
               <div className={`${ui.cardDashed} text-center text-sm text-slate-500`}>{t('patient.book.selectDateHint')}</div>
             ) : availableSlotsForSelectedDate.length === 0 ? (
               <EmptyBox icon="clock" tone="teal" title={t('patient.book.noSlots')} body={t('patient.book.noSlotsSub')} />

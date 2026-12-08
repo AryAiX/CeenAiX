@@ -98,7 +98,7 @@ export function PatientClinicAccess() {
             maxLength={12}
             dir="ltr"
             autoComplete="off"
-            className={`${ui.input} !w-44 font-mono tracking-widest`}
+            className={`${ui.input} min-w-0 basis-full font-mono tracking-widest sm:basis-0 sm:flex-1`}
           />
           <button
             type="submit"

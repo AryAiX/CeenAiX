@@ -115,6 +115,9 @@ export const PortalShell = ({
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [portalMenuOpen, setPortalMenuOpen] = useState(false);
   const [patientMenuOpen, setPatientMenuOpen] = useState(false);
+  // Phone menu: the row just tapped. It takes the blue highlight at once, before the next page has finished
+  // drawing, so the old page's row no longer stays blue next to a grey tapped row (review item 14).
+  const [patientMenuTapHref, setPatientMenuTapHref] = useState<string | null>(null);
   const [patientSidebarCollapsed, setPatientSidebarCollapsed] = useState(false);
   const [doctorSidebarCollapsed, setDoctorSidebarCollapsed] = useState(false);
   const [patientAlertDismissed, setPatientAlertDismissed] = useState(false);
@@ -416,17 +419,26 @@ export const PortalShell = ({
 
     const renderPatientMobileMenuRow = (item: PortalNavItem) => {
       const Icon = item.icon;
-      const active = isActivePath(location.pathname, item.href);
+      const active = patientMenuTapHref ? patientMenuTapHref === item.href : isActivePath(location.pathname, item.href);
 
       return (
         <Fragment key={item.id}>
           <button
             type="button"
             onClick={() => {
-              setPatientMenuOpen(false);
-              if (item.href) {
-                navigate(item.href);
+              const href = item.href;
+              if (!href) {
+                setPatientMenuOpen(false);
+                return;
               }
+              setPatientMenuTapHref(href);
+              // Let the browser paint the new highlight first, then close the menu and open the page.
+              window.requestAnimationFrame(() => {
+                window.setTimeout(() => {
+                  setPatientMenuOpen(false);
+                  navigate(href);
+                }, 0);
+              });
             }}
             aria-current={active ? 'page' : undefined}
             className={`${patientRowBase} px-3 ${active ? patientActiveRowClass : 'text-slate-700 hover:bg-slate-100'}`}
@@ -447,7 +459,9 @@ export const PortalShell = ({
     };
 
     return (
-      <div className="h-screen bg-gray-50 flex flex-col overflow-hidden">
+      // No grey iPhone tap flash: it showed on buttons as soon as a finger touched them, also when the touch
+      // was the start of a scroll (review item 34). A real tap still shows the button's own pressed colour.
+      <div className="h-screen bg-gray-50 flex flex-col overflow-hidden [-webkit-tap-highlight-color:transparent]">
         <div className="z-50 hidden flex-shrink-0 border-b border-cyan-100 bg-white px-3 py-3 shadow-sm shadow-cyan-500/5 sm:px-6 sm:py-4 lg:block">
           <div className={`flex items-center justify-between gap-2 sm:gap-4 ${isArabic ? 'flex-row-reverse' : ''}`}>
             <div className={`flex min-w-0 items-center gap-2 ${isArabic ? 'flex-row-reverse' : ''}`}>
@@ -580,7 +594,10 @@ export const PortalShell = ({
         <div className="flex h-14 shrink-0 items-center gap-2 border-b border-cyan-100 bg-white px-3 lg:hidden">
           <button
             type="button"
-            onClick={() => setPatientMenuOpen(true)}
+            onClick={() => {
+              setPatientMenuTapHref(null);
+              setPatientMenuOpen(true);
+            }}
             aria-label={t('nav.openMenu')}
             data-testid="patient-menu-button"
             className="relative rounded-lg p-2 text-slate-600 transition-colors hover:bg-slate-50"

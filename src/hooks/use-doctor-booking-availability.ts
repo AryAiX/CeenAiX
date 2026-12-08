@@ -4,6 +4,8 @@ import type { BlockedSlot, DoctorAvailability } from '../types';
 import type { OccupiedAppointmentSlot } from '../lib/appointment-booking';
 
 export interface DoctorBookingAvailabilityData {
+  /** The doctor these times belong to, so a page can tell old times from the newly chosen doctor's. */
+  doctorId: string | null;
   availabilities: DoctorAvailability[];
   blockedSlots: BlockedSlot[];
   upcomingAppointments: OccupiedAppointmentSlot[];
@@ -14,6 +16,7 @@ export function useDoctorBookingAvailability(doctorId: string | null | undefined
     async () => {
       if (!doctorId) {
         return {
+          doctorId: null,
           availabilities: [],
           blockedSlots: [],
           upcomingAppointments: [],
@@ -68,6 +71,7 @@ export function useDoctorBookingAvailability(doctorId: string | null | undefined
       }
 
       return {
+        doctorId,
         availabilities: availabilities ?? [],
         blockedSlots: blockedSlots ?? [],
         upcomingAppointments: appointments ?? [],

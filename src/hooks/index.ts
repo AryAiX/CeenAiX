@@ -4,7 +4,7 @@ export { useCounter } from './use-counter';
 export { usePatientAiChat } from './use-patient-ai-chat';
 export { useUserProfile } from './use-user-profile';
 export { useAppointments } from './use-appointments';
-export { usePatientAppointmentDetail } from './use-patient-appointment-detail';
+export { prefetchPatientAppointmentDetail, usePatientAppointmentDetail } from './use-patient-appointment-detail';
 export type {
   PatientAppointmentDetailData,
   PatientAppointmentDoctorProfile,

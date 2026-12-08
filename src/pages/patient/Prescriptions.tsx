@@ -975,11 +975,32 @@ export const PatientPrescriptions: React.FC = () => {
           <Note tone="amber" icon={<AlertTriangle className="mt-px h-4 w-4 shrink-0" aria-hidden="true" />}>
             {t('patient.prescriptions.allergyPrefix')}{' '}
             <b>
-              {allergyRows
-                .map((a) =>
-                  a.reaction ? `${a.allergen} (${a.reaction})${a.severity ? `, ${a.severity}` : ''}` : a.allergen
-                )
-                .join(' · ')}
+              {uiLang.startsWith('ar')
+                ? allergyRows.map((a, i) => {
+                    // Arabic: the typed allergen stays in <bdi> so its brackets keep their place, and the
+                    // severity word uses the same Arabic words as My Health (English text is unchanged).
+                    const sev = a.reaction && a.severity
+                      ? a.severity === 'severe'
+                        ? t('patient.records.severitySevere')
+                        : a.severity === 'moderate'
+                          ? t('patient.records.severityModerate')
+                          : a.severity === 'mild'
+                            ? t('patient.records.severityMild')
+                            : a.severity
+                      : '';
+                    return (
+                      <span key={`${a.allergen}-${i}`}>
+                        {i > 0 ? ' · ' : null}
+                        <bdi>{a.reaction ? `${a.allergen} (${a.reaction})` : a.allergen}</bdi>
+                        {sev ? `، ${sev}` : null}
+                      </span>
+                    );
+                  })
+                : allergyRows
+                    .map((a) =>
+                      a.reaction ? `${a.allergen} (${a.reaction})${a.severity ? `, ${a.severity}` : ''}` : a.allergen
+                    )
+                    .join(' · ')}
             </b>{' '}
             <button
               type="button"

@@ -25,6 +25,11 @@ export function clearQueryCache() {
   queryCache.clear();
 }
 
+/** Remembers a result loaded ahead of time, so the page that uses `key` shows it at once. */
+export function primeQueryCache(key: string, value: unknown) {
+  queryCache.set(key, value);
+}
+
 /** Builds a cache key, or null (no remembering) while the user is not known yet. */
 export function queryCacheKey(name: string, ...parts: Array<string | null | undefined>): string | null {
   if (!parts[0]) {
