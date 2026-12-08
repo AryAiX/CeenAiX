@@ -3509,32 +3509,23 @@ const EquipmentPage = ({ context, department }: { context: LabPageContext; depar
       <div className="space-y-4 p-5">
         {department === 'laboratory' && lowReagents.length > 0 ? (
           <SectionCard className="border-amber-200 bg-amber-50">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-amber-950">
-                  {lowReagents.reduce((acc, e) => acc + e.reagents.filter((r) => r.percent < 50).length, 0)} reagents below 50% — order required:
-                </h2>
-                <p className="mt-1 text-sm text-amber-800">
-                  {lowReagents
-                    .flatMap((eq) => eq.reagents.filter((r) => r.percent < 50).map((r) => `${eq.name}: ${r.name} ${r.percent}%`))
-                    .join(' · ')}
-                </p>
-              </div>
-              <a
-                href={`mailto:?subject=${encodeURIComponent('Reagent purchase order')}&body=${encodeURIComponent(
-                  lowReagents
-                    .flatMap((eq) =>
-                      eq.reagents
-                        .filter((r) => r.percent < 50)
-                        .map((r) => `- ${eq.name} · ${r.name} at ${r.percent}%`)
-                    )
-                    .join('\n')
-                )}`}
-                className="rounded-lg bg-amber-600 px-4 py-2 text-xs font-bold text-white hover:bg-amber-700"
-              >
-                📦 Generate Purchase Order
-              </a>
-            </div>
+            {/* QA-442: "Generate Purchase Order" only opened an empty email; it created no order. Removed for now. */}
+            <h2 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-amber-950">
+              {t('lab.reagents.low', {
+                count: lowReagents.reduce((acc, e) => acc + e.reagents.filter((r) => r.percent < 50).length, 0),
+              })}
+            </h2>
+            <ul className="mt-1 text-sm text-amber-800">
+              {lowReagents.flatMap((eq) =>
+                eq.reagents
+                  .filter((r) => r.percent < 50)
+                  .map((r) => (
+                    <li key={`${eq.id}-${r.name}`}>
+                      {t('lab.reagents.item', { instrument: eq.name, reagent: r.name, percent: r.percent })}
+                    </li>
+                  )),
+              )}
+            </ul>
           </SectionCard>
         ) : null}
 
