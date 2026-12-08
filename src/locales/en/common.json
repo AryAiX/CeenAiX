@@ -2342,6 +2342,7 @@
       "step5": "Check and confirm",
       "change": "Change",
       "doctorCount": "{{value}} doctors",
+      "noDoctorsForSpecialty": "No doctors yet",
       "noSpecialtyMatch": "No specialty matches. Try another word.",
       "seeAllSpecialties": "See all specialties",
       "notSure": "Not sure? A general doctor can help and refer you.",

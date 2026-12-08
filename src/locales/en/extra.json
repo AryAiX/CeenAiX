@@ -393,7 +393,7 @@
       "kpiRefillSoon": "Refill / supply soon",
       "kpiRefillSub": "{{name}} — Qty {{qty}}",
       "kpiRefillSubDays": "{{name}} — ~{{days}} days supply (est.)",
-      "kpiRefillNone": "No low-quantity flags on file",
+      "kpiRefillNone": "No refills due soon",
       "kpiCostPlaceholder": "—",
       "kpiMonthlyCost": "My monthly cost",
       "kpiCoPay": "Plan co-pay",

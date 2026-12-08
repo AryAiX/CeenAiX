@@ -1760,7 +1760,8 @@ export const PatientPrescriptions: React.FC = () => {
           empty={refillsDueCount === 0}
           label={t('patient.prescriptions.kpiRefillSoon')}
           sub={
-            firstLowSupplyLine
+            // Name a medicine only when a refill is actually due; with 0 due, say so plainly.
+            refillsDueCount > 0 && firstLowSupplyLine
               ? firstLowSupplyLine.days != null
                 ? t('patientUi.meds.refillSubDays', { name: refillName, days: digits(firstLowSupplyLine.days) })
                 : t('patientUi.meds.refillSub', {

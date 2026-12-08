@@ -232,7 +232,7 @@ export const PatientSettings = () => {
         <div className={box}>
           <div className="mb-3 flex items-center justify-between gap-3 lg:mb-3">
             <h3 className="text-base font-bold text-slate-900">{t('patient.settings.accountSummary')}</h3>
-            <button type="button" onClick={() => navigate('/patient/profile')} className={`${ui.btnSmallPrimary} hidden lg:inline-flex`}>
+            <button type="button" onClick={() => navigate('/patient/profile')} className={`${ui.btnSmallSecondary} hidden lg:inline-flex`}>
               {editProfileLabel}
             </button>
           </div>
@@ -248,14 +248,16 @@ export const PatientSettings = () => {
                     item.value ? 'font-semibold text-slate-900' : 'font-medium text-slate-400'
                   }`}
                 >
-                  {item.value || t('patient.profile.notSet')}
+                  {item.value ? <bdi>{item.value}</bdi> : t('patient.profile.notSet')}
                 </dd>
               </div>
             ))}
           </dl>
-          <button type="button" onClick={() => navigate('/patient/profile')} className={`${ui.btnPrimary} mt-4 w-full lg:hidden`}>
-            {editProfileLabel}
-          </button>
+          <div className="mt-3 flex justify-end lg:hidden">
+            <button type="button" onClick={() => navigate('/patient/profile')} className={ui.btnSmallSecondary}>
+              {editProfileLabel}
+            </button>
+          </div>
         </div>
       );
     }

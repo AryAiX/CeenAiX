@@ -668,6 +668,8 @@ export const BookAppointment: React.FC = () => {
     }
     return counts;
   }, [doctors]);
+  /** Counts only mean something once the bookable-doctors list has loaded without an error. */
+  const doctorCountsKnown = !doctorsLoading && !doctorsError && doctorsData != null;
   const featuredSpecializations = useMemo(
     () =>
       FEATURED_SPECIALTIES.map((featured) => {
@@ -688,14 +690,19 @@ export const BookAppointment: React.FC = () => {
   const visibleSpecializations = (showAllSpecialties || normalizedSpecialtySearch
     ? allSpecializationsSorted.map((option) => ({ slug: option.slug, label: option.name, labelKey: '', icon: 'stethoscope' as ToneIconName, option }))
     : featuredSpecializations
-  ).filter((item) => {
-    if (!normalizedSpecialtySearch) return true;
-    const everyday = everydayName(item.option.slug) ?? '';
-    return (
-      item.option.name.toLowerCase().includes(normalizedSpecialtySearch) ||
-      everyday.toLowerCase().includes(normalizedSpecialtySearch)
-    );
-  });
+  )
+    .filter((item) => {
+      if (!normalizedSpecialtySearch) return true;
+      const everyday = everydayName(item.option.slug) ?? '';
+      return (
+        item.option.name.toLowerCase().includes(normalizedSpecialtySearch) ||
+        everyday.toLowerCase().includes(normalizedSpecialtySearch)
+      );
+    })
+    // Kinds of doctor with bookable doctors first (same order as before); the ones with none go to the end, greyed out.
+    .map((item, index) => ({ item, index, hasDoctors: !doctorCountsKnown || (doctorCountBySpecialization.get(item.option.id) ?? 0) > 0 }))
+    .sort((a, b) => Number(b.hasDoctors) - Number(a.hasDoctors) || a.index - b.index)
+    .map(({ item }) => item);
   const doctorCountLabel = (count: number) =>
     count === 1
       ? t('patientUi.book.doctorCountOne', { defaultValue: '1 doctor' })
@@ -830,34 +837,45 @@ export const BookAppointment: React.FC = () => {
                 const selected = selectedSpecializationIds.includes(item.option.id);
                 const everyday = everydayName(item.option.slug);
                 const count = doctorCountBySpecialization.get(item.option.id) ?? 0;
+                // No bookable doctors yet: shown greyed out and can't be picked (an already-picked one can still be removed).
+                const noDoctors = doctorCountsKnown && count === 0 && !selected;
                 return (
                   <button
                     key={item.option.id}
                     type="button"
                     aria-pressed={selected}
+                    disabled={noDoctors}
                     onClick={() => toggleSpecialization(item.option.id)}
-                    className={`flex min-h-[64px] w-full items-center gap-3 rounded-[20px] border bg-white px-3 py-2.5 text-start transition ${
-                      selected
-                        ? 'border-slate-800 shadow-[0_0_0_1px_#1E293B]'
-                        : 'border-slate-200 hover:border-slate-300'
+                    className={`flex min-h-[64px] w-full items-center gap-3 rounded-[20px] border px-3 py-2.5 text-start transition ${
+                      noDoctors
+                        ? 'cursor-default border-slate-200 bg-slate-50'
+                        : selected
+                          ? 'border-slate-800 bg-white shadow-[0_0_0_1px_#1E293B]'
+                          : 'border-slate-200 bg-white hover:border-slate-300'
                     }`}
                   >
-                    <ToneIcon name={item.icon} hue="teal" size={44} />
+                    <span className={`shrink-0 ${noDoctors ? 'opacity-45 grayscale' : ''}`}>
+                      <ToneIcon name={item.icon} hue="teal" size={44} />
+                    </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold text-slate-900">{everyday ?? specialtyLabel(t, i18n.language, item.option.name)}</span>
-                      <span className="block truncate text-[13px] text-slate-500">
+                      <span className={`block truncate font-semibold ${noDoctors ? 'text-slate-400' : 'text-slate-900'}`}>
+                        {everyday ?? specialtyLabel(t, i18n.language, item.option.name)}
+                      </span>
+                      <span className={`block truncate text-[13px] ${noDoctors ? 'text-slate-400' : 'text-slate-500'}`}>
                         {everyday ? `${specialtyLabel(t, i18n.language, item.option.name)} · ` : ''}
-                        {doctorCountLabel(count)}
+                        {noDoctors ? t('patientUi.book.noDoctorsForSpecialty') : doctorCountLabel(count)}
                       </span>
                     </span>
-                    <span
-                      aria-hidden="true"
-                      className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 ${
-                        selected ? 'border-slate-800 bg-slate-800 text-white' : 'border-slate-300'
-                      }`}
-                    >
-                      {selected ? <Check className="h-3.5 w-3.5" /> : null}
-                    </span>
+                    {noDoctors ? null : (
+                      <span
+                        aria-hidden="true"
+                        className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 ${
+                          selected ? 'border-slate-800 bg-slate-800 text-white' : 'border-slate-300'
+                        }`}
+                      >
+                        {selected ? <Check className="h-3.5 w-3.5" /> : null}
+                      </span>
+                    )}
                   </button>
                 );
               })}

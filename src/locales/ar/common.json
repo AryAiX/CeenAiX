@@ -2264,6 +2264,7 @@
       "dateTime": "التاريخ والوقت",
       "doctor": "الطبيب",
       "doctorCount": "{{value}} أطباء",
+      "noDoctorsForSpecialty": "لا يوجد أطباء حالياً",
       "evening": "المساء",
       "featured": {
         "bones": "العظام والمفاصل",
