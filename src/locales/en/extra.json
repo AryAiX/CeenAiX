@@ -3950,6 +3950,15 @@
         "status": "Status",
         "reference": "NABIDH reference"
       }
+    },
+    "analytics": {
+      "criticalTitle_one": "Critical values today ({{count}})",
+      "criticalTitle_other": "Critical values today ({{count}})",
+      "criticalNoneNotified": "No critical value has been notified today.",
+      "criticalTiming": "Time to notify: average {{average}} min · fastest {{fastest}} min · slowest {{slowest}} min",
+      "criticalOverTarget_one": "⚠️ {{count}} notified after the {{target}}-minute target",
+      "criticalOverTarget_other": "⚠️ {{count}} notified after the {{target}}-minute target",
+      "criticalWithinTarget": "✅ All notified within the {{target}}-minute target"
     }
   },
   "pharmacy": {

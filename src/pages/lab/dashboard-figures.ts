@@ -1,4 +1,4 @@
-import type { LabPortalNabidhEvent } from '../../hooks';
+import type { LabPortalCriticalValue, LabPortalNabidhEvent } from '../../hooks';
 
 export type NabidhDepartment = 'lab' | 'radiology';
 
@@ -51,3 +51,37 @@ export const summarizeNabidh = (events: LabPortalNabidhEvent[]): NabidhSummary =
   pending: events.filter((event) => event.status === 'pending').length,
   failed: events.filter((event) => event.status === 'failed').length,
 });
+
+/** Minutes within which a critical value should be notified. */
+export const CRITICAL_NOTIFY_TARGET_MINUTES = 60;
+
+export interface CriticalTiming {
+  /** Notified critical values with a recorded time. */
+  notified: number;
+  averageMinutes: number | null;
+  fastestMinutes: number | null;
+  slowestMinutes: number | null;
+  overTarget: number;
+}
+
+/**
+ * QA-451: the Analytics page showed fixed figures ("Avg 23 min · Fastest 8 · Slowest 76").
+ * These come from the recorded notification times (QA-383: notified_in_minutes).
+ */
+export const summarizeCriticalTiming = (
+  values: Array<Pick<LabPortalCriticalValue, 'status' | 'notifiedInMinutes'>>,
+): CriticalTiming => {
+  const minutes = values
+    .filter((value) => value.status === 'notified' && typeof value.notifiedInMinutes === 'number')
+    .map((value) => value.notifiedInMinutes as number);
+  if (minutes.length === 0) {
+    return { notified: 0, averageMinutes: null, fastestMinutes: null, slowestMinutes: null, overTarget: 0 };
+  }
+  return {
+    notified: minutes.length,
+    averageMinutes: Math.round(minutes.reduce((sum, value) => sum + value, 0) / minutes.length),
+    fastestMinutes: Math.min(...minutes),
+    slowestMinutes: Math.max(...minutes),
+    overTarget: minutes.filter((value) => value > CRITICAL_NOTIFY_TARGET_MINUTES).length,
+  };
+};

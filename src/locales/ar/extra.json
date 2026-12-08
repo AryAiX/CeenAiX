@@ -4132,6 +4132,23 @@
         "status": "الحالة",
         "reference": "مرجع نابض"
       }
+    },
+    "analytics": {
+      "criticalTitle_zero": "القيم الحرجة اليوم ({{count}})",
+      "criticalTitle_one": "القيم الحرجة اليوم ({{count}})",
+      "criticalTitle_two": "القيم الحرجة اليوم ({{count}})",
+      "criticalTitle_few": "القيم الحرجة اليوم ({{count}})",
+      "criticalTitle_many": "القيم الحرجة اليوم ({{count}})",
+      "criticalTitle_other": "القيم الحرجة اليوم ({{count}})",
+      "criticalNoneNotified": "لم يُبلَّغ عن أي قيمة حرجة اليوم.",
+      "criticalTiming": "وقت الإبلاغ: المتوسط {{average}} دقيقة · الأسرع {{fastest}} دقيقة · الأبطأ {{slowest}} دقيقة",
+      "criticalOverTarget_zero": "⚠️ {{count}} أُبلغ عنها بعد هدف {{target}} دقيقة",
+      "criticalOverTarget_one": "⚠️ {{count}} أُبلغ عنها بعد هدف {{target}} دقيقة",
+      "criticalOverTarget_two": "⚠️ {{count}} أُبلغ عنها بعد هدف {{target}} دقيقة",
+      "criticalOverTarget_few": "⚠️ {{count}} أُبلغ عنها بعد هدف {{target}} دقيقة",
+      "criticalOverTarget_many": "⚠️ {{count}} أُبلغ عنها بعد هدف {{target}} دقيقة",
+      "criticalOverTarget_other": "⚠️ {{count}} أُبلغ عنها بعد هدف {{target}} دقيقة",
+      "criticalWithinTarget": "✅ أُبلغ عن الجميع ضمن هدف {{target}} دقيقة"
     }
   },
   "pharmacy": {

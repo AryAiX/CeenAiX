@@ -42,7 +42,12 @@ import type {
 } from '../../hooks';
 import { CriticalNotifyDialog } from './CriticalNotifyDialog';
 import { MaintenanceDialog, MarkOnlineDialog } from './EquipmentDialogs';
-import { nabidhDepartment, summarizeNabidh } from './dashboard-figures';
+import {
+  CRITICAL_NOTIFY_TARGET_MINUTES,
+  nabidhDepartment,
+  summarizeCriticalTiming,
+  summarizeNabidh,
+} from './dashboard-figures';
 import { CollectConfirmDialog } from './CollectConfirmDialog';
 import { canRejectLabOrder, pendingCriticalItemIds, releaseBlock } from './queue-release';
 import { formatLabAgeGender, formatLabDayMonth, formatLabTat, formatLabTime } from './lab-format';
@@ -3793,6 +3798,7 @@ const NabidhPage = ({ context }: { context: LabPageContext }) => {
 // ============================================================================
 
 const AnalyticsView = ({ data }: { data: LabPortalData | null }) => {
+  const { t } = useTranslation();
   const [scope, setScope] = useState<'all' | 'lab' | 'rad'>('all');
   const [period, setPeriod] = useState<'today' | 'week' | 'month' | 'custom'>('today');
 
@@ -3801,7 +3807,13 @@ const AnalyticsView = ({ data }: { data: LabPortalData | null }) => {
   const trends = data?.volumeTrends ?? [];
   const topLab = data?.topLabTests ?? [];
   const topImaging = data?.topImagingStudies ?? [];
-  const criticals = data?.criticalValues ?? [];
+  // QA-451: today's critical values in Dubai time (it listed every one ever), with timings from
+  // the recorded notification times (the figures were fixed text).
+  const criticalTodayKey = clinicTodayKey();
+  const criticals = (data?.criticalValues ?? []).filter(
+    (value) => calendarDayKeyInTimeZone(value.observedAt, CLINIC_TIME_ZONE) === criticalTodayKey,
+  );
+  const criticalTiming = summarizeCriticalTiming(criticals);
   const maxVol = Math.max(1, ...trends.map((t) => Math.max(t.labVolume, t.radiologyVolume)));
 
   return (
@@ -3905,8 +3917,27 @@ const AnalyticsView = ({ data }: { data: LabPortalData | null }) => {
       </div>
 
       <SectionCard>
-        <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">Critical Value Tracking — Today</h3>
-        <p className="mt-1 text-xs text-slate-500">Avg notification: 23 min (target: &lt;60 min ✅) · Fastest: 8 min · Slowest: 76 min ⚠️</p>
+        <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">
+          {t('lab.analytics.criticalTitle', { count: criticals.length })}
+        </h3>
+        {criticalTiming.notified === 0 ? (
+          <p className="mt-1 text-xs text-slate-500">{t('lab.analytics.criticalNoneNotified')}</p>
+        ) : (
+          <>
+            <p className="mt-1 text-xs text-slate-500">
+              {t('lab.analytics.criticalTiming', {
+                average: criticalTiming.averageMinutes,
+                fastest: criticalTiming.fastestMinutes,
+                slowest: criticalTiming.slowestMinutes,
+              })}
+            </p>
+            <p className={`text-xs font-semibold ${criticalTiming.overTarget > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
+              {criticalTiming.overTarget > 0
+                ? t('lab.analytics.criticalOverTarget', { count: criticalTiming.overTarget, target: CRITICAL_NOTIFY_TARGET_MINUTES })
+                : t('lab.analytics.criticalWithinTarget', { target: CRITICAL_NOTIFY_TARGET_MINUTES })}
+            </p>
+          </>
+        )}
         <div className="mt-3 overflow-x-auto rounded-xl border border-slate-100">
           <table className="min-w-full text-sm">
             <thead className="bg-slate-50 text-left text-[11px] uppercase tracking-[0.16em] text-slate-400">
@@ -3924,7 +3955,9 @@ const AnalyticsView = ({ data }: { data: LabPortalData | null }) => {
                   <td className="px-3 py-2 font-semibold text-slate-900">{c.patientName}</td>
                   <td className="px-3 py-2 text-slate-700">{c.testName}</td>
                   <td className="px-3 py-2 text-slate-700">{c.valueLabel}</td>
-                  <td className="px-3 py-2 text-slate-600">{c.notifiedInMinutes ? `${c.notifiedInMinutes} min ${c.notifiedInMinutes > 60 ? '⚠️' : ''}` : '—'}</td>
+                  <td className="px-3 py-2 text-slate-600">{c.status === 'notified' && c.notifiedInMinutes !== null
+                      ? `${c.notifiedInMinutes} min${c.notifiedInMinutes > CRITICAL_NOTIFY_TARGET_MINUTES ? ' ⚠️' : ''}`
+                      : '—'}</td>
                   <td className="px-3 py-2">
                     {c.status === 'pending' ? <span className="text-amber-700">⚠️ Pending</span> : <span className="text-emerald-700">✅ Notified</span>}
                   </td>
