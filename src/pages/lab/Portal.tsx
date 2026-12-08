@@ -3693,42 +3693,8 @@ const NabidhPage = ({ context }: { context: LabPageContext }) => {
       <SectionCard>
         <div className="flex items-center justify-between">
           <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">Submission History — Today</h3>
-          <button type="button"
-            onClick={() => {
-              const header = ['ref', 'patient', 'status', 'reason', 'submitted_at'];
-              const escape = (v: string | number | null | undefined) => {
-                if (v === null || v === undefined) return '';
-                const s = String(v);
-                return s.includes(',') || s.includes('"') || s.includes('\n')
-                  ? `"${s.replace(/"/g, '""')}"`
-                  : s;
-              };
-              const body = [
-                header,
-                ...events.map((event) => [
-                  event.referenceCode,
-                  event.patientName,
-                  event.status,
-                  event.reason ?? '',
-                  event.submittedAt ?? '',
-                ]),
-              ]
-                .map((line) => line.map(escape).join(','))
-                .join('\n');
-              const blob = new Blob([body], { type: 'text/csv;charset=utf-8;' });
-              const url = URL.createObjectURL(blob);
-              const link = document.createElement('a');
-              link.href = url;
-              link.download = `nabidh-submission-log-${new Date().toISOString().slice(0, 10)}.csv`;
-              document.body.appendChild(link);
-              link.click();
-              document.body.removeChild(link);
-              URL.revokeObjectURL(url);
-            }}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700"
-          >
-            Export Log
-          </button>
+          {/* QA-446: "Export Log" saved every event's patient name to a CSV file (and text starting with
+              "=" could run as a formula). Removed for now, as the queue CSV export. */}
         </div>
         <div className="mt-3 overflow-x-auto rounded-xl border border-slate-100">
           <table className="min-w-full text-sm">
