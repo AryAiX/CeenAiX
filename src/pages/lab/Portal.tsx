@@ -3817,6 +3817,15 @@ const AnalyticsView = ({ data }: { data: LabPortalData | null }) => {
     (value) => calendarDayKeyInTimeZone(value.observedAt, CLINIC_TIME_ZONE) === criticalTodayKey,
   );
   const criticalTiming = summarizeCriticalTiming(criticals);
+  const nabidhSummary = summarizeNabidh(data?.nabidhEvents ?? []);
+  const nabidhSentCount = (data?.nabidhEvents ?? []).filter((event) => event.status === 'submitted').length;
+  const nabidh = {
+    total: nabidhSummary.total,
+    sent: nabidhSentCount,
+    pending: nabidhSummary.pending,
+    failed: nabidhSummary.failed,
+    percent: nabidhSummary.total > 0 ? Math.round((nabidhSentCount / nabidhSummary.total) * 100) : null,
+  };
   const maxVol = Math.max(1, ...trends.map((day) => Math.max(showLab ? day.lab : 0, showRad ? day.rad : 0)));
 
   return (
@@ -3858,22 +3867,12 @@ const AnalyticsView = ({ data }: { data: LabPortalData | null }) => {
           value={formatNumber((showLab ? totalLab : 0) + (showRad ? totalRad : 0))}
           tone="violet"
         />
-        {(() => {
-          // Compliance from live NABIDH events; fall back to '—' when there
-          // are no events to score.
-          const nabidh = data?.nabidhEvents ?? [];
-          const submittedShare =
-            nabidh.length > 0
-              ? Math.round((nabidh.filter((event) => event.status === 'submitted').length / nabidh.length) * 100)
-              : null;
-          return (
-            <KpiTile
-              label="DHA Compliance Rate"
-              value={submittedShare != null ? `${submittedShare}%` : '—'}
-              tone="emerald"
-            />
-          );
-        })()}
+        {/* QA-453: the NABIDH sent share was labelled "DHA Compliance Rate". */}
+        <KpiTile
+          label={t('lab.analytics.nabidhSent')}
+          value={nabidh.percent !== null ? t('lab.analytics.percent', { percent: nabidh.percent }) : '—'}
+          tone="emerald"
+        />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
@@ -4012,19 +4011,22 @@ const AnalyticsView = ({ data }: { data: LabPortalData | null }) => {
         ) : null}
       </div>
 
+      {/* QA-453: "99.7% · 2 failed (resolved) · 0 currently failed" was fixed text. */}
       <SectionCard className="bg-gradient-to-br from-emerald-50 to-blue-50">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="font-['Plus_Jakarta_Sans'] text-2xl font-bold text-emerald-700">99.7%</div>
-            <p className="text-sm text-slate-700">NABIDH Submission Rate (30 days)</p>
-            <p className="text-xs text-slate-500">2 failed submissions (resolved) · 0 currently failed</p>
+            <div className="font-['Plus_Jakarta_Sans'] text-2xl font-bold text-emerald-700">
+              {nabidh.percent !== null ? t('lab.analytics.percent', { percent: nabidh.percent }) : '—'}
+            </div>
+            <p className="text-sm text-slate-700">{t('lab.analytics.nabidhRate', { sent: nabidh.sent, total: nabidh.total })}</p>
+            <p className="text-xs text-slate-500">{t('lab.analytics.nabidhOpen', { pending: nabidh.pending, failed: nabidh.failed })}</p>
           </div>
-          <a
-            href="/lab/nabidh"
+          <Link
+            to="/lab/nabidh"
             className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700"
           >
-            📋 Full NABIDH Report →
-          </a>
+            {t('lab.analytics.openNabidh')}
+          </Link>
         </div>
       </SectionCard>
 

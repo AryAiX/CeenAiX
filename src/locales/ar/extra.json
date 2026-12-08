@@ -4180,7 +4180,12 @@
       "share": "{{percent}}٪ ({{count}})",
       "topLab": "🧪 أكثر تحاليل المختبر طلبًا",
       "topImaging": "🩻 أكثر دراسات الأشعة طلبًا",
-      "noneInPeriod": "لا شيء في هذه الفترة."
+      "noneInPeriod": "لا شيء في هذه الفترة.",
+      "nabidhSent": "المُرسل إلى نابض",
+      "percent": "{{percent}}٪",
+      "nabidhRate": "المُرسل إلى نابض: {{sent}} من {{total}} سجلًا",
+      "nabidhOpen": "{{pending}} قيد الانتظار · {{failed}} فاشلة",
+      "openNabidh": "فتح صفحة نابض"
     }
   },
   "pharmacy": {

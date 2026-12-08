@@ -3986,7 +3986,12 @@
       "share": "{{percent}}% ({{count}})",
       "topLab": "🧪 Most requested lab tests",
       "topImaging": "🩻 Most requested imaging studies",
-      "noneInPeriod": "Nothing in this period."
+      "noneInPeriod": "Nothing in this period.",
+      "nabidhSent": "Sent to NABIDH",
+      "percent": "{{percent}}%",
+      "nabidhRate": "Sent to NABIDH: {{sent}} of {{total}} records",
+      "nabidhOpen": "{{pending}} pending · {{failed}} failed",
+      "openNabidh": "Open the NABIDH page"
     }
   },
   "pharmacy": {
