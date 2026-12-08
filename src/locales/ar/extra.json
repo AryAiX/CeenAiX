@@ -4104,7 +4104,10 @@
       "submittedToday_few": "المُرسلة اليوم ({{count}})",
       "submittedToday_many": "المُرسلة اليوم ({{count}})",
       "submittedToday_other": "المُرسلة اليوم ({{count}})",
-      "openCounts": "{{pending}} قيد الانتظار · {{failed}} فاشلة"
+      "openCounts": "{{pending}} قيد الانتظار · {{failed}} فاشلة",
+      "subtitle": "السجل الصحي الوطني الموحد · FHIR R4",
+      "resourcesSubmitted": "موارد FHIR المُرسلة",
+      "noneSubmitted": "لم يُرسل شيء بعد."
     }
   },
   "pharmacy": {

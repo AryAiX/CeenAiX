@@ -3570,6 +3570,34 @@ const EquipmentPage = ({ context, department }: { context: LabPageContext; depar
 // NABIDH SUBMISSION CENTRE
 // ============================================================================
 
+/** QA-448: how many submitted events there are of each FHIR resource type. */
+const NabidhResourceCounts = ({ events }: { events: LabPortalNabidhEvent[] }) => {
+  const { t } = useTranslation();
+  const counts = new Map<string, number>();
+  events
+    .filter((event) => event.status === 'submitted')
+    .forEach((event) => counts.set(event.resourceType, (counts.get(event.resourceType) ?? 0) + 1));
+  return (
+    <div className="mt-3 rounded-xl border border-slate-100 p-3">
+      <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400 rtl:tracking-normal">
+        {t('lab.nabidh.resourcesSubmitted')}
+      </div>
+      {counts.size === 0 ? (
+        <p className="mt-2 text-xs text-slate-500">{t('lab.nabidh.noneSubmitted')}</p>
+      ) : (
+        <dl className="mt-2 grid grid-cols-2 gap-2 text-center text-xs">
+          {[...counts.entries()].map(([resourceType, count]) => (
+            <div key={resourceType}>
+              <dt className="font-bold text-slate-900">{resourceType}</dt>
+              <dd className="font-['DM_Mono'] text-emerald-700">{t('lab.qcPage.number', { count })}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </div>
+  );
+};
+
 /**
  * QA-447: one department's NABIDH figures and its open (pending or failed) events, 50 at a
  * time. The panels showed 5 open events with no way to see more, and "0 failed" always.
@@ -3647,8 +3675,8 @@ const NabidhPage = ({ context }: { context: LabPageContext }) => {
             <div className="text-3xl">🇦🇪</div>
             <div>
               <h2 className="font-['Plus_Jakarta_Sans'] text-lg font-bold text-slate-900">NABIDH Health Information Exchange</h2>
-              <p className="text-sm text-slate-500">National Unified Health Record · FHIR R4 · Real-time submission</p>
-              <p className="mt-1 text-xs font-semibold text-emerald-700">✅ Connected · Last sync: 12 seconds ago</p>
+              {/* QA-448: "Real-time submission" and "✅ Connected · Last sync: 12 seconds ago" were fixed text. */}
+              <p className="text-sm text-slate-500">{t('lab.nabidh.subtitle')}</p>
             </div>
           </div>
           <div className="text-right">
@@ -3661,7 +3689,7 @@ const NabidhPage = ({ context }: { context: LabPageContext }) => {
       <div className="grid gap-3 md:grid-cols-4">
         <KpiTile label="✅" value={`${submitted}/${events.length}`} caption="submitted" tone="emerald" />
         <KpiTile label="⏳" value={pending} caption="pending" tone="amber" />
-        <KpiTile label="✅" value={failed} caption="failed" tone="rose" />
+        <KpiTile label="❌" value={failed} caption="failed" tone="rose" />
         {(() => {
           const lastSubmitted = events
             .filter((event) => event.status === 'submitted' && event.submittedAt)
@@ -3674,7 +3702,7 @@ const NabidhPage = ({ context }: { context: LabPageContext }) => {
             <KpiTile
               label="📤"
               value={lastSubmitted?.submittedAt ? formatTimeShort(lastSubmitted.submittedAt) : '—'}
-              caption="Last bulk"
+              caption="last submitted"
               tone="slate"
             />
           );
@@ -3684,25 +3712,14 @@ const NabidhPage = ({ context }: { context: LabPageContext }) => {
       <div className="grid gap-4 xl:grid-cols-2">
         <SectionCard>
           <NabidhOpenList kind="lab" events={labEvents} />
-          <div className="mt-3 rounded-xl border border-slate-100 p-3">
-            <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">FHIR RESOURCES SUBMITTED</div>
-            <div className="mt-2 grid grid-cols-3 gap-2 text-center text-xs">
-              <div><div className="font-bold text-slate-900">Observation</div><div className="font-['DM_Mono'] text-emerald-700">3,241 ✅</div></div>
-              <div><div className="font-bold text-slate-900">DiagnosticReport</div><div className="font-['DM_Mono'] text-emerald-700">189 ✅</div></div>
-              <div><div className="font-bold text-slate-900">ServiceRequest</div><div className="font-['DM_Mono'] text-emerald-700">47 ✅</div></div>
-            </div>
-          </div>
+          {/* QA-448: counts of the submitted events by FHIR resource (were fixed numbers). */}
+          <NabidhResourceCounts events={labEvents} />
         </SectionCard>
 
         <SectionCard>
           <NabidhOpenList kind="radiology" events={radEvents} />
-          <div className="mt-3 rounded-xl border border-slate-100 p-3">
-            <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">FHIR RESOURCES SUBMITTED</div>
-            <div className="mt-2 grid grid-cols-2 gap-2 text-center text-xs">
-              <div><div className="font-bold text-slate-900">ImagingStudy</div><div className="font-['DM_Mono'] text-emerald-700">28 ✅</div></div>
-              <div><div className="font-bold text-slate-900">DiagnosticReport (radiology)</div><div className="font-['DM_Mono'] text-emerald-700">25 ✅</div></div>
-            </div>
-          </div>
+          {/* QA-448: counts of the submitted events by FHIR resource (were fixed numbers). */}
+          <NabidhResourceCounts events={radEvents} />
           {/* QA-445: "Submit All Pending" marked events as submitted without sending them. Only the
               NABIDH service records a submission, after NABIDH's reply. */}
           {pending + failed > 0 ? (
