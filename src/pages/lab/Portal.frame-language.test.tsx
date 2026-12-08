@@ -44,7 +44,8 @@ describe('Lab frame language and load error (QA-462)', () => {
     const header = screen.getByRole('banner');
 
     await act(async () => {
-      fireEvent.click(within(header).getByRole('button', { name: /العربية|AR|عربي/i }));
+      // The Arabic button of the language switch (QA-463 added a bell label that also contains "ar").
+      fireEvent.click(within(within(header).getByRole('group')).getAllByRole('button')[1]);
     });
 
     const sidebar = screen.getByRole('complementary');

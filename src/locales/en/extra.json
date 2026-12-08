@@ -4130,12 +4130,16 @@
         "settings": "Settings"
       },
       "header": {
-        "all": "All",
-        "lab": "Lab Only",
-        "radiology": "Radiology Only",
-        "scan": "Scan Sample / Study",
-        "bell": "Open lab queue",
-        "profile": "Open lab profile"
+        "profile": "Open lab profile",
+        "areas": "Portal areas",
+        "go": {
+          "overview": "Overview",
+          "lab": "Laboratory",
+          "radiology": "Radiology"
+        },
+        "critical_zero": "No critical values waiting · open the dashboard",
+        "critical_one": "{{count}} critical value waiting · open the dashboard",
+        "critical_other": "{{count}} critical values waiting · open the dashboard"
       },
       "stats": {
         "samples": "{{samples}} samples · {{complete}} complete",

@@ -281,50 +281,39 @@ const PageHeader = ({ page, context, onSignOut }: { page: LabPage; context: LabP
       <div className="ms-auto flex items-center gap-2">
         {/* QA-462: the lab portal had no language switch. */}
         <LanguageSwitcher dense />
+        {/* QA-463: "All / Lab Only / Radiology Only" looked like filters but only opened pages;
+            they now say where they go and mark the current area. "Scan Sample / Study" opened the
+            results page (scanning was removed earlier) and is gone. The bell showed the critical
+            values but opened the Lab Queue; it now opens the dashboard where they are listed. */}
+        <nav aria-label={t('lab.frame.header.areas')} className="hidden items-center gap-2 sm:flex">
+          {(
+            [
+              ['overview', '/lab/dashboard', page === 'dashboard'],
+              ['lab', '/lab/queue', page === 'queue' || page === 'orders' || page === 'results' || page === 'qc'],
+              ['radiology', '/lab/imaging/queue', page.startsWith('imaging')],
+            ] as const
+          ).map(([key, href, current]) => (
+            <button
+              type="button"
+              key={key}
+              onClick={() => navigate(href)}
+              aria-current={current ? 'page' : undefined}
+              className={`rounded-xl border px-3 py-2 text-xs font-bold ${
+                current ? 'border-indigo-100 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              {t(`lab.frame.header.go.${key}`)}
+            </button>
+          ))}
+        </nav>
         <button type="button"
           onClick={() => navigate('/lab/dashboard')}
-          className={`hidden rounded-xl border px-3 py-2 text-xs font-bold sm:inline-flex ${
-            page === 'dashboard'
-              ? 'border-indigo-100 bg-indigo-50 text-indigo-700'
-              : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-          }`}
-        >
-          {t('lab.frame.header.all')}
-        </button>
-        <button type="button"
-          onClick={() => navigate('/lab/queue')}
-          className={`hidden rounded-xl border px-3 py-2 text-xs font-bold sm:inline-flex ${
-            page === 'queue' || page === 'orders' || page === 'results' || page === 'qc'
-              ? 'border-indigo-100 bg-indigo-50 text-indigo-700'
-              : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-          }`}
-        >
-          {t('lab.frame.header.lab')}
-        </button>
-        <button type="button"
-          onClick={() => navigate('/lab/imaging/queue')}
-          className={`hidden rounded-xl border px-3 py-2 text-xs font-bold sm:inline-flex ${
-            page.startsWith('imaging')
-              ? 'border-indigo-100 bg-indigo-50 text-indigo-700'
-              : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-          }`}
-        >
-          {t('lab.frame.header.radiology')}
-        </button>
-        <button type="button"
-          onClick={() => navigate('/lab/results/entry')}
-          className="rounded-xl bg-indigo-600 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-700"
-        >
-          {t('lab.frame.header.scan')}
-        </button>
-        <button type="button"
-          onClick={() => navigate('/lab/queue')}
           className="relative rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"
-          aria-label={t('lab.frame.header.bell')}
+          aria-label={t('lab.frame.header.critical', { count: context.data?.metrics.criticalUnnotified ?? 0 })}
         >
           <Bell className="h-4 w-4" />
           {context.data?.metrics.criticalUnnotified ? (
-            <span className="absolute -end-1 -top-1 rounded-full bg-red-500 px-1.5 text-[10px] font-bold text-white">
+            <span className="absolute -end-1 -top-1 rounded-full bg-red-500 px-1.5 text-[10px] font-bold text-white" aria-hidden="true">
               {context.data.metrics.criticalUnnotified}
             </span>
           ) : null}
