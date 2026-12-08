@@ -2375,7 +2375,15 @@
       "somethingElse": "Something else",
       "describeOwnWords": "Describe it in your own words",
       "noSpecialtyTitle": "No specialty matches",
-      "noSpecialtyBody": "Try another word, or see all specialties below."
+      "noSpecialtyBody": "Try another word, or see all specialties below.",
+      "unfinished": {
+        "title": "You have an unfinished booking",
+        "body": "You started a booking earlier and did not finish it. Start a new one, or continue where you left off.",
+        "stoppedAt": "Stopped at step {{step}} of {{total}}",
+        "note": "Starting a new booking clears the unfinished one.",
+        "continue": "Continue booking",
+        "startNew": "Start new booking"
+      }
     },
     "notifications": {
       "unread": "unread",

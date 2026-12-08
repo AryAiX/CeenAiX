@@ -11,6 +11,7 @@ import { EmptyBox } from '../../components/patient-ui/SectionParts';
 import { Skeleton } from '../../components/Skeleton';
 import { useBookableDoctors, useDoctorBookingAvailability, useQuery, useSpecializations } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
+import { clearBookingDraft, readBookingDraft, writeBookingDraft, type BookingDraft } from '../../lib/booking-draft';
 import { generateAvailableTimeSlots, type AvailableTimeSlot } from '../../lib/appointment-booking';
 import { fetchAppointmentPriceQuote, priceReasonForPatientBooking } from '../../lib/appointment-price';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
@@ -66,44 +67,6 @@ const FEATURED_SPECIALTIES: Array<{ slug: string; label: string; labelKey: strin
 ];
 
 // The saved value stays English (the price check looks for "Follow-up Visit"); only the label is translated.
-// A booking in progress is kept for this browser tab, so leaving mid-way (to check
-// something, take a screenshot, read a message) and coming back picks up where it was.
-const BOOKING_DRAFT_KEY = 'ceenaix.bookingDraft';
-type BookingDraft = {
-  userId: string | null;
-  step: number;
-  selectedDoctorId: string | null;
-  selectedDate: string | null;
-  selectedSlotIso: string | null;
-  searchTerm: string;
-  selectedSpecializationIds: string[];
-  chiefComplaint: string;
-  notes: string;
-  appointmentType: 'in_person' | 'virtual';
-};
-const readBookingDraft = (): BookingDraft | null => {
-  try {
-    const raw = typeof window !== 'undefined' ? window.sessionStorage.getItem(BOOKING_DRAFT_KEY) : null;
-    return raw ? (JSON.parse(raw) as BookingDraft) : null;
-  } catch {
-    return null;
-  }
-};
-const writeBookingDraft = (draft: BookingDraft) => {
-  try {
-    window.sessionStorage.setItem(BOOKING_DRAFT_KEY, JSON.stringify(draft));
-  } catch {
-    // Storage can be unavailable (private mode). The booking still works, it just is not kept.
-  }
-};
-const clearBookingDraft = () => {
-  try {
-    window.sessionStorage.removeItem(BOOKING_DRAFT_KEY);
-  } catch {
-    // Nothing to clear.
-  }
-};
-
 const REASON_CHIPS: ReadonlyArray<{ value: string; labelKey: string; icon: ToneIconName; hue: ToneHue }> = [
   { value: 'Check-up', labelKey: 'patientUi.book.reasons.checkup', icon: 'stethoscope', hue: 'teal' },
   { value: 'Follow-up Visit', labelKey: 'patientUi.book.reasons.followUp', icon: 'calendar', hue: 'sky' },
@@ -213,10 +176,13 @@ export const BookAppointment: React.FC = () => {
   // Keep the booking in progress as the patient goes (new bookings only).
   useEffect(() => {
     if (rescheduleAppointmentId || requestedDoctorId) return;
+    const draftDoctor = selectedDoctorId ? doctors.find((doctor) => doctor.userId === selectedDoctorId) : undefined;
     writeBookingDraft({
       userId: user?.id ?? null,
       step,
       selectedDoctorId,
+      doctorName: draftDoctor?.fullName ?? null,
+      doctorSpecialty: draftDoctor?.specialty ?? null,
       selectedDate: selectedDate ? selectedDate.toISOString() : null,
       selectedSlotIso,
       searchTerm,
@@ -228,6 +194,7 @@ export const BookAppointment: React.FC = () => {
   }, [
     appointmentType,
     chiefComplaint,
+    doctors,
     notes,
     requestedDoctorId,
     rescheduleAppointmentId,

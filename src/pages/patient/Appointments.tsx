@@ -35,6 +35,7 @@ import {
 } from '../../components/patient-ui/MonthCalendar';
 import { ToneIcon, type ToneHue, type ToneIconName } from '../../components/patient-ui/ToneIcon';
 import { StatusPill, appointmentUi as ui, type StatusTone } from '../../components/patient-ui/ui';
+import { useStartBooking } from '../../components/patient-ui/UnfinishedBookingSheet';
 import { EmptyBox, SectionTabs } from '../../components/patient-ui/SectionParts';
 import { Skeleton } from '../../components/Skeleton';
 import { queryCacheKey, useAppointments, usePatientPreVisitAssessments, useQuery } from '../../hooks';
@@ -87,6 +88,7 @@ async function notifyClinicStaff(facilityId: string, title: string, body: string
 
 export const PatientAppointments: React.FC = () => {
   const navigate = useNavigate();
+  const { startBooking, bookingSheet } = useStartBooking();
   const [searchParams] = useSearchParams();
   const { t, i18n } = useTranslation('common');
   const locale = resolveLocale(i18n.language);
@@ -1484,12 +1486,13 @@ export const PatientAppointments: React.FC = () => {
       <div className="flex items-center justify-between gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6">
         <div className="min-w-0">
           <h1 className={ui.pageTitle}>{t('patient.appointments.title')}</h1>
+          {bookingSheet}
           <p className={ui.pageSubtitle}>{t('patient.appointments.subtitle')}</p>
         </div>
         {showHeaderBook ? (
           <button
             type="button"
-            onClick={() => navigate('/patient/appointments/book')}
+            onClick={startBooking}
             className={`${ui.btnPrimary} hidden shrink-0 sm:inline-flex lg:w-full`}
           >
             <Plus className="h-5 w-5" />
@@ -1500,7 +1503,7 @@ export const PatientAppointments: React.FC = () => {
       {showHeaderBook ? (
         <button
           type="button"
-          onClick={() => navigate('/patient/appointments/book')}
+          onClick={startBooking}
           className={`${ui.btnPrimary} mt-4 w-full sm:hidden`}
         >
           <Plus className="h-5 w-5" />
@@ -1610,7 +1613,7 @@ export const PatientAppointments: React.FC = () => {
             <div className="border-t border-slate-100 px-5 py-3.5 text-center">
               <button
                 type="button"
-                onClick={() => navigate('/patient/appointments/book')}
+                onClick={startBooking}
                 className={`${ui.link} inline-flex items-center gap-1`}
               >
                 {t('patientUi.appointments.startFirstBooking', { defaultValue: 'Start booking' })}

@@ -54,6 +54,8 @@ import { ToneIcon, type ToneHue, type ToneIconName } from '../../components/pati
 import { DateTile } from '../../components/patient-ui/DateTile';
 import { DirectionsSheet } from '../../components/patient-ui/AppointmentSheets';
 import { InitialsAvatar, SectionHeader, StatusPill, appointmentUi, ui } from '../../components/patient-ui/ui';
+import { useStartBooking } from '../../components/patient-ui/UnfinishedBookingSheet';
+import { BOOKING_PATH } from '../../lib/booking-draft';
 import { profileCompletion } from '../../lib/profile-completion';
 import { careTeamCountLabel } from '../../lib/care-team-count';
 import { formatMedicationDetailLine, normalizeMedicationDosageValue } from '../../lib/medication-display';
@@ -103,6 +105,7 @@ const AI_HEALTH_TIPS_AR = [
 
 export const PatientDashboard: React.FC = () => {
   const navigate = useNavigate();
+  const { startBooking, bookingSheet } = useStartBooking();
   const { t, i18n } = useTranslation('common');
   const locale = resolveLocale(i18n.language);
   const dtOpts = useCallback(
@@ -620,12 +623,13 @@ export const PatientDashboard: React.FC = () => {
       </section>
 
       <h2 className="sr-only">{localCopy.quickActions}</h2>
+      {bookingSheet}
       <div className="relative -mt-2 grid grid-cols-4 gap-2.5 sm:gap-3 lg:w-[calc((100%_-_3rem)*2/3_+_1.5rem)]">
         {quickActions.map((action) => (
           <button
             key={action.to}
             type="button"
-            onClick={() => navigate(action.to)}
+            onClick={() => (action.to === BOOKING_PATH ? startBooking() : navigate(action.to))}
             className="grid min-h-[100px] content-center justify-items-center gap-2 rounded-[20px] border border-slate-900/[0.04] bg-white px-0.5 py-3 text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.05),0_10px_22px_-12px_rgba(15,23,42,0.24)] transition active:translate-y-0.5"
           >
             <ToneIcon name={action.icon} hue={action.hue} size={52} />
@@ -734,7 +738,7 @@ export const PatientDashboard: React.FC = () => {
               </div>
               <button
                 type="button"
-                onClick={() => navigate('/patient/appointments/book')}
+                onClick={startBooking}
                 className={`${appointmentUi.btnSmallPrimary} w-full shrink-0 sm:w-auto`}
               >
                 <Plus className="h-4 w-4" />
@@ -1270,7 +1274,7 @@ export const PatientDashboard: React.FC = () => {
               ))}
               <button
                 type="button"
-                onClick={() => navigate('/patient/appointments/book')}
+                onClick={startBooking}
                 className={`grid ${careTeam.length === 0 ? 'w-full' : 'w-[140px]'} shrink-0 content-center justify-items-center gap-1 rounded-[20px] border-[1.5px] border-dashed border-[#9CCFE6] bg-[#F1F8FC] px-2.5 py-4 text-center text-sm text-slate-900`}
               >
                 <span className="mb-1 grid h-[52px] w-[52px] place-items-center rounded-2xl bg-white shadow-[0_1px_2px_rgba(15,23,42,0.06),0_8px_14px_-8px_rgba(10,106,150,0.45)]">
