@@ -361,7 +361,7 @@ export const PatientAIChat: React.FC = () => {
   const updateJumpToEnd = () => {
     const area = scrollAreaRef.current;
     if (!area) return;
-    setShowJumpToEnd(area.scrollHeight - area.scrollTop - area.clientHeight > 160);
+    setShowJumpToEnd(area.scrollHeight - area.scrollTop - area.clientHeight > 40);
   };
   const jumpToEnd = () => {
     const area = scrollAreaRef.current;
