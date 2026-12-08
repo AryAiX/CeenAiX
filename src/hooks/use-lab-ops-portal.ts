@@ -3,6 +3,8 @@ import { supabase } from '../lib/supabase';
 import { useQuery } from './use-query';
 import type { LabOrderStatus, LabOrderUrgency } from '../types';
 import { fetchAllPages, fetchByIdChunks } from '../lib/supabase-batches';
+import { clinicTodayKey } from '../lib/clinic-booking-time';
+import { CLINIC_TIME_ZONE, calendarDayKeyInTimeZone } from '../lib/i18n-ui';
 
 export type LabPriority = 'STAT' | 'Urgent' | 'Routine';
 export type LabDepartment = 'laboratory' | 'radiology';
@@ -598,12 +600,6 @@ interface VolumeTrendRow {
   sort_order: number;
 }
 
-const todayStartIso = () => {
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-  return now.toISOString();
-};
-
 const minutesBetween = (start: string | null, end: string | null) => {
   if (!start || !end) return null;
   return Math.max(0, Math.round((new Date(end).getTime() - new Date(start).getTime()) / 60000));
@@ -1106,7 +1102,11 @@ export function useLabOpsPortal(userId: string | null | undefined) {
       sortOrder: row.sort_order,
     }));
 
-    const startOfToday = todayStartIso();
+    // QA-464: "today" is the Dubai calendar day (it counted from the device's midnight, and
+    // studies scheduled for any later day counted as today).
+    const todayKey = clinicTodayKey();
+    const isToday = (iso: string | null | undefined) =>
+      Boolean(iso) && calendarDayKeyInTimeZone(iso as string, CLINIC_TIME_ZONE) === todayKey;
     const labEquipmentWarnings = equipment.filter((item) => item.department === 'laboratory' && item.status !== 'online').length;
     const imagingEquipmentWarnings = equipment.filter((item) => item.department === 'radiology' && item.status !== 'online').length;
     // Pending = strictly status='pending'. The previous version included
@@ -1166,9 +1166,9 @@ export function useLabOpsPortal(userId: string | null | undefined) {
         nabidhSubmitted: submittedNabidh,
         nabidhFailed: failedNabidh,
         criticalUnnotified: criticalValues.filter((c) => c.status === 'pending').length,
-        completedToday: samples.filter((sample) => sample.releasedAt && sample.releasedAt >= startOfToday).length,
-        sampleCountToday: samples.filter((sample) => sample.orderedAt >= startOfToday).length,
-        studyCountToday: imagingStudies.filter((study) => (study.scheduledAt ?? '') >= startOfToday).length,
+        completedToday: samples.filter((sample) => isToday(sample.releasedAt)).length,
+        sampleCountToday: samples.filter((sample) => isToday(sample.orderedAt)).length,
+        studyCountToday: imagingStudies.filter((study) => study.status !== 'rejected' && isToday(study.scheduledAt)).length,
       },
     };
   }, [memoizedUserId]);
