@@ -62,12 +62,13 @@ export const AiDataConsentCard = ({ onDecline }: AiDataConsentCardProps) => {
         </p>
       ) : null}
 
-      <div className="mt-[18px] flex flex-wrap gap-2.5">
+      {/* The two buttons stay in view at the bottom while the patient reads (review item 20). */}
+      <div className="sticky bottom-0 -mx-5 -mb-5 mt-4 flex gap-2.5 rounded-b-[20px] border-t border-white/10 bg-[#0F172A] px-5 py-3 ailt:border-slate-200 ailt:bg-white">
         <button
           type="button"
           onClick={() => void handleAccept()}
           disabled={saving}
-          className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-[14px] bg-[#0D9488] px-[18px] text-sm font-semibold text-white shadow-[0_1px_2px_rgba(20,184,166,0.3),0_8px_18px_-10px_rgba(20,184,166,0.6)] transition hover:bg-[#14B8A6] disabled:opacity-60 sm:flex-none ailt:hover:bg-[#0F766E]"
+          className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-[14px] bg-[#0D9488] px-3 py-1 text-sm sm:px-[18px] font-semibold leading-tight text-white shadow-[0_1px_2px_rgba(20,184,166,0.3),0_8px_18px_-10px_rgba(20,184,166,0.6)] transition hover:bg-[#14B8A6] disabled:opacity-60 sm:flex-none ailt:hover:bg-[#0F766E]"
         >
           {saving ? t('ai.consent.saving') : t('ai.consent.accept')}
         </button>
@@ -76,7 +77,7 @@ export const AiDataConsentCard = ({ onDecline }: AiDataConsentCardProps) => {
             type="button"
             onClick={onDecline}
             disabled={saving}
-            className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-[14px] border border-white/15 bg-white/5 px-4 text-sm font-semibold text-white/85 transition hover:bg-white/10 sm:flex-none ailt:border-slate-300 ailt:bg-white ailt:text-slate-900 ailt:hover:bg-slate-50"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-[14px] border border-white/15 bg-white/5 px-4 text-sm font-semibold whitespace-nowrap text-white/85 transition hover:bg-white/10 sm:flex-none ailt:border-slate-300 ailt:bg-white ailt:text-slate-900 ailt:hover:bg-slate-50"
           >
             {t('ai.consent.decline')}
           </button>

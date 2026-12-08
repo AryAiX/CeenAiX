@@ -1260,7 +1260,7 @@ export const PatientAIChat: React.FC = () => {
                   </div>
                 ) : null}
 
-                <div className="flex items-end gap-1.5 rounded-2xl border border-white/10 bg-white/[0.06] p-1.5 transition focus-within:border-cyan-400/50 focus-within:shadow-[0_0_0_3px_rgba(34,211,238,0.1)] ailt:border-slate-200 ailt:bg-slate-50 ailt:focus-within:border-[#67E8F9] ailt:focus-within:shadow-[0_0_0_3px_rgba(34,211,238,0.15)]">
+                <div className={`flex items-end gap-1.5 rounded-2xl border border-white/10 bg-white/[0.06] p-1.5 transition${aiConsentGiven ? '' : ' opacity-50'} focus-within:border-cyan-400/50 focus-within:shadow-[0_0_0_3px_rgba(34,211,238,0.1)] ailt:border-slate-200 ailt:bg-slate-50 ailt:focus-within:border-[#67E8F9] ailt:focus-within:shadow-[0_0_0_3px_rgba(34,211,238,0.15)]`}>
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
