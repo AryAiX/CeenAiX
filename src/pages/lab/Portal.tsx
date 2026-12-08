@@ -4365,6 +4365,9 @@ const ProfilePage = ({ data }: { data: LabPortalData | null }) => {
  */
 const SettingsPage = ({ data }: { data: LabPortalData | null }) => {
   const { t } = useTranslation();
+  // QA-459: the recorded setting texts in the page language when a translation exists.
+  const known = t('lab.settings.text', { returnObjects: true }) as Record<string, string> | string;
+  const text = (value: string) => (typeof known === 'object' && known[value]) || value;
   const sectionGroups = useMemo(() => {
     const settings = data?.settings ?? [];
     const map = new Map<string, typeof settings>();
@@ -4385,21 +4388,21 @@ const SettingsPage = ({ data }: { data: LabPortalData | null }) => {
       {sectionGroups.map(([section, items]) => (
         <SectionCard key={section}>
           <h2 className="mb-4 font-['Plus_Jakarta_Sans'] text-lg font-bold text-slate-900">
-            {t('lab.settings.section', { section })}
+            {t('lab.settings.section', { section: text(section) })}
           </h2>
           <dl className="space-y-4">
             {items.map((setting) => {
               const selected = setting.options.find((option) => option.isSelected);
               return (
                 <div key={setting.id} className="border-b border-slate-100 pb-4 last:border-b-0 last:pb-0">
-                  <dt className="font-semibold text-slate-900">{setting.label}</dt>
+                  <dt className="font-semibold text-slate-900">{text(setting.label)}</dt>
                   <dd className="mt-1 text-sm text-slate-600">
-                    {setting.options.length > 0 ? selected?.label ?? setting.value : setting.value}
+                    {text(setting.options.length > 0 ? selected?.label ?? setting.value : setting.value)}
                     {setting.options.length === 0 && !setting.enabled ? ` · ${t('lab.settings.off')}` : ''}
                   </dd>
                   {setting.options.length > 1 ? (
                     <dd className="mt-1 text-xs text-slate-400">
-                      {t('lab.settings.choices', { choices: setting.options.map((option) => option.label).join(' · ') })}
+                      {t('lab.settings.choices', { choices: setting.options.map((option) => text(option.label)).join(' · ') })}
                     </dd>
                   ) : null}
                 </div>
@@ -4416,9 +4419,15 @@ const SettingsPage = ({ data }: { data: LabPortalData | null }) => {
 // Page body router
 // ============================================================================
 
+/** QA-459: translated loading text. */
+const LoadingWorkspace = () => {
+  const { t } = useTranslation();
+  return <EmptyState label={t('lab.loadingWorkspace')} />;
+};
+
 const LabPageBody = ({ page, context }: { page: LabPage; context: LabPageContext }) => {
   if (context.loading && !context.data) {
-    return <EmptyState label="Loading Lab & Radiology workspace..." />;
+    return <LoadingWorkspace />;
   }
 
   switch (page) {

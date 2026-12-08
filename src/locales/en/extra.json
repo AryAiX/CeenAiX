@@ -4062,8 +4062,10 @@
       "none": "No settings recorded for this lab.",
       "section": "{{section}} settings",
       "off": "off",
-      "choices": "Choices: {{choices}}"
-    }
+      "choices": "Choices: {{choices}}",
+      "text": {}
+    },
+    "loadingWorkspace": "Loading the Lab & Radiology workspace…"
   },
   "pharmacy": {
     "queue": {},

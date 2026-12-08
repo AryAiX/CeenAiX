@@ -76,6 +76,7 @@ describe('Lab settings (QA-458)', () => {
     const page = renderSettings(settings);
 
     expect(within(page).getByRole('note')).toHaveTextContent('غير مستخدمة في البوابة بعد');
-    expect(page).toHaveTextContent('إعدادات General');
+    // QA-459: the recorded section name is translated too.
+    expect(page).toHaveTextContent('إعدادات عامة');
   });
 });

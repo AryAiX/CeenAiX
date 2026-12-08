@@ -4272,8 +4272,33 @@
       "none": "لا توجد إعدادات مسجلة لهذا المختبر.",
       "section": "إعدادات {{section}}",
       "off": "متوقف",
-      "choices": "الخيارات: {{choices}}"
-    }
+      "choices": "الخيارات: {{choices}}",
+      "text": {
+        "General": "عامة",
+        "Notifications": "الإشعارات",
+        "Auto-logout timer": "مؤقت تسجيل الخروج التلقائي",
+        "Barcode scanner input": "إدخال ماسح الباركود",
+        "Compact mode": "الوضع المضغوط",
+        "Default landing page": "الصفحة الافتراضية",
+        "Result units": "وحدات النتائج",
+        "Critical value escalation": "تصعيد القيم الحرجة",
+        "15 minutes": "١٥ دقيقة",
+        "30 minutes": "٣٠ دقيقة",
+        "60 minutes": "٦٠ دقيقة",
+        "USB HID (keyboard)": "USB HID (لوحة مفاتيح)",
+        "Serial port": "منفذ تسلسلي",
+        "Camera": "الكاميرا",
+        "On": "تشغيل",
+        "Off": "إيقاف",
+        "Dashboard": "لوحة التحكم",
+        "Lab Queue": "قائمة انتظار المختبر",
+        "Imaging Queue": "قائمة انتظار الأشعة",
+        "mmol/L (SI units)": "mmol/L (وحدات SI)",
+        "mg/dL (conventional)": "mg/dL (الوحدات التقليدية)",
+        "After 15 minutes": "بعد ١٥ دقيقة"
+      }
+    },
+    "loadingWorkspace": "جارٍ تحميل مساحة عمل المختبر والأشعة…"
   },
   "pharmacy": {
     "queue": {},
