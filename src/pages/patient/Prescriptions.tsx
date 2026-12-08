@@ -728,9 +728,20 @@ export const PatientPrescriptions: React.FC = () => {
   if (loading) {
     return (
       <div className="mx-auto w-full max-w-6xl animate-fadeIn pb-6">
-        <h1 className={ui.pageTitle}>{t('patient.prescriptions.titleMedications')}</h1>
-        <p className={ui.pageSubtitle}>{t('patient.prescriptions.subtitleLoading')}</p>
-        <div className="mt-4 space-y-3">
+        {/* Same title row as the loaded page, so nothing changes or pops in when the medicines arrive (review item 13). */}
+        <div className={`${ui.pageHeaderGap} flex items-start justify-between gap-3 md:items-end md:gap-4`}>
+          <div className="min-w-0">
+            <h1 className={ui.pageTitle}>{t('patient.prescriptions.titleMedications')}</h1>
+            <p className={ui.pageSubtitle}>{t('patient.prescriptions.subtitleTrack')}</p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2.5">
+            <button type="button" onClick={handleRefillCta} className={ui.btnSmallSecondary}>
+              <RefreshCw className="h-4 w-4" />
+              {t('patientUi.meds.requestRefill')}
+            </button>
+          </div>
+        </div>
+        <div className="space-y-3">
           <Skeleton className="h-28 w-full rounded-[20px]" />
           <Skeleton className="h-14 w-full rounded-[14px]" />
           <Skeleton className="h-40 w-full rounded-[20px]" />
@@ -775,15 +786,16 @@ export const PatientPrescriptions: React.FC = () => {
           <div className="min-w-0">
             <h3 className="text-base font-bold leading-snug text-slate-900">
               {formIcon(item.dosageForm)}
-              {medicineName(item)}
-              {item.dosage ? (
-                <>
-                  {' '}
-                  <span className="text-[#B45309]" dir="auto">
-                    {item.dosage}
-                  </span>
-                </>
-              ) : null}
+              {/* Name and dose stay one left-to-right piece, so Arabic still reads "Metformin 500 mg" (review item 24). */}
+              <span dir="ltr">
+                {medicineName(item)}
+                {item.dosage ? (
+                  <>
+                    {' '}
+                    <span className="text-[#B45309]">{item.dosage}</span>
+                  </>
+                ) : null}
+              </span>
             </h3>
             <p className="mt-px text-sm text-slate-600">{detailLine}</p>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-slate-500 md:mt-2">

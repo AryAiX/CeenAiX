@@ -144,10 +144,12 @@ export const PatientAppointments: React.FC = () => {
     data: doctorProfilesData,
     loading: doctorProfilesLoading,
     error: doctorProfilesError,
-  } = useQuery<DoctorAppointmentProfile[]>(
+  } = useQuery<{ key: string; rows: DoctorAppointmentProfile[] }>(
     async () => {
+      // The answer carries the doctor list it was asked for, so the page knows when the names match the appointments.
+      const key = doctorIds.join(',');
       if (doctorIds.length === 0) {
-        return [];
+        return { key, rows: [] };
       }
 
       const [{ data: userProfiles, error: userProfilesError }, { data: doctorProfilesData, error: doctorProfilesDataError }] =
@@ -168,17 +170,20 @@ export const PatientAppointments: React.FC = () => {
         (doctorProfilesData ?? []).map((doctorProfile) => [doctorProfile.user_id, doctorProfile])
       );
 
-      return (userProfiles ?? []).map((userProfile) => ({
-        userId: userProfile.user_id,
-        fullName: userProfile.full_name ?? t('shared.doctor'),
-        specialty: doctorProfileById.get(userProfile.user_id)?.specialization ?? null,
-        city: userProfile.city ?? null,
-        address: userProfile.address ?? null,
-      }));
+      return {
+        key,
+        rows: (userProfiles ?? []).map((userProfile) => ({
+          userId: userProfile.user_id,
+          fullName: userProfile.full_name ?? t('shared.doctor'),
+          specialty: doctorProfileById.get(userProfile.user_id)?.specialization ?? null,
+          city: userProfile.city ?? null,
+          address: userProfile.address ?? null,
+        })),
+      };
     },
     [doctorIds.join(',')]
   );
-  const doctorProfiles = useMemo(() => doctorProfilesData ?? [], [doctorProfilesData]);
+  const doctorProfiles = useMemo(() => doctorProfilesData?.rows ?? [], [doctorProfilesData]);
 
   const doctorProfileById = useMemo(
     () => new Map(doctorProfiles.map((doctorProfile) => [doctorProfile.userId, doctorProfile])),
@@ -811,7 +816,7 @@ export const PatientAppointments: React.FC = () => {
   // narrow phone the row slides with arrows instead of cutting a name short.
   const renderTabs = () => (
     <SectionTabs
-      tabs={statusOptions.map((opt) => ({ id: opt.value, label: t(opt.labelKey), count: opt.count }))}
+      tabs={statusOptions.map((opt) => ({ id: opt.value, label: t(opt.labelKey), count: isLoadingPage ? null : opt.count }))}
       active={statusFilter}
       onChange={setStatusFilter}
       label={t('patient.appointments.filterStatus')}
@@ -1436,7 +1441,18 @@ export const PatientAppointments: React.FC = () => {
     return () => clearTimeout(timer);
   }, [showSuccessBanner, showRescheduledBanner, showPreVisitCompletedBanner, navigate]);
 
-  const isLoadingPage = loading || doctorProfilesLoading;
+  // Grey boxes only until the first full answer (appointments plus their doctors' names) is in. Before, the page showed
+  // the list, went back to grey boxes while the doctors' names loaded, then showed the list again (a flicker).
+  const firstLoadReady =
+    !loading &&
+    (appointmentsData !== null || Boolean(error)) &&
+    !doctorProfilesLoading &&
+    (doctorProfilesData?.key === doctorIds.join(',') || Boolean(doctorProfilesError));
+  const [hasShownPage, setHasShownPage] = useState(false);
+  useEffect(() => {
+    if (firstLoadReady) setHasShownPage(true);
+  }, [firstLoadReady]);
+  const isLoadingPage = !hasShownPage && !firstLoadReady;
   const totalFilteredEmpty =
     !isLoadingPage &&
     upcomingAppointments.length === 0 &&

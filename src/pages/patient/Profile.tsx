@@ -358,7 +358,7 @@ export const Profile: React.FC = () => {
     }
   };
   const { user } = useAuth();
-  const { data: profile, refetch: refetchProfile } = useUserProfile();
+  const { data: profile, loading: profileLoading, refetch: refetchProfile } = useUserProfile();
   const { data: records } = usePatientRecords(user?.id);
   const { data: insurance } = usePatientInsurance(user?.id);
   const { data: vaultDocuments, refetch: refetchVault } = usePatientDocumentVault(user?.id);
@@ -376,6 +376,13 @@ export const Profile: React.FC = () => {
   const [savingPersonal, setSavingPersonal] = useState(false);
   const [savingInsurance, setSavingInsurance] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
+
+  const [patientProfileLoaded, setPatientProfileLoaded] = useState(false);
+  // While the first answer is on its way the summary shows grey bars, not "Add your name" / "Not set" (review item 13).
+  const summaryLoading = (profileLoading && !profile) || !patientProfileLoaded;
+  const loadingBar = (width: string) => (
+    <span className={`inline-block h-[0.9em] animate-pulse rounded-md bg-gray-200 align-middle ${width}`} aria-hidden="true" />
+  );
 
   const [personalInfo, setPersonalInfo] = useState({
     fullName: '',
@@ -418,6 +425,7 @@ export const Profile: React.FC = () => {
       .maybeSingle()
       .then(({ data, error: fetchError }) => {
         if (!mounted) return;
+        setPatientProfileLoaded(true);
         if (fetchError) {
           setSaveError(fetchError.message);
           return;
@@ -900,12 +908,14 @@ export const Profile: React.FC = () => {
       </div>
       <div className="min-w-0">
         <h2 className="break-words text-[17px] font-bold leading-tight tracking-[-0.01em] text-slate-900">
-          {personalInfo.fullName || t('patient.profile.addYourName')}
+          {summaryLoading ? loadingBar('w-40') : personalInfo.fullName || t('patient.profile.addYourName')}
         </h2>
         <p className="mt-1 text-[13px] font-medium text-gray-500">
-          {t('patient.profile.idLine', {
-            id: personalInfo.emiratesId?.trim() ? `⁦${personalInfo.emiratesId}⁩` : notSet,
-          })}
+          {summaryLoading
+            ? loadingBar('w-24')
+            : t('patient.profile.idLine', {
+                id: personalInfo.emiratesId?.trim() ? `⁦${personalInfo.emiratesId}⁩` : notSet,
+              })}
         </p>
       </div>
       {photoError?.target === 'profile' ? <div className="col-span-2 -my-3">{photoErrorFor('profile')}</div> : null}
@@ -913,18 +923,18 @@ export const Profile: React.FC = () => {
         <SummaryTile
           tone="blood"
           label={t('patient.profile.cardBloodType')}
-          value={personalInfo.bloodType ? <span dir="ltr">{personalInfo.bloodType}</span> : notSet}
+          value={summaryLoading ? loadingBar('w-14') : personalInfo.bloodType ? <span dir="ltr">{personalInfo.bloodType}</span> : notSet}
         />
         <SummaryTile
           tone="dob"
           label={t('patient.profile.cardDob')}
-          value={personalInfo.dateOfBirth ? formatDateOfBirth(personalInfo.dateOfBirth) : notSet}
+          value={summaryLoading ? loadingBar('w-16') : personalInfo.dateOfBirth ? formatDateOfBirth(personalInfo.dateOfBirth) : notSet}
         />
         <SummaryTile
           tone="emergency"
           wide
           label={t('patient.profile.cardEmergency')}
-          value={personalInfo.emergencyContactName || notSet}
+          value={summaryLoading ? loadingBar('w-16') : personalInfo.emergencyContactName || notSet}
           sub={
             personalInfo.emergencyContactPhone ? <span dir="ltr">{personalInfo.emergencyContactPhone}</span> : null
           }

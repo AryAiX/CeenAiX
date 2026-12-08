@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -136,6 +136,13 @@ export const PortalShell = ({
     setPatientAlertDismissed(false);
   }, [location.pathname]);
 
+  // A newly opened page starts at its top. The patient pages scroll inside <main>, which kept the last page's
+  // position, so a page opened from the menu could appear half-way down with its title hidden (review item 12).
+  const patientMainRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    patientMainRef.current?.scrollTo({ top: 0 });
+  }, [location.pathname]);
+
   useEffect(() => {
     if (!patientMenuOpen) {
       return;
@@ -151,18 +158,33 @@ export const PortalShell = ({
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [patientMenuOpen]);
 
+  // Unread count for the bell: the same notifications the Notifications page lists (dismissed ones are left out,
+  // review item 8). Read again on every page change, so marking things read there shows on the bell straight away.
+  // On the Notifications page itself the bell stays clear, as before (opening the page clears the dot).
+  const onNotificationsPage = location.pathname.startsWith('/patient/notifications');
   useEffect(() => {
     if (role !== 'patient' || !user?.id) return;
-
-    // Fetch initial unread count
+    if (onNotificationsPage) {
+      setUnreadNotificationsCount(0);
+      return;
+    }
+    let cancelled = false;
     void supabase
       .from('notifications')
       .select('id', { count: 'exact', head: true })
       .eq('user_id', user.id)
       .eq('is_read', false)
+      .eq('is_deleted', false)
       .then(({ count }) => {
-        setUnreadNotificationsCount(count ?? 0);
+        if (!cancelled) setUnreadNotificationsCount(count ?? 0);
       });
+    return () => {
+      cancelled = true;
+    };
+  }, [role, user?.id, location.pathname, onNotificationsPage]);
+
+  useEffect(() => {
+    if (role !== 'patient' || !user?.id) return;
 
     // Subscribe to real-time new notifications
     const channel = supabase
@@ -728,7 +750,7 @@ export const PortalShell = ({
             </div>
           </div>
 
-          <main className="min-w-0 flex-1 overflow-y-auto">
+          <main ref={patientMainRef} className="min-w-0 flex-1 overflow-y-auto">
             {showPatientDashboardAlert ? (
               <div
                 className={`flex items-center justify-between border-b border-red-100 bg-red-50 px-6 py-2.5 ${

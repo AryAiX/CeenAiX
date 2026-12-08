@@ -923,6 +923,7 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
 
   const renderPatientWorkspace = () => {
     const searching = Boolean(searchQuery.trim());
+    const listLoading = loadingConversations && conversations.length === 0;
     let previousDay = '';
 
     return (
@@ -935,7 +936,12 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
                 <div className="flex min-w-0 flex-col gap-0.5">
                   <h2 className="text-[17px] font-bold leading-snug text-slate-900">{t(`${namespace}.conversations`)}</h2>
                   <span className="whitespace-nowrap text-[13px] font-medium text-slate-500">
-                    {t(`${namespace}.conversationCount`, { count: conversations.length })}
+                    {/* A grey bar while the list loads, not "0 threads" (review item 13). */}
+                    {loadingConversations && conversations.length === 0 ? (
+                      <span className="inline-block h-[0.9em] w-16 animate-pulse rounded-md bg-gray-200 align-middle" aria-hidden="true" />
+                    ) : (
+                      t(`${namespace}.conversationCount`, { count: conversations.length })
+                    )}
                   </span>
                 </div>
                 {loadingConversations || conversations.length > 0 ? (
@@ -965,10 +971,11 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
 
             <div
               className={`flex flex-1 flex-col p-2 lg:min-h-0 lg:overflow-y-auto${
-                loadingConversations || filteredConversations.length === 0 ? ' min-h-[240px]' : ''
+                listLoading || filteredConversations.length === 0 ? ' min-h-[240px]' : ''
               }`}
             >
-              {loadingConversations ? (
+              {/* Grey rows only on the first load; a later reload keeps the list on screen (no flicker). */}
+              {listLoading ? (
                 <div className="space-y-2 p-1">
                   {Array.from({ length: 5 }).map((_, index) => (
                     <div key={index} className="rounded-[14px] p-3">
