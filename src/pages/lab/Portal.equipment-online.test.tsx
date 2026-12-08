@@ -85,7 +85,7 @@ describe('Bringing an instrument back online (QA-439)', () => {
     await i18n.changeLanguage('ar');
     const page = renderEquipment();
 
-    fireEvent.click(within(page).getByRole('button', { name: /Mark Online/ }));
+    fireEvent.click(within(page).getByRole('button', { name: '✅ إعادة إلى الخدمة' }));  // QA-444: the button is in Arabic too.
     await act(async () => {
       fireEvent.click(confirmMarkOnline());
     });

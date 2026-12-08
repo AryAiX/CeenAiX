@@ -4040,7 +4040,10 @@
       "lastQc": "آخر ضبط جودة",
       "reagents": "مستويات الكواشف",
       "maintenanceDue": "موعد الصيانة: {{date}}",
-      "onlineNeedsQc": "لا يعود الجهاز إلى الخدمة إلا بعد نجاح تشغيل ضبط جودة عليه منذ خروجه من الخدمة."
+      "onlineNeedsQc": "لا يعود الجهاز إلى الخدمة إلا بعد نجاح تشغيل ضبط جودة عليه منذ خروجه من الخدمة.",
+      "logMaintenance": "⚙️ تسجيل صيانة",
+      "markOnline": "✅ إعادة إلى الخدمة",
+      "none": "لا توجد أجهزة مسجلة لهذا القسم بعد."
     },
     "maintenance": {
       "title": "تسجيل صيانة — {{name}}",
@@ -4090,7 +4093,8 @@
       "low_few": "{{count}} كواشف أقل من ٥٠٪",
       "low_many": "{{count}} كاشفًا أقل من ٥٠٪",
       "low_other": "{{count}} كاشف أقل من ٥٠٪",
-      "item": "{{instrument}}: {{reagent}} {{percent}}٪"
+      "item": "{{instrument}}: {{reagent}} {{percent}}٪",
+      "percent": "{{percent}}٪"
     }
   },
   "pharmacy": {

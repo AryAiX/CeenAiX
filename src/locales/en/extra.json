@@ -3870,7 +3870,10 @@
       "lastQc": "Last QC",
       "reagents": "Reagent levels",
       "maintenanceDue": "Maintenance due: {{date}}",
-      "onlineNeedsQc": "The instrument goes back online only after a QC run on it has passed since it went out of use."
+      "onlineNeedsQc": "The instrument goes back online only after a QC run on it has passed since it went out of use.",
+      "logMaintenance": "⚙️ Log Maintenance",
+      "markOnline": "✅ Mark Online",
+      "none": "No equipment recorded for this department yet."
     },
     "maintenance": {
       "title": "Log maintenance — {{name}}",
@@ -3912,7 +3915,8 @@
     "reagents": {
       "low_one": "{{count}} reagent below 50%",
       "low_other": "{{count}} reagents below 50%",
-      "item": "{{instrument}}: {{reagent}} {{percent}}%"
+      "item": "{{instrument}}: {{reagent}} {{percent}}%",
+      "percent": "{{percent}}%"
     }
   },
   "pharmacy": {

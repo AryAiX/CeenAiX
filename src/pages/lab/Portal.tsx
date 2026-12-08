@@ -3439,7 +3439,7 @@ const EquipmentCard = ({
               <div key={r.name}>
                 <div className="flex justify-between text-xs">
                   <span className="text-slate-700">{r.name}</span>
-                  <span className={`font-bold ${r.percent < 50 ? 'text-amber-700' : 'text-slate-700'}`}>{r.percent}%</span>
+                  <span className={`font-bold ${r.percent < 50 ? 'text-amber-700' : 'text-slate-700'}`}>{t('lab.reagents.percent', { percent: r.percent })}</span>
                 </div>
                 <ProgressMeter value={r.percent} tone={r.percent < 50 ? 'accent-amber-500' : 'accent-emerald-500'} />
               </div>
@@ -3464,7 +3464,7 @@ const EquipmentCard = ({
             onClick={onMaintenanceClick}
             className="flex-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-700 hover:bg-amber-100 text-center"
           >
-            ⚙️ Log Maintenance
+            {t('lab.equipment.logMaintenance')}
           </button>
           {item.status === 'maintenance' || item.status === 'warning' ? (
             <button
@@ -3472,7 +3472,7 @@ const EquipmentCard = ({
               onClick={onMarkOnlineClick}
               className="flex-1 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 hover:bg-emerald-100 text-center"
             >
-              ✅ Mark Online
+              {t('lab.equipment.markOnline')}
             </button>
           ) : null}
         </div>
@@ -3520,6 +3520,9 @@ const EquipmentPage = ({ context, department }: { context: LabPageContext; depar
             {t('lab.maintenanceLog.notLoaded')}
           </div>
         ) : null}
+
+        {/* QA-444: an empty lab showed a blank page. */}
+        {items.length === 0 ? <EmptyState label={t('lab.equipment.none')} /> : null}
 
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {items.map((item) => (

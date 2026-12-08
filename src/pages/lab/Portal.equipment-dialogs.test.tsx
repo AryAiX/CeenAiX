@@ -124,7 +124,7 @@ describe('Equipment dialogs (QA-440)', () => {
   it('is in Arabic', async () => {
     await i18n.changeLanguage('ar');
     const page = renderEquipment();
-    fireEvent.click(within(page).getByRole('button', { name: /Log Maintenance/ }));
+    fireEvent.click(within(page).getByRole('button', { name: '⚙️ تسجيل صيانة' }));  // QA-444: the button is in Arabic too.
     const dialog = screen.getByRole('dialog', { name: 'تسجيل صيانة — QA Analyzer' });
 
     expect(within(dialog).getByLabelText('السبب')).toBeInTheDocument();
