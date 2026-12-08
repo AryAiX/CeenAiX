@@ -585,9 +585,10 @@ const Pill = ({ children, className = '' }: { children: ReactNode; className?: s
   </span>
 );
 
-const EmptyState = ({ label }: { label: string }) => (
+const EmptyState = ({ label, children }: { label: string; children?: ReactNode }) => (
   <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-8 text-center text-sm text-slate-500">
     {label}
+    {children ? <div className="mt-3 flex justify-center">{children}</div> : null}
   </div>
 );
 
@@ -909,6 +910,12 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
               );
             })}
           </div>
+          {/* QA-467: the card was blank under the filters when there was no sample. */}
+          {dashboardSamples.length === 0 ? (
+            <p className="rounded-xl bg-slate-50 p-3 text-center text-xs text-slate-500" data-testid="dashboard-queue-empty">
+              {samples.length === 0 ? t('lab.emptyStates.queueNone') : t('lab.emptyStates.queueFiltered')}
+            </p>
+          ) : null}
           <div className="space-y-3">
             {dashboardSamples.map((sample) => {
               // QA-391: the real stage; "critical, doctor not told" only while it is still pending
@@ -1002,6 +1009,12 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
                 </button>
               ))}
             </div>
+          ) : null}
+          {/* QA-467: the card was blank when no study was scanning, waiting or scheduled. */}
+          {activeStudies.length + reportPending.length + scheduledStudies.length === 0 ? (
+            <p className="rounded-xl bg-slate-50 p-3 text-center text-xs text-slate-500" data-testid="dashboard-imaging-empty">
+              {t('lab.emptyStates.imagingActiveNone')}
+            </p>
           ) : null}
           {/* QA-392: like the Imaging Queue (QA-436): "… remaining" was a stored number, the room fell
               back to "Scanner", and "🔴 OVERDUE" used a made-up 240-minute limit. */}
@@ -1317,6 +1330,12 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
   const remaining = Math.max(0, filtered.length - visible.length);
   // A new filter or search starts again at 50.
   const resetLimit = () => setLimit(LAB_QUEUE_PAGE_SIZE);
+  const resetFilters = () => {
+    setPriority('all');
+    setStatuses(new Set(SAMPLE_STAGES));
+    setSearchQuery('');
+    resetLimit();
+  };
   // QA-396: only rows the database will really release (same rule as lab_release_order).
   const releasableSelected = useMemo(
     () =>
@@ -1373,12 +1392,7 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
         setStatuses(next);
         resetLimit();
       }}
-      onReset={() => {
-        setPriority('all');
-        setStatuses(new Set(SAMPLE_STAGES));
-        setSearchQuery('');
-        resetLimit();
-      }}
+      onReset={resetFilters}
       searchQuery={searchQuery}
       setSearchQuery={(next) => {
         setSearchQuery(next);
@@ -1386,6 +1400,24 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
       }}
     />
   );
+
+  // QA-467: the queue showed only its table headers (or nothing on a phone) when it was empty.
+  const queueEmpty =
+    visible.length === 0 ? (
+      <div className="p-4" data-testid="lab-queue-empty">
+        <EmptyState label={allSamples.length === 0 ? t('lab.emptyStates.queueNone') : t('lab.emptyStates.queueFiltered')}>
+          {allSamples.length > 0 ? (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50"
+            >
+              {t('lab.queue.reset')}
+            </button>
+          ) : null}
+        </EmptyState>
+      </div>
+    ) : null;
 
   /** The pieces of one sample, shared by the table row and the phone card. */
   const sampleParts = (sample: LabPortalSample) => {
@@ -1546,7 +1578,8 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
         </div>
         {filtersOpen ? <div id="lab-queue-filters">{filterSidebar}</div> : null}
         {toolbar}
-        <ul className="space-y-3 p-3">
+        {queueEmpty}
+        <ul className="space-y-3 p-3" hidden={visible.length === 0}>
           {visible.map((sample) => {
             const parts = sampleParts(sample);
             const accent = parts.isCritical || parts.isStat
@@ -1595,7 +1628,8 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
         {toolbar}
         <div className="flex flex-1 overflow-hidden">
           <div className="flex-1 overflow-auto">
-            <div className="min-w-[1100px]">
+            {queueEmpty}
+            <div className="min-w-[1100px]" hidden={visible.length === 0}>
               <table className="w-full text-sm">
                 <thead className="bg-slate-50 text-start text-[11px] uppercase tracking-[0.16em] text-slate-400 rtl:tracking-normal">
                   <tr>
@@ -2535,7 +2569,10 @@ const QualityControlView = ({ context }: { context: LabPageContext }) => {
       <SectionCard>
         <h2 className="mb-1 font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">{t('lab.qcPage.runsTitle')}</h2>
         <p className="mb-3 text-xs text-slate-500">{t('lab.queue.showing', { shown: shownRuns.length, total: runs.length })}</p>
-        {isPhone ? (
+        {/* QA-467: an empty QC log showed only the table headers. */}
+        {runs.length === 0 ? (
+          <EmptyState label={t('lab.emptyStates.qcRuns', { action: t('lab.qcLog.open') })} />
+        ) : isPhone ? (
           // QA-429: on a phone each run is a card (the 7-column table ran off the screen).
           <ul className="space-y-2">
             {shownRuns.map((run) => (
@@ -2706,6 +2743,26 @@ const ImagingQueueView = ({ context }: { context: LabPageContext }) => {
             </button>
           ))}
         </div>
+
+        {/* QA-467: the page showed nothing under the filters when no study matched. */}
+        {filtered.length === 0 ? (
+          <div data-testid="imaging-queue-empty">
+            <EmptyState label={studies.length === 0 ? t('lab.emptyStates.imagingNone') : t('lab.emptyStates.imagingFiltered')}>
+              {studies.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModalityFilter(ALL_MODALITIES);
+                    setStatusFilter('all');
+                  }}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50"
+                >
+                  {t('lab.queue.reset')}
+                </button>
+              ) : null}
+            </EmptyState>
+          </div>
+        ) : null}
 
         {active.length > 0 ? (
           <SectionCard>
@@ -3360,6 +3417,8 @@ const RadiologyReportsPage = ({ context }: { context: LabPageContext }) => {
           ))}
         </div>
 
+        {/* QA-467: an empty tab showed nothing. */}
+        {list.length === 0 ? <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-500">{t('lab.emptyStates.reportsTab')}</p> : null}
         <div className="space-y-2">
           {list.slice(0, listLimit).map((study) => {
             return (
@@ -3428,7 +3487,7 @@ const RadiologyReportsPage = ({ context }: { context: LabPageContext }) => {
         </div>
       ) : (
         <div className="flex flex-1 items-center justify-center bg-slate-50">
-          <EmptyState label={t('lab.report.selectStudy')} />
+          <EmptyState label={list.length === 0 ? t('lab.emptyStates.reportsNone') : t('lab.report.selectStudy')} />
         </div>
       )}
     </div>
@@ -3884,7 +3943,12 @@ const NabidhPage = ({ context }: { context: LabPageContext }) => {
               "=" could run as a formula). Removed for now, as the queue CSV export. */}
         </div>
         {/* QA-449: translated, Dubai time, start/end columns, cards on a phone. */}
-        {isPhone ? (
+        {/* QA-467: nothing submitted today showed only the table headers. */}
+        {submittedToday.length === 0 ? (
+          <div className="mt-3">
+            <EmptyState label={t('lab.emptyStates.nabidhToday')} />
+          </div>
+        ) : isPhone ? (
           <ul className="mt-3 space-y-2">
             {submittedToday.slice(0, historyLimit).map((event) => (
               <li key={event.id} className="rounded-xl border border-slate-100 bg-white p-3 text-sm">
@@ -4066,6 +4130,8 @@ const AnalyticsView = ({ data }: { data: LabPortalData | null }) => {
           <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">{t('lab.analytics.modalityTitle')}</h3>
           <p className="mt-1 text-xs text-slate-500">{t('lab.analytics.studies', { count: totalRad })}</p>
           {/* QA-452: the modalities in the data (the fixed MRI/CT/X-Ray/USS/PET list missed real names). */}
+          {/* QA-467: an empty period showed only "0 studies". */}
+          {figures.modalities.length === 0 ? <p className="mt-3 text-xs text-slate-500">{t('lab.analytics.noneInPeriod')}</p> : null}
           <div className="mt-4 space-y-2">
             {figures.modalities.map((m) => {
               const pct = totalRad > 0 ? Math.round((m.count / totalRad) * 100) : 0;
@@ -4088,7 +4154,10 @@ const AnalyticsView = ({ data }: { data: LabPortalData | null }) => {
         <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">
           {t('lab.analytics.criticalTitle', { count: criticals.length })}
         </h3>
-        {criticalTiming.notified === 0 ? (
+        {/* QA-467: with no critical value today it showed empty table headers. */}
+        {criticals.length === 0 ? (
+          <p className="mt-1 text-xs text-slate-500">{t('lab.emptyStates.criticalToday')}</p>
+        ) : criticalTiming.notified === 0 ? (
           <p className="mt-1 text-xs text-slate-500">{t('lab.analytics.criticalNoneNotified')}</p>
         ) : (
           <>
@@ -4107,7 +4176,7 @@ const AnalyticsView = ({ data }: { data: LabPortalData | null }) => {
           </>
         )}
         {/* QA-454: translated, start/end columns, cards on a phone. */}
-        {isPhone ? (
+        {criticals.length === 0 ? null : isPhone ? (
           <ul className="mt-3 space-y-2">
             {criticals.map((c) => (
               <li key={c.id} className="rounded-xl border border-slate-100 bg-white p-3 text-sm">

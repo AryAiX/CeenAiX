@@ -4251,6 +4251,18 @@
           "laboratory": "Lab equipment →"
         }
       }
+    },
+    "emptyStates": {
+      "queueNone": "No samples in the queue yet. New lab orders for this lab will appear here.",
+      "queueFiltered": "No samples match these filters.",
+      "imagingNone": "No imaging studies yet. New imaging orders for this lab will appear here.",
+      "imagingFiltered": "No studies match these filters.",
+      "imagingActiveNone": "No study is scanning, waiting for a report or scheduled.",
+      "qcRuns": "No QC runs recorded yet. Use \"{{action}}\" to add one.",
+      "nabidhToday": "Nothing has been submitted to NABIDH today.",
+      "criticalToday": "No critical values today.",
+      "reportsTab": "No studies in this tab.",
+      "reportsNone": "No studies are waiting for a report."
     }
   },
   "pharmacy": {
