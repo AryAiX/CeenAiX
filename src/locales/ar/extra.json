@@ -4337,7 +4337,8 @@
         "nabidh": "إرسالات نابض",
         "analytics": "التحليلات",
         "profile": "الملف",
-        "settings": "الإعدادات"
+        "settings": "الإعدادات",
+        "notifications": "الإشعارات"
       },
       "sections": {
         "overview": "نظرة عامة",
@@ -4360,7 +4361,8 @@
         "nabidh": "مزامنة نابض",
         "analytics": "التحليلات",
         "profile": "الملف",
-        "settings": "الإعدادات"
+        "settings": "الإعدادات",
+        "notifications": "الإشعارات"
       },
       "header": {
         "profile": "فتح ملف المختبر",
@@ -4370,12 +4372,12 @@
           "lab": "المختبر",
           "radiology": "الأشعة"
         },
-        "critical_zero": "لا توجد قيم حرجة بانتظار الإبلاغ · فتح لوحة التحكم",
-        "critical_one": "قيمة حرجة واحدة بانتظار الإبلاغ · فتح لوحة التحكم",
-        "critical_two": "قيمتان حرجتان بانتظار الإبلاغ · فتح لوحة التحكم",
-        "critical_few": "{{count}} قيم حرجة بانتظار الإبلاغ · فتح لوحة التحكم",
-        "critical_many": "{{count}} قيمة حرجة بانتظار الإبلاغ · فتح لوحة التحكم",
-        "critical_other": "{{count}} قيمة حرجة بانتظار الإبلاغ · فتح لوحة التحكم"
+        "notifications_zero": "الإشعارات، لا يوجد غير مقروء",
+        "notifications_one": "الإشعارات، إشعار واحد غير مقروء",
+        "notifications_two": "الإشعارات، إشعاران غير مقروءين",
+        "notifications_few": "الإشعارات، {{count}} إشعارات غير مقروءة",
+        "notifications_many": "الإشعارات، {{count}} إشعارًا غير مقروء",
+        "notifications_other": "الإشعارات، {{count}} إشعار غير مقروء"
       },
       "stats": {
         "samples": "{{samples}} عينة · {{complete}} مكتملة",
@@ -4392,6 +4394,36 @@
         "nabidh_few": "{{count}} سجلات بانتظار الإرسال إلى نابض",
         "nabidh_many": "{{count}} سجلًا بانتظار الإرسال إلى نابض",
         "nabidh_other": "{{count}} سجل بانتظار الإرسال إلى نابض"
+      }
+    },
+    "notifications": {
+      "unreadTitle": "الإشعارات غير المقروءة",
+      "refresh": "تحديث",
+      "markAllRead": "تعليم الكل كمقروء",
+      "listTitle": "كل الإشعارات",
+      "filter": "عرض",
+      "filterAll": "الكل",
+      "filterUnread_zero": "غير المقروءة ({{count}})",
+      "filterUnread_one": "غير المقروءة ({{count}})",
+      "filterUnread_two": "غير المقروءة ({{count}})",
+      "filterUnread_few": "غير المقروءة ({{count}})",
+      "filterUnread_many": "غير المقروءة ({{count}})",
+      "filterUnread_other": "غير المقروءة ({{count}})",
+      "loading": "جارٍ التحميل…",
+      "empty": "لا توجد إشعارات بعد",
+      "emptyUnread": "لا توجد إشعارات غير مقروءة",
+      "emptyHint": "ستظهر هنا طلبات المختبر الجديدة وطلبات الأشعة الجديدة وتقارير الأشعة التي راجعها الطبيب.",
+      "unreadBadge": "غير مقروء",
+      "open": "فتح",
+      "markRead": "تعليم كمقروء",
+      "dismiss": "إخفاء",
+      "dismissLabel": "إخفاء \"{{title}}\"",
+      "loadFailed": "تعذّر تحميل الإشعارات. يُرجى المحاولة مرة أخرى.",
+      "updateFailed": "تعذّر تحديث الإشعارات. يُرجى المحاولة مرة أخرى.",
+      "titles": {
+        "newLabOrder": "طلب مختبر جديد",
+        "newImagingOrder": "طلب أشعة جديد",
+        "reportReviewed": "راجع الطبيب التقرير"
       }
     }
   },

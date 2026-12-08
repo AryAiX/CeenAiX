@@ -59,7 +59,8 @@ describe('Lab dashboard: Mark Doctor Notified (QA-383)', () => {
     expect(within(dialog).getByLabelText('Who was told?')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Mark as notified' })).toBeDisabled();
     expect(supabase.rpc).not.toHaveBeenCalled();
-    expect(supabase.from).not.toHaveBeenCalled();
+    // QA-466: the bell reads the unread notification count; nothing else is touched.
+    expect(vi.mocked(supabase.from).mock.calls.filter(([table]) => table !== 'notifications')).toEqual([]);
   });
 
   it('saves through the database function with who was told, then reloads', async () => {

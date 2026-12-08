@@ -64,6 +64,7 @@ export { useDoctorPrescriptions } from './use-doctor-prescriptions';
 export { useDoctorLabOrders } from './use-doctor-lab-orders';
 export { useDoctorNotifications } from './use-doctor-notifications';
 export { usePatientNotifications } from './use-patient-notifications';
+export { useLabUnreadNotifications } from './use-lab-notifications';
 export type { PatientDerivedNotification, PatientNotificationsData } from './use-patient-notifications';
 export { useMedicationCatalogSearch } from './use-medication-catalog-search';
 export { useLabTestCatalogSearch } from './use-lab-test-catalog-search';

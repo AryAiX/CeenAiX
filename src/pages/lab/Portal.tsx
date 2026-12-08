@@ -26,7 +26,7 @@ import { useAuth } from '../../lib/auth-context';
 import { clinicTodayKey, formatClinicTime } from '../../lib/clinic-booking-time';
 import { CLINIC_TIME_ZONE, calendarDayKeyInTimeZone, formatLocaleDigits, formatRelativeTime } from '../../lib/i18n-ui';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
-import { useLabOpsActions, useLabOpsPortal } from '../../hooks';
+import { useLabOpsActions, useLabOpsPortal, useLabUnreadNotifications } from '../../hooks';
 import type {
   LabPortalCriticalValue,
   LabPortalData,
@@ -67,6 +67,7 @@ import { QC_RESULT_LABEL } from './qc-log';
 import { QcReviewDialog } from './QcReviewDialog';
 import { ReportSignDialog } from './ReportSignDialog';
 import { RejectImagingDialog, RejectOrderDialog } from './RejectOrderDialog';
+import { LabNotificationsPanel } from './LabNotifications';
 
 // ============================================================================
 // Types
@@ -86,7 +87,8 @@ type LabPage =
   | 'nabidh'
   | 'analytics'
   | 'profile'
-  | 'settings';
+  | 'settings'
+  | 'notifications';
 
 interface LabNavItem {
   page: LabPage;
@@ -205,9 +207,10 @@ const routeArea: Record<LabPage, 'portal' | 'laboratory' | 'radiology'> = {
   analytics: 'portal',
   profile: 'portal',
   settings: 'portal',
+  notifications: 'portal',
 };
 
-const buildNavSections = (data: LabPortalData | null, t: TFunction): LabNavSection[] => [
+const buildNavSections = (data: LabPortalData | null, t: TFunction, unreadNotifications = 0): LabNavSection[] => [
   {
     label: t('lab.frame.sections.overview'),
     items: [
@@ -218,6 +221,15 @@ const buildNavSections = (data: LabPortalData | null, t: TFunction): LabNavSecti
         icon: Activity,
         badge: data?.metrics.criticalUnnotified || undefined,
         badgeTone: 'red',
+      },
+      // QA-466: the lab team's notifications (QA-465 writes them).
+      {
+        page: 'notifications',
+        href: '/lab/notifications',
+        label: t('lab.frame.nav.notifications'),
+        icon: Bell,
+        badge: unreadNotifications ? (unreadNotifications > 99 ? '99+' : unreadNotifications) : undefined,
+        badgeTone: 'blue',
       },
     ],
   },
@@ -263,8 +275,18 @@ const badgeClass = (tone: LabNavItem['badgeTone']) => {
   return 'bg-blue-500 text-white';
 };
 
-const PageHeader = ({ page, context, onSignOut }: { page: LabPage; context: LabPageContext; onSignOut: () => void }) => {
-  const { t } = useTranslation();
+const PageHeader = ({
+  page,
+  context,
+  unreadNotifications,
+  onSignOut,
+}: {
+  page: LabPage;
+  context: LabPageContext;
+  unreadNotifications: number;
+  onSignOut: () => void;
+}) => {
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const facility = context.data?.facility;
   return (
@@ -283,8 +305,7 @@ const PageHeader = ({ page, context, onSignOut }: { page: LabPage; context: LabP
         <LanguageSwitcher dense />
         {/* QA-463: "All / Lab Only / Radiology Only" looked like filters but only opened pages;
             they now say where they go and mark the current area. "Scan Sample / Study" opened the
-            results page (scanning was removed earlier) and is gone. The bell showed the critical
-            values but opened the Lab Queue; it now opens the dashboard where they are listed. */}
+            results page (scanning was removed earlier) and is gone. */}
         <nav aria-label={t('lab.frame.header.areas')} className="hidden items-center gap-2 sm:flex">
           {(
             [
@@ -306,15 +327,21 @@ const PageHeader = ({ page, context, onSignOut }: { page: LabPage; context: LabP
             </button>
           ))}
         </nav>
-        <button type="button"
-          onClick={() => navigate('/lab/dashboard')}
-          className="relative rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"
-          aria-label={t('lab.frame.header.critical', { count: context.data?.metrics.criticalUnnotified ?? 0 })}
+        {/* QA-466: the bell opens the lab team's notifications with the unread count (it showed the
+            critical values, which stay on the Dashboard menu badge). */}
+        <button
+          type="button"
+          onClick={() => navigate('/lab/notifications')}
+          aria-current={page === 'notifications' ? 'page' : undefined}
+          className={`relative rounded-xl border p-2 hover:bg-slate-50 ${
+            page === 'notifications' ? 'border-indigo-100 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600'
+          }`}
+          aria-label={t('lab.frame.header.notifications', { count: unreadNotifications })}
         >
           <Bell className="h-4 w-4" />
-          {context.data?.metrics.criticalUnnotified ? (
-            <span className="absolute -end-1 -top-1 rounded-full bg-red-500 px-1.5 text-[10px] font-bold text-white" aria-hidden="true">
-              {context.data.metrics.criticalUnnotified}
+          {unreadNotifications > 0 ? (
+            <span className="absolute -end-1 -top-1 rounded-full bg-blue-600 px-1.5 text-[10px] font-bold text-white" aria-hidden="true">
+              {unreadNotifications > 99 ? '99+' : formatLocaleDigits(unreadNotifications, i18n.language)}
             </span>
           ) : null}
         </button>
@@ -366,7 +393,11 @@ const LabShell = ({ page, context, children }: { page: LabPage; context: LabPage
   const [collapsed, setCollapsed] = useState(false);
   // QA-461: sign-out asks first, says when it fails, and is reachable on a phone (top bar).
   const [signOutOpen, setSignOutOpen] = useState(false);
-  const sections = useMemo(() => buildNavSections(context.data, t), [context.data, t]);
+  const unreadNotifications = useLabUnreadNotifications() ?? 0;
+  const sections = useMemo(
+    () => buildNavSections(context.data, t, unreadNotifications),
+    [context.data, t, unreadNotifications]
+  );
   const facility = context.data?.facility;
   const meta = context.data?.facilityMeta;
   const displayName = profile?.full_name || profile?.first_name || t('lab.frame.operator');
@@ -496,7 +527,12 @@ const LabShell = ({ page, context, children }: { page: LabPage; context: LabPage
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <PageHeader page={page} context={context} onSignOut={() => setSignOutOpen(true)} />
+        <PageHeader
+          page={page}
+          context={context}
+          unreadNotifications={unreadNotifications}
+          onSignOut={() => setSignOutOpen(true)}
+        />
 
         <nav className="lg:hidden flex shrink-0 gap-2 overflow-x-auto border-b border-slate-200 bg-white px-3 py-2">
           {sections.flatMap((section) => section.items).map((item) => {
@@ -4484,6 +4520,8 @@ const LabPageBody = ({ page, context }: { page: LabPage; context: LabPageContext
       return <ProfilePage data={context.data} />;
     case 'settings':
       return <SettingsPage data={context.data} />;
+    case 'notifications':
+      return <LabNotificationsPanel />;
     default:
       return null;
   }
@@ -4507,6 +4545,7 @@ export const LabNabidhSync = () => <LabRoute page="nabidh" />;
 export const LabAnalytics = () => <LabRoute page="analytics" />;
 export const LabProfile = () => <LabRoute page="profile" />;
 export const LabSettings = () => <LabRoute page="settings" />;
+export const LabNotifications = () => <LabRoute page="notifications" />;
 
 export const LabReferrals = LabQueue;
 export const LabResultEntry = LabResults;

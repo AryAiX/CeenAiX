@@ -50,11 +50,11 @@ describe('Lab top bar (QA-463)', () => {
     expect(within(header).queryByRole('button', { name: /Scan/ })).not.toBeInTheDocument();
   });
 
-  it('the bell says how many critical values wait and opens the dashboard', () => {
+  it('the bell opens the Notifications page (QA-466; critical values stay on the Dashboard menu badge)', () => {
     const header = renderQueue();
 
-    fireEvent.click(within(header).getByRole('button', { name: '2 critical values waiting · open the dashboard' }));
-    expect(screen.getByTestId('where')).toHaveTextContent('/lab/dashboard');
+    fireEvent.click(within(header).getByRole('button', { name: /^Notifications/ }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/lab/notifications');
   });
 
   it('the area buttons say where they go and mark the current one', () => {
@@ -71,7 +71,6 @@ describe('Lab top bar (QA-463)', () => {
     await i18n.changeLanguage('ar');
     const header = renderQueue();
 
-    expect(within(header).getByRole('button', { name: 'قيمتان حرجتان بانتظار الإبلاغ · فتح لوحة التحكم' })).toBeInTheDocument();
     expect(within(header).getByRole('navigation', { name: 'أقسام البوابة' })).toHaveTextContent('المختبر');
   });
 });

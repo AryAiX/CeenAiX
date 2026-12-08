@@ -4104,7 +4104,8 @@
         "nabidh": "NABIDH submissions",
         "analytics": "Analytics",
         "profile": "Profile",
-        "settings": "Settings"
+        "settings": "Settings",
+        "notifications": "Notifications"
       },
       "sections": {
         "overview": "Overview",
@@ -4127,7 +4128,8 @@
         "nabidh": "NABIDH Sync",
         "analytics": "Analytics",
         "profile": "Profile",
-        "settings": "Settings"
+        "settings": "Settings",
+        "notifications": "Notifications"
       },
       "header": {
         "profile": "Open lab profile",
@@ -4137,9 +4139,9 @@
           "lab": "Laboratory",
           "radiology": "Radiology"
         },
-        "critical_zero": "No critical values waiting · open the dashboard",
-        "critical_one": "{{count}} critical value waiting · open the dashboard",
-        "critical_other": "{{count}} critical values waiting · open the dashboard"
+        "notifications_zero": "Notifications, none unread",
+        "notifications_one": "Notifications, {{count}} unread",
+        "notifications_other": "Notifications, {{count}} unread"
       },
       "stats": {
         "samples": "{{samples}} samples · {{complete}} complete",
@@ -4148,6 +4150,32 @@
         "critical_other": "{{count}} critical unnotified",
         "nabidh_one": "{{count}} NABIDH pending",
         "nabidh_other": "{{count}} NABIDH pending"
+      }
+    },
+    "notifications": {
+      "unreadTitle": "Unread notifications",
+      "refresh": "Refresh",
+      "markAllRead": "Mark all as read",
+      "listTitle": "All notifications",
+      "filter": "Show",
+      "filterAll": "All",
+      "filterUnread_one": "Unread ({{count}})",
+      "filterUnread_other": "Unread ({{count}})",
+      "loading": "Loading…",
+      "empty": "No notifications yet",
+      "emptyUnread": "No unread notifications",
+      "emptyHint": "New lab orders, new imaging orders and reviewed radiology reports will appear here.",
+      "unreadBadge": "Unread",
+      "open": "Open",
+      "markRead": "Mark as read",
+      "dismiss": "Dismiss",
+      "dismissLabel": "Dismiss \"{{title}}\"",
+      "loadFailed": "Could not load the notifications. Please try again.",
+      "updateFailed": "Could not update the notifications. Please try again.",
+      "titles": {
+        "newLabOrder": "New lab order",
+        "newImagingOrder": "New imaging order",
+        "reportReviewed": "Report reviewed"
       }
     }
   },
