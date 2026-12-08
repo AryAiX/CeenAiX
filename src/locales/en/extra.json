@@ -3408,6 +3408,861 @@
       "kpiStudiesOpen": "Active studies",
       "kpiPending": "Pending reads",
       "kpiReported": "Reported today"
+    },
+    "critical": {
+      "notifyTitle": "Record that the doctor was told",
+      "labelPatient": "Patient",
+      "labelTest": "Test",
+      "labelValue": "Value",
+      "whoWasTold": "Who was told?",
+      "whoHint": "Write the name and how they were told (for example, by phone).",
+      "required": "Required. Saved with your name and the time.",
+      "cancel": "Cancel",
+      "confirm": "Mark as notified",
+      "saving": "Saving…",
+      "bannerTitle": "Critical values — doctor not told yet",
+      "waitingCount_one": "{{count}} waiting",
+      "waitingCount_other": "{{count}} waiting",
+      "labelFound": "Found",
+      "foundAt": "{{time}} · {{ago}}",
+      "markNotified": "Mark Doctor Notified",
+      "openQueue": "Open in queue",
+      "bannerHint": "Tell the ordering doctor, then record it here."
+    },
+    "errors": {
+      "criticalAlreadyNotified": "This critical value was already marked as notified. Refresh the page to see it.",
+      "notifiedToRequired": "Write who was told.",
+      "notifiedToTooLong": "The name is too long (200 characters at most).",
+      "noPermission": "You don't have permission to make this change.",
+      "notFound": "This item was not found. Refresh the page.",
+      "saveFailed": "Could not save the change. Try again.",
+      "criticalBeforeRelease": "Tell the doctor about the critical value on this order first.",
+      "orderReviewed": "This order was already reviewed by the doctor.",
+      "testsNotResulted": "Some tests on this order don't have results yet.",
+      "rejectHasResults": "This order already has results, so it can't be rejected.",
+      "rejectReasonRequired": "Write a reason for rejecting this order.",
+      "reasonTooLong": "The reason is too long (500 characters at most).",
+      "resultValueRequired": "Enter a result value.",
+      "resultNotOwned": "This test is not assigned to your lab.",
+      "resultsLocked": "These results were already released, so they can't be changed.",
+      "qcUnknownInstrument": "Choose one of your lab's instruments.",
+      "qcFieldsRequired": "Enter the QC lot, level and result.",
+      "qcFieldTooLong": "A QC field is too long.",
+      "qcAlreadyReviewed": "This QC failure was already reviewed. Refresh the page to see it.",
+      "qcNotesRequired": "Describe the corrective action.",
+      "qcNotesTooLong": "The notes are too long (1000 characters at most).",
+      "reportReleased": "This report is signed and released. It can no longer be changed.",
+      "impressionRequired": "Enter the impression before signing the report.",
+      "imagingStepNotAllowed": "This study can't move to that step from where it is now.",
+      "reportTooLong": "The report text is too long (2000 characters at most each).",
+      "reportNotReady": "A report can only be written once the study is waiting for its report.",
+      "imagingRejectNotNew": "Only new imaging orders can be rejected.",
+      "onlineNeedsPassedQc": "Run a passing QC on this instrument before bringing it back online.",
+      "maintenanceReasonRequired": "Write the reason for the maintenance.",
+      "performedByTooLong": "The name is too long (100 characters at most).",
+      "returnInPast": "The expected return must be in the future."
+    },
+    "nabidhCard": {
+      "title": "NABIDH submissions",
+      "recordedNote": "Status as recorded in CeenAiX.",
+      "labLine": "Lab: {{submitted}} of {{total}} sent ({{percent}}%)",
+      "radiologyLine": "Radiology: {{submitted}} of {{total}} sent ({{percent}}%)",
+      "labNone": "Lab: nothing to send yet",
+      "radiologyNone": "Radiology: nothing to send yet",
+      "totalLine": "Total {{total}} · Pending {{pending}} · Failed {{failed}}"
+    },
+    "release": {
+      "bulkButton": "Release selected ({{count}})",
+      "title": "Release results to patients",
+      "body": "These results will be sent to the patients, and each patient will be notified.",
+      "cancel": "Cancel",
+      "confirm": "Release",
+      "releasing": "Releasing…",
+      "close": "Close",
+      "summary": "Released {{done}} of {{total}}.",
+      "notReleased": "Not released:",
+      "block": {
+        "released": "Already released",
+        "reviewed": "Already reviewed by the doctor",
+        "notReady": "Not all tests have results yet",
+        "criticalPending": "Tell the doctor about the critical value first"
+      }
+    },
+    "stage": {
+      "ordered": "Ordered",
+      "collected": "Collected",
+      "processing": "Processing",
+      "resulted": "Resulted",
+      "released": "Released",
+      "reviewed": "Reviewed by doctor",
+      "criticalPending": "Critical — doctor not told"
+    },
+    "queue": {
+      "showing": "Showing {{shown}} of {{total}}",
+      "showMore": "Show more ({{remaining}} left)",
+      "received": "Received: {{time}}",
+      "notAssigned": "Not assigned",
+      "view": "View",
+      "viewSample": "View sample {{code}}",
+      "searchLabel": "Search samples",
+      "searchPlaceholder": "Sample ID, patient, doctor or test",
+      "filterPriority": "Priority",
+      "filterStatus": "Status",
+      "reset": "Reset",
+      "selectColumn": "Select sample",
+      "selectSample": "Select sample {{code}}",
+      "col": {
+        "sample": "Sample ID",
+        "patient": "Patient",
+        "doctor": "Doctor / Clinic",
+        "tests": "Tests",
+        "priority": "Priority",
+        "status": "Status",
+        "collection": "Collection",
+        "tat": "TAT",
+        "tech": "Tech",
+        "actions": "Actions"
+      },
+      "showFilters": "Search and filters",
+      "hideFilters": "Hide search and filters",
+      "filtersLabel": "Queue filters"
+    },
+    "common": {
+      "notRecorded": "Not recorded"
+    },
+    "format": {
+      "minutes": "{{value}}m",
+      "hours": "{{value}}h",
+      "age": "{{age}}",
+      "ageGender": "{{age}}{{gender}}",
+      "gender": {
+        "female": "F",
+        "male": "M"
+      }
+    },
+    "priority": {
+      "all": "All",
+      "STAT": "STAT",
+      "Urgent": "Urgent",
+      "Routine": "Routine"
+    },
+    "reject": {
+      "button": "Reject",
+      "title": "Reject this order",
+      "body": "The order will be removed from the lab list. Only orders without results can be rejected.",
+      "labelOrder": "Order",
+      "labelPatient": "Patient",
+      "labelTests": "Tests",
+      "reason": "Reason",
+      "reasonHint": "Required. For example: sample haemolysed, wrong tube, sample not received.",
+      "cancel": "Cancel",
+      "confirm": "Reject order",
+      "saving": "Rejecting…"
+    },
+    "tubeLabel": {
+      "button": "Print tube label",
+      "windowTitle": "Tube label · {{code}}",
+      "patient": "Patient",
+      "doctor": "Doctor",
+      "priority": "Priority",
+      "tests": "Tests",
+      "specimen": "Specimen"
+    },
+    "collect": {
+      "button": "Mark sample collected",
+      "collected": "Collected",
+      "allButton": "Mark all collected ({{count}})",
+      "title": "Mark samples as collected",
+      "body": "Each order will be taken by your lab and its sample saved as collected now. Do this only when you have the sample.",
+      "confirm": "Mark collected",
+      "working": "Saving…",
+      "summary": "Marked {{done}} of {{total}} as collected.",
+      "failedHeading": "Not marked:"
+    },
+    "orders": {
+      "newCount_one": "{{count}} new order",
+      "newCount_other": "{{count}} new orders",
+      "dhaLicence": "DHA licence: {{value}}",
+      "fasting": "Fasting: {{value}}",
+      "preauth": "Insurance pre-auth: {{value}}",
+      "tab": "{{label}} ({{count}})",
+      "tabs": {
+        "new": "New",
+        "in_progress": "In progress",
+        "resulted": "Results ready",
+        "completed": "Completed",
+        "rejected": "Rejected",
+        "all": "All"
+      },
+      "empty": "No orders in this tab.",
+      "patient": "Patient",
+      "doctor": "Doctor",
+      "clinicalNotes": "Clinical notes:",
+      "testsOrdered": "Tests ordered",
+      "col": {
+        "test": "Test",
+        "loinc": "LOINC code",
+        "specimen": "Specimen",
+        "tat": "TAT"
+      },
+      "specimen": "Specimen: {{value}}"
+    },
+    "resultFlag": {
+      "label": "Flag for {{test}}",
+      "valueLabel": "Result for {{test}}",
+      "auto": "Auto (from reference range)",
+      "none": "No flag (no reference range)",
+      "flag": {
+        "N": "Normal",
+        "H": "High",
+        "L": "Low",
+        "HH": "Critical high",
+        "LL": "Critical low"
+      }
+    },
+    "resultsLocked": {
+      "released": "Released to the patient on {{date}} at {{time}}. Results can't be changed here.",
+      "reviewed": "Reviewed by the doctor. Results can't be changed here."
+    },
+    "resultsRelease": {
+      "button": "Release results",
+      "save": "Save results",
+      "saving": "Saving…",
+      "saved_one": "Saved {{count}} result.",
+      "saved_other": "Saved {{count}} results.",
+      "nothingToSave": "Nothing to save. Enter at least one value first.",
+      "saveFirst": "Save the results before releasing them.",
+      "cannotClear": "A saved result can't be emptied ({{tests}}). Enter the correct value instead. Nothing was saved.",
+      "criticalWaiting": "Doctor not told yet: {{tests}}",
+      "noCriticalWaiting": "None waiting"
+    },
+    "resultsList": {
+      "searchLabel": "Search samples",
+      "searchPlaceholder": "Sample ID, patient or test"
+    },
+    "resultsPage": {
+      "empty": "No samples are waiting for results.",
+      "samples": "Samples",
+      "sampleInfo": "Sample info",
+      "sampleId": "Sample ID",
+      "type": "Type",
+      "collected": "Collected",
+      "received": "Received",
+      "doctor": "Requesting doctor",
+      "testsOrdered": "Tests ordered",
+      "entryTitle": "Result entry",
+      "valuePlaceholder": "Value",
+      "loinc": "LOINC: {{code}}",
+      "reference": "Ref: {{range}}",
+      "abnormal": "Abnormal",
+      "flaggedCount": "{{flagged}} of {{total}} flagged",
+      "critical": "Critical",
+      "signOff": "Release",
+      "technician": "Technician",
+      "changeSample": "Change sample",
+      "hideSamples": "Hide samples"
+    },
+    "qcReview": {
+      "button": "Review failure",
+      "title": "Review QC failure",
+      "run": "{{instrument}} · lot {{lot}} · {{level}}",
+      "action": "Corrective action",
+      "actions": {
+        "maintenance": "Maintenance",
+        "replacement": "Replacement"
+      },
+      "notes": "What was done",
+      "notesHint": "Required. Saved with your name and the time, once.",
+      "cancel": "Cancel",
+      "confirm": "Save review",
+      "saving": "Saving…",
+      "reviewedOn": "Reviewed {{date}} {{time}}"
+    },
+    "qcPage": {
+      "noFailures": "No failed runs",
+      "failuresToReview_one": "{{count}} failed run to review",
+      "failuresToReview_other": "{{count}} failed runs to review",
+      "maintenanceDue": "Maintenance due {{date}} {{time}}",
+      "department": {
+        "laboratory": "Laboratory",
+        "radiology": "Radiology"
+      },
+      "passedToday": "Passed today",
+      "warningsToday": "Warnings today",
+      "failedToday": "Failed today",
+      "ofTotal": "{{count}}/{{total}}",
+      "number": "{{count}}",
+      "inMaintenance_one": "{{count}} instrument in maintenance",
+      "inMaintenance_other": "{{count}} instruments in maintenance",
+      "runsTitle": "QC runs",
+      "when": "{{date}} {{time}}",
+      "lastRun": "Last QC run: {{when}} · {{department}} · {{result}}",
+      "noRuns": "No QC runs yet",
+      "result": {
+        "passed": "Within acceptable range",
+        "warning": "Borderline — monitor closely",
+        "failed": "Outside acceptable range"
+      },
+      "underMaintenance": "{{name}} ({{type}}) — under maintenance",
+      "maintenanceLog": "View maintenance log",
+      "viewLog": "View log",
+      "lotLevel": "Lot {{lot}} · {{level}}",
+      "columns": {
+        "time": "Time",
+        "department": "Department",
+        "instrument": "Instrument",
+        "lot": "QC lot",
+        "level": "Level",
+        "result": "Result",
+        "action": "Action"
+      }
+    },
+    "qcLog": {
+      "open": "Log New QC Run",
+      "title": "Log new QC run",
+      "instrument": "Instrument",
+      "selectInstrument": "Select instrument",
+      "lot": "QC lot",
+      "lotPlaceholder": "Lot number",
+      "level": "Level",
+      "levelOption": "Level {{count}}",
+      "status": "Status",
+      "statuses": {
+        "passed": "Passed",
+        "warning": "Warning",
+        "failed": "Failed"
+      },
+      "measurement": "Measurement",
+      "measurementHint": "Optional. Saved with the run.",
+      "value": "Measured value",
+      "unit": "Unit",
+      "target": "Target",
+      "sd": "SD",
+      "cancel": "Cancel",
+      "confirm": "Log QC run",
+      "saving": "Saving…",
+      "measured": "{{value}} {{unit}}",
+      "targetSd": "target {{target}} ± {{sd}}",
+      "targetOnly": "target {{target}}",
+      "errors": {
+        "instrument": "Please select an instrument.",
+        "lot": "Please enter a QC lot number.",
+        "number": "Enter numbers only for the value, target and SD.",
+        "sd": "The SD must be more than 0."
+      }
+    },
+    "report": {
+      "findings": "Findings — {{study}}",
+      "findingsPlaceholder": "Enter report findings.",
+      "impression": "Impression *",
+      "impressionPlaceholder": "Enter the radiology impression.",
+      "recommendations": "Recommendations",
+      "recommendationsPlaceholder": "Optional.",
+      "impressionRequired": "Enter the impression before submitting or signing.",
+      "saveDraft": "Save draft",
+      "submitPreliminary": "Submit preliminary",
+      "sign": "Verify & sign report",
+      "saving": "Saving…",
+      "submitting": "Submitting…",
+      "draftSaved": "Draft saved.",
+      "preliminarySaved": "Preliminary report saved.",
+      "released": "Report signed and released to the patient and the requesting doctor.",
+      "releasedLocked": "This report is signed and released. It can no longer be changed.",
+      "releasedLockedOn": "Signed and released {{date}} {{time}}. It can no longer be changed.",
+      "inQueue_one": "{{count}} report waiting",
+      "inQueue_other": "{{count}} reports waiting",
+      "tat": "Turnaround so far: {{value}}",
+      "modality": "Modality",
+      "contrast": "contrast: {{contrast}}",
+      "checklist": "Report checklist",
+      "checklistItems": {
+        "indication": "Clinical indication referenced",
+        "regions": "All anatomical regions documented",
+        "impression": "Impression section complete",
+        "icd10": "ICD-10 coded",
+        "comparison": "Comparison study referenced",
+        "recommendations": "Recommendations included",
+        "measurements": "Measurements checked against the images"
+      },
+      "start": "Start reporting",
+      "tabs": {
+        "pending": "Pending",
+        "draft": "Draft",
+        "done": "Done"
+      },
+      "open": "Open report",
+      "indication": "Clinical indication",
+      "noIndication": "No indication on file.",
+      "selectStudy": "Select a study from the list to begin reporting."
+    },
+    "reportSign": {
+      "title": "Sign and release this report?",
+      "body": "The {{study}} report for {{patient}} will be sent to the patient and the requesting doctor. It cannot be changed after release.",
+      "cancel": "Cancel",
+      "confirm": "Sign and release",
+      "signing": "Releasing…"
+    },
+    "imagingOrders": {
+      "preauth": "Pre-auth:",
+      "preauthOpen_one": "{{count}} open order with a pre-authorization status",
+      "preauthOpen_other": "{{count}} open orders with a pre-authorization status",
+      "tabs": {
+        "new": "New",
+        "scheduled": "Scheduled",
+        "active": "Active",
+        "completed": "Completed",
+        "rejected": "Rejected",
+        "all": "All"
+      },
+      "empty": "No imaging orders in this tab.",
+      "indication": "Clinical indication:",
+      "contrast": "Contrast:",
+      "prep": "Prep:",
+      "priority": "Priority:",
+      "suggested": "Suggested: {{slot}}",
+      "rejected": "Rejected",
+      "rejectedWithReason": "Rejected: {{reason}}",
+      "accept": "Accept & Schedule",
+      "accepting": "Accepting…"
+    },
+    "imagingReject": {
+      "button": "Reject",
+      "title": "Reject this imaging order",
+      "body": "The order will be removed from the imaging list. Only new orders can be rejected.",
+      "labelOrder": "Accession",
+      "labelPatient": "Patient",
+      "labelTests": "Study",
+      "reason": "Reason",
+      "reasonHint": "Required. For example: wrong study requested, duplicate order, patient not eligible.",
+      "cancel": "Cancel",
+      "confirm": "Reject order",
+      "saving": "Rejecting…"
+    },
+    "imagingQueue": {
+      "title": "Imaging queue — {{date}}",
+      "summary": "{{today}} scheduled today · {{scanning}} scanning · {{pending}} waiting for a report · {{scheduled}} scheduled",
+      "modalityFilter": "Modality",
+      "statusFilter": "Status",
+      "allModalities": "All modalities",
+      "status": {
+        "all": "All",
+        "scanning": "Scanning",
+        "report_pending": "Waiting for report",
+        "scheduled": "Scheduled",
+        "complete": "Complete"
+      },
+      "sections": {
+        "active": "Scanning now",
+        "reportPending": "Waiting for report",
+        "scheduled": "Scheduled",
+        "done": "Reported / released"
+      },
+      "released": "Released",
+      "reported": "Reported"
+    },
+    "equipment": {
+      "status": {
+        "online": "Online",
+        "maintenance": "Maintenance",
+        "warning": "Warning",
+        "offline": "Offline"
+      },
+      "lastQc": "Last QC",
+      "reagents": "Reagent levels",
+      "maintenanceDue": "Maintenance due: {{date}}",
+      "onlineNeedsQc": "The instrument goes back online only after a QC run on it has passed since it went out of use.",
+      "logMaintenance": "⚙️ Log Maintenance",
+      "markOnline": "✅ Mark Online",
+      "none": "No equipment recorded for this department yet."
+    },
+    "maintenance": {
+      "title": "Log maintenance — {{name}}",
+      "type": "Type",
+      "types": {
+        "scheduled": "Scheduled",
+        "unscheduled": "Unscheduled (breakdown)"
+      },
+      "reason": "Reason",
+      "reasonPlaceholder": "Calibration, reagent change, service visit…",
+      "performedBy": "Done by (optional)",
+      "returnDate": "Expected back (optional)",
+      "returnTime": "Time",
+      "returnHint": "Dubai time.",
+      "notes": "Notes (optional)",
+      "cancel": "Cancel",
+      "confirm": "Log maintenance",
+      "saving": "Saving…"
+    },
+    "equipmentOnline": {
+      "title": "Mark Online — {{name}}",
+      "notes": "Notes (optional)",
+      "notesPlaceholder": "QC passed after service…",
+      "confirm": "Mark Online"
+    },
+    "maintenanceLog": {
+      "title_one": "Maintenance history ({{count}})",
+      "title_other": "Maintenance history ({{count}})",
+      "none": "No maintenance recorded.",
+      "started": "Started {{when}}",
+      "startedBy": "Started {{when}} · logged by {{name}}",
+      "doneBy": "Done by {{name}}",
+      "backOnline": "Back online {{when}}",
+      "backOnlineBy": "Back online {{when}} · by {{name}}",
+      "open": "Still in maintenance",
+      "openExpected": "Still in maintenance · expected back {{when}}",
+      "notLoaded": "The maintenance history could not be loaded. Refresh the page to try again."
+    },
+    "reagents": {
+      "low_one": "{{count}} reagent below 50%",
+      "low_other": "{{count}} reagents below 50%",
+      "item": "{{instrument}}: {{reagent}} {{percent}}%",
+      "percent": "{{percent}}%"
+    },
+    "nabidh": {
+      "sentByService": "Events are sent to NABIDH by the NABIDH service. They show as submitted only after NABIDH accepts them.",
+      "submittedToday_one": "Submitted today ({{count}})",
+      "submittedToday_other": "Submitted today ({{count}})",
+      "openCounts": "{{pending}} pending · {{failed}} failed",
+      "subtitle": "National Unified Health Record · FHIR R4",
+      "resourcesSubmitted": "FHIR resources submitted",
+      "noneSubmitted": "None submitted yet.",
+      "title": "NABIDH Health Information Exchange",
+      "vendorId": "Vendor ID",
+      "labResults": "🧪 Lab results",
+      "radiologyReports": "🩻 Radiology reports",
+      "submittedOf": "Submitted: {{sent}}/{{total}} · {{percent}}%",
+      "awaiting": "Waiting to be sent",
+      "status": {
+        "pending": "Pending",
+        "submitted": "Submitted",
+        "failed": "Failed"
+      },
+      "kpi": {
+        "submitted": "submitted",
+        "pending": "pending",
+        "failed": "failed",
+        "lastSubmitted": "last submitted"
+      },
+      "columns": {
+        "when": "Date / time",
+        "patient": "Patient",
+        "resource": "Resource type",
+        "status": "Status",
+        "reference": "NABIDH reference"
+      }
+    },
+    "analytics": {
+      "criticalTitle_one": "Critical values today ({{count}})",
+      "criticalTitle_other": "Critical values today ({{count}})",
+      "criticalNoneNotified": "No critical value has been notified today.",
+      "criticalTiming": "Time to notify: average {{average}} min · fastest {{fastest}} min · slowest {{slowest}} min",
+      "criticalOverTarget_one": "⚠️ {{count}} notified after the {{target}}-minute target",
+      "criticalOverTarget_other": "⚠️ {{count}} notified after the {{target}}-minute target",
+      "criticalWithinTarget": "✅ All notified within the {{target}}-minute target",
+      "scope": {
+        "all": "All",
+        "lab": "Lab",
+        "rad": "Radiology"
+      },
+      "period": {
+        "today": "Today",
+        "week": "Last 7 days",
+        "month": "Last 30 days"
+      },
+      "kpi": {
+        "lab": "Lab samples",
+        "rad": "Radiology studies",
+        "total": {
+          "today": "Total today",
+          "week": "Total, last 7 days",
+          "month": "Total, last 30 days"
+        }
+      },
+      "trendTitle": "Daily volume — last 7 days",
+      "trendDay": "{{day}}: {{lab}} lab, {{rad}} radiology",
+      "modalityTitle": "Radiology by modality",
+      "studies_one": "{{count}} study",
+      "studies_other": "{{count}} studies",
+      "share": "{{percent}}% ({{count}})",
+      "topLab": "🧪 Most requested lab tests",
+      "topImaging": "🩻 Most requested imaging studies",
+      "noneInPeriod": "Nothing in this period.",
+      "nabidhSent": "Sent to NABIDH",
+      "percent": "{{percent}}%",
+      "nabidhRate": "Sent to NABIDH: {{sent}} of {{total}} records",
+      "nabidhOpen": "{{pending}} pending · {{failed}} failed",
+      "openNabidh": "Open the NABIDH page",
+      "criticalColumns": {
+        "patient": "Patient",
+        "test": "Test",
+        "value": "Critical value",
+        "notifiedIn": "Notified in",
+        "status": "Status"
+      },
+      "minutes_one": "{{count}} min",
+      "minutes_other": "{{count}} min",
+      "criticalPending": "⚠️ Waiting to be notified",
+      "criticalNotified": "✅ Notified"
+    },
+    "licence": {
+      "valid": "✅ Valid — expires {{expiry}}",
+      "expiring": "⚠️ Expires soon — {{expiry}}",
+      "expired": "❌ Expired — {{expiry}}",
+      "unknown": "Expiry: {{expiry}} (could not be checked)",
+      "missing": "No expiry date recorded"
+    },
+    "profile": {
+      "fields": {
+        "type": "Type",
+        "hours": "Opening hours",
+        "phone": "Phone",
+        "email": "Email",
+        "website": "Website",
+        "integration": "CeenAiX integration"
+      },
+      "tabsLabel": "Lab profile",
+      "tabs": {
+        "facility": "🏥 Facility info",
+        "labAccreditation": "🧪 Lab accreditation",
+        "radiologyAccreditation": "🩻 Radiology accreditation",
+        "menu": "📋 Tests & imaging",
+        "integrations": "⚙️ Integrations",
+        "staff": "👥 Staff"
+      },
+      "labLicence": "🧪 DHA lab licence",
+      "radiologyLicence": "🩻 DHA radiology licence",
+      "accreditations": "Recorded accreditations",
+      "noneRecorded": "None recorded.",
+      "menuNote": "Tests and imaging studies this lab has received, from its orders. A published test menu with prices is not set up yet.",
+      "menuTests_one": "Lab tests ({{count}})",
+      "menuTests_other": "Lab tests ({{count}})",
+      "menuStudies_one": "Imaging studies ({{count}})",
+      "menuStudies_other": "Imaging studies ({{count}})",
+      "noneYet": "None yet.",
+      "timesOrdered_one": "ordered {{count}} time",
+      "timesOrdered_other": "ordered {{count}} times",
+      "nabidhVendor": "NABIDH vendor ID",
+      "nabidhRecords": "NABIDH records",
+      "staffNotLoaded": "The staff list could not be loaded. Refresh the page to try again.",
+      "noStaff": "No staff recorded for this lab.",
+      "unnamed": "(no name recorded)",
+      "you": "You",
+      "memberSince": "since {{date}}",
+      "inactive": "No longer active",
+      "roles": {
+        "technician": "Technician",
+        "pathologist": "Pathologist",
+        "radiologist": "Radiologist",
+        "manager": "Manager",
+        "receptionist": "Receptionist"
+      }
+    },
+    "settings": {
+      "notInUse": "These settings are recorded for your lab but are not in use in the portal yet, so they can't be changed here.",
+      "none": "No settings recorded for this lab.",
+      "section": "{{section}} settings",
+      "off": "off",
+      "choices": "Choices: {{choices}}",
+      "text": {}
+    },
+    "loadingWorkspace": "Loading the Lab & Radiology workspace…",
+    "licenceBadge": {
+      "kind": {
+        "lab": "DHA Lab",
+        "radiology": "DHA Radiology"
+      },
+      "valid": "{{kind}} ✅",
+      "expiring": "{{kind}} ⚠️ expires soon",
+      "expired": "{{kind}} ❌ expired",
+      "unknown": "{{kind}}: expiry not checked",
+      "missing": "{{kind}}: no expiry recorded"
+    },
+    "frame": {
+      "portalName": "Lab & Radiology Portal",
+      "operator": "Lab operator",
+      "noFacility": "Lab facility not assigned",
+      "collapse": "Collapse the side menu",
+      "expand": "Expand the side menu",
+      "loadFailed": "The lab data could not be loaded. Check your connection and try again.",
+      "retry": "Try again",
+      "area": {
+        "portal": "Lab & Radiology Portal",
+        "laboratory": "Lab & Radiology Portal · Laboratory",
+        "radiology": "Lab & Radiology Portal · Radiology"
+      },
+      "titles": {
+        "dashboard": "Dashboard",
+        "queue": "Lab queue",
+        "orders": "Lab orders",
+        "results": "Lab results",
+        "qc": "Quality control",
+        "imaging-queue": "Imaging queue",
+        "imaging-orders": "Imaging orders",
+        "imaging-reports": "Radiology reports",
+        "imaging-equipment": "Imaging equipment",
+        "equipment": "Lab equipment & analysers",
+        "nabidh": "NABIDH submissions",
+        "analytics": "Analytics",
+        "profile": "Profile",
+        "settings": "Settings",
+        "notifications": "Notifications"
+      },
+      "sections": {
+        "overview": "Overview",
+        "laboratory": "Laboratory",
+        "radiology": "Radiology",
+        "shared": "Shared",
+        "admin": "Admin"
+      },
+      "nav": {
+        "dashboard": "Dashboard",
+        "queue": "Lab Queue",
+        "orders": "Lab Orders",
+        "results": "Lab Results",
+        "qc": "Quality Control",
+        "imaging-queue": "Imaging Queue",
+        "imaging-orders": "Imaging Orders",
+        "imaging-reports": "Radiology Reports",
+        "imaging-equipment": "Imaging Equipment",
+        "equipment": "Lab Equipment",
+        "nabidh": "NABIDH Sync",
+        "analytics": "Analytics",
+        "profile": "Profile",
+        "settings": "Settings",
+        "notifications": "Notifications"
+      },
+      "header": {
+        "profile": "Open lab profile",
+        "areas": "Portal areas",
+        "go": {
+          "overview": "Overview",
+          "lab": "Laboratory",
+          "radiology": "Radiology"
+        },
+        "notifications_zero": "Notifications, none unread",
+        "notifications_one": "Notifications, {{count}} unread",
+        "notifications_other": "Notifications, {{count}} unread"
+      },
+      "stats": {
+        "samples": "{{samples}} samples · {{complete}} complete",
+        "studies": "{{studies}} studies · {{reported}} reported",
+        "critical_one": "{{count}} critical unnotified",
+        "critical_other": "{{count}} critical unnotified",
+        "nabidh_one": "{{count}} NABIDH pending",
+        "nabidh_other": "{{count}} NABIDH pending"
+      }
+    },
+    "notifications": {
+      "unreadTitle": "Unread notifications",
+      "refresh": "Refresh",
+      "markAllRead": "Mark all as read",
+      "listTitle": "All notifications",
+      "filter": "Show",
+      "filterAll": "All",
+      "filterUnread_one": "Unread ({{count}})",
+      "filterUnread_other": "Unread ({{count}})",
+      "loading": "Loading…",
+      "empty": "No notifications yet",
+      "emptyUnread": "No unread notifications",
+      "emptyHint": "New lab orders, new imaging orders and reviewed radiology reports will appear here.",
+      "unreadBadge": "Unread",
+      "open": "Open",
+      "markRead": "Mark as read",
+      "dismiss": "Dismiss",
+      "dismissLabel": "Dismiss \"{{title}}\"",
+      "loadFailed": "Could not load the notifications. Please try again.",
+      "updateFailed": "Could not update the notifications. Please try again.",
+      "titles": {
+        "newLabOrder": "New lab order",
+        "newImagingOrder": "New imaging order",
+        "reportReviewed": "Report reviewed"
+      }
+    },
+    "home": {
+      "kpi": {
+        "samplesToday": "Samples today",
+        "releasedToday_one": "{{count}} released today",
+        "releasedToday_other": "{{count}} released today",
+        "criticalToday": "Critical values today",
+        "criticalWaiting_zero": "None waiting to be told",
+        "criticalWaiting_one": "{{count}} waiting to be told",
+        "criticalWaiting_other": "{{count}} waiting to be told",
+        "nabidhSent": "NABIDH records sent",
+        "nabidhCaption": "{{pending}} waiting · {{failed}} failed",
+        "qcToday": "QC passed today",
+        "qcNone": "No QC runs today",
+        "qcNotPassed_zero": "All passed",
+        "qcNotPassed_one": "{{count}} not passed",
+        "qcNotPassed_other": "{{count}} not passed",
+        "studiesToday": "Studies today",
+        "studiesTodayCaption": "Scheduled for today",
+        "scanningNow": "Scanning now",
+        "reportsWaiting": "Reports waiting",
+        "reportsCaption": "{{write}} to write · {{release}} to release",
+        "scheduledToday": "Scheduled today",
+        "scheduledCaption": "Not started yet",
+        "imagingEquipment": "Imaging equipment",
+        "imagingEquipmentCaption": "Not online",
+        "tat": "Avg turnaround today",
+        "tatNone": "No samples released today",
+        "tatCaption_one": "Collection to release · {{count}} sample",
+        "tatCaption_other": "Collection to release · {{count}} samples"
+      },
+      "volume": {
+        "title": "Volume today",
+        "total": "{{lab}} lab + {{radiology}} radiology = {{total}} total",
+        "labLine": "Lab: {{critical}} critical waiting · {{queue}} in queue · {{nabidh}} NABIDH waiting",
+        "radiologyLine": "Radiology: {{write}} reports to write · {{release}} to release"
+      },
+      "queue": {
+        "priorityFilter": "Priority",
+        "chip": "{{label}} ({{count}})",
+        "open": "Open",
+        "openLabel": "Open the order of {{patient}}",
+        "critical": {
+          "high": "Critically high",
+          "low": "Critically low"
+        },
+        "title": "Lab queue",
+        "summary_one": "{{count}} sample · {{active}} active",
+        "summary_other": "{{count}} samples · {{active}} active",
+        "tests_one": "{{count}} test",
+        "tests_other": "{{count}} tests",
+        "more_one": "{{count}} more sample · View all in the queue →",
+        "more_other": "{{count}} more samples · View all in the queue →"
+      },
+      "imaging": {
+        "section": "{{label}} ({{count}})",
+        "more": "See all in the Imaging Queue →",
+        "title": "Imaging queue",
+        "summary_one": "{{count}} study · {{scanning}} scanning",
+        "summary_other": "{{count}} studies · {{scanning}} scanning"
+      },
+      "sections": {
+        "laboratory": "Laboratory",
+        "radiology": "Radiology"
+      },
+      "viewAll": "View all",
+      "equipment": {
+        "title": "Equipment",
+        "none": "No equipment recorded",
+        "viewAll": {
+          "radiology": "Imaging equipment →",
+          "laboratory": "Lab equipment →"
+        }
+      }
+    },
+    "emptyStates": {
+      "queueNone": "No samples in the queue yet. New lab orders for this lab will appear here.",
+      "queueFiltered": "No samples match these filters.",
+      "imagingNone": "No imaging studies yet. New imaging orders for this lab will appear here.",
+      "imagingFiltered": "No studies match these filters.",
+      "imagingActiveNone": "No study is scanning, waiting for a report or scheduled.",
+      "qcRuns": "No QC runs recorded yet. Use \"{{action}}\" to add one.",
+      "nabidhToday": "Nothing has been submitted to NABIDH today.",
+      "criticalToday": "No critical values today.",
+      "reportsTab": "No studies in this tab.",
+      "reportsNone": "No studies are waiting for a report."
     }
   },
   "pharmacy": {

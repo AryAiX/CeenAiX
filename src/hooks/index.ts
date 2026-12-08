@@ -64,6 +64,7 @@ export { useDoctorPrescriptions } from './use-doctor-prescriptions';
 export { useDoctorLabOrders } from './use-doctor-lab-orders';
 export { useDoctorNotifications } from './use-doctor-notifications';
 export { usePatientNotifications } from './use-patient-notifications';
+export { useLabUnreadNotifications } from './use-lab-notifications';
 export type { PatientDerivedNotification, PatientNotificationsData } from './use-patient-notifications';
 export { useMedicationCatalogSearch } from './use-medication-catalog-search';
 export { useLabTestCatalogSearch } from './use-lab-test-catalog-search';
@@ -81,12 +82,46 @@ export { useSpecializations, useDoctorSpecializationIds } from './use-specializa
 export { useDoctorPreVisitTemplates, usePatientPreVisitAssessments, usePreVisitAssessment } from './use-pre-visit';
 export { useLabDashboard, useLabOrderActions, useLabOrderDetail } from './use-lab-dashboard';
 export type { LabDashboardData, LabWorklistItem, LabOrderActions, LabOrderDetail } from './use-lab-dashboard';
-export { useLabOpsActions, useLabOpsPortal } from './use-lab-ops-portal';
+export {
+  LAB_CRITICAL_NOTIFIED_TO_MAX_LENGTH,
+  LAB_CRITICAL_VALUE_NOT_SAVED_MESSAGE,
+  LAB_ORDER_NOT_RELEASED_MESSAGE,
+  LAB_QC_REVIEW_NOTES_MAX_LENGTH,
+  LAB_QC_RUN_NOT_SAVED_MESSAGE,
+  LAB_IMAGING_NOT_SAVED_MESSAGE,
+  LAB_IMAGING_NOT_REJECTED_MESSAGE,
+  LAB_EQUIPMENT_NOT_ONLINE_MESSAGE,
+  LAB_MAINTENANCE_NOTES_MAX_LENGTH,
+  LAB_MAINTENANCE_NOT_SAVED_MESSAGE,
+  LAB_MAINTENANCE_PERFORMED_BY_MAX_LENGTH,
+  LAB_MAINTENANCE_REASON_MAX_LENGTH,
+  logLabMaintenance,
+  markLabEquipmentOnline,
+  rejectLabImagingStudy,
+  setLabImagingStudyStatus,
+  LAB_REJECT_REASON_MAX_LENGTH,
+  LAB_RESULT_NOT_SAVED_MESSAGE,
+  LAB_SAMPLE_NOT_COLLECTED_MESSAGE,
+  logLabQcRun,
+  markLabCriticalValueNotified,
+  markLabSampleCollected,
+  recordLabItemResult,
+  rejectLabOrder,
+  reviewLabQcFailure,
+  releaseLabOrder,
+  useLabOpsActions,
+  useLabOpsPortal,
+} from './use-lab-ops-portal';
 export type {
   EquipmentStatus,
   ImagingStatus,
   LabDepartment,
   LabFacilityProfile,
+  LabPortalCriticalValue,
+  LabResultFlag,
+  LabPortalMaintenanceLog,
+  LabFacilityMeta,
+  LabPortalStaffMember,
   LabPortalData,
   LabPortalEquipment,
   LabPortalImagingStudy,
