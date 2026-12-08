@@ -3919,7 +3919,10 @@
       "percent": "{{percent}}%"
     },
     "nabidh": {
-      "sentByService": "Events are sent to NABIDH by the NABIDH service. They show as submitted only after NABIDH accepts them."
+      "sentByService": "Events are sent to NABIDH by the NABIDH service. They show as submitted only after NABIDH accepts them.",
+      "submittedToday_one": "Submitted today ({{count}})",
+      "submittedToday_other": "Submitted today ({{count}})",
+      "openCounts": "{{pending}} pending · {{failed}} failed"
     }
   },
   "pharmacy": {

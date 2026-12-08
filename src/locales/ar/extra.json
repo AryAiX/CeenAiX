@@ -4097,7 +4097,14 @@
       "percent": "{{percent}}٪"
     },
     "nabidh": {
-      "sentByService": "تُرسل الأحداث إلى نابض عبر خدمة نابض، ولا تظهر كمُرسلة إلا بعد قبول نابض لها."
+      "sentByService": "تُرسل الأحداث إلى نابض عبر خدمة نابض، ولا تظهر كمُرسلة إلا بعد قبول نابض لها.",
+      "submittedToday_zero": "المُرسلة اليوم ({{count}})",
+      "submittedToday_one": "المُرسلة اليوم ({{count}})",
+      "submittedToday_two": "المُرسلة اليوم ({{count}})",
+      "submittedToday_few": "المُرسلة اليوم ({{count}})",
+      "submittedToday_many": "المُرسلة اليوم ({{count}})",
+      "submittedToday_other": "المُرسلة اليوم ({{count}})",
+      "openCounts": "{{pending}} قيد الانتظار · {{failed}} فاشلة"
     }
   },
   "pharmacy": {

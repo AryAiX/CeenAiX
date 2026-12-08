@@ -769,7 +769,16 @@ export function useLabOpsPortal(userId: string | null | undefined) {
         (error: unknown) => ({ data: null, error })
       ),
       labId
-        ? supabase.from('lab_portal_nabidh_events').select('*').eq('lab_id', labId).order('created_at', { ascending: false }).limit(50)
+        ? // QA-447: every NABIDH event, page by page (was the newest 50, counted as the totals).
+          fetchAllPages<NabidhEventRow>((from, to) =>
+            supabase
+              .from('lab_portal_nabidh_events')
+              .select('*')
+              .eq('lab_id', labId)
+              .order('created_at', { ascending: false })
+              .order('id', { ascending: true })
+              .range(from, to)
+          ).then(({ rows }) => ({ data: rows, error: null }), (error: unknown) => ({ data: null, error }))
         : supabase.from('lab_portal_nabidh_events').select('*').limit(0),
       labId
         ? supabase.from('lab_portal_settings').select('*').eq('lab_id', labId).order('section', { ascending: true })

@@ -30,6 +30,7 @@ import type {
   LabPortalData,
   LabPortalImagingStudy,
   LabPortalMaintenanceLog,
+  LabPortalNabidhEvent,
   LabPortalQcRun,
   LabPortalSample,
   LabResultFlag,
@@ -41,7 +42,7 @@ import type {
 } from '../../hooks';
 import { CriticalNotifyDialog } from './CriticalNotifyDialog';
 import { MaintenanceDialog, MarkOnlineDialog } from './EquipmentDialogs';
-import { summarizeNabidh } from './dashboard-figures';
+import { nabidhDepartment, summarizeNabidh } from './dashboard-figures';
 import { CollectConfirmDialog } from './CollectConfirmDialog';
 import { canRejectLabOrder, pendingCriticalItemIds, releaseBlock } from './queue-release';
 import { formatLabAgeGender, formatLabDayMonth, formatLabTat, formatLabTime } from './lab-format';
@@ -3569,18 +3570,73 @@ const EquipmentPage = ({ context, department }: { context: LabPageContext; depar
 // NABIDH SUBMISSION CENTRE
 // ============================================================================
 
+/**
+ * QA-447: one department's NABIDH figures and its open (pending or failed) events, 50 at a
+ * time. The panels showed 5 open events with no way to see more, and "0 failed" always.
+ */
+const NabidhOpenList = ({ kind, events }: { kind: 'lab' | 'radiology'; events: LabPortalNabidhEvent[] }) => {
+  const { t } = useTranslation();
+  const [limit, setLimit] = useState(LAB_QUEUE_PAGE_SIZE);
+  const sent = events.filter((e) => e.status === 'submitted').length;
+  const open = events.filter((e) => e.status !== 'submitted');
+  const percent = events.length > 0 ? Math.round((sent / events.length) * 100) : 0;
+  return (
+    <>
+      <div className="mb-3">
+        <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">
+          {kind === 'lab' ? '🧪 Lab Results' : '🩻 Radiology Reports'}
+        </h3>
+        <p className="text-sm text-slate-500">Submitted: {sent}/{events.length} · {percent}%</p>
+        <p className="text-xs text-slate-500">
+          {t('lab.nabidh.openCounts', {
+            pending: events.filter((e) => e.status === 'pending').length,
+            failed: events.filter((e) => e.status === 'failed').length,
+          })}
+        </p>
+        <ProgressMeter value={percent} tone="accent-emerald-500" />
+      </div>
+      <div className="space-y-2">
+        {open.slice(0, limit).map((event) => (
+          <article key={event.id} className="rounded-xl bg-slate-50 p-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-['DM_Mono'] text-xs font-bold text-slate-700">{event.referenceCode}</span>
+              <Pill className={nabidhBadge[event.status]}>{event.status}</Pill>
+            </div>
+            <h4 className="mt-1 text-sm font-bold text-slate-900">{event.patientName}</h4>
+            <p className="text-xs text-slate-500">{event.reason ?? 'Awaiting submission'}</p>
+          </article>
+        ))}
+      </div>
+      {open.length > limit ? (
+        <div className="mt-3 flex justify-center">
+          <button
+            type="button"
+            onClick={() => setLimit((current) => current + LAB_QUEUE_PAGE_SIZE)}
+            className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50"
+          >
+            {t('lab.queue.showMore', { remaining: open.length - limit })}
+          </button>
+        </div>
+      ) : null}
+    </>
+  );
+};
+
 const NabidhPage = ({ context }: { context: LabPageContext }) => {
   const { t } = useTranslation();
   const events = context.data?.nabidhEvents ?? [];
-  const labEvents = events.filter((e) => e.resourceType === 'Observation' || e.resourceType === 'DiagnosticReport');
-  const radEvents = events.filter((e) => e.resourceType === 'ImagingStudy' || (e.resourceType === 'DiagnosticReport' && e.referenceCode.includes('RAD')));
+  // QA-447: lab and radiology split once (DiagnosticReport counted in both), real failed counts.
+  const summary = summarizeNabidh(events);
   const submitted = events.filter((e) => e.status === 'submitted').length;
-  const pending = events.filter((e) => e.status === 'pending').length;
-  const failed = events.filter((e) => e.status === 'failed').length;
-  const labSubmitted = labEvents.filter((e) => e.status === 'submitted').length;
-  const labPending = labEvents.filter((e) => e.status === 'pending').length;
-  const radSubmitted = radEvents.filter((e) => e.status === 'submitted').length;
-  const radPending = radEvents.filter((e) => e.status === 'pending').length;
+  const pending = summary.pending;
+  const failed = summary.failed;
+  const labEvents = events.filter((e) => nabidhDepartment(e) === 'lab');
+  const radEvents = events.filter((e) => nabidhDepartment(e) === 'radiology');
+  const todayKey = clinicTodayKey();
+  const submittedToday = events
+    .filter((e) => e.status === 'submitted' && e.submittedAt && calendarDayKeyInTimeZone(e.submittedAt, CLINIC_TIME_ZONE) === todayKey)
+    .sort((left, right) => new Date(right.submittedAt ?? 0).getTime() - new Date(left.submittedAt ?? 0).getTime());
+  const [historyLimit, setHistoryLimit] = useState(LAB_QUEUE_PAGE_SIZE);
   const meta = context.data?.facilityMeta;
 
   return (
@@ -3627,25 +3683,7 @@ const NabidhPage = ({ context }: { context: LabPageContext }) => {
 
       <div className="grid gap-4 xl:grid-cols-2">
         <SectionCard>
-          <div className="mb-3">
-            <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">🧪 Lab Results</h3>
-            <p className="text-sm text-slate-500">Submitted: {labSubmitted}/{labEvents.length} · {labEvents.length > 0 ? Math.round((labSubmitted / labEvents.length) * 100) : 0}%</p>
-            <p className="text-xs text-slate-500">{labPending} pending · 0 failed</p>
-            <ProgressMeter value={labEvents.length > 0 ? (labSubmitted / labEvents.length) * 100 : 0} tone="accent-emerald-500" />
-          </div>
-          <div className="space-y-2">
-            {labEvents.filter((e) => e.status !== 'submitted').slice(0, 5).map((event) => (
-              <article key={event.id} className="rounded-xl bg-slate-50 p-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-['DM_Mono'] text-xs font-bold text-slate-700">{event.referenceCode}</span>
-                  <Pill className={nabidhBadge[event.status]}>{event.status}</Pill>
-                </div>
-                <h4 className="mt-1 text-sm font-bold text-slate-900">{event.patientName}</h4>
-                <p className="text-xs text-slate-500">{event.reason ?? 'Awaiting submission'}</p>
-                {/* QA-445: "Notify First" marked the event as submitted to NABIDH (nothing was sent, nobody notified). */}
-              </article>
-            ))}
-          </div>
+          <NabidhOpenList kind="lab" events={labEvents} />
           <div className="mt-3 rounded-xl border border-slate-100 p-3">
             <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">FHIR RESOURCES SUBMITTED</div>
             <div className="mt-2 grid grid-cols-3 gap-2 text-center text-xs">
@@ -3657,24 +3695,7 @@ const NabidhPage = ({ context }: { context: LabPageContext }) => {
         </SectionCard>
 
         <SectionCard>
-          <div className="mb-3">
-            <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">🩻 Radiology Reports</h3>
-            <p className="text-sm text-slate-500">Submitted: {radSubmitted}/{radEvents.length} · {radEvents.length > 0 ? Math.round((radSubmitted / radEvents.length) * 100) : 0}%</p>
-            <p className="text-xs text-slate-500">{radPending} pending · 0 failed</p>
-            <ProgressMeter value={radEvents.length > 0 ? (radSubmitted / radEvents.length) * 100 : 0} tone="accent-emerald-500" />
-          </div>
-          <div className="space-y-2">
-            {radEvents.filter((e) => e.status !== 'submitted').slice(0, 5).map((event) => (
-              <article key={event.id} className="rounded-xl bg-slate-50 p-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-['DM_Mono'] text-xs font-bold text-slate-700">{event.referenceCode}</span>
-                  <Pill className={nabidhBadge[event.status]}>{event.status}</Pill>
-                </div>
-                <h4 className="mt-1 text-sm font-bold text-slate-900">{event.patientName}</h4>
-                <p className="text-xs text-slate-500">{event.reason ?? 'Awaiting submission'}</p>
-              </article>
-            ))}
-          </div>
+          <NabidhOpenList kind="radiology" events={radEvents} />
           <div className="mt-3 rounded-xl border border-slate-100 p-3">
             <div className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">FHIR RESOURCES SUBMITTED</div>
             <div className="mt-2 grid grid-cols-2 gap-2 text-center text-xs">
@@ -3692,7 +3713,9 @@ const NabidhPage = ({ context }: { context: LabPageContext }) => {
 
       <SectionCard>
         <div className="flex items-center justify-between">
-          <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">Submission History — Today</h3>
+          <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">
+            {t('lab.nabidh.submittedToday', { count: submittedToday.length })}
+          </h3>
           {/* QA-446: "Export Log" saved every event's patient name to a CSV file (and text starting with
               "=" could run as a formula). Removed for now, as the queue CSV export. */}
         </div>
@@ -3708,7 +3731,8 @@ const NabidhPage = ({ context }: { context: LabPageContext }) => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 bg-white">
-              {events.filter((e) => e.status === 'submitted').map((event) => (
+              {/* QA-447: today in Dubai time (it listed everything ever submitted), 50 at a time. */}
+              {submittedToday.slice(0, historyLimit).map((event) => (
                 <tr key={event.id}>
                   <td className="px-3 py-2 text-slate-500">{formatDateShort(event.submittedAt ?? event.createdAt)} · {formatTimeShort(event.submittedAt ?? event.createdAt)}</td>
                   <td className="px-3 py-2 font-semibold text-slate-900">{event.patientName}</td>
@@ -3720,6 +3744,17 @@ const NabidhPage = ({ context }: { context: LabPageContext }) => {
             </tbody>
           </table>
         </div>
+        {submittedToday.length > historyLimit ? (
+          <div className="mt-3 flex justify-center">
+            <button
+              type="button"
+              onClick={() => setHistoryLimit((current) => current + LAB_QUEUE_PAGE_SIZE)}
+              className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50"
+            >
+              {t('lab.queue.showMore', { remaining: submittedToday.length - historyLimit })}
+            </button>
+          </div>
+        ) : null}
       </SectionCard>
     </div>
   );
