@@ -4208,6 +4208,50 @@
       "expired": "❌ منتهي — {{expiry}}",
       "unknown": "الانتهاء: {{expiry}} (تعذّر التحقق)",
       "missing": "لا يوجد تاريخ انتهاء مسجل"
+    },
+    "profile": {
+      "fields": {
+        "type": "النوع",
+        "hours": "ساعات العمل",
+        "phone": "الهاتف",
+        "email": "البريد الإلكتروني",
+        "website": "الموقع الإلكتروني",
+        "integration": "التكامل مع CeenAiX"
+      },
+      "tabsLabel": "ملف المختبر",
+      "tabs": {
+        "facility": "🏥 معلومات المنشأة",
+        "labAccreditation": "🧪 اعتماد المختبر",
+        "radiologyAccreditation": "🩻 اعتماد الأشعة",
+        "menu": "📋 التحاليل والأشعة",
+        "integrations": "⚙️ التكاملات"
+      },
+      "labLicence": "🧪 ترخيص المختبر من هيئة الصحة بدبي",
+      "radiologyLicence": "🩻 ترخيص الأشعة من هيئة الصحة بدبي",
+      "accreditations": "الاعتمادات المسجلة",
+      "noneRecorded": "لا يوجد شيء مسجل.",
+      "menuNote": "التحاليل ودراسات الأشعة التي استلمها هذا المختبر من طلباته. لم تُعدّ بعد قائمة تحاليل منشورة بالأسعار.",
+      "menuTests_zero": "تحاليل المختبر ({{count}})",
+      "menuTests_one": "تحاليل المختبر ({{count}})",
+      "menuTests_two": "تحاليل المختبر ({{count}})",
+      "menuTests_few": "تحاليل المختبر ({{count}})",
+      "menuTests_many": "تحاليل المختبر ({{count}})",
+      "menuTests_other": "تحاليل المختبر ({{count}})",
+      "menuStudies_zero": "دراسات الأشعة ({{count}})",
+      "menuStudies_one": "دراسات الأشعة ({{count}})",
+      "menuStudies_two": "دراسات الأشعة ({{count}})",
+      "menuStudies_few": "دراسات الأشعة ({{count}})",
+      "menuStudies_many": "دراسات الأشعة ({{count}})",
+      "menuStudies_other": "دراسات الأشعة ({{count}})",
+      "noneYet": "لا شيء بعد.",
+      "timesOrdered_zero": "لم يُطلب",
+      "timesOrdered_one": "طُلب مرة واحدة",
+      "timesOrdered_two": "طُلب مرتين",
+      "timesOrdered_few": "طُلب {{count}} مرات",
+      "timesOrdered_many": "طُلب {{count}} مرة",
+      "timesOrdered_other": "طُلب {{count}} مرة",
+      "nabidhVendor": "رقم المورّد في نابض",
+      "nabidhRecords": "سجلات نابض"
     }
   },
   "pharmacy": {

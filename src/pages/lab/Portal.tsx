@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -4081,72 +4081,242 @@ const LicenceStatusLine = ({ expiry }: { expiry: string | null | undefined }) =>
   );
 };
 
-const PROFILE_TABS = ['🏥 Facility Info', '🧪 Lab Accreditation', '🩻 Radiology Accreditation', '📋 Test & Imaging Menu', '👥 Staff', '⚙️ Integrations'] as const;
+/** Initials from the facility name when no short code is recorded. */
+const facilityInitials = (name: string | null | undefined) =>
+  (name ?? '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0]?.toUpperCase() ?? '')
+    .join('');
+
+/** Recorded accreditations ("CAP Accredited ✅ | ISO 15189:2022 ✅") as a list, without ticks. */
+const accreditationList = (text: string | null | undefined) =>
+  (text ?? '')
+    .split('|')
+    .map((part) => part.replace(/✅/g, '').trim())
+    .filter(Boolean);
+
+const countLabels = (labels: string[]) => {
+  const counts = new Map<string, number>();
+  labels.forEach((label) => counts.set(label, (counts.get(label) ?? 0) + 1));
+  return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+};
+
+// QA-456: each tab shows its own content (the tabs never changed what was shown).
+const PROFILE_TABS = ['facility', 'labAccreditation', 'radiologyAccreditation', 'menu', 'integrations'] as const;
+type ProfileTab = (typeof PROFILE_TABS)[number];
+
+const LicenceCard = ({
+  title,
+  licence,
+  expiry,
+  accreditations,
+}: {
+  title: string;
+  licence: string | null | undefined;
+  expiry: string | null | undefined;
+  accreditations: string | null | undefined;
+}) => {
+  const { t } = useTranslation();
+  const list = accreditationList(accreditations);
+  return (
+    <SectionCard>
+      <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">{title}</h3>
+      <p className="mt-2 font-['DM_Mono'] text-sm font-bold text-slate-900" dir="ltr">{licence || '—'}</p>
+      <LicenceStatusLine expiry={expiry} />
+      <h4 className="mt-4 text-xs font-bold text-slate-600">{t('lab.profile.accreditations')}</h4>
+      {list.length === 0 ? (
+        <p className="mt-1 text-xs text-slate-500">{t('lab.profile.noneRecorded')}</p>
+      ) : (
+        <ul className="mt-1 list-disc space-y-1 ps-5 text-sm text-slate-700">
+          {list.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+      )}
+    </SectionCard>
+  );
+};
 
 const ProfilePage = ({ data }: { data: LabPortalData | null }) => {
-  const [tab, setTab] = useState<string>(PROFILE_TABS[0]);
+  const { t } = useTranslation();
+  const [tab, setTab] = useState<ProfileTab>('facility');
+  const tabsId = useId();
   const facility = data?.facility;
   const meta = data?.facilityMeta;
+  const initials = meta?.shortCode || facilityInitials(facility?.name);
+  const testCounts = countLabels((data?.samples ?? []).flatMap((sample) => sample.testNames));
+  const studyCounts = countLabels(
+    (data?.imagingStudies ?? []).filter((study) => study.status !== 'rejected').map((study) => study.studyName),
+  );
+  const nabidhEvents = data?.nabidhEvents ?? [];
+  const nabidhSummary = summarizeNabidh(nabidhEvents);
+  const nabidhSent = nabidhEvents.filter((event) => event.status === 'submitted').length;
+
+  const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const rtl = document.documentElement.dir === 'rtl';
+    const next = PROFILE_TABS[(index + (rtl ? -step : step) + PROFILE_TABS.length) % PROFILE_TABS.length];
+    setTab(next);
+    document.getElementById(`${tabsId}-tab-${next}`)?.focus();
+  };
 
   return (
     <div className="space-y-4">
       <SectionCard className="p-4">
-        <div className="flex flex-wrap gap-2">
-          {PROFILE_TABS.map((t) => (
-            <button type="button"
-              key={t}
-              onClick={() => setTab(t)}
-              className={`rounded-full px-3 py-1.5 text-xs font-bold ${tab === t ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'}`}
+        <div role="tablist" aria-label={t('lab.profile.tabsLabel')} className="flex flex-wrap gap-2">
+          {PROFILE_TABS.map((id, index) => (
+            <button
+              type="button"
+              key={id}
+              id={`${tabsId}-tab-${id}`}
+              role="tab"
+              aria-selected={tab === id}
+              aria-controls={`${tabsId}-panel`}
+              tabIndex={tab === id ? 0 : -1}
+              onClick={() => setTab(id)}
+              onKeyDown={(event) => onTabKeyDown(event, index)}
+              className={`rounded-full px-3 py-1.5 text-xs font-bold ${tab === id ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'}`}
             >
-              {t}
+              {t(`lab.profile.tabs.${id}`)}
             </button>
           ))}
         </div>
       </SectionCard>
 
-      <div className="grid gap-4 xl:grid-cols-[1fr,360px]">
-        <SectionCard>
-          <div className="flex items-start gap-4">
-            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-50 font-['DM_Mono'] text-xl font-bold text-indigo-600">
-              {meta?.shortCode ?? 'DM'}
-            </div>
-            <div>
-              <h2 className="font-['Plus_Jakarta_Sans'] text-2xl font-bold text-slate-900">{facility?.name}</h2>
-              {meta?.arabicName ? <p className="text-sm text-slate-500" dir="rtl">{meta.arabicName}</p> : null}
-              <p className="mt-2 text-sm text-slate-500">{facility?.address}</p>
-            </div>
-          </div>
-          <div className="mt-6 grid gap-3 md:grid-cols-2">
-            {[
-              ['Type', meta?.facilityType ?? 'Diagnostic Centre'],
-              ['Operating Hours', meta?.operatingHours ?? '24/7'],
-              ['Phone', facility?.phone ?? '—'],
-              ['Email', facility?.email ?? '—'],
-              ['Website', meta?.website ?? '—'],
-              ['CeenAiX Integration', meta?.ceenaixIntegration ? `✅ ${meta.ceenaixIntegration}` : '—'],
-            ].map(([label, value]) => (
-              <div key={String(label)} className="rounded-xl bg-slate-50 p-3">
-                <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">{label}</div>
-                <div className="mt-1 text-sm font-semibold text-slate-900">{value}</div>
+      <div id={`${tabsId}-panel`} role="tabpanel" aria-labelledby={`${tabsId}-tab-${tab}`}>
+        {tab === 'facility' ? (
+          <SectionCard>
+            <div className="flex items-start gap-4">
+              {initials ? (
+                <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-50 font-['DM_Mono'] text-xl font-bold text-indigo-600" aria-hidden="true">
+                  {initials}
+                </div>
+              ) : null}
+              <div>
+                <h2 className="font-['Plus_Jakarta_Sans'] text-2xl font-bold text-slate-900">{facility?.name}</h2>
+                {meta?.arabicName ? <p className="text-sm text-slate-500" dir="rtl">{meta.arabicName}</p> : null}
+                <p className="mt-2 text-sm text-slate-500">{facility?.address}</p>
               </div>
-            ))}
-          </div>
-        </SectionCard>
+            </div>
+            {/* QA-456: only recorded details ("Diagnostic Centre", "24/7" and a ✅ were filled in). */}
+            <div className="mt-6 grid gap-3 md:grid-cols-2">
+              {(
+                [
+                  ['type', meta?.facilityType],
+                  ['hours', meta?.operatingHours],
+                  ['phone', facility?.phone],
+                  ['email', facility?.email],
+                  ['website', meta?.website],
+                ] as const
+              ).map(([key, value]) => (
+                <div key={key} className="rounded-xl bg-slate-50 p-3">
+                  <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400 rtl:tracking-normal">
+                    {t(`lab.profile.fields.${key}`)}
+                  </div>
+                  <div className="mt-1 text-sm font-semibold text-slate-900" dir={key === 'type' || key === 'hours' ? undefined : 'ltr'}>
+                    {value || '—'}
+                  </div>
+                </div>
+              ))}
+            </div>
+            {/* QA-455: both DHA licences with their real status; details on the accreditation tabs. */}
+            <div className="mt-4 grid gap-3 md:grid-cols-2">
+              {(
+                [
+                  ['labLicence', meta?.dhaLabLicense, meta?.dhaLabExpiry],
+                  ['radiologyLicence', meta?.dhaRadiologyLicense, meta?.dhaRadiologyExpiry],
+                ] as const
+              ).map(([key, licence, expiry]) => (
+                <div key={key} className="rounded-xl border border-slate-100 p-3">
+                  <div className="text-xs font-bold text-slate-600">{t(`lab.profile.${key}`)}</div>
+                  <div className="mt-1 font-['DM_Mono'] text-sm font-bold text-slate-900" dir="ltr">{licence || '—'}</div>
+                  <LicenceStatusLine expiry={expiry} />
+                </div>
+              ))}
+            </div>
+          </SectionCard>
+        ) : null}
 
-        <div className="space-y-4">
+        {tab === 'labAccreditation' ? (
+          <LicenceCard
+            title={t('lab.profile.labLicence')}
+            licence={meta?.dhaLabLicense}
+            expiry={meta?.dhaLabExpiry}
+            accreditations={meta?.dhaLabAccreditations}
+          />
+        ) : null}
+
+        {tab === 'radiologyAccreditation' ? (
+          <LicenceCard
+            title={t('lab.profile.radiologyLicence')}
+            licence={meta?.dhaRadiologyLicense}
+            expiry={meta?.dhaRadiologyExpiry}
+            accreditations={meta?.dhaRadiologyAccreditations}
+          />
+        ) : null}
+
+        {tab === 'menu' ? (
           <SectionCard>
-            <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">🧪 DHA Lab License</h3>
-            <p className="mt-2 font-['DM_Mono'] text-sm font-bold text-slate-900">{meta?.dhaLabLicense ?? '—'}</p>
-            <LicenceStatusLine expiry={meta?.dhaLabExpiry} />
-            <p className="mt-1 text-xs text-slate-500">{meta?.dhaLabAccreditations ?? '—'}</p>
+            <p className="text-xs text-slate-500">{t('lab.profile.menuNote')}</p>
+            <div className="mt-4 grid gap-4 md:grid-cols-2">
+              {(
+                [
+                  ['menuTests', testCounts],
+                  ['menuStudies', studyCounts],
+                ] as const
+              ).map(([key, rows]) => (
+                <div key={key}>
+                  <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">
+                    {t(`lab.profile.${key}`, { count: rows.length })}
+                  </h3>
+                  {rows.length === 0 ? (
+                    <p className="mt-2 text-xs text-slate-500">{t('lab.profile.noneYet')}</p>
+                  ) : (
+                    <ul className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-100">
+                      {rows.map(([label, count]) => (
+                        <li key={label} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                          <span className="text-slate-800">{label}</span>
+                          <span className="font-['DM_Mono'] text-xs text-slate-500">{t('lab.profile.timesOrdered', { count })}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ))}
+            </div>
           </SectionCard>
+        ) : null}
+
+        {tab === 'integrations' ? (
           <SectionCard>
-            <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">🩻 DHA Radiology License</h3>
-            <p className="mt-2 font-['DM_Mono'] text-sm font-bold text-slate-900">{meta?.dhaRadiologyLicense ?? '—'}</p>
-            <LicenceStatusLine expiry={meta?.dhaRadiologyExpiry} />
-            <p className="mt-1 text-xs text-slate-500">{meta?.dhaRadiologyAccreditations ?? '—'}</p>
+            <dl className="grid gap-3 md:grid-cols-2">
+              <div className="rounded-xl bg-slate-50 p-3">
+                <dt className="text-xs font-bold text-slate-500">{t('lab.profile.nabidhVendor')}</dt>
+                <dd className="mt-1 font-['DM_Mono'] text-sm font-bold text-slate-900" dir="ltr">{meta?.nabidhVendorId || '—'}</dd>
+              </div>
+              <div className="rounded-xl bg-slate-50 p-3">
+                <dt className="text-xs font-bold text-slate-500">{t('lab.profile.nabidhRecords')}</dt>
+                <dd className="mt-1 text-sm font-semibold text-slate-900">
+                  {t('lab.analytics.nabidhRate', { sent: nabidhSent, total: nabidhSummary.total })}
+                </dd>
+                <dd className="text-xs text-slate-500">
+                  {t('lab.analytics.nabidhOpen', { pending: nabidhSummary.pending, failed: nabidhSummary.failed })}
+                </dd>
+              </div>
+              <div className="rounded-xl bg-slate-50 p-3">
+                <dt className="text-xs font-bold text-slate-500">{t('lab.profile.fields.integration')}</dt>
+                <dd className="mt-1 text-sm font-semibold text-slate-900">{meta?.ceenaixIntegration || '—'}</dd>
+              </div>
+            </dl>
+            <Link to="/lab/nabidh" className="mt-4 inline-flex rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700">
+              {t('lab.analytics.openNabidh')}
+            </Link>
           </SectionCard>
-        </div>
+        ) : null}
       </div>
     </div>
   );

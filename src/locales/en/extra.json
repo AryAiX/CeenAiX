@@ -4010,6 +4010,38 @@
       "expired": "❌ Expired — {{expiry}}",
       "unknown": "Expiry: {{expiry}} (could not be checked)",
       "missing": "No expiry date recorded"
+    },
+    "profile": {
+      "fields": {
+        "type": "Type",
+        "hours": "Opening hours",
+        "phone": "Phone",
+        "email": "Email",
+        "website": "Website",
+        "integration": "CeenAiX integration"
+      },
+      "tabsLabel": "Lab profile",
+      "tabs": {
+        "facility": "🏥 Facility info",
+        "labAccreditation": "🧪 Lab accreditation",
+        "radiologyAccreditation": "🩻 Radiology accreditation",
+        "menu": "📋 Tests & imaging",
+        "integrations": "⚙️ Integrations"
+      },
+      "labLicence": "🧪 DHA lab licence",
+      "radiologyLicence": "🩻 DHA radiology licence",
+      "accreditations": "Recorded accreditations",
+      "noneRecorded": "None recorded.",
+      "menuNote": "Tests and imaging studies this lab has received, from its orders. A published test menu with prices is not set up yet.",
+      "menuTests_one": "Lab tests ({{count}})",
+      "menuTests_other": "Lab tests ({{count}})",
+      "menuStudies_one": "Imaging studies ({{count}})",
+      "menuStudies_other": "Imaging studies ({{count}})",
+      "noneYet": "None yet.",
+      "timesOrdered_one": "ordered {{count}} time",
+      "timesOrdered_other": "ordered {{count}} times",
+      "nabidhVendor": "NABIDH vendor ID",
+      "nabidhRecords": "NABIDH records"
     }
   },
   "pharmacy": {
