@@ -124,25 +124,6 @@ const priorityClass: Record<LabPriority, string> = {
   Routine: 'bg-slate-100 text-slate-600 ring-slate-200',
 };
 
-const sampleStatusBadge: Record<LabPortalSample['status'], string> = {
-  ordered: 'bg-amber-50 text-amber-700 ring-amber-200',
-  collected: 'bg-cyan-50 text-cyan-700 ring-cyan-200',
-  processing: 'bg-blue-50 text-blue-700 ring-blue-200',
-  resulted: 'bg-violet-50 text-violet-700 ring-violet-200',
-  reviewed: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
-};
-
-const sampleStatusLabel = (status: LabPortalSample['status'], hasCritical: boolean) => {
-  if (hasCritical) return 'CRITICAL UNNOTIFIED';
-  // QA-399: real status names ("Ordered" was shown as "Received", "Collected" as "Accessioned").
-  if (status === 'ordered') return 'Ordered';
-  if (status === 'collected') return 'Collected';
-  if (status === 'processing') return 'Processing';
-  if (status === 'resulted') return 'Resulted';
-  if (status === 'reviewed') return 'Reviewed';
-  return String(status);
-};
-
 const equipmentStatusBadge: Record<EquipmentStatus, string> = {
   online: 'bg-emerald-100 text-emerald-700',
   maintenance: 'bg-amber-100 text-amber-800',
@@ -790,7 +771,12 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
   // QA-390: the priority and modality chips did nothing; they now filter the two lists.
   const [priorityFilter, setPriorityFilter] = useState<'all' | LabPriority>('all');
   const [modalityFilter, setModalityFilter] = useState<string>(ALL_MODALITIES);
-  const queueSamples = priorityFilter === 'all' ? samples : samples.filter((s) => s.priority === priorityFilter);
+  // QA-391: STAT first, then Urgent, then Routine (the newest first within each), like the queue.
+  const queueSamples = (priorityFilter === 'all' ? samples : samples.filter((s) => s.priority === priorityFilter))
+    .map((sample, index) => ({ sample, index }))
+    .sort((left, right) => PRIORITY_RANK[left.sample.priority] - PRIORITY_RANK[right.sample.priority] || left.index - right.index)
+    .map(({ sample }) => sample);
+  const criticalItemIds = pendingCriticalItemIds(data?.criticalValues ?? []);
   const dashboardSamples = queueSamples.slice(0, 5);
   const modalities = [...new Set(studies.map((s) => s.modality))].sort((a, b) => a.localeCompare(b));
   const cardStudies = modalityFilter === ALL_MODALITIES ? studies : studies.filter((s) => s.modality === modalityFilter);
@@ -944,7 +930,15 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
           </div>
           <div className="space-y-3">
             {dashboardSamples.map((sample) => {
-              const code = sample.orderCode.split('-').slice(-1)[0];
+              // QA-391: the real stage; "critical, doctor not told" only while it is still pending
+              // (it stayed after the doctor was told); the real direction (↑↑ also showed for low
+              // values); the full order code (it was cut to its last part).
+              const stage = sampleStage(sample);
+              const waitingCritical = sample.tests.some((test) => criticalItemIds.has(test.itemId));
+              const criticalTest = sample.tests.find(
+                (test) => test.statusCategory === 'critical' || test.flag === 'HH' || test.flag === 'LL',
+              );
+              const direction = criticalTest?.flag === 'HH' ? 'high' : criticalTest?.flag === 'LL' ? 'low' : null;
               // QA-390: "📞 Notify / ▶ Process / 📋 View" were disabled. "Open" goes where the sample
               // is worked on: Orders to collect it, Results for collected to resulted samples.
               const openHref =
@@ -957,13 +951,29 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
                 <article key={sample.id} className="rounded-xl bg-slate-50 p-3">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
-                      <div className="font-['DM_Mono'] text-xs font-bold text-slate-500">{code}</div>
+                      <div className="break-all font-['DM_Mono'] text-xs font-bold text-slate-500">{sample.orderCode}</div>
                       <div className="mt-1 text-sm font-bold text-slate-900">{sample.patientName} <span className="text-xs font-normal text-slate-500">· {ageGenderLabel(sample.patientAge, sample.patientGender)}</span></div>
                       <div className="mt-1 text-xs text-slate-500">
                         {sample.testNames.length} tests · {sample.testNames.slice(0, 3).join(' · ')}
                       </div>
-                      {sample.criticalValue ? <div className="mt-1 text-xs font-bold text-red-600">{sample.criticalValue} ↑↑</div> : null}
-                      <Pill className={`mt-2 ${sampleStatusBadge[sample.status]}`}>{sampleStatusLabel(sample.status, !!sample.criticalValue)}</Pill>
+                      {sample.criticalValue ? (
+                        <div className="mt-1 text-xs font-bold text-red-600" data-testid="dashboard-critical-value">
+                          {sample.criticalValue}
+                          {direction ? (
+                            <>
+                              {' '}
+                              <span aria-hidden="true">{direction === 'high' ? '↑↑' : '↓↓'}</span>{' '}
+                              {t(`lab.home.queue.critical.${direction}`)}
+                            </>
+                          ) : null}
+                        </div>
+                      ) : null}
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        <Pill className={sampleStageBadge[stage]}>{t(`lab.stage.${stage}`)}</Pill>
+                        {waitingCritical ? (
+                          <Pill className="bg-red-100 text-red-700 ring-red-200">⚠️ {t('lab.stage.criticalPending')}</Pill>
+                        ) : null}
+                      </div>
                     </div>
                     {openHref ? (
                       <button

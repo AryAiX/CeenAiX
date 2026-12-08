@@ -4218,7 +4218,11 @@
         "priorityFilter": "Priority",
         "chip": "{{label}} ({{count}})",
         "open": "Open",
-        "openLabel": "Open the order of {{patient}}"
+        "openLabel": "Open the order of {{patient}}",
+        "critical": {
+          "high": "Critically high",
+          "low": "Critically low"
+        }
       }
     }
   },

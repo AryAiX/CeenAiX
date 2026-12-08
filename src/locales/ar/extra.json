@@ -4480,7 +4480,11 @@
         "priorityFilter": "الأولوية",
         "chip": "{{label}} ({{count}})",
         "open": "فتح",
-        "openLabel": "فتح طلب {{patient}}"
+        "openLabel": "فتح طلب {{patient}}",
+        "critical": {
+          "high": "مرتفع بشكل حرج",
+          "low": "منخفض بشكل حرج"
+        }
       }
     }
   },
