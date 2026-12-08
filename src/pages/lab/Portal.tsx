@@ -787,10 +787,17 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
   const data = context.data;
   const samples = data?.samples ?? [];
   const studies = data?.imagingStudies ?? [];
-  const dashboardSamples = samples.slice(0, 5);
-  const activeStudies = studies.filter((s) => s.status === 'scanning');
-  const reportPending = studies.filter((s) => s.status === 'report_pending').slice(0, 2);
-  const scheduledStudies = studies.filter((s) => s.status === 'scheduled').slice(0, 3);
+  // QA-390: the priority and modality chips did nothing; they now filter the two lists.
+  const [priorityFilter, setPriorityFilter] = useState<'all' | LabPriority>('all');
+  const [modalityFilter, setModalityFilter] = useState<string>(ALL_MODALITIES);
+  const queueSamples = priorityFilter === 'all' ? samples : samples.filter((s) => s.priority === priorityFilter);
+  const dashboardSamples = queueSamples.slice(0, 5);
+  const modalities = [...new Set(studies.map((s) => s.modality))].sort((a, b) => a.localeCompare(b));
+  const cardStudies = modalityFilter === ALL_MODALITIES ? studies : studies.filter((s) => s.modality === modalityFilter);
+  const scanningCount = studies.filter((s) => s.status === 'scanning').length;
+  const activeStudies = cardStudies.filter((s) => s.status === 'scanning');
+  const reportPending = cardStudies.filter((s) => s.status === 'report_pending').slice(0, 2);
+  const scheduledStudies = cardStudies.filter((s) => s.status === 'scheduled').slice(0, 3);
   const labEquipment = (data?.equipment ?? []).filter((e) => e.department === 'laboratory').slice(0, 4);
   const radiologyEquipment = (data?.equipment ?? []).filter((e) => e.department === 'radiology').slice(0, 7);
 
@@ -917,21 +924,35 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
             </div>
             <button type="button" onClick={() => navigate('/lab/queue')} className="text-xs font-bold text-indigo-600 hover:text-indigo-700">View All</button>
           </div>
-          <div className="mb-3 flex flex-wrap gap-2">
-            <button type="button" disabled title="Queue filters — coming soon" className="cursor-not-allowed rounded-full bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white opacity-90">All</button>
-            <button type="button" disabled title="Queue filters — coming soon" className="cursor-not-allowed rounded-full bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-600 opacity-80">STAT ({samples.filter((s) => s.priority === 'STAT').length})</button>
-            <button type="button" disabled title="Queue filters — coming soon" className="cursor-not-allowed rounded-full bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-600 opacity-80">Urgent ({samples.filter((s) => s.priority === 'Urgent').length})</button>
-            <button type="button" disabled title="Queue filters — coming soon" className="cursor-not-allowed rounded-full bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-600 opacity-80">Routine</button>
+          <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label={t('lab.home.queue.priorityFilter')}>
+            {(['all', ...LAB_PRIORITIES] as const).map((value) => {
+              const count = value === 'all' ? samples.length : samples.filter((s) => s.priority === value).length;
+              return (
+                <button
+                  type="button"
+                  key={value}
+                  aria-pressed={priorityFilter === value}
+                  onClick={() => setPriorityFilter(value)}
+                  className={`rounded-full px-3 py-1.5 text-xs font-bold ${
+                    priorityFilter === value ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  {t('lab.home.queue.chip', { label: t(`lab.priority.${value}`), count })}
+                </button>
+              );
+            })}
           </div>
           <div className="space-y-3">
             {dashboardSamples.map((sample) => {
               const code = sample.orderCode.split('-').slice(-1)[0];
-              const action =
-                sample.status === 'resulted' || sample.criticalValue
-                  ? '📞 Notify'
-                  : sample.status === 'ordered'
-                  ? '▶ Process'
-                  : '📋 View';
+              // QA-390: "📞 Notify / ▶ Process / 📋 View" were disabled. "Open" goes where the sample
+              // is worked on: Orders to collect it, Results for collected to resulted samples.
+              const openHref =
+                sample.status === 'ordered'
+                  ? '/lab/orders'
+                  : RESULTS_PAGE_STATUSES.includes(sample.status)
+                  ? `/lab/results?order=${encodeURIComponent(sample.id)}`
+                  : null;
               return (
                 <article key={sample.id} className="rounded-xl bg-slate-50 p-3">
                   <div className="flex flex-wrap items-start justify-between gap-2">
@@ -944,22 +965,24 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
                       {sample.criticalValue ? <div className="mt-1 text-xs font-bold text-red-600">{sample.criticalValue} ↑↑</div> : null}
                       <Pill className={`mt-2 ${sampleStatusBadge[sample.status]}`}>{sampleStatusLabel(sample.status, !!sample.criticalValue)}</Pill>
                     </div>
-                    <button
-                      type="button"
-                      disabled
-                      title="Sample actions — open full queue to process"
-                      className="cursor-not-allowed rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-500 opacity-80"
-                    >
-                      {action}
-                    </button>
+                    {openHref ? (
+                      <button
+                        type="button"
+                        onClick={() => navigate(openHref)}
+                        aria-label={t('lab.home.queue.openLabel', { patient: sample.patientName })}
+                        className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-50"
+                      >
+                        {t('lab.home.queue.open')}
+                      </button>
+                    ) : null}
                   </div>
                 </article>
               );
             })}
           </div>
-          {samples.length > 5 ? (
+          {queueSamples.length > 5 ? (
             <button type="button" onClick={() => navigate('/lab/queue')} className="mt-3 w-full rounded-xl bg-slate-50 px-4 py-2.5 text-center text-xs font-bold text-indigo-600 hover:bg-slate-100">
-              {samples.length - 5} more samples · View all in queue →
+              {queueSamples.length - 5} more samples · View all in queue →
             </button>
           ) : null}
         </SectionCard>
@@ -968,17 +991,27 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
           <div className="mb-3 flex items-center justify-between">
             <div>
               <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">Imaging Queue</h3>
-              <p className="text-xs text-slate-500">{formatNumber(studies.length)} studies · {formatNumber(activeStudies.length)} scanning</p>
+              <p className="text-xs text-slate-500">{formatNumber(studies.length)} studies · {formatNumber(scanningCount)} scanning</p>
             </div>
             <button type="button" onClick={() => navigate('/lab/imaging/queue')} className="text-xs font-bold text-blue-600 hover:text-blue-700">View All</button>
           </div>
-          <div className="mb-3 flex flex-wrap gap-2">
-            {['All ●', 'MRI', 'CT', 'USS', 'X-Ray', 'Other'].map((m, i) => (
-              <button type="button" key={m} className={`rounded-full px-3 py-1.5 text-xs font-bold ${i === 0 ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}`}>
-                {m}
-              </button>
-            ))}
-          </div>
+          {modalities.length > 0 ? (
+            <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label={t('lab.imagingQueue.modalityFilter')}>
+              {[ALL_MODALITIES, ...modalities].map((value) => (
+                <button
+                  type="button"
+                  key={value}
+                  aria-pressed={modalityFilter === value}
+                  onClick={() => setModalityFilter(value)}
+                  className={`rounded-full px-3 py-1.5 text-xs font-bold ${
+                    modalityFilter === value ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  {value === ALL_MODALITIES ? t('lab.imagingQueue.allModalities') : value}
+                </button>
+              ))}
+            </div>
+          ) : null}
           {activeStudies.length > 0 ? (
             <div className="mb-3">
               <div className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">ACTIVE NOW</div>
@@ -1091,9 +1124,7 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
               })}
               <div>{t('lab.nabidhCard.totalLine', { total: nabidh.total, pending: nabidh.pending, failed: nabidh.failed })}</div>
             </div>
-            <button type="button" disabled title="Bulk NABIDH submit — coming soon" className="mt-3 w-full cursor-not-allowed rounded-xl bg-violet-100 px-3 py-2 text-[11px] font-bold text-violet-700 opacity-80">
-              📤 Submit All Pending
-            </button>
+            {/* QA-390: "Submit All Pending" (disabled) removed: only the server sends NABIDH records (QA-445). */}
           </SectionCard>
 
           <SectionCard>
@@ -1112,9 +1143,7 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
             <p className="text-[11px] text-slate-500">
               {t('lab.home.volume.radiologyLine', { write: day.reportsToWrite, release: day.reportsToRelease })}
             </p>
-            <button type="button" disabled title="Handoff report — coming soon" className="mt-3 w-full cursor-not-allowed rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-[11px] font-bold text-indigo-700 opacity-80">
-              📋 Generate Handoff Report
-            </button>
+            {/* QA-390: "Generate Handoff Report" (disabled) removed: nothing generates one yet. */}
           </SectionCard>
         </div>
       </div>

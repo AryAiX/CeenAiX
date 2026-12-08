@@ -4475,6 +4475,12 @@
         "total": "{{lab}} مختبر + {{radiology}} أشعة = {{total}} إجمالي",
         "labLine": "المختبر: {{critical}} حرجة بالانتظار · {{queue}} في قائمة الانتظار · {{nabidh}} NABIDH بالانتظار",
         "radiologyLine": "الأشعة: {{write}} تقارير للكتابة · {{release}} للإصدار"
+      },
+      "queue": {
+        "priorityFilter": "الأولوية",
+        "chip": "{{label}} ({{count}})",
+        "open": "فتح",
+        "openLabel": "فتح طلب {{patient}}"
       }
     }
   },

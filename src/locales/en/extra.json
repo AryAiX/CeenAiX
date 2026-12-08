@@ -4213,6 +4213,12 @@
         "total": "{{lab}} lab + {{radiology}} radiology = {{total}} total",
         "labLine": "Lab: {{critical}} critical waiting · {{queue}} in queue · {{nabidh}} NABIDH waiting",
         "radiologyLine": "Radiology: {{write}} reports to write · {{release}} to release"
+      },
+      "queue": {
+        "priorityFilter": "Priority",
+        "chip": "{{label}} ({{count}})",
+        "open": "Open",
+        "openLabel": "Open the order of {{patient}}"
       }
     }
   },
