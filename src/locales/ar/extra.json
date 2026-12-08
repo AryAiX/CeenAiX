@@ -4148,7 +4148,39 @@
       "criticalOverTarget_few": "⚠️ {{count}} أُبلغ عنها بعد هدف {{target}} دقيقة",
       "criticalOverTarget_many": "⚠️ {{count}} أُبلغ عنها بعد هدف {{target}} دقيقة",
       "criticalOverTarget_other": "⚠️ {{count}} أُبلغ عنها بعد هدف {{target}} دقيقة",
-      "criticalWithinTarget": "✅ أُبلغ عن الجميع ضمن هدف {{target}} دقيقة"
+      "criticalWithinTarget": "✅ أُبلغ عن الجميع ضمن هدف {{target}} دقيقة",
+      "scope": {
+        "all": "الكل",
+        "lab": "المختبر",
+        "rad": "الأشعة"
+      },
+      "period": {
+        "today": "اليوم",
+        "week": "آخر ٧ أيام",
+        "month": "آخر ٣٠ يومًا"
+      },
+      "kpi": {
+        "lab": "عينات المختبر",
+        "rad": "دراسات الأشعة",
+        "total": {
+          "today": "الإجمالي اليوم",
+          "week": "الإجمالي، آخر ٧ أيام",
+          "month": "الإجمالي، آخر ٣٠ يومًا"
+        }
+      },
+      "trendTitle": "الحجم اليومي — آخر ٧ أيام",
+      "trendDay": "{{day}}: {{lab}} مختبر، {{rad}} أشعة",
+      "modalityTitle": "الأشعة حسب نوع التصوير",
+      "studies_zero": "لا توجد دراسات",
+      "studies_one": "دراسة واحدة",
+      "studies_two": "دراستان",
+      "studies_few": "{{count}} دراسات",
+      "studies_many": "{{count}} دراسة",
+      "studies_other": "{{count}} دراسة",
+      "share": "{{percent}}٪ ({{count}})",
+      "topLab": "🧪 أكثر تحاليل المختبر طلبًا",
+      "topImaging": "🩻 أكثر دراسات الأشعة طلبًا",
+      "noneInPeriod": "لا شيء في هذه الفترة."
     }
   },
   "pharmacy": {

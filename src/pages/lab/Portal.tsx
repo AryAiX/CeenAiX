@@ -42,6 +42,7 @@ import type {
 } from '../../hooks';
 import { CriticalNotifyDialog } from './CriticalNotifyDialog';
 import { MaintenanceDialog, MarkOnlineDialog } from './EquipmentDialogs';
+import { analyticsFigures, type AnalyticsPeriod, type AnalyticsScope } from './analytics-figures';
 import {
   CRITICAL_NOTIFY_TARGET_MINUTES,
   nabidhDepartment,
@@ -3798,15 +3799,17 @@ const NabidhPage = ({ context }: { context: LabPageContext }) => {
 // ============================================================================
 
 const AnalyticsView = ({ data }: { data: LabPortalData | null }) => {
-  const { t } = useTranslation();
-  const [scope, setScope] = useState<'all' | 'lab' | 'rad'>('all');
-  const [period, setPeriod] = useState<'today' | 'week' | 'month' | 'custom'>('today');
+  const { t, i18n } = useTranslation();
+  const [scope, setScope] = useState<AnalyticsScope>('all');
+  const [period, setPeriod] = useState<AnalyticsPeriod>('today');
 
-  const totalLab = data?.samples.length ?? 0;
-  const totalRad = data?.imagingStudies.length ?? 0;
-  const trends = data?.volumeTrends ?? [];
-  const topLab = data?.topLabTests ?? [];
-  const topImaging = data?.topImagingStudies ?? [];
+  // QA-452: real figures for the chosen period (Dubai time) and scope.
+  const figures = analyticsFigures(data?.samples ?? [], data?.imagingStudies ?? [], period);
+  const showLab = scope !== 'rad';
+  const showRad = scope !== 'lab';
+  const totalLab = figures.labCount;
+  const totalRad = figures.radCount;
+  const trends = figures.trend;
   // QA-451: today's critical values in Dubai time (it listed every one ever), with timings from
   // the recorded notification times (the figures were fixed text).
   const criticalTodayKey = clinicTodayKey();
@@ -3814,7 +3817,7 @@ const AnalyticsView = ({ data }: { data: LabPortalData | null }) => {
     (value) => calendarDayKeyInTimeZone(value.observedAt, CLINIC_TIME_ZONE) === criticalTodayKey,
   );
   const criticalTiming = summarizeCriticalTiming(criticals);
-  const maxVol = Math.max(1, ...trends.map((t) => Math.max(t.labVolume, t.radiologyVolume)));
+  const maxVol = Math.max(1, ...trends.map((day) => Math.max(showLab ? day.lab : 0, showRad ? day.rad : 0)));
 
   return (
     <div className="space-y-4">
@@ -3824,20 +3827,23 @@ const AnalyticsView = ({ data }: { data: LabPortalData | null }) => {
             <button type="button"
               key={s}
               onClick={() => setScope(s)}
+              aria-pressed={scope === s}
               className={`rounded-full px-3 py-1.5 text-xs font-bold ${scope === s ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'}`}
             >
-              {s === 'all' ? 'All ●' : s === 'lab' ? 'Lab' : 'Radiology'}
+              {t(`lab.analytics.scope.${s}`)}
             </button>
           ))}
         </div>
         <div className="flex flex-wrap gap-2">
-          {(['today', 'week', 'month', 'custom'] as const).map((p) => (
+          {/* QA-452: "Custom" had no date picker; removed. */}
+          {(['today', 'week', 'month'] as const).map((p) => (
             <button type="button"
               key={p}
               onClick={() => setPeriod(p)}
+              aria-pressed={period === p}
               className={`rounded-lg px-3 py-2 text-xs font-bold ${period === p ? 'bg-indigo-50 text-indigo-700' : 'border border-slate-200 bg-white text-slate-600'}`}
             >
-              {p === 'today' ? 'Today ●' : p.charAt(0).toUpperCase() + p.slice(1)}
+              {t(`lab.analytics.period.${p}`)}
             </button>
           ))}
           {/* QA-450: "Export" saved every patient's name and status to a CSV file. Removed for now. */}
@@ -3845,9 +3851,13 @@ const AnalyticsView = ({ data }: { data: LabPortalData | null }) => {
       </div>
 
       <div className="grid gap-3 md:grid-cols-4">
-        <KpiTile label="Lab Samples" value={formatNumber(totalLab)} tone="indigo" />
-        <KpiTile label="Radiology Studies" value={formatNumber(totalRad)} tone="blue" />
-        <KpiTile label="Total Today" value={formatNumber(totalLab + totalRad)} tone="violet" />
+        {showLab ? <KpiTile label={t('lab.analytics.kpi.lab')} value={formatNumber(totalLab)} tone="indigo" /> : null}
+        {showRad ? <KpiTile label={t('lab.analytics.kpi.rad')} value={formatNumber(totalRad)} tone="blue" /> : null}
+        <KpiTile
+          label={t(`lab.analytics.kpi.total.${period}`)}
+          value={formatNumber((showLab ? totalLab : 0) + (showRad ? totalRad : 0))}
+          tone="violet"
+        />
         {(() => {
           // Compliance from live NABIDH events; fall back to '—' when there
           // are no events to score.
@@ -3868,45 +3878,47 @@ const AnalyticsView = ({ data }: { data: LabPortalData | null }) => {
 
       <div className="grid gap-4 xl:grid-cols-2">
         <SectionCard>
-          <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">Daily Volume — 7-Day Trend</h3>
+          <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">{t('lab.analytics.trendTitle')}</h3>
           <div className="mt-3 flex gap-3 text-xs">
-            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-indigo-500" /> Lab</span>
-            <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-blue-500" /> Radiology</span>
+            {showLab ? <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-indigo-500" /> {t('lab.analytics.scope.lab')}</span> : null}
+            {showRad ? <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-blue-500" /> {t('lab.analytics.scope.rad')}</span> : null}
           </div>
-          <div className="mt-4 grid grid-cols-7 gap-2">
-            {trends.map((t) => {
-              const labH = Math.round((t.labVolume / maxVol) * 100);
-              const radH = Math.round((t.radiologyVolume / maxVol) * 100);
-              return (
-                <div key={t.id} className="flex h-48 flex-col justify-end rounded-xl bg-slate-50 p-2">
-                  <div className="flex flex-1 items-end gap-1">
-                    <div className="w-full rounded-t bg-indigo-500" style={{ height: `${labH}%` }} />
-                    <div className="w-full rounded-t bg-blue-500" style={{ height: `${radH}%` }} />
-                  </div>
-                  <div className="mt-2 text-center font-['DM_Mono'] text-[11px] text-slate-500">{t.dayLabel}</div>
+          <ol className="mt-4 grid grid-cols-7 gap-2">
+            {trends.map((day) => (
+              <li
+                key={day.dayKey}
+                className="flex h-48 flex-col justify-end rounded-xl bg-slate-50 p-2"
+                aria-label={t('lab.analytics.trendDay', {
+                  day: formatLabDayMonth(`${day.dayKey}T08:00:00.000Z`, i18n.language),
+                  lab: day.lab,
+                  rad: day.rad,
+                })}
+              >
+                <div className="flex flex-1 items-end gap-1">
+                  {showLab ? <div className="w-full rounded-t bg-indigo-500" style={{ height: `${Math.round((day.lab / maxVol) * 100)}%` }} /> : null}
+                  {showRad ? <div className="w-full rounded-t bg-blue-500" style={{ height: `${Math.round((day.rad / maxVol) * 100)}%` }} /> : null}
                 </div>
-              );
-            })}
-          </div>
+                <div className="mt-2 text-center font-['DM_Mono'] text-[11px] text-slate-500">
+                  {formatLabDayMonth(`${day.dayKey}T08:00:00.000Z`, i18n.language)}
+                </div>
+              </li>
+            ))}
+          </ol>
         </SectionCard>
 
+        {showRad ? (
         <SectionCard>
-          <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">Modality Breakdown — Radiology</h3>
-          <p className="mt-1 text-xs text-slate-500">{totalRad} studies</p>
+          <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">{t('lab.analytics.modalityTitle')}</h3>
+          <p className="mt-1 text-xs text-slate-500">{t('lab.analytics.studies', { count: totalRad })}</p>
+          {/* QA-452: the modalities in the data (the fixed MRI/CT/X-Ray/USS/PET list missed real names). */}
           <div className="mt-4 space-y-2">
-            {[
-              { label: 'MRI', count: data?.imagingStudies.filter((s) => s.modality === 'MRI').length ?? 0 },
-              { label: 'CT', count: data?.imagingStudies.filter((s) => s.modality === 'CT').length ?? 0 },
-              { label: 'X-Ray', count: data?.imagingStudies.filter((s) => s.modality === 'X-Ray').length ?? 0 },
-              { label: 'USS', count: data?.imagingStudies.filter((s) => s.modality === 'USS').length ?? 0 },
-              { label: 'PET', count: data?.imagingStudies.filter((s) => s.modality === 'PET').length ?? 0 },
-            ].map((m) => {
+            {figures.modalities.map((m) => {
               const pct = totalRad > 0 ? Math.round((m.count / totalRad) * 100) : 0;
               return (
                 <div key={m.label}>
                   <div className="flex justify-between text-xs">
                     <span className="font-semibold text-slate-700">{m.label}</span>
-                    <span className="font-bold text-slate-700">{pct}% ({m.count})</span>
+                    <span className="font-bold text-slate-700">{t('lab.analytics.share', { percent: pct, count: m.count })}</span>
                   </div>
                   <ProgressMeter value={pct} tone="accent-blue-500" />
                 </div>
@@ -3914,6 +3926,7 @@ const AnalyticsView = ({ data }: { data: LabPortalData | null }) => {
             })}
           </div>
         </SectionCard>
+        ) : null}
       </div>
 
       <SectionCard>
@@ -3969,28 +3982,34 @@ const AnalyticsView = ({ data }: { data: LabPortalData | null }) => {
       </SectionCard>
 
       <div className="grid gap-4 xl:grid-cols-2">
+        {showLab ? (
         <SectionCard>
-          <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">🧪 Top Requested Lab Tests</h3>
+          <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">{t('lab.analytics.topLab')}</h3>
+          {figures.topLabTests.length === 0 ? <p className="mt-3 text-xs text-slate-500">{t('lab.analytics.noneInPeriod')}</p> : null}
           <div className="mt-3 grid gap-2 md:grid-cols-2">
-            {topLab.map((m) => (
-              <div key={m.id} className="flex items-center justify-between rounded-lg bg-slate-50 p-3">
+            {figures.topLabTests.map((m) => (
+              <div key={m.label} className="flex items-center justify-between rounded-lg bg-slate-50 p-3">
                 <span className="font-semibold text-slate-700">{m.label}</span>
-                <span className="font-['DM_Mono'] text-lg font-bold text-indigo-700">{m.value}</span>
+                <span className="font-['DM_Mono'] text-lg font-bold text-indigo-700">{formatNumber(m.count)}</span>
               </div>
             ))}
           </div>
         </SectionCard>
+        ) : null}
+        {showRad ? (
         <SectionCard>
-          <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">🩻 Top Imaging Studies</h3>
+          <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">{t('lab.analytics.topImaging')}</h3>
+          {figures.topImagingStudies.length === 0 ? <p className="mt-3 text-xs text-slate-500">{t('lab.analytics.noneInPeriod')}</p> : null}
           <div className="mt-3 grid gap-2 md:grid-cols-2">
-            {topImaging.map((m) => (
-              <div key={m.id} className="flex items-center justify-between rounded-lg bg-slate-50 p-3">
+            {figures.topImagingStudies.map((m) => (
+              <div key={m.label} className="flex items-center justify-between rounded-lg bg-slate-50 p-3">
                 <span className="font-semibold text-slate-700">{m.label}</span>
-                <span className="font-['DM_Mono'] text-lg font-bold text-blue-700">{m.value}</span>
+                <span className="font-['DM_Mono'] text-lg font-bold text-blue-700">{formatNumber(m.count)}</span>
               </div>
             ))}
           </div>
         </SectionCard>
+        ) : null}
       </div>
 
       <SectionCard className="bg-gradient-to-br from-emerald-50 to-blue-50">
