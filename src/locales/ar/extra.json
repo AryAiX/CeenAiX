@@ -4185,7 +4185,22 @@
       "percent": "{{percent}}٪",
       "nabidhRate": "المُرسل إلى نابض: {{sent}} من {{total}} سجلًا",
       "nabidhOpen": "{{pending}} قيد الانتظار · {{failed}} فاشلة",
-      "openNabidh": "فتح صفحة نابض"
+      "openNabidh": "فتح صفحة نابض",
+      "criticalColumns": {
+        "patient": "المريض",
+        "test": "التحليل",
+        "value": "القيمة الحرجة",
+        "notifiedIn": "وقت الإبلاغ",
+        "status": "الحالة"
+      },
+      "minutes_zero": "{{count}} دقيقة",
+      "minutes_one": "دقيقة واحدة",
+      "minutes_two": "دقيقتان",
+      "minutes_few": "{{count}} دقائق",
+      "minutes_many": "{{count}} دقيقة",
+      "minutes_other": "{{count}} دقيقة",
+      "criticalPending": "⚠️ بانتظار الإبلاغ",
+      "criticalNotified": "✅ تم الإبلاغ"
     }
   },
   "pharmacy": {

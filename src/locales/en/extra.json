@@ -3991,7 +3991,18 @@
       "percent": "{{percent}}%",
       "nabidhRate": "Sent to NABIDH: {{sent}} of {{total}} records",
       "nabidhOpen": "{{pending}} pending · {{failed}} failed",
-      "openNabidh": "Open the NABIDH page"
+      "openNabidh": "Open the NABIDH page",
+      "criticalColumns": {
+        "patient": "Patient",
+        "test": "Test",
+        "value": "Critical value",
+        "notifiedIn": "Notified in",
+        "status": "Status"
+      },
+      "minutes_one": "{{count}} min",
+      "minutes_other": "{{count}} min",
+      "criticalPending": "⚠️ Waiting to be notified",
+      "criticalNotified": "✅ Notified"
     }
   },
   "pharmacy": {

@@ -27,6 +27,7 @@ import { CLINIC_TIME_ZONE, calendarDayKeyInTimeZone, formatLocaleDigits, formatR
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import { useLabOpsActions, useLabOpsPortal } from '../../hooks';
 import type {
+  LabPortalCriticalValue,
   LabPortalData,
   LabPortalImagingStudy,
   LabPortalMaintenanceLog,
@@ -3817,6 +3818,17 @@ const AnalyticsView = ({ data }: { data: LabPortalData | null }) => {
     (value) => calendarDayKeyInTimeZone(value.observedAt, CLINIC_TIME_ZONE) === criticalTodayKey,
   );
   const criticalTiming = summarizeCriticalTiming(criticals);
+  const isPhone = useIsPhone();
+  const criticalMinutes = (c: LabPortalCriticalValue) =>
+    c.status === 'notified' && c.notifiedInMinutes !== null
+      ? `${t('lab.analytics.minutes', { count: c.notifiedInMinutes })}${c.notifiedInMinutes > CRITICAL_NOTIFY_TARGET_MINUTES ? ' ⚠️' : ''}`
+      : '—';
+  const criticalStatus = (c: LabPortalCriticalValue) =>
+    c.status === 'pending' ? (
+      <span className="text-amber-700">{t('lab.analytics.criticalPending')}</span>
+    ) : (
+      <span className="text-emerald-700">{t('lab.analytics.criticalNotified')}</span>
+    );
   const nabidhSummary = summarizeNabidh(data?.nabidhEvents ?? []);
   const nabidhSentCount = (data?.nabidhEvents ?? []).filter((event) => event.status === 'submitted').length;
   const nabidh = {
@@ -3950,15 +3962,27 @@ const AnalyticsView = ({ data }: { data: LabPortalData | null }) => {
             </p>
           </>
         )}
+        {/* QA-454: translated, start/end columns, cards on a phone. */}
+        {isPhone ? (
+          <ul className="mt-3 space-y-2">
+            {criticals.map((c) => (
+              <li key={c.id} className="rounded-xl border border-slate-100 bg-white p-3 text-sm">
+                <div className="font-semibold text-slate-900">{c.patientName}</div>
+                <div className="text-xs text-slate-600">{c.testName} · {c.valueLabel}</div>
+                <div className="mt-1 text-xs">{criticalStatus(c)} · {criticalMinutes(c)}</div>
+              </li>
+            ))}
+          </ul>
+        ) : (
         <div className="mt-3 overflow-x-auto rounded-xl border border-slate-100">
           <table className="min-w-full text-sm">
-            <thead className="bg-slate-50 text-left text-[11px] uppercase tracking-[0.16em] text-slate-400">
+            <thead className="bg-slate-50 text-[11px] uppercase tracking-[0.16em] text-slate-400 rtl:tracking-normal">
               <tr>
-                <th className="px-3 py-2">Patient</th>
-                <th className="px-3 py-2">Test</th>
-                <th className="px-3 py-2">Critical Value</th>
-                <th className="px-3 py-2">Notified In</th>
-                <th className="px-3 py-2">Status</th>
+                {(['patient', 'test', 'value', 'notifiedIn', 'status'] as const).map((column) => (
+                  <th key={column} scope="col" className="px-3 py-2 text-start">
+                    {t(`lab.analytics.criticalColumns.${column}`)}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 bg-white">
@@ -3966,18 +3990,15 @@ const AnalyticsView = ({ data }: { data: LabPortalData | null }) => {
                 <tr key={c.id}>
                   <td className="px-3 py-2 font-semibold text-slate-900">{c.patientName}</td>
                   <td className="px-3 py-2 text-slate-700">{c.testName}</td>
-                  <td className="px-3 py-2 text-slate-700">{c.valueLabel}</td>
-                  <td className="px-3 py-2 text-slate-600">{c.status === 'notified' && c.notifiedInMinutes !== null
-                      ? `${c.notifiedInMinutes} min${c.notifiedInMinutes > CRITICAL_NOTIFY_TARGET_MINUTES ? ' ⚠️' : ''}`
-                      : '—'}</td>
-                  <td className="px-3 py-2">
-                    {c.status === 'pending' ? <span className="text-amber-700">⚠️ Pending</span> : <span className="text-emerald-700">✅ Notified</span>}
-                  </td>
+                  <td className="px-3 py-2 text-slate-700" dir="ltr">{c.valueLabel}</td>
+                  <td className="px-3 py-2 text-slate-600">{criticalMinutes(c)}</td>
+                  <td className="px-3 py-2">{criticalStatus(c)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        )}
       </SectionCard>
 
       <div className="grid gap-4 xl:grid-cols-2">
