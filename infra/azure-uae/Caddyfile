@@ -1,102 +1,40 @@
-# ─────────────────────────────────────────────────────────────────────────────
-# CeenAiX — Caddy reverse proxy for the Azure UAE self-hosted Supabase stack.
-#
-# Caddy terminates TLS (automatic HTTPS via Let's Encrypt) and proxies all
-# Supabase API traffic — REST (PostgREST), Auth (GoTrue), Storage, Realtime,
-# and Edge Functions (/functions/v1/*) — to the Kong gateway, which routes to
-# the right internal service. The web/mobile apps therefore only need ONE
-# public host (api.uae.ceenaix.com) for VITE_SUPABASE_URL; functions resolve to
-# `${VITE_SUPABASE_URL}/functions/v1` by default (no separate var needed).
-#
-# The DNS-backed production hosts are below. The final :80 block is an explicit
-# public-IP pilot mode: it serves the web bundle and proxies Supabase API paths
-# over plain HTTP until DNS/TLS are ready.
-# ─────────────────────────────────────────────────────────────────────────────
-
 {
-	# ACME contact for Let's Encrypt expiry notices. REQUIRED for production.
 	email ops@ceenaix.com
 }
 
-# Supabase API gateway (Kong). This is the host clients use as VITE_SUPABASE_URL.
-api.uae.ceenaix.com {
+(api) {
 	encode zstd gzip
-
-	# Forward everything to Kong. Kong path-routes /rest/v1, /auth/v1,
-	# /storage/v1, /realtime/v1, and /functions/v1 to the correct service.
-	reverse_proxy kong:8000
-
-	# Reasonable upload ceiling for Storage + consultation audio.
 	request_body {
 		max_size 60MB
 	}
-
+	# Only Supabase API paths are public; Kong's Studio dashboard stays private.
+	@supabase_api path /rest/v1/* /auth/v1/* /storage/v1/* /functions/v1/* /realtime/v1/* /graphql/v1*
+	handle @supabase_api {
+		reverse_proxy api-gw:8000
+	}
+	handle {
+		respond 404
+	}
 	header {
-		# Basic hardening; CORS is handled by Kong/GoTrue config.
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"
 		-Server
 	}
-
 	log {
 		output file /data/access-api.log
 	}
 }
 
-# Web application host once DNS is available. CI deploys the static Vite bundle
-# into /var/www/ceenaix; Caddy serves client-side routes via index.html.
-uae.ceenaix.com {
-	encode zstd gzip
-	root * /var/www/ceenaix
-	try_files {path} /index.html
+api.uae.ceenaix.com {
+	import api
+}
+
+ceenaix-api-uae.uaenorth.cloudapp.azure.com {
+	import api
+}
+
+# Internal only (not published): GoTrue fetches email templates from here.
+:8088 {
+	root * /srv/email-templates
 	file_server
-
-	header {
-		Strict-Transport-Security "max-age=31536000; includeSubDomains"
-		X-Content-Type-Options "nosniff"
-		-Server
-	}
-
-	log {
-		output file /data/access-web.log
-	}
-}
-
-# Optional: expose Supabase Studio on its own host, protected by Kong basic auth
-# (DASHBOARD_USERNAME / DASHBOARD_PASSWORD). Restrict to admin IPs via NSG too.
-studio.uae.ceenaix.com {
-	encode zstd gzip
-	reverse_proxy kong:8000
-	log {
-		output file /data/access-studio.log
-	}
-}
-
-# Public-IP pilot mode for the first functional validation before DNS/TLS.
-# Build the web app with:
-#   VITE_SUPABASE_URL=http://<public-ip>
-#   VITE_SUPABASE_FUNCTIONS_URL=http://<public-ip>/functions/v1
-# API traffic is routed to Kong; all other paths serve the static web app.
-:80 {
-	encode zstd gzip
-
-	@supabase_api path /rest/v1* /auth/v1* /storage/v1* /realtime/v1* /functions/v1*
-	handle @supabase_api {
-		reverse_proxy kong:8000
-	}
-
-	handle {
-		root * /var/www/ceenaix
-		try_files {path} /index.html
-		file_server
-	}
-
-	header {
-		X-Content-Type-Options "nosniff"
-		-Server
-	}
-
-	log {
-		output file /data/access-pilot-http.log
-	}
 }
