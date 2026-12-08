@@ -3868,8 +3868,6 @@
         "offline": "Offline"
       },
       "lastQc": "Last QC",
-      "today": "Today",
-      "uptime": "Uptime",
       "reagents": "Reagent levels",
       "maintenanceDue": "Maintenance due: {{date}}",
       "onlineNeedsQc": "The instrument goes back online only after a QC run on it has passed since it went out of use."

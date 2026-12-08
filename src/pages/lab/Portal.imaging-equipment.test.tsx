@@ -51,8 +51,9 @@ describe('Imaging equipment (QA-437)', () => {
 
     expect(page).not.toHaveTextContent('✅');
     // Test CT: its newest run failed. Test MRI: no QC run recorded.
-    expect(page).toHaveTextContent('FailedLast QC');
-    expect(page).toHaveTextContent('—Last QC');
+    // QA-443: the label comes first now ("Last QC", then the result).
+    expect(page).toHaveTextContent('Last QCFailed');
+    expect(page).toHaveTextContent('Last QC—');
   });
 
   it('shows the recorded status, not one guessed from text', () => {

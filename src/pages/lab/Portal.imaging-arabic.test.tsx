@@ -119,9 +119,9 @@ describe('Imaging pages in Arabic, Dubai time and on a phone (QA-438)', () => {
       equipment: [labEquipment({ department: 'radiology', reagents: [], maintenanceDueAt: '2026-12-09T06:00:00.000Z' })],
     });
 
-    expect(page).toHaveTextContent('اليوم');
-    expect(page).toHaveTextContent('مدة التشغيل');
+    // QA-443: "Today" and "Uptime" were removed (fixed numbers nothing updates).
+    expect(page).toHaveTextContent('آخر ضبط جودة');
     expect(page).toHaveTextContent('موعد الصيانة');
-    expect(page).not.toHaveTextContent(/Today|Uptime|Maintenance due/);
+    expect(page).not.toHaveTextContent(/Today|Uptime|Last QC|Maintenance due/);
   });
 });

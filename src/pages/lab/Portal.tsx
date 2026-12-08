@@ -3422,23 +3422,13 @@ const EquipmentCard = ({
         </div>
       ) : null}
 
-      <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-        <div className="rounded-lg bg-slate-50 p-2">
-          <div className="font-['DM_Mono'] text-2xl font-bold text-slate-900">{item.todayCount ?? '—'}</div>
-          <div className="text-[10px] uppercase text-slate-500">{t('lab.equipment.today')}</div>
-        </div>
-        <div className="rounded-lg bg-slate-50 p-2">
-          <div className="font-['DM_Mono'] text-2xl font-bold text-slate-900">{item.uptimePercent ? `${item.uptimePercent}%` : '—'}</div>
-          <div className="text-[10px] uppercase text-slate-500">{t('lab.equipment.uptime')}</div>
-        </div>
-        {/* QA-437: the last QC run of this instrument (was ✅ for every machine). */}
-        <div className={`rounded-lg p-2 ${lastQc ? QC_TONE[lastQc.status] : 'bg-slate-50 text-slate-500'}`}>
-          <div className="text-sm font-bold">{lastQc ? t(`lab.qcLog.statuses.${lastQc.status}`) : '—'}</div>
-          <div className="text-[10px] uppercase">{t('lab.equipment.lastQc')}</div>
-        </div>
+      {/* QA-443: "Today" and "Uptime" were fixed numbers nothing updates, and the stored QC text could
+          contradict the last QC run. Only the last QC run is shown. */}
+      <div className={`mt-3 flex items-center justify-between rounded-lg p-2 text-sm ${lastQc ? QC_TONE[lastQc.status] : 'bg-slate-50 text-slate-500'}`}>
+        <span className="text-[10px] font-bold uppercase">{t('lab.equipment.lastQc')}</span>
+        <span className="font-bold">{lastQc ? t(`lab.qcLog.statuses.${lastQc.status}`) : '—'}</span>
       </div>
 
-      {item.qcStatus ? <div className="mt-2 text-xs text-slate-500">{item.qcStatus}</div> : null}
       {item.alert ? <div className="mt-2 text-xs text-amber-700">{item.alert}</div> : null}
 
       {item.reagents && item.reagents.length > 0 ? (
@@ -3468,12 +3458,7 @@ const EquipmentCard = ({
           equipment page, which hides radiology machines). Removed for now. */}
       {isLab ? (
         <div className="mt-3 flex flex-wrap gap-2">
-          <a
-            href="/lab/analytics"
-            className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 text-center"
-          >
-            📊 Stats
-          </a>
+          {/* QA-443: "Stats" went to Analytics, which has no instrument statistics. Removed for now. */}
           <button
             type="button"
             onClick={onMaintenanceClick}
