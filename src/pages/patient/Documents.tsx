@@ -47,7 +47,7 @@ import {
 import type { PatientPharmacyWorkflowStatus } from '../../hooks/use-patient-prescriptions';
 import { useAuth } from '../../lib/auth-context';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
-import { dateTimeFormatWithNumerals, formatLocaleDigits, resolveLocale } from '../../lib/i18n-ui';
+import { dateTimeFormatWithNumerals, formatLocaleDigits, localePercentSign, resolveLocale } from '../../lib/i18n-ui';
 import { createPdfReport, drawPdfFooters, drawPdfHeader } from '../../lib/pdf-report';
 import { savePdf } from '../../lib/save-file';
 import { labItemDisplayStatus, type LabDisplayStatus } from '../../lib/lab-report-item';
@@ -1498,7 +1498,7 @@ export const PatientDocuments = () => {
                         {plan.memberId
                           ? kvRow(t('patient.documents.viewMemberId'), <span className="font-mono">{plan.memberId}</span>)
                           : null}
-                        {plan.coPayPercent != null ? kvRow(t('patient.documents.viewCoPay'), `${plan.coPayPercent}%`) : null}
+                        {plan.coPayPercent != null ? kvRow(t('patient.documents.viewCoPay'), `${digits(plan.coPayPercent)}${localePercentSign(uiLang)}`) : null}
                         {plan.validFrom ? kvRow(t('patient.documents.viewValidFrom'), formatDate(plan.validFrom)) : null}
                         {plan.validUntil ? kvRow(t('patient.documents.viewValidUntil'), formatDate(plan.validUntil)) : null}
                         {kvRow(

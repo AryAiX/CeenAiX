@@ -627,7 +627,7 @@
       "pharmacyStatusPickedUpBody": "لقد استلمت هذا الدواء. تناوله حسب الوصفة.",
       "markPickedUp": "تأكيد الاستلام",
       "pickedUpThanks": "تم الاستلام — شكراً لك!",
-      "markTodayTaken": "تحديد جرعات اليوم كمأخوذة",
+      "markTodayTaken": "سجّل جرعات اليوم",
       "takenTodayLabel": "مأخوذة اليوم ✓",
       "medsTakenPill": "{{taken}} / {{total}} أدوية مأخوذة اليوم",
       "medsNotMarked": "لم تُحدَّد بعد اليوم: {{count}}",

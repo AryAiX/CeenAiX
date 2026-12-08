@@ -151,6 +151,13 @@ export const appointmentPickerLabel = (language: string, scheduledAt: string): s
   }
 };
 
+/** Percent sign in the UI language: "٪" after Arabic digits (٣٣٪), "%" in English. */
+export const localePercentSign = (language: string): string => (usesArabicEasternNumerals(language) ? '٪' : '%');
+
+/** A lab or measurement unit in the UI language: only "%" changes (to "٪" in Arabic). */
+export const localeUnit = (unit: string, language: string): string =>
+  unit.trim() === '%' ? localePercentSign(language) : unit;
+
 /** Format integers for display (calendar day numbers, counts in JSX, etc.) */
 export const formatLocaleDigits = (value: number, language: string): string => {
   if (!usesArabicEasternNumerals(language)) {
@@ -223,14 +230,15 @@ const WESTERN_TO_ARABIC_INDIC: Record<string, string> = {
 
 /**
  * Any text with numbers in it ("6.8", "8:00", "4.0 - 5.6"): Eastern Arabic-Indic digits in Arabic,
- * unchanged in English. Letters, units and symbols are left as they are.
+ * unchanged in English. "%" becomes "٪"; other letters, units and symbols are left as they are.
  */
 export const formatLocaleNumberText = (text: string, language: string): string => {
   if (!usesArabicEasternNumerals(language)) return text;
   return text
     .replace(/(\d),(?=\d{3}(?!\d))/g, '$1٬')
     .replace(/(\d)\.(?=\d)/g, '$1٫')
-    .replace(/[0-9]/g, (d) => WESTERN_TO_ARABIC_INDIC[d] ?? d);
+    .replace(/[0-9]/g, (d) => WESTERN_TO_ARABIC_INDIC[d] ?? d)
+    .replace(/%/g, '٪');
 };
 
 /** Phone strings: keep + and spacing; map ASCII digits to Eastern Arabic-Indic in Arabic UI */

@@ -66,6 +66,7 @@ import {
   formatLocaleDigits,
   formatLocaleGrouped,
   formatLocaleNumberText,
+  localePercentSign,
   prescriptionStatusLabel,
   resolveLocale,
 } from '../../lib/i18n-ui';
@@ -1342,7 +1343,7 @@ export const PatientPrescriptions: React.FC = () => {
                   { key: 'statMarked', label: t('patient.prescriptions.statMarked'), value: digits(weeklyMarked) },
                   { key: 'statNotMarked', label: t('patient.prescriptions.statNotMarked'), value: digits(weeklySlots - weeklyMarked) },
                   { key: 'statFullDays', label: t('patient.prescriptions.statFullDays'), value: digits(fullyMarkedDays) },
-                  { key: 'statRate', label: t('patient.prescriptions.statRate'), value: `${digits(weeklyMarkedPercent)}%` },
+                  { key: 'statRate', label: t('patient.prescriptions.statRate'), value: `${digits(weeklyMarkedPercent)}${localePercentSign(uiLang)}` },
                 ].map((stat) => (
                   <div key={stat.key} className="rounded-[14px] border border-[#EEF2F6] bg-[#FAFBFC] px-3 py-2.5">
                     <b className="block text-lg font-bold text-slate-900">{stat.value}</b>
@@ -1436,7 +1437,7 @@ export const PatientPrescriptions: React.FC = () => {
             <p className={MINI_LABEL}>{t('patient.prescriptions.costMonthlyTitle')}</p>
             <div className="mb-0.5 mt-1.5 text-[22px] font-extrabold leading-tight tracking-[-0.01em] text-slate-900">
               {hasCoverage && insuranceCoPayPercent != null
-                ? `${digits(Math.round(insuranceCoPayPercent))}%`
+                ? `${digits(Math.round(insuranceCoPayPercent))}${localePercentSign(uiLang)}`
                 : t('patient.prescriptions.kpiCostPlaceholder')}
             </div>
             <p className="mb-3 text-sm text-slate-500">
@@ -1491,7 +1492,7 @@ export const PatientPrescriptions: React.FC = () => {
                   </>
                 ) : null}
                 <text x="60" y="58" textAnchor="middle" fontSize="20" fontWeight="800" fill="#0F172A">
-                  {hasCoverage ? `${digits(Math.round(patientPercent))}%` : t('patient.prescriptions.kpiCostPlaceholder')}
+                  {hasCoverage ? `${digits(Math.round(patientPercent))}${localePercentSign(uiLang)}` : t('patient.prescriptions.kpiCostPlaceholder')}
                 </text>
                 <text x="60" y="76" textAnchor="middle" fontSize="11" fill="#64748B">
                   {t('patient.prescriptions.yourShare')}
@@ -1503,12 +1504,12 @@ export const PatientPrescriptions: React.FC = () => {
                   <span className="min-w-0 flex-1">
                     {hasCoverage ? t('patientUi.meds.planCovers', { name: planName }) : planName}
                   </span>
-                  <b>{digits(Math.round(coveredPercent))}%</b>
+                  <b>{digits(Math.round(coveredPercent))}{localePercentSign(uiLang)}</b>
                 </div>
                 <div className="flex items-center gap-2 rounded-xl border border-[#EEF2F6] bg-[#FAFBFC] px-2.5 py-2 text-sm leading-snug">
                   <i className={`h-2.5 w-2.5 shrink-0 rounded-full ${hasCoverage ? 'bg-[#D97706]' : 'bg-slate-300'}`} />
                   <span className="min-w-0 flex-1">{t('patient.prescriptions.youPay')}</span>
-                  <b>{digits(Math.round(patientPercent))}%</b>
+                  <b>{digits(Math.round(patientPercent))}{localePercentSign(uiLang)}</b>
                 </div>
               </div>
             </div>
@@ -1608,7 +1609,7 @@ export const PatientPrescriptions: React.FC = () => {
               {
                 key: 'with',
                 label: t('patient.prescriptions.withPlan', { name: planName }),
-                value: hasCoverage ? `${digits(Math.round(patientPercent))}%` : t('patient.prescriptions.costNotPriced'),
+                value: hasCoverage ? `${digits(Math.round(patientPercent))}${localePercentSign(uiLang)}` : t('patient.prescriptions.costNotPriced'),
                 hint: t('patient.prescriptions.coPayEstimate'),
                 accent: true,
               },
@@ -1744,7 +1745,7 @@ export const PatientPrescriptions: React.FC = () => {
         <StatCell
           icon="trend"
           tone="amber"
-          value={`${digits(weeklyMarkedPercent)}%`}
+          value={`${digits(weeklyMarkedPercent)}${localePercentSign(uiLang)}`}
           label={t('patient.prescriptions.kpiMarkedWeek')}
           sub={t('patient.prescriptions.kpiMarkedWeekSub')}
           onClick={() => setActiveTab('reminders')}
@@ -1774,7 +1775,7 @@ export const PatientPrescriptions: React.FC = () => {
             insuranceLoading ? (
               <span className="inline-block h-6 w-14 animate-pulse rounded bg-slate-200 align-middle" />
             ) : primaryInsurance && primaryInsurance.coPayPercent != null ? (
-              `${digits(Math.round(primaryInsurance.coPayPercent))}%`
+              `${digits(Math.round(primaryInsurance.coPayPercent))}${localePercentSign(uiLang)}`
             ) : (
               t('patient.prescriptions.kpiCostPlaceholder')
             )

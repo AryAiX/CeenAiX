@@ -8,7 +8,7 @@ import { StatusPill, insuranceUi as iui, ui, type StatusTone } from '../../compo
 import { resolvePatientDocumentUrl, usePatientInsurance, type PatientInsuranceActivity } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
-import { dateTimeFormatWithNumerals, formatLocaleDigits, planWordLabel, resolveLocale } from '../../lib/i18n-ui';
+import { dateTimeFormatWithNumerals, formatLocaleDigits, localePercentSign, planWordLabel, resolveLocale } from '../../lib/i18n-ui';
 import { saveTextFile } from '../../lib/save-file';
 
 type InsuranceTab = 'claims' | 'preauth' | 'benefits' | 'documents';
@@ -172,49 +172,49 @@ export const PatientInsurance = () => {
     {
       icon: 'stethoscope' as PathIconName,
       name: t('patient.insurance.benefitSpecialists'),
-      pct: coveredPercent == null ? '—' : `${formatLocaleDigits(coveredPercent, uiLang)}%`,
+      pct: coveredPercent == null ? '—' : `${formatLocaleDigits(coveredPercent, uiLang)}${localePercentSign(uiLang)}`,
       copay: coPay == null ? t('patient.insurance.planNeeded') : t('patient.insurance.coPayPct', { percent: formatLocaleDigits(coPay, uiLang) }),
       notes: t('patient.insurance.benefitSpecialistsNote'),
     },
     {
       icon: 'flask' as PathIconName,
       name: t('patient.insurance.benefitLabs'),
-      pct: coveredPercent == null ? '—' : `${formatLocaleDigits(coveredPercent, uiLang)}%`,
+      pct: coveredPercent == null ? '—' : `${formatLocaleDigits(coveredPercent, uiLang)}${localePercentSign(uiLang)}`,
       copay: coPay == null ? t('patient.insurance.planNeeded') : t('patient.insurance.coPayPct', { percent: formatLocaleDigits(coPay, uiLang) }),
       notes: t('patient.insurance.benefitLabsEstimate'),
     },
     {
       icon: 'bottle' as PathIconName,
       name: t('patient.insurance.benefitPharmacy'),
-      pct: coveredPercent == null ? '—' : `${formatLocaleDigits(Math.max(0, coveredPercent - 10), uiLang)}%`,
+      pct: coveredPercent == null ? '—' : `${formatLocaleDigits(Math.max(0, coveredPercent - 10), uiLang)}${localePercentSign(uiLang)}`,
       copay: coPay == null ? t('patient.insurance.planNeeded') : t('patient.insurance.pharmacyCoPayNote'),
       notes: t('patient.insurance.benefitPharmacyEstimate'),
     },
     {
       icon: 'video' as PathIconName,
       name: t('patient.insurance.benefitTelehealth'),
-      pct: coveredPercent == null ? '—' : `${formatLocaleDigits(coveredPercent, uiLang)}%`,
+      pct: coveredPercent == null ? '—' : `${formatLocaleDigits(coveredPercent, uiLang)}${localePercentSign(uiLang)}`,
       copay: coPay == null ? t('patient.insurance.planNeeded') : t('patient.insurance.coPayPct', { percent: formatLocaleDigits(coPay, uiLang) }),
       notes: t('patient.insurance.benefitTelehealthEstimate'),
     },
     {
       icon: 'leaf' as PathIconName,
       name: t('patient.insurance.benefitPreventive'),
-      pct: primaryPlan ? `${formatLocaleDigits(100, uiLang)}%` : '—',
+      pct: primaryPlan ? `${formatLocaleDigits(100, uiLang)}${localePercentSign(uiLang)}` : '—',
       copay: primaryPlan ? t('patient.insurance.noCopay') : t('patient.insurance.planNeeded'),
       notes: t('patient.insurance.benefitPreventiveInfo'),
     },
     {
       icon: 'walk' as PathIconName,
       name: t('patient.insurance.benefitPhysio'),
-      pct: coveredPercent == null ? '—' : `${formatLocaleDigits(Math.max(0, coveredPercent - 10), uiLang)}%`,
+      pct: coveredPercent == null ? '—' : `${formatLocaleDigits(Math.max(0, coveredPercent - 10), uiLang)}${localePercentSign(uiLang)}`,
       copay: coPay == null ? t('patient.insurance.planNeeded') : t('patient.insurance.referralRequired'),
       notes: t('patient.insurance.benefitPhysioNote'),
     },
   ];
 
   const digits = (value: number) => formatLocaleDigits(value, uiLang);
-  const coverageText = coveredPercent == null ? '—' : `${digits(coveredPercent)}%`;
+  const coverageText = coveredPercent == null ? '—' : `${digits(coveredPercent)}${localePercentSign(uiLang)}`;
   const stats: Array<{ icon: PathIconName; label: string; value: string; muted: boolean; amber?: boolean }> = [
     { icon: 'percent', label: t('patient.insurance.coverage'), value: coverageText, muted: coveredPercent == null || coveredPercent === 0 },
     { icon: 'gauge', label: t('patient.insurance.annualLimit'), value: money(annualLimit), muted: !annualLimit },
@@ -343,7 +343,7 @@ export const PatientInsurance = () => {
         </div>
         <div className="text-end">
           <div>{t('patient.insurance.copay')}</div>
-          <div className="font-mono text-[13px] font-bold text-white">{coPay == null ? '—' : `${digits(coPay)}%`}</div>
+          <div className="font-mono text-[13px] font-bold text-white">{coPay == null ? '—' : `${digits(coPay)}${localePercentSign(uiLang)}`}</div>
         </div>
       </div>
     </div>

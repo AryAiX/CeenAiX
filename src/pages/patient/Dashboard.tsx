@@ -38,6 +38,8 @@ import {
   formatLocaleDigits,
   formatLocaleGrouped,
   formatRelativeTime,
+  localePercentSign,
+  localeUnit,
   resolveLocale,
 } from '../../lib/i18n-ui';
 import {
@@ -251,7 +253,7 @@ export const PatientDashboard: React.FC = () => {
             bookDesktop: 'حجز موعد',
             messageShort: 'رسالة',
             labsShort: 'نتائج المختبر',
-            aiAssistantShort: 'مساعد AI',
+            aiAssistantShort: 'المساعد الذكي',
             noRecent: 'لا نشاط حديث بعد',
             noMessages: 'لا رسائل جديدة',
             medicationsTitle: 'أدوية اليوم',
@@ -437,7 +439,8 @@ export const PatientDashboard: React.FC = () => {
     },
     { icon: 'chat', hue: 'sky', label: localCopy.messageShort, to: '/patient/messages' },
     { icon: 'lab', hue: 'violet', label: localCopy.labsShort, to: '/patient/lab-results' },
-    { icon: 'bot', hue: 'slate', label: localCopy.aiAssistantShort, to: '/patient/ai-chat' },
+    // Arabic phone: "المساعد" (the full "المساعد الذكي" does not fit the tile below xl).
+    { icon: 'bot', hue: 'slate', label: localCopy.aiAssistantShort, phoneLabel: isArabic ? 'المساعد' : undefined, to: '/patient/ai-chat' },
   ];
 
   const hba1cBadge = latestHba1c
@@ -449,7 +452,7 @@ export const PatientDashboard: React.FC = () => {
     : null;
   const hba1cTrendLabel =
     latestHba1cDelta !== null
-      ? `${latestHba1cDelta > 0 ? '+' : ''}${formatLocaleDecimal(Math.abs(latestHba1cDelta), i18n.language)}% ${
+      ? `${latestHba1cDelta > 0 ? '+' : ''}${formatLocaleDecimal(Math.abs(latestHba1cDelta), i18n.language)}${localePercentSign(i18n.language)} ${
           isArabic ? 'عن السابق' : 'vs last'
         }`
       : isArabic
@@ -596,7 +599,7 @@ export const PatientDashboard: React.FC = () => {
             className="relative mt-4 flex min-h-[56px] w-full items-center gap-2.5 rounded-2xl border border-[#D9EEF5] bg-white px-3.5 py-2.5 text-start text-sm text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.05),0_12px_22px_-14px_rgba(0,120,168,0.4)] transition hover:border-[#BAE6FD] lg:max-w-xl"
           >
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#E6F7FB] text-[13px] font-bold text-[#0A6A8F]">
-              {formatLocaleDigits(completion.percent, i18n.language)}%
+              {formatLocaleDigits(completion.percent, i18n.language)}{localePercentSign(i18n.language)}
             </span>
             <span className="min-w-0 flex-1">
               <b className="block font-semibold">
@@ -755,7 +758,7 @@ export const PatientDashboard: React.FC = () => {
                 <div className="min-w-0 flex-1">
                   <h3 className="text-base font-semibold text-slate-900">{localCopy.hba1c}</h3>
                   <p className="text-sm text-slate-600">
-                    {isArabic ? `الهدف: أقل من ${formatLocaleDecimal(HBA1C_TARGET, i18n.language, 1)}%` : 'Target: under 6.5%'}
+                    {isArabic ? `الهدف: أقل من ${formatLocaleDecimal(HBA1C_TARGET, i18n.language, 1)}٪` : 'Target: under 6.5%'}
                   </p>
                 </div>
                 {hba1cBadge ? (
@@ -768,7 +771,7 @@ export const PatientDashboard: React.FC = () => {
               <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2">
                 {latestHba1c ? (
                 <span className="flex items-baseline gap-2">
-                  <span className="text-lg font-bold text-slate-900">{`${formatLocaleDecimal(latestHba1c.value, i18n.language)}%`}</span>
+                  <span className="text-lg font-bold text-slate-900">{`${formatLocaleDecimal(latestHba1c.value, i18n.language)}${localePercentSign(i18n.language)}`}</span>
                   <span className="inline-flex items-center gap-1 text-[13px] text-slate-600">
                     {latestHba1cDelta !== null && latestHba1cDelta <= 0 ? (
                       <TrendingDown className="h-3.5 w-3.5 text-emerald-600" />
@@ -827,7 +830,7 @@ export const PatientDashboard: React.FC = () => {
                     fontWeight="700"
                     fill="#B4641B"
                   >
-                    {`${chartNumber(HBA1C_TARGET)}%`}
+                    {`${chartNumber(HBA1C_TARGET)}${localePercentSign(i18n.language)}`}
                   </text>
                   {hba1cLinePath ? <path d={hba1cLinePath} fill="none" stroke="#7C5CDB" strokeWidth="3" /> : null}
                   {hba1cPoints.map((point, index) => (
@@ -843,7 +846,7 @@ export const PatientDashboard: React.FC = () => {
               <p className="flex min-h-[40px] items-center text-sm leading-snug text-slate-600">
                 {latestHba1c
                   ? isArabic
-                    ? `آخر قراءة هي ${formatLocaleDecimal(latestHba1c.value, i18n.language)}${latestHba1c.unit ?? '%'}${
+                    ? `آخر قراءة هي ${formatLocaleDecimal(latestHba1c.value, i18n.language)}${localeUnit(latestHba1c.unit ?? '%', i18n.language)}${
                         latestHba1cDelta !== null && latestHba1cDelta <= 0 ? ' مع تحسن مقارنة بالقراءة السابقة.' : '.'
                       }`
                     : `Latest reading is ${formatLocaleDecimal(latestHba1c.value, i18n.language)}${latestHba1c.unit ?? '%'}${
@@ -1045,7 +1048,7 @@ export const PatientDashboard: React.FC = () => {
               <div className="grid gap-px rounded-[14px] border border-slate-200 bg-slate-50 px-3 py-2.5">
                 <span className="text-[13px] font-semibold text-slate-600">{localCopy.adherence}</span>
                 <b className="text-lg font-bold leading-tight text-slate-900">
-                  {adherenceValue === null ? localCopy.noData : `${formatLocaleDigits(adherenceValue, i18n.language)}%`}
+                  {adherenceValue === null ? localCopy.noData : `${formatLocaleDigits(adherenceValue, i18n.language)}${localePercentSign(i18n.language)}`}
                 </b>
                 <small className="text-[13px] text-slate-500">{localCopy.adherenceSub}</small>
               </div>
@@ -1091,7 +1094,7 @@ export const PatientDashboard: React.FC = () => {
                           className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-[14px] bg-gradient-to-b from-[#D99A2E] to-[#B98020] px-3 text-sm font-semibold text-white transition hover:from-[#CF9028] hover:to-[#AE771C]"
                         >
                           <CheckCircle2 className="h-4 w-4" />
-                          {isArabic ? 'تأكيد' : 'Mark taken'}
+                          {isArabic ? 'سجّل التناول' : 'Mark taken'}
                         </button>
                       )}
                     </div>

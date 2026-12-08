@@ -37,6 +37,7 @@ import {
   formatLocaleDigits,
   formatLocaleGrouped,
   formatLocaleNumberText,
+  localePercentSign,
   resolveLocale,
 } from '../../lib/i18n-ui';
 import { labItemDisplayStatus, summarizeLabItemForReport, type LabDisplayStatus } from '../../lib/lab-report-item';
@@ -422,7 +423,7 @@ const TrendChart = ({
         <g key={`${p.label}-${i}`}>
           <circle cx={x(i)} cy={y(p.value)} r={6} fill="#fff" stroke="#6E3FD8" strokeWidth={3} />
           <text x={x(i)} y={y(p.value) - 14} textAnchor="middle" fontSize={13} fontWeight={800} fill="#0F172A">
-            {formatValue(p.value)}%
+            {formatValue(p.value)}{localePercentSign(language)}
           </text>
           <text x={x(i)} y={height - 10} textAnchor="middle" fontSize={12} fill="#64748B">
             {trendPointLabel(language, p)}
@@ -876,7 +877,7 @@ export const PatientLabResults: React.FC = () => {
             </div>
             <span className="col-span-2 flex flex-wrap gap-1.5">
               <StatusPill tone={statusTone(last.status)}>
-                {formatValue(last.value)}% · {plain(t(`patient.labResults.${statusBadgeKey(last.status)}`))}
+                {formatValue(last.value)}{localePercentSign(lang)} · {plain(t(`patient.labResults.${statusBadgeKey(last.status)}`))}
               </StatusPill>
               {hba1c.delta != null ? (
                 <StatusPill tone={deltaTone}>{t(deltaKey, { delta: formatValue(Math.abs(hba1c.delta)) })}</StatusPill>
@@ -1646,7 +1647,7 @@ export const PatientLabResults: React.FC = () => {
         <StatCell
           icon="trend"
           tone="violet"
-          value={hba1cBox ? `${formatLocaleDecimal(hba1cBox.value, lang, 1)}%` : '—'}
+          value={hba1cBox ? `${formatLocaleDecimal(hba1cBox.value, lang, 1)}${localePercentSign(lang)}` : '—'}
           label={t('patientUi.labs.boxes.trends')}
           sub={hba1cBox ? hba1cBox.sub : t('patientUi.labs.boxes.trendsNone')}
           subTone={hba1cBox ? hba1cBox.tone : 'muted'}

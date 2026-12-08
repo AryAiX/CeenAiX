@@ -53,7 +53,7 @@ import { MedicalSources } from '../../components/ai/MedicalSources';
 import { BotFace } from '../../components/ai/BotFace';
 import { BottomSheet } from '../../components/patient-ui/BottomSheet';
 import { ui } from '../../components/patient-ui/ui';
-import { dateTimeFormatWithNumerals, formatLocaleDecimal, formatLocaleDigits, resolveLocale } from '../../lib/i18n-ui';
+import { dateTimeFormatWithNumerals, formatLocaleDecimal, formatLocaleDigits, localePercentSign, localeUnit, resolveLocale } from '../../lib/i18n-ui';
 import {
   applyCanonicalUpdateRequests,
   dismissCanonicalUpdateRequests,
@@ -936,7 +936,7 @@ export const PatientAIChat: React.FC = () => {
                           <small className="block text-[13px] text-white/55 ailt:text-slate-500">{t('patient.aiChat.labelHba1c')}</small>
                           <b className={summaryValue(latestHba1c === null)}>
                             {latestHba1c !== null
-                              ? `${formatLocaleDecimal(latestHba1c, lang, 1)}${dashboardData?.latestHba1c?.unit ? ` ${dashboardData.latestHba1c.unit}` : '%'}`
+                              ? `${formatLocaleDecimal(latestHba1c, lang, 1)}${dashboardData?.latestHba1c?.unit ? (dashboardData.latestHba1c.unit.trim() === '%' ? localePercentSign(lang) : ` ${localeUnit(dashboardData.latestHba1c.unit, lang)}`) : localePercentSign(lang)}`
                               : t('patient.aiChat.metricNone')}
                           </b>
                           {hba1cStatusText ? <span className={`text-[13px] ${hba1cTone}`}>{hba1cStatusText}</span> : null}
