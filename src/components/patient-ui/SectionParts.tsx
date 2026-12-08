@@ -41,6 +41,8 @@ export interface StatCellProps {
   bar?: number;
   onClick: () => void;
   testId?: string;
+  /** Nothing to count (0 or —): the number shows pale grey, like Imaging, Insurance and Documents (rezhina 2026-12-08, option A). */
+  empty?: boolean;
 }
 
 /**
@@ -117,7 +119,7 @@ export const glideTo = (getTarget: () => HTMLElement | null) => {
   });
 };
 
-export const StatCell = ({ icon, tone, value, label, sub, subTone = 'muted', extra, bar, onClick, testId }: StatCellProps) => (
+export const StatCell = ({ icon, tone, value, label, sub, subTone = 'muted', extra, bar, onClick, testId, empty = false }: StatCellProps) => (
   <button
     type="button"
     onClick={() => {
@@ -132,7 +134,7 @@ export const StatCell = ({ icon, tone, value, label, sub, subTone = 'muted', ext
       <LineMark name={icon} tone={tone} size={16} className="mt-px" />
       <span className="text-[13px] font-semibold leading-snug text-slate-500">{label}</span>
     </span>
-    <span className="mb-1 mt-2 truncate whitespace-nowrap text-[22px] font-extrabold leading-tight tracking-[-0.01em] text-slate-900">
+    <span className={`mb-1 mt-2 truncate whitespace-nowrap text-[22px] font-extrabold leading-tight tracking-[-0.01em] ${empty ? 'text-slate-400' : 'text-slate-900'}`}>
       {value}
     </span>
     <span className="flex min-w-0 flex-col">

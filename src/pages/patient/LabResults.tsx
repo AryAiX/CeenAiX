@@ -1633,6 +1633,7 @@ export const PatientLabResults: React.FC = () => {
           icon="check"
           tone="violet"
           value={digits(latestVisit?.parentItems.length ?? 0)}
+          empty={(latestVisit?.parentItems.length ?? 0) === 0}
           label={t('patientUi.labs.boxes.recent')}
           sub={
             latestVisit
@@ -1648,6 +1649,7 @@ export const PatientLabResults: React.FC = () => {
           icon="trend"
           tone="violet"
           value={hba1cBox ? `${formatLocaleDecimal(hba1cBox.value, lang, 1)}${localePercentSign(lang)}` : '—'}
+          empty={!hba1cBox}
           label={t('patientUi.labs.boxes.trends')}
           sub={hba1cBox ? hba1cBox.sub : t('patientUi.labs.boxes.trendsNone')}
           subTone={hba1cBox ? hba1cBox.tone : 'muted'}
@@ -1657,6 +1659,7 @@ export const PatientLabResults: React.FC = () => {
           icon="checks"
           tone="violet"
           value={digits(totalTests)}
+          empty={totalTests === 0}
           label={t('patientUi.labs.boxes.history')}
           sub={
             abnormalTotal > 0
@@ -1673,6 +1676,7 @@ export const PatientLabResults: React.FC = () => {
           icon="clipboard"
           tone="violet"
           value={digits(totalUpcomingTests)}
+          empty={totalUpcomingTests === 0}
           label={t('patientUi.labs.boxes.upcoming')}
           sub={
             upcomingAlertDue
@@ -1686,6 +1690,7 @@ export const PatientLabResults: React.FC = () => {
           icon="file"
           tone="violet"
           value={digits(resultedOrders.length)}
+          empty={resultedOrders.length === 0}
           label={t('patientUi.labs.boxes.reports')}
           sub={
             latestVisit

@@ -1721,6 +1721,7 @@ export const PatientPrescriptions: React.FC = () => {
           icon="bottle"
           tone="amber"
           value={digits(activeMedicationCount)}
+          empty={activeMedicationCount === 0}
           label={t('patient.prescriptions.kpiActiveMeds')}
           sub={t('patient.prescriptions.kpiForCarePlans', { count: activePlanCount })}
           subTone="link"
@@ -1730,6 +1731,7 @@ export const PatientPrescriptions: React.FC = () => {
           icon="check"
           tone="amber"
           value={`${digits(takenMedsToday)}/${digits(totalMedsToday)}`}
+          empty={totalMedsToday === 0}
           label={t('patient.prescriptions.kpiTakenToday')}
           sub={
             pendingMeds > 0
@@ -1746,6 +1748,7 @@ export const PatientPrescriptions: React.FC = () => {
           icon="trend"
           tone="amber"
           value={`${digits(weeklyMarkedPercent)}${localePercentSign(uiLang)}`}
+          empty={weeklyMarkedPercent === 0}
           label={t('patient.prescriptions.kpiMarkedWeek')}
           sub={t('patient.prescriptions.kpiMarkedWeekSub')}
           onClick={() => setActiveTab('reminders')}
@@ -1754,6 +1757,7 @@ export const PatientPrescriptions: React.FC = () => {
           icon="refresh"
           tone="amber"
           value={digits(refillsDueCount)}
+          empty={refillsDueCount === 0}
           label={t('patient.prescriptions.kpiRefillSoon')}
           sub={
             firstLowSupplyLine
