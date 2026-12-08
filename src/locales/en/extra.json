@@ -4222,11 +4222,34 @@
         "critical": {
           "high": "Critically high",
           "low": "Critically low"
-        }
+        },
+        "title": "Lab queue",
+        "summary_one": "{{count}} sample · {{active}} active",
+        "summary_other": "{{count}} samples · {{active}} active",
+        "tests_one": "{{count}} test",
+        "tests_other": "{{count}} tests",
+        "more_one": "{{count}} more sample · View all in the queue →",
+        "more_other": "{{count}} more samples · View all in the queue →"
       },
       "imaging": {
         "section": "{{label}} ({{count}})",
-        "more": "See all in the Imaging Queue →"
+        "more": "See all in the Imaging Queue →",
+        "title": "Imaging queue",
+        "summary_one": "{{count}} study · {{scanning}} scanning",
+        "summary_other": "{{count}} studies · {{scanning}} scanning"
+      },
+      "sections": {
+        "laboratory": "Laboratory",
+        "radiology": "Radiology"
+      },
+      "viewAll": "View all",
+      "equipment": {
+        "title": "Equipment",
+        "none": "No equipment recorded",
+        "viewAll": {
+          "radiology": "Imaging equipment →",
+          "laboratory": "Lab equipment →"
+        }
       }
     }
   },

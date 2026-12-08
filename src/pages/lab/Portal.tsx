@@ -140,14 +140,6 @@ const nabidhBadge: Record<NabidhStatus, string> = {
 const formatNumber = (value: number | null | undefined) =>
   typeof value === 'number' ? value.toLocaleString() : '0';
 
-const ageGenderLabel = (age: number | null, gender: string | null) => {
-  const genderInitial = gender ? gender.charAt(0).toUpperCase() : '';
-  if (age && genderInitial) return `${age}${genderInitial}`;
-  if (age) return `${age}`;
-  if (genderInitial) return genderInitial;
-  return '—';
-};
-
 const initialsFromName = (name: string | null | undefined) => {
   if (!name) return 'U';
   const parts = name.split(/\s+/).filter(Boolean);
@@ -624,7 +616,7 @@ const KpiTile = ({
   };
   return (
     <div className={`rounded-2xl p-4 ring-1 ${toneMap[tone]}`}>
-      <div className="text-[10px] font-bold uppercase tracking-[0.18em] opacity-70">{label}</div>
+      <div className="text-[10px] font-bold uppercase tracking-[0.18em] opacity-70 rtl:tracking-normal">{label}</div>
       <div className="mt-2 font-['Plus_Jakarta_Sans'] text-2xl font-bold leading-none">{value}</div>
       {caption ? <div className="mt-2 text-[11px] font-medium opacity-80">{caption}</div> : null}
     </div>
@@ -871,7 +863,7 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
       <CriticalBanner data={data} actions={context.actions} />
 
       <div>
-        <div className="mb-2 text-[10px] font-bold uppercase tracking-[0.22em] text-indigo-600">LABORATORY</div>
+        <div className="mb-2 text-[10px] font-bold uppercase tracking-[0.22em] text-indigo-600 rtl:tracking-normal">{t('lab.home.sections.laboratory')}</div>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
           {labMetricCards.map((card) => (
             <KpiTile key={card.key} label={card.label} value={card.value} caption={card.caption} tone={card.tone} />
@@ -880,7 +872,7 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
       </div>
 
       <div>
-        <div className="mb-2 text-[10px] font-bold uppercase tracking-[0.22em] text-blue-600">RADIOLOGY</div>
+        <div className="mb-2 text-[10px] font-bold uppercase tracking-[0.22em] text-blue-600 rtl:tracking-normal">{t('lab.home.sections.radiology')}</div>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
           {radMetricCards.map((card) => (
             <KpiTile key={card.key} label={card.label} value={card.value} caption={card.caption} tone={card.tone} />
@@ -892,10 +884,12 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
         <SectionCard className="xl:col-span-5">
           <div className="mb-3 flex items-center justify-between">
             <div>
-              <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">Lab Queue</h3>
-              <p className="text-xs text-slate-500">{formatNumber(samples.length)} samples · {formatNumber(samples.filter((s) => s.status !== 'reviewed').length)} active</p>
+              <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">{t('lab.home.queue.title')}</h3>
+              <p className="text-xs text-slate-500">
+                {t('lab.home.queue.summary', { count: samples.length, active: samples.filter((s) => s.status !== 'reviewed').length })}
+              </p>
             </div>
-            <button type="button" onClick={() => navigate('/lab/queue')} className="text-xs font-bold text-indigo-600 hover:text-indigo-700">View All</button>
+            <button type="button" onClick={() => navigate('/lab/queue')} className="text-xs font-bold text-indigo-600 hover:text-indigo-700">{t('lab.home.viewAll')}</button>
           </div>
           <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label={t('lab.home.queue.priorityFilter')}>
             {(['all', ...LAB_PRIORITIES] as const).map((value) => {
@@ -939,9 +933,9 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
                       <div className="break-all font-['DM_Mono'] text-xs font-bold text-slate-500">{sample.orderCode}</div>
-                      <div className="mt-1 text-sm font-bold text-slate-900">{sample.patientName} <span className="text-xs font-normal text-slate-500">· {ageGenderLabel(sample.patientAge, sample.patientGender)}</span></div>
+                      <div className="mt-1 text-sm font-bold text-slate-900">{sample.patientName} <span className="text-xs font-normal text-slate-500">· {formatLabAgeGender(sample.patientAge, sample.patientGender, t)}</span></div>
                       <div className="mt-1 text-xs text-slate-500">
-                        {sample.testNames.length} tests · {sample.testNames.slice(0, 3).join(' · ')}
+                        {t('lab.home.queue.tests', { count: sample.testNames.length })} · {sample.testNames.slice(0, 3).join(' · ')}
                       </div>
                       {sample.criticalValue ? (
                         <div className="mt-1 text-xs font-bold text-red-600" data-testid="dashboard-critical-value">
@@ -979,7 +973,7 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
           </div>
           {queueSamples.length > 5 ? (
             <button type="button" onClick={() => navigate('/lab/queue')} className="mt-3 w-full rounded-xl bg-slate-50 px-4 py-2.5 text-center text-xs font-bold text-indigo-600 hover:bg-slate-100">
-              {queueSamples.length - 5} more samples · View all in queue →
+              {t('lab.home.queue.more', { count: queueSamples.length - 5 })}
             </button>
           ) : null}
         </SectionCard>
@@ -987,10 +981,10 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
         <SectionCard className="xl:col-span-5">
           <div className="mb-3 flex items-center justify-between">
             <div>
-              <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">Imaging Queue</h3>
-              <p className="text-xs text-slate-500">{formatNumber(studies.length)} studies · {formatNumber(scanningCount)} scanning</p>
+              <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">{t('lab.home.imaging.title')}</h3>
+              <p className="text-xs text-slate-500">{t('lab.home.imaging.summary', { count: studies.length, scanning: scanningCount })}</p>
             </div>
-            <button type="button" onClick={() => navigate('/lab/imaging/queue')} className="text-xs font-bold text-blue-600 hover:text-blue-700">View All</button>
+            <button type="button" onClick={() => navigate('/lab/imaging/queue')} className="text-xs font-bold text-blue-600 hover:text-blue-700">{t('lab.home.viewAll')}</button>
           </div>
           {modalities.length > 0 ? (
             <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label={t('lab.imagingQueue.modalityFilter')}>
@@ -1024,7 +1018,7 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
                       <span className="font-bold text-slate-700">{study.modality}</span>
                     </div>
                     <ProgressMeter value={study.progressPercent} tone="accent-violet-500" />
-                    <div className="mt-2 text-sm font-bold text-slate-900">{study.patientName} <span className="text-xs font-normal text-slate-500">· {ageGenderLabel(study.patientAge, study.patientGender)}</span></div>
+                    <div className="mt-2 text-sm font-bold text-slate-900">{study.patientName} <span className="text-xs font-normal text-slate-500">· {formatLabAgeGender(study.patientAge, study.patientGender, t)}</span></div>
                     <div className="text-xs text-slate-500">{study.studyName}</div>
                     {study.room ? <div className="mt-1 text-xs text-slate-500">{study.room}</div> : null}
                   </article>
@@ -1089,33 +1083,34 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
 
         <div className="space-y-4 xl:col-span-2">
           <SectionCard>
-            <div className="mb-2 text-[10px] font-bold uppercase tracking-[0.22em] text-slate-400">Equipment</div>
-            <div className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-blue-700">🩻 RADIOLOGY</div>
-            <div className="space-y-1.5">
-              {radiologyEquipment.map((eq) => (
-                <div key={eq.id} className="flex items-center justify-between text-xs">
-                  <span className="truncate font-semibold text-slate-700">{eq.name.split(' ').slice(0, 2).join(' ')}</span>
-                  <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${equipmentStatusBadge[eq.status]}`}>
-                    {eq.status === 'online' ? '✅' : eq.status === 'maintenance' ? '🔄' : '⚠️'}
-                  </span>
-                </div>
-              ))}
-            </div>
-            <div className="my-2 border-t border-slate-100" />
-            <div className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-700">🧪 LABORATORY</div>
-            <div className="space-y-1.5">
-              {labEquipment.map((eq) => (
-                <div key={eq.id} className="flex items-center justify-between text-xs">
-                  <span className="truncate font-semibold text-slate-700">{eq.name.split(' ').slice(0, 2).join(' ')}</span>
-                  <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${equipmentStatusBadge[eq.status]}`}>
-                    {eq.status === 'online' ? '✅' : eq.status === 'maintenance' ? '🔄' : '⚠️'}
-                  </span>
-                </div>
-              ))}
-            </div>
-            <button type="button" onClick={() => navigate('/lab/equipment')} className="mt-3 w-full text-center text-[11px] font-bold text-indigo-600 hover:text-indigo-700">
-              View All Equipment →
-            </button>
+            {/* QA-395: full names with a text status (names were cut to 2 words, status was an emoji
+                only), and each department links to its own equipment page. */}
+            <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.22em] text-slate-400 rtl:tracking-normal">{t('lab.home.equipment.title')}</h3>
+            {([
+              ['radiology', radiologyEquipment, '/lab/imaging/equipment', 'text-blue-700'],
+              ['laboratory', labEquipment, '/lab/equipment', 'text-emerald-700'],
+            ] as const).map(([department, items, href, tone], index) => (
+              <div key={department} className={index > 0 ? 'mt-3 border-t border-slate-100 pt-3' : ''} data-testid={`dashboard-equipment-${department}`}>
+                <div className={`mb-2 text-[10px] font-bold uppercase tracking-[0.18em] rtl:tracking-normal ${tone}`}>{t(`lab.home.sections.${department}`)}</div>
+                {items.length === 0 ? (
+                  <p className="text-[11px] text-slate-400">{t('lab.home.equipment.none')}</p>
+                ) : (
+                  <ul className="space-y-1.5">
+                    {items.map((eq) => (
+                      <li key={eq.id} className="flex items-start justify-between gap-2 text-xs">
+                        <span className="min-w-0 break-words font-semibold text-slate-700">{eq.name}</span>
+                        <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${equipmentStatusBadge[eq.status]}`}>
+                          {t(`lab.equipment.status.${eq.status}`)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <button type="button" onClick={() => navigate(href)} className="mt-2 text-[11px] font-bold text-indigo-600 hover:text-indigo-700">
+                  {t(`lab.home.equipment.viewAll.${department}`)}
+                </button>
+              </div>
+            ))}
           </SectionCard>
 
           <SectionCard>
@@ -1143,7 +1138,7 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
           </SectionCard>
 
           <SectionCard>
-            <div className="text-[10px] font-bold uppercase tracking-[0.22em] text-slate-400">{t('lab.home.volume.title')}</div>
+            <div className="text-[10px] font-bold uppercase tracking-[0.22em] text-slate-400 rtl:tracking-normal">{t('lab.home.volume.title')}</div>
             {/* QA-389: today's samples and studies (it counted every row ever). */}
             <p className="mt-2 text-sm font-bold text-slate-900">
               {t('lab.home.volume.total', { lab: day.samplesToday, radiology: day.studiesToday, total: day.samplesToday + day.studiesToday })}

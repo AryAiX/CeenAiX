@@ -4484,11 +4484,50 @@
         "critical": {
           "high": "مرتفع بشكل حرج",
           "low": "منخفض بشكل حرج"
-        }
+        },
+        "title": "قائمة انتظار المختبر",
+        "summary_zero": "لا عينات · {{active}} نشطة",
+        "summary_one": "عينة واحدة · {{active}} نشطة",
+        "summary_two": "عينتان · {{active}} نشطة",
+        "summary_few": "{{count}} عينات · {{active}} نشطة",
+        "summary_many": "{{count}} عينة · {{active}} نشطة",
+        "summary_other": "{{count}} عينة · {{active}} نشطة",
+        "tests_zero": "لا فحوصات",
+        "tests_one": "فحص واحد",
+        "tests_two": "فحصان",
+        "tests_few": "{{count}} فحوصات",
+        "tests_many": "{{count}} فحصًا",
+        "tests_other": "{{count}} فحص",
+        "more_zero": "لا مزيد",
+        "more_one": "عينة أخرى · عرض الكل في القائمة ←",
+        "more_two": "عينتان أخريان · عرض الكل في القائمة ←",
+        "more_few": "{{count}} عينات أخرى · عرض الكل في القائمة ←",
+        "more_many": "{{count}} عينة أخرى · عرض الكل في القائمة ←",
+        "more_other": "{{count}} عينة أخرى · عرض الكل في القائمة ←"
       },
       "imaging": {
         "section": "{{label}} ({{count}})",
-        "more": "عرض الكل في قائمة انتظار الأشعة ←"
+        "more": "عرض الكل في قائمة انتظار الأشعة ←",
+        "title": "قائمة انتظار الأشعة",
+        "summary_zero": "لا دراسات · {{scanning}} قيد التصوير",
+        "summary_one": "دراسة واحدة · {{scanning}} قيد التصوير",
+        "summary_two": "دراستان · {{scanning}} قيد التصوير",
+        "summary_few": "{{count}} دراسات · {{scanning}} قيد التصوير",
+        "summary_many": "{{count}} دراسة · {{scanning}} قيد التصوير",
+        "summary_other": "{{count}} دراسة · {{scanning}} قيد التصوير"
+      },
+      "sections": {
+        "laboratory": "المختبر",
+        "radiology": "الأشعة"
+      },
+      "viewAll": "عرض الكل",
+      "equipment": {
+        "title": "الأجهزة",
+        "none": "لا توجد أجهزة مسجلة",
+        "viewAll": {
+          "radiology": "أجهزة الأشعة ←",
+          "laboratory": "أجهزة المختبر ←"
+        }
       }
     }
   },
