@@ -3828,40 +3828,7 @@ const AnalyticsView = ({ data }: { data: LabPortalData | null }) => {
               {p === 'today' ? 'Today ●' : p.charAt(0).toUpperCase() + p.slice(1)}
             </button>
           ))}
-          <button type="button"
-            onClick={() => {
-              const samples = data?.samples ?? [];
-              const studies = data?.imagingStudies ?? [];
-              const header = ['kind', 'id', 'patient_name', 'status', 'ordered_at_or_scheduled_at'];
-              const escape = (v: string | number | null | undefined) => {
-                if (v === null || v === undefined) return '';
-                const s = String(v);
-                return s.includes(',') || s.includes('"') || s.includes('\n')
-                  ? `"${s.replace(/"/g, '""')}"`
-                  : s;
-              };
-              const lines = [header];
-              for (const sample of samples) {
-                lines.push(['sample', sample.id, sample.patientName, sample.status, sample.orderedAt ?? '']);
-              }
-              for (const study of studies) {
-                lines.push(['study', study.id, study.patientName, study.status, study.scheduledAt ?? '']);
-              }
-              const body = lines.map((line) => line.map(escape).join(',')).join('\n');
-              const blob = new Blob([body], { type: 'text/csv;charset=utf-8;' });
-              const url = URL.createObjectURL(blob);
-              const link = document.createElement('a');
-              link.href = url;
-              link.download = `lab-analytics-${new Date().toISOString().slice(0, 10)}.csv`;
-              document.body.appendChild(link);
-              link.click();
-              document.body.removeChild(link);
-              URL.revokeObjectURL(url);
-            }}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600"
-          >
-            Export
-          </button>
+          {/* QA-450: "Export" saved every patient's name and status to a CSV file. Removed for now. */}
         </div>
       </div>
 
@@ -4009,80 +3976,8 @@ const AnalyticsView = ({ data }: { data: LabPortalData | null }) => {
         </div>
       </SectionCard>
 
-      <SectionCard>
-        <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">Export Reports</h3>
-        <div className="mt-3 grid gap-2 md:grid-cols-3">
-          {['DHA Monthly Lab Report', 'DHA Radiology Report', 'Full Diagnostics Ledger', 'Critical Value Log', 'QC Summary Report'].map((report) => (
-            <button type="button"
-              key={report}
-              onClick={() => {
-                // Each report ships a real text summary of the underlying
-                // canonical rows the dashboard already loaded. A richer PDF
-                // / DOCX renderer will replace these once the formatting
-                // workflow ships, but the download itself is real.
-                const samples = data?.samples ?? [];
-                const studies = data?.imagingStudies ?? [];
-                const nabidh = data?.nabidhEvents ?? [];
-                const qc = data?.qcRuns ?? [];
-                const criticalValues = data?.criticalValues ?? [];
-                const stamp = new Date().toISOString().slice(0, 10);
-                let body = `${report}\nGenerated ${stamp}\n\n`;
-                switch (report) {
-                  case 'DHA Monthly Lab Report':
-                    body += `Total lab samples this period: ${samples.length}\n`;
-                    body += `By status: ${Object.entries(
-                      samples.reduce<Record<string, number>>((acc, sample) => {
-                        acc[sample.status] = (acc[sample.status] ?? 0) + 1;
-                        return acc;
-                      }, {})
-                    )
-                      .map(([status, count]) => `${status} ${count}`)
-                      .join(' · ')}\n`;
-                    break;
-                  case 'DHA Radiology Report':
-                    body += `Total imaging studies this period: ${studies.length}\n`;
-                    break;
-                  case 'Full Diagnostics Ledger':
-                    body += `Samples: ${samples.length} · Imaging studies: ${studies.length} · QC runs: ${qc.length}\n`;
-                    break;
-                  case 'Critical Value Log':
-                    body += `Critical values on file: ${criticalValues.length}\n`;
-                    body += criticalValues
-                      .map(
-                        (value) =>
-                          `- ${value.observedAt} · ${value.patientName} · ${value.testName} · ${value.valueLabel} · ${value.status}`
-                      )
-                      .join('\n');
-                    break;
-                  case 'QC Summary Report':
-                    body += `QC runs: ${qc.length}\n`;
-                    body += qc
-                      .map(
-                        (run) =>
-                          `- ${run.runAt} · ${run.department} · ${run.instrumentName} · ${run.status}`
-                      )
-                      .join('\n');
-                    break;
-                  default:
-                    body += `NABIDH events: ${nabidh.length}`;
-                }
-                const blob = new Blob([body], { type: 'text/plain;charset=utf-8' });
-                const url = URL.createObjectURL(blob);
-                const link = document.createElement('a');
-                link.href = url;
-                link.download = `${report.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${stamp}.txt`;
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
-                URL.revokeObjectURL(url);
-              }}
-              className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-left text-sm font-bold text-slate-700 hover:bg-slate-50"
-            >
-              {report}
-            </button>
-          ))}
-        </div>
-      </SectionCard>
+      {/* QA-450: "Export Reports" downloaded patient names (Critical Value Log) and a few counts
+          named as DHA reports. Removed for now. */}
     </div>
   );
 };
