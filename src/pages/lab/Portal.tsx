@@ -43,6 +43,7 @@ import type {
 } from '../../hooks';
 import { CriticalNotifyDialog } from './CriticalNotifyDialog';
 import { MaintenanceDialog, MarkOnlineDialog } from './EquipmentDialogs';
+import { OpsSignOutDialog } from '../../components/OpsSignOutDialog';
 import { licenceStatus, type LicenceStatus } from './licence-status';
 import { analyticsFigures, type AnalyticsPeriod, type AnalyticsScope } from './analytics-figures';
 import {
@@ -276,7 +277,8 @@ const badgeClass = (tone: LabNavItem['badgeTone']) => {
   return 'bg-blue-500 text-white';
 };
 
-const PageHeader = ({ page, context }: { page: LabPage; context: LabPageContext }) => {
+const PageHeader = ({ page, context, onSignOut }: { page: LabPage; context: LabPageContext; onSignOut: () => void }) => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const facility = context.data?.facility;
   return (
@@ -344,6 +346,15 @@ const PageHeader = ({ page, context }: { page: LabPage; context: LabPageContext 
         >
           {context.data?.facilityMeta?.shortCode ?? initialsFromName(facility?.name ?? null)}
         </button>
+        {/* QA-461: on a phone the side menu (and its Sign out) is hidden; sign out from here. */}
+        <button
+          type="button"
+          onClick={onSignOut}
+          className="rounded-xl border border-red-100 p-2 text-red-600 hover:bg-red-50 lg:hidden"
+          aria-label={t('portalShell.signOut', { defaultValue: 'Sign out' })}
+        >
+          <LogOut className="h-4 w-4" />
+        </button>
       </div>
     </header>
   );
@@ -369,19 +380,17 @@ const LicenceBadge = ({ kind, expiry }: { kind: 'lab' | 'radiology'; expiry: str
 };
 
 const LabShell = ({ page, context, children }: { page: LabPage; context: LabPageContext; children: ReactNode }) => {
-  const { profile, signOut } = useAuth();
+  const { profile } = useAuth();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
+  // QA-461: sign-out asks first, says when it fails, and is reachable on a phone (top bar).
+  const [signOutOpen, setSignOutOpen] = useState(false);
   const sections = useMemo(() => buildNavSections(context.data), [context.data]);
   const facility = context.data?.facility;
   const meta = context.data?.facilityMeta;
   const displayName = profile?.full_name || profile?.first_name || 'Lab operator';
-
-  const handleSignOut = async () => {
-    const { error } = await signOut();
-    if (!error) navigate('/auth/login', { replace: true });
-  };
 
   // Layouts where the page should fill the main area without padding (queue, results editor, etc.)
   const fullBleedPages: LabPage[] = ['queue', 'orders', 'imaging-queue', 'imaging-orders', 'imaging-equipment', 'equipment', 'imaging-reports', 'results'];
@@ -487,20 +496,21 @@ const LabShell = ({ page, context, children }: { page: LabPage; context: LabPage
             </div>
           ) : null}
           <button type="button"
-            onClick={() => void handleSignOut()}
+            onClick={() => setSignOutOpen(true)}
+            aria-label={collapsed ? t('portalShell.signOut', { defaultValue: 'Sign out' }) : undefined}
             className={`flex w-full items-center rounded-xl px-3 py-2 text-red-200 transition hover:bg-red-500/10 ${
               collapsed ? 'justify-center' : 'gap-3'
             }`}
             style={collapsed ? undefined : { background: 'rgba(239, 68, 68, 0.1)' }}
           >
             <LogOut className="h-4 w-4" />
-            {!collapsed ? <span className="text-sm font-semibold">Sign Out</span> : null}
+            {!collapsed ? <span className="text-sm font-semibold">{t('portalShell.signOut', { defaultValue: 'Sign out' })}</span> : null}
           </button>
         </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <PageHeader page={page} context={context} />
+        <PageHeader page={page} context={context} onSignOut={() => setSignOutOpen(true)} />
 
         <nav className="lg:hidden flex shrink-0 gap-2 overflow-x-auto border-b border-slate-200 bg-white px-3 py-2">
           {sections.flatMap((section) => section.items).map((item) => {
@@ -544,6 +554,7 @@ const LabShell = ({ page, context, children }: { page: LabPage; context: LabPage
           )}
         </main>
       </div>
+      <OpsSignOutDialog open={signOutOpen} onClose={() => setSignOutOpen(false)} />
     </div>
   );
 };
