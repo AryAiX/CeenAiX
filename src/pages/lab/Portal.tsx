@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import {
   Activity,
@@ -43,6 +44,7 @@ import type {
 } from '../../hooks';
 import { CriticalNotifyDialog } from './CriticalNotifyDialog';
 import { MaintenanceDialog, MarkOnlineDialog } from './EquipmentDialogs';
+import { LanguageSwitcher } from '../../components/LanguageSwitcher';
 import { OpsSignOutDialog } from '../../components/OpsSignOutDialog';
 import { licenceStatus, type LicenceStatus } from './licence-status';
 import { analyticsFigures, type AnalyticsPeriod, type AnalyticsScope } from './analytics-figures';
@@ -187,48 +189,32 @@ const initialsFromName = (name: string | null | undefined) => {
 // Reusable shell pieces
 // ============================================================================
 
-const routeTitles: Record<LabPage, string> = {
-  dashboard: 'Dashboard',
-  queue: 'Queue',
-  orders: 'Lab Orders',
-  results: 'Results',
-  qc: 'Quality Control',
-  'imaging-queue': 'Imaging Queue',
-  'imaging-orders': 'Imaging Orders',
-  'imaging-reports': 'Reports',
-  'imaging-equipment': 'Imaging Equipment',
-  equipment: 'Lab Equipment & Analyzers',
-  nabidh: 'NABIDH Submission Centre',
-  analytics: 'Analytics & Reports',
-  profile: 'Profile',
-  settings: 'Settings',
+// QA-462: page titles and the area line are translated (lab.frame.titles / lab.frame.area).
+const routeArea: Record<LabPage, 'portal' | 'laboratory' | 'radiology'> = {
+  dashboard: 'portal',
+  queue: 'laboratory',
+  orders: 'laboratory',
+  results: 'laboratory',
+  qc: 'laboratory',
+  'imaging-queue': 'radiology',
+  'imaging-orders': 'radiology',
+  'imaging-reports': 'radiology',
+  'imaging-equipment': 'radiology',
+  equipment: 'laboratory',
+  nabidh: 'portal',
+  analytics: 'portal',
+  profile: 'portal',
+  settings: 'portal',
 };
 
-const routeBreadcrumb: Record<LabPage, string> = {
-  dashboard: 'Lab & Radiology Portal',
-  queue: 'Lab & Radiology Portal · Laboratory',
-  orders: 'Lab & Radiology Portal · Laboratory',
-  results: 'Lab & Radiology Portal · Laboratory',
-  qc: 'Lab & Radiology Portal · Laboratory',
-  'imaging-queue': 'Lab & Radiology Portal · Radiology',
-  'imaging-orders': 'Lab & Radiology Portal · Radiology',
-  'imaging-reports': 'Lab & Radiology Portal · Radiology',
-  'imaging-equipment': 'Lab & Radiology Portal · Radiology',
-  equipment: 'Lab & Radiology Portal · Laboratory',
-  nabidh: 'Lab & Radiology Portal',
-  analytics: 'Lab & Radiology Portal',
-  profile: 'Lab & Radiology Portal',
-  settings: 'Lab & Radiology Portal',
-};
-
-const buildNavSections = (data: LabPortalData | null): LabNavSection[] => [
+const buildNavSections = (data: LabPortalData | null, t: TFunction): LabNavSection[] => [
   {
-    label: 'OVERVIEW',
+    label: t('lab.frame.sections.overview'),
     items: [
       {
         page: 'dashboard',
         href: '/lab/dashboard',
-        label: 'Dashboard',
+        label: t('lab.frame.nav.dashboard'),
         icon: Activity,
         badge: data?.metrics.criticalUnnotified || undefined,
         badgeTone: 'red',
@@ -236,36 +222,36 @@ const buildNavSections = (data: LabPortalData | null): LabNavSection[] => [
     ],
   },
   {
-    label: 'LABORATORY',
+    label: t('lab.frame.sections.laboratory'),
     items: [
-      { page: 'queue', href: '/lab/queue', label: 'Lab Queue', icon: FlaskConical, badge: data?.metrics.labQueue || undefined, badgeTone: 'blue' },
-      { page: 'orders', href: '/lab/orders', label: 'Lab Orders', icon: ClipboardList, badge: data?.metrics.labOrders || undefined, badgeTone: 'blue' },
-      { page: 'results', href: '/lab/results', label: 'Lab Results', icon: ClipboardCheck, badge: data?.metrics.labResults || undefined, badgeTone: 'amber' },
-      { page: 'qc', href: '/lab/qc', label: 'Quality Control', icon: Microscope, badge: data?.metrics.qualityWarnings ? '⚠' : undefined, badgeTone: 'amber' },
+      { page: 'queue', href: '/lab/queue', label: t('lab.frame.nav.queue'), icon: FlaskConical, badge: data?.metrics.labQueue || undefined, badgeTone: 'blue' },
+      { page: 'orders', href: '/lab/orders', label: t('lab.frame.nav.orders'), icon: ClipboardList, badge: data?.metrics.labOrders || undefined, badgeTone: 'blue' },
+      { page: 'results', href: '/lab/results', label: t('lab.frame.nav.results'), icon: ClipboardCheck, badge: data?.metrics.labResults || undefined, badgeTone: 'amber' },
+      { page: 'qc', href: '/lab/qc', label: t('lab.frame.nav.qc'), icon: Microscope, badge: data?.metrics.qualityWarnings ? '⚠' : undefined, badgeTone: 'amber' },
     ],
   },
   {
-    label: 'RADIOLOGY',
+    label: t('lab.frame.sections.radiology'),
     items: [
-      { page: 'imaging-queue', href: '/lab/imaging/queue', label: 'Imaging Queue', icon: ScanLine, badge: data?.metrics.imagingQueue || undefined, badgeTone: 'blue' },
-      { page: 'imaging-orders', href: '/lab/imaging/orders', label: 'Imaging Orders', icon: ClipboardList, badge: data?.metrics.imagingOrders || undefined, badgeTone: 'blue' },
-      { page: 'imaging-reports', href: '/lab/imaging/reports', label: 'Radiology Reports', icon: FileText, badge: data?.metrics.radiologyReports || undefined, badgeTone: 'amber' },
-      { page: 'imaging-equipment', href: '/lab/imaging/equipment', label: 'Imaging Equipment', icon: Wrench, badge: data?.metrics.imagingEquipmentWarnings ? '⚠' : undefined, badgeTone: 'amber' },
+      { page: 'imaging-queue', href: '/lab/imaging/queue', label: t('lab.frame.nav.imaging-queue'), icon: ScanLine, badge: data?.metrics.imagingQueue || undefined, badgeTone: 'blue' },
+      { page: 'imaging-orders', href: '/lab/imaging/orders', label: t('lab.frame.nav.imaging-orders'), icon: ClipboardList, badge: data?.metrics.imagingOrders || undefined, badgeTone: 'blue' },
+      { page: 'imaging-reports', href: '/lab/imaging/reports', label: t('lab.frame.nav.imaging-reports'), icon: FileText, badge: data?.metrics.radiologyReports || undefined, badgeTone: 'amber' },
+      { page: 'imaging-equipment', href: '/lab/imaging/equipment', label: t('lab.frame.nav.imaging-equipment'), icon: Wrench, badge: data?.metrics.imagingEquipmentWarnings ? '⚠' : undefined, badgeTone: 'amber' },
     ],
   },
   {
-    label: 'SHARED',
+    label: t('lab.frame.sections.shared'),
     items: [
-      { page: 'equipment', href: '/lab/equipment', label: 'Lab Equipment', icon: Gauge, badge: data?.metrics.labEquipmentWarnings ? '⚠' : undefined, badgeTone: 'amber' },
-      { page: 'nabidh', href: '/lab/nabidh', label: 'NABIDH Sync', icon: Upload, badge: data?.metrics.nabidhPending || undefined, badgeTone: 'violet' },
-      { page: 'analytics', href: '/lab/analytics', label: 'Analytics', icon: Activity },
+      { page: 'equipment', href: '/lab/equipment', label: t('lab.frame.nav.equipment'), icon: Gauge, badge: data?.metrics.labEquipmentWarnings ? '⚠' : undefined, badgeTone: 'amber' },
+      { page: 'nabidh', href: '/lab/nabidh', label: t('lab.frame.nav.nabidh'), icon: Upload, badge: data?.metrics.nabidhPending || undefined, badgeTone: 'violet' },
+      { page: 'analytics', href: '/lab/analytics', label: t('lab.frame.nav.analytics'), icon: Activity },
     ],
   },
   {
-    label: 'ADMIN',
+    label: t('lab.frame.sections.admin'),
     items: [
-      { page: 'profile', href: '/lab/profile', label: 'Profile', icon: UserRound },
-      { page: 'settings', href: '/lab/settings', label: 'Settings', icon: SettingsIcon },
+      { page: 'profile', href: '/lab/profile', label: t('lab.frame.nav.profile'), icon: UserRound },
+      { page: 'settings', href: '/lab/settings', label: t('lab.frame.nav.settings'), icon: SettingsIcon },
     ],
   },
 ];
@@ -287,10 +273,14 @@ const PageHeader = ({ page, context, onSignOut }: { page: LabPage; context: LabP
         {page.startsWith('imaging') ? <ScanLine className="h-5 w-5" /> : <FlaskConical className="h-5 w-5" />}
       </div>
       <div className="min-w-0">
-        <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">{routeBreadcrumb[page]}</div>
-        <h1 className="font-['Plus_Jakarta_Sans'] text-lg font-bold text-slate-900">{routeTitles[page]}</h1>
+        <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400 rtl:tracking-normal">
+          {t(`lab.frame.area.${routeArea[page]}`)}
+        </div>
+        <h1 className="font-['Plus_Jakarta_Sans'] text-lg font-bold text-slate-900">{t(`lab.frame.titles.${page}`)}</h1>
       </div>
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ms-auto flex items-center gap-2">
+        {/* QA-462: the lab portal had no language switch. */}
+        <LanguageSwitcher dense />
         <button type="button"
           onClick={() => navigate('/lab/dashboard')}
           className={`hidden rounded-xl border px-3 py-2 text-xs font-bold sm:inline-flex ${
@@ -299,7 +289,7 @@ const PageHeader = ({ page, context, onSignOut }: { page: LabPage; context: LabP
               : 'border-slate-200 text-slate-600 hover:bg-slate-50'
           }`}
         >
-          All
+          {t('lab.frame.header.all')}
         </button>
         <button type="button"
           onClick={() => navigate('/lab/queue')}
@@ -309,7 +299,7 @@ const PageHeader = ({ page, context, onSignOut }: { page: LabPage; context: LabP
               : 'border-slate-200 text-slate-600 hover:bg-slate-50'
           }`}
         >
-          Lab Only
+          {t('lab.frame.header.lab')}
         </button>
         <button type="button"
           onClick={() => navigate('/lab/imaging/queue')}
@@ -319,22 +309,22 @@ const PageHeader = ({ page, context, onSignOut }: { page: LabPage; context: LabP
               : 'border-slate-200 text-slate-600 hover:bg-slate-50'
           }`}
         >
-          Radiology Only
+          {t('lab.frame.header.radiology')}
         </button>
         <button type="button"
           onClick={() => navigate('/lab/results/entry')}
           className="rounded-xl bg-indigo-600 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-700"
         >
-          Scan Sample / Study
+          {t('lab.frame.header.scan')}
         </button>
         <button type="button"
           onClick={() => navigate('/lab/queue')}
           className="relative rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"
-          aria-label="Open lab queue"
+          aria-label={t('lab.frame.header.bell')}
         >
           <Bell className="h-4 w-4" />
           {context.data?.metrics.criticalUnnotified ? (
-            <span className="absolute -right-1 -top-1 rounded-full bg-red-500 px-1.5 text-[10px] font-bold text-white">
+            <span className="absolute -end-1 -top-1 rounded-full bg-red-500 px-1.5 text-[10px] font-bold text-white">
               {context.data.metrics.criticalUnnotified}
             </span>
           ) : null}
@@ -342,7 +332,7 @@ const PageHeader = ({ page, context, onSignOut }: { page: LabPage; context: LabP
         <button type="button"
           onClick={() => navigate('/lab/profile')}
           className="h-9 w-9 rounded-full bg-slate-200 text-center font-['DM_Mono'] text-xs font-bold leading-9 text-slate-700"
-          aria-label="Open lab profile"
+          aria-label={t('lab.frame.header.profile')}
         >
           {context.data?.facilityMeta?.shortCode ?? initialsFromName(facility?.name ?? null)}
         </button>
@@ -387,10 +377,10 @@ const LabShell = ({ page, context, children }: { page: LabPage; context: LabPage
   const [collapsed, setCollapsed] = useState(false);
   // QA-461: sign-out asks first, says when it fails, and is reachable on a phone (top bar).
   const [signOutOpen, setSignOutOpen] = useState(false);
-  const sections = useMemo(() => buildNavSections(context.data), [context.data]);
+  const sections = useMemo(() => buildNavSections(context.data, t), [context.data, t]);
   const facility = context.data?.facility;
   const meta = context.data?.facilityMeta;
-  const displayName = profile?.full_name || profile?.first_name || 'Lab operator';
+  const displayName = profile?.full_name || profile?.first_name || t('lab.frame.operator');
 
   // Layouts where the page should fill the main area without padding (queue, results editor, etc.)
   const fullBleedPages: LabPage[] = ['queue', 'orders', 'imaging-queue', 'imaging-orders', 'imaging-equipment', 'equipment', 'imaging-reports', 'results'];
@@ -410,21 +400,22 @@ const LabShell = ({ page, context, children }: { page: LabPage; context: LabPage
           {!collapsed ? (
             <div className="min-w-0">
               <div className="font-['Plus_Jakarta_Sans'] text-base font-bold leading-tight">CeenAiX</div>
-              <div className="text-[10px] font-bold uppercase tracking-[0.22em] text-indigo-200">Lab & Radiology Portal</div>
+              <div className="text-[10px] font-bold uppercase tracking-[0.22em] text-indigo-200 rtl:tracking-normal">{t('lab.frame.portalName')}</div>
             </div>
           ) : null}
           <button type="button"
             onClick={() => setCollapsed((v) => !v)}
-            className="ml-auto rounded-lg p-1 text-indigo-200 transition hover:bg-white/10"
-            aria-label="Collapse lab sidebar"
+            className="ms-auto rounded-lg p-1 text-indigo-200 transition hover:bg-white/10"
+            aria-label={t(collapsed ? 'lab.frame.expand' : 'lab.frame.collapse')}
+            aria-expanded={!collapsed}
           >
-            <ChevronLeft className={`h-4 w-4 transition ${collapsed ? 'rotate-180' : ''}`} />
+            <ChevronLeft className={`h-4 w-4 transition rtl:-scale-x-100 ${collapsed ? 'rotate-180' : ''}`} />
           </button>
         </div>
 
         {!collapsed ? (
           <div className="mx-3 my-3 rounded-xl border border-white/5 bg-black/20 p-3">
-            <div className="text-[13px] font-bold leading-snug">{facility?.name ?? 'Lab facility not assigned'}</div>
+            <div className="text-[13px] font-bold leading-snug">{facility?.name ?? t('lab.frame.noFacility')}</div>
             {meta?.arabicName ? (
               <div className="text-[11px] text-indigo-100" dir="rtl">{meta.arabicName}</div>
             ) : null}
@@ -447,7 +438,7 @@ const LabShell = ({ page, context, children }: { page: LabPage; context: LabPage
           {sections.map((section) => (
             <div key={section.label}>
               {!collapsed ? (
-                <div className="px-2 pb-1 text-[10px] font-bold uppercase tracking-[0.22em] text-indigo-300/80">
+                <div className="px-2 pb-1 text-[10px] font-bold uppercase tracking-[0.22em] text-indigo-300/80 rtl:tracking-normal">
                   {section.label}
                 </div>
               ) : null}
@@ -459,7 +450,9 @@ const LabShell = ({ page, context, children }: { page: LabPage; context: LabPage
                     <button type="button"
                       key={item.href}
                       onClick={() => navigate(item.href)}
-                      className={`mb-0.5 flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-all ${
+                      aria-label={collapsed ? item.label : undefined}
+                      aria-current={isActive ? 'page' : undefined}
+                      className={`mb-0.5 flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-start transition-all ${
                         isActive
                           ? 'bg-white/15 text-white shadow-sm'
                           : 'text-indigo-200 hover:bg-white/10 hover:text-white'
@@ -484,15 +477,19 @@ const LabShell = ({ page, context, children }: { page: LabPage; context: LabPage
           {!collapsed ? (
             <div className="mx-1 mb-3 rounded-xl border border-white/5 bg-black/20 p-3 text-[11px] text-indigo-100">
               <div>
-                <span className="font-['DM_Mono'] text-white">{formatNumber(context.data?.metrics.sampleCountToday)}</span> samples ·{' '}
-                <span className="font-['DM_Mono'] text-white">{formatNumber(context.data?.metrics.completedToday)}</span> complete
+                {t('lab.frame.stats.samples', {
+                  samples: context.data?.metrics.sampleCountToday ?? 0,
+                  complete: context.data?.metrics.completedToday ?? 0,
+                })}
               </div>
               <div>
-                <span className="font-['DM_Mono'] text-white">{formatNumber(context.data?.metrics.studyCountToday)}</span> studies ·{' '}
-                <span className="font-['DM_Mono'] text-white">{formatNumber(context.data?.metrics.radiologyReports)}</span> reported
+                {t('lab.frame.stats.studies', {
+                  studies: context.data?.metrics.studyCountToday ?? 0,
+                  reported: context.data?.metrics.radiologyReports ?? 0,
+                })}
               </div>
-              <div className="text-red-200">{formatNumber(context.data?.metrics.criticalUnnotified)} critical unnotified</div>
-              <div className="text-violet-200">{formatNumber(context.data?.metrics.nabidhPending)} NABIDH pending</div>
+              <div className="text-red-200">{t('lab.frame.stats.critical', { count: context.data?.metrics.criticalUnnotified ?? 0 })}</div>
+              <div className="text-violet-200">{t('lab.frame.stats.nabidh', { count: context.data?.metrics.nabidhPending ?? 0 })}</div>
             </div>
           ) : null}
           <button type="button"
@@ -541,8 +538,16 @@ const LabShell = ({ page, context, children }: { page: LabPage; context: LabPage
 
         <main className="min-w-0 flex-1 overflow-hidden">
           {context.error ? (
-            <div className="m-4 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700" role="alert">
-              Failed to load lab operations data: {context.error}
+            // QA-462: a plain message and a way to try again (the raw database error was shown).
+            <div className="m-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700" role="alert">
+              <span>{t('lab.frame.loadFailed')}</span>
+              <button
+                type="button"
+                onClick={() => void context.refresh()}
+                className="rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100"
+              >
+                {t('lab.frame.retry')}
+              </button>
             </div>
           ) : null}
           {isFullBleed ? (

@@ -4076,6 +4076,75 @@
       "expired": "{{kind}} ❌ expired",
       "unknown": "{{kind}}: expiry not checked",
       "missing": "{{kind}}: no expiry recorded"
+    },
+    "frame": {
+      "portalName": "Lab & Radiology Portal",
+      "operator": "Lab operator",
+      "noFacility": "Lab facility not assigned",
+      "collapse": "Collapse the side menu",
+      "expand": "Expand the side menu",
+      "loadFailed": "The lab data could not be loaded. Check your connection and try again.",
+      "retry": "Try again",
+      "area": {
+        "portal": "Lab & Radiology Portal",
+        "laboratory": "Lab & Radiology Portal · Laboratory",
+        "radiology": "Lab & Radiology Portal · Radiology"
+      },
+      "titles": {
+        "dashboard": "Dashboard",
+        "queue": "Lab queue",
+        "orders": "Lab orders",
+        "results": "Lab results",
+        "qc": "Quality control",
+        "imaging-queue": "Imaging queue",
+        "imaging-orders": "Imaging orders",
+        "imaging-reports": "Radiology reports",
+        "imaging-equipment": "Imaging equipment",
+        "equipment": "Lab equipment & analysers",
+        "nabidh": "NABIDH submissions",
+        "analytics": "Analytics",
+        "profile": "Profile",
+        "settings": "Settings"
+      },
+      "sections": {
+        "overview": "Overview",
+        "laboratory": "Laboratory",
+        "radiology": "Radiology",
+        "shared": "Shared",
+        "admin": "Admin"
+      },
+      "nav": {
+        "dashboard": "Dashboard",
+        "queue": "Lab Queue",
+        "orders": "Lab Orders",
+        "results": "Lab Results",
+        "qc": "Quality Control",
+        "imaging-queue": "Imaging Queue",
+        "imaging-orders": "Imaging Orders",
+        "imaging-reports": "Radiology Reports",
+        "imaging-equipment": "Imaging Equipment",
+        "equipment": "Lab Equipment",
+        "nabidh": "NABIDH Sync",
+        "analytics": "Analytics",
+        "profile": "Profile",
+        "settings": "Settings"
+      },
+      "header": {
+        "all": "All",
+        "lab": "Lab Only",
+        "radiology": "Radiology Only",
+        "scan": "Scan Sample / Study",
+        "bell": "Open lab queue",
+        "profile": "Open lab profile"
+      },
+      "stats": {
+        "samples": "{{samples}} samples · {{complete}} complete",
+        "studies": "{{studies}} studies · {{reported}} reported",
+        "critical_one": "{{count}} critical unnotified",
+        "critical_other": "{{count}} critical unnotified",
+        "nabidh_one": "{{count}} NABIDH pending",
+        "nabidh_other": "{{count}} NABIDH pending"
+      }
     }
   },
   "pharmacy": {
