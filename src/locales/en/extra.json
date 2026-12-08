@@ -4026,7 +4026,8 @@
         "labAccreditation": "🧪 Lab accreditation",
         "radiologyAccreditation": "🩻 Radiology accreditation",
         "menu": "📋 Tests & imaging",
-        "integrations": "⚙️ Integrations"
+        "integrations": "⚙️ Integrations",
+        "staff": "👥 Staff"
       },
       "labLicence": "🧪 DHA lab licence",
       "radiologyLicence": "🩻 DHA radiology licence",
@@ -4041,7 +4042,20 @@
       "timesOrdered_one": "ordered {{count}} time",
       "timesOrdered_other": "ordered {{count}} times",
       "nabidhVendor": "NABIDH vendor ID",
-      "nabidhRecords": "NABIDH records"
+      "nabidhRecords": "NABIDH records",
+      "staffNotLoaded": "The staff list could not be loaded. Refresh the page to try again.",
+      "noStaff": "No staff recorded for this lab.",
+      "unnamed": "(no name recorded)",
+      "you": "You",
+      "memberSince": "since {{date}}",
+      "inactive": "No longer active",
+      "roles": {
+        "technician": "Technician",
+        "pathologist": "Pathologist",
+        "radiologist": "Radiologist",
+        "manager": "Manager",
+        "receptionist": "Receptionist"
+      }
     }
   },
   "pharmacy": {

@@ -270,6 +270,14 @@ export interface LabPortalMaintenanceLog {
   completedByName: string | null;
 }
 
+export interface LabPortalStaffMember {
+  fullName: string;
+  roleLabel: string;
+  isActive: boolean;
+  memberSince: string;
+  isMe: boolean;
+}
+
 export interface LabPortalData {
   facility: LabFacilityProfile | null;
   facilityMeta: LabFacilityMeta | null;
@@ -281,6 +289,9 @@ export interface LabPortalData {
   /** QA-441: every maintenance record of the lab, newest first. */
   maintenanceLogs: LabPortalMaintenanceLog[];
   maintenanceLogsLoaded: boolean;
+  /** QA-457: the lab's own staff, active first. */
+  staff: LabPortalStaffMember[];
+  staffLoaded: boolean;
   nabidhEvents: LabPortalNabidhEvent[];
   settings: LabPortalSetting[];
   criticalValues: LabPortalCriticalValue[];
@@ -504,6 +515,14 @@ const qcNumber = (value: number | string | null | undefined): number | null => {
   const number = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(number) ? number : null;
 };
+
+interface StaffRow {
+  full_name: string;
+  role_label: string;
+  is_active: boolean;
+  member_since: string;
+  is_me: boolean;
+}
 
 interface MaintenanceLogRow {
   id: string;
@@ -737,6 +756,7 @@ export function useLabOpsPortal(userId: string | null | undefined) {
       { data: topMetricsData, error: topMetricsError },
       { data: volumeData, error: volumeError },
       maintenanceResult,
+      staffResult,
     ] = await Promise.all([
       ordersQuery,
       rejectedOrdersQuery,
@@ -803,6 +823,16 @@ export function useLabOpsPortal(userId: string | null | undefined) {
             },
           )
         : Promise.resolve({ rows: [] as MaintenanceLogRow[], loaded: true }),
+      // QA-457: the lab's own staff (names and roles only). Not fatal, like the history above.
+      labId
+        ? fetchAllPages<StaffRow>((from, to) => supabase.rpc('lab_list_staff').range(from, to)).then(
+            ({ rows }) => ({ rows, loaded: true }),
+            (error: unknown) => {
+              console.error('[lab] staff list not loaded:', error);
+              return { rows: [] as StaffRow[], loaded: false };
+            },
+          )
+        : Promise.resolve({ rows: [] as StaffRow[], loaded: true }),
     ]);
 
     if (ordersError) throw ordersError;
@@ -1108,6 +1138,14 @@ export function useLabOpsPortal(userId: string | null | undefined) {
         completedByName: row.completed_by_name,
       })),
       maintenanceLogsLoaded: maintenanceResult.loaded,
+      staff: staffResult.rows.map((row) => ({
+        fullName: row.full_name,
+        roleLabel: row.role_label,
+        isActive: row.is_active,
+        memberSince: row.member_since,
+        isMe: row.is_me,
+      })),
+      staffLoaded: staffResult.loaded,
       nabidhEvents,
       settings,
       criticalValues,

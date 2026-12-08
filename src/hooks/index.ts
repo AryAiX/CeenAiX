@@ -120,6 +120,7 @@ export type {
   LabResultFlag,
   LabPortalMaintenanceLog,
   LabFacilityMeta,
+  LabPortalStaffMember,
   LabPortalData,
   LabPortalEquipment,
   LabPortalImagingStudy,

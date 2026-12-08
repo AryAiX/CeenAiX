@@ -4224,7 +4224,8 @@
         "labAccreditation": "🧪 اعتماد المختبر",
         "radiologyAccreditation": "🩻 اعتماد الأشعة",
         "menu": "📋 التحاليل والأشعة",
-        "integrations": "⚙️ التكاملات"
+        "integrations": "⚙️ التكاملات",
+        "staff": "👥 الموظفون"
       },
       "labLicence": "🧪 ترخيص المختبر من هيئة الصحة بدبي",
       "radiologyLicence": "🩻 ترخيص الأشعة من هيئة الصحة بدبي",
@@ -4251,7 +4252,20 @@
       "timesOrdered_many": "طُلب {{count}} مرة",
       "timesOrdered_other": "طُلب {{count}} مرة",
       "nabidhVendor": "رقم المورّد في نابض",
-      "nabidhRecords": "سجلات نابض"
+      "nabidhRecords": "سجلات نابض",
+      "staffNotLoaded": "تعذّر تحميل قائمة الموظفين. حدّث الصفحة للمحاولة مرة أخرى.",
+      "noStaff": "لا يوجد موظفون مسجلون لهذا المختبر.",
+      "unnamed": "(لا يوجد اسم مسجل)",
+      "you": "أنت",
+      "memberSince": "منذ {{date}}",
+      "inactive": "لم يعد نشطًا",
+      "roles": {
+        "technician": "فني مختبر",
+        "pathologist": "أخصائي علم الأمراض",
+        "radiologist": "أخصائي أشعة",
+        "manager": "مدير",
+        "receptionist": "موظف استقبال"
+      }
     }
   },
   "pharmacy": {

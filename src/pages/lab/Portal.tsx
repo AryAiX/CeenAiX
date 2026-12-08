@@ -4104,7 +4104,7 @@ const countLabels = (labels: string[]) => {
 };
 
 // QA-456: each tab shows its own content (the tabs never changed what was shown).
-const PROFILE_TABS = ['facility', 'labAccreditation', 'radiologyAccreditation', 'menu', 'integrations'] as const;
+const PROFILE_TABS = ['facility', 'labAccreditation', 'radiologyAccreditation', 'menu', 'staff', 'integrations'] as const;
 type ProfileTab = (typeof PROFILE_TABS)[number];
 
 const LicenceCard = ({
@@ -4140,7 +4140,7 @@ const LicenceCard = ({
 };
 
 const ProfilePage = ({ data }: { data: LabPortalData | null }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [tab, setTab] = useState<ProfileTab>('facility');
   const tabsId = useId();
   const facility = data?.facility;
@@ -4288,6 +4288,39 @@ const ProfilePage = ({ data }: { data: LabPortalData | null }) => {
                 </div>
               ))}
             </div>
+          </SectionCard>
+        ) : null}
+
+        {tab === 'staff' ? (
+          // QA-457: the lab's own team from lab_list_staff (names and roles only).
+          <SectionCard>
+            {data?.staffLoaded === false ? (
+              <p className="text-sm text-amber-800" role="status">{t('lab.profile.staffNotLoaded')}</p>
+            ) : (data?.staff ?? []).length === 0 ? (
+              <p className="text-sm text-slate-500">{t('lab.profile.noStaff')}</p>
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {(data?.staff ?? []).map((member, index) => (
+                  <li key={`${member.fullName}-${index}`} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-slate-900">
+                        {member.fullName || t('lab.profile.unnamed')}
+                        {member.isMe ? (
+                          <span className="ms-2 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700">{t('lab.profile.you')}</span>
+                        ) : null}
+                      </div>
+                      <div className="text-xs text-slate-500">
+                        {t(`lab.profile.roles.${member.roleLabel}`, { defaultValue: member.roleLabel })} ·{' '}
+                        {t('lab.profile.memberSince', { date: formatLabDayMonth(member.memberSince, i18n.language) })}
+                      </div>
+                    </div>
+                    {member.isActive ? null : (
+                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-600">{t('lab.profile.inactive')}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
           </SectionCard>
         ) : null}
 
