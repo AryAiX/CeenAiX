@@ -4202,7 +4202,11 @@
         "scheduledToday": "Scheduled today",
         "scheduledCaption": "Not started yet",
         "imagingEquipment": "Imaging equipment",
-        "imagingEquipmentCaption": "Not online"
+        "imagingEquipmentCaption": "Not online",
+        "tat": "Avg turnaround today",
+        "tatNone": "No samples released today",
+        "tatCaption_one": "Collection to release · {{count}} sample",
+        "tatCaption_other": "Collection to release · {{count}} samples"
       },
       "volume": {
         "title": "Volume today",

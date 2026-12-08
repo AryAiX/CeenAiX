@@ -4460,7 +4460,15 @@
         "scheduledToday": "مجدولة اليوم",
         "scheduledCaption": "لم تبدأ بعد",
         "imagingEquipment": "أجهزة الأشعة",
-        "imagingEquipmentCaption": "غير متصلة"
+        "imagingEquipmentCaption": "غير متصلة",
+        "tat": "متوسط زمن الإنجاز اليوم",
+        "tatNone": "لم تُصدر عينات اليوم",
+        "tatCaption_zero": "من الجمع حتى الإصدار · لا عينات",
+        "tatCaption_one": "من الجمع حتى الإصدار · عينة واحدة",
+        "tatCaption_two": "من الجمع حتى الإصدار · عينتان",
+        "tatCaption_few": "من الجمع حتى الإصدار · {{count}} عينات",
+        "tatCaption_many": "من الجمع حتى الإصدار · {{count}} عينة",
+        "tatCaption_other": "من الجمع حتى الإصدار · {{count}} عينة"
       },
       "volume": {
         "title": "حجم العمل اليوم",

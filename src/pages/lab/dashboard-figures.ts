@@ -149,3 +149,35 @@ export const dashboardDayFigures = (
     scheduledRestOfToday: studies.filter((study) => study.status === 'scheduled' && isToday(study.scheduledAt)).length,
   };
 };
+
+export interface TurnaroundToday {
+  /** Samples released today with a recorded collection time. */
+  samples: number;
+  /** Average minutes from collection to release, or null when there are none. */
+  averageMinutes: number | null;
+}
+
+/**
+ * QA-388: "3.2h Avg TAT" was a fixed number. This is the average time from sample collection
+ * to release for the samples released today (Dubai day); samples without a collection time,
+ * or with a release before the collection, are left out.
+ */
+export const turnaroundToday = (
+  samples: Array<{ collectedAt: string | null; releasedAt: string | null }>,
+  todayKey: string,
+): TurnaroundToday => {
+  const minutes = samples
+    .filter(
+      (sample) =>
+        sample.collectedAt &&
+        sample.releasedAt &&
+        calendarDayKeyInTimeZone(sample.releasedAt, CLINIC_TIME_ZONE) === todayKey,
+    )
+    .map((sample) => (new Date(sample.releasedAt as string).getTime() - new Date(sample.collectedAt as string).getTime()) / 60_000)
+    .filter((value) => Number.isFinite(value) && value >= 0);
+  if (minutes.length === 0) return { samples: 0, averageMinutes: null };
+  return {
+    samples: minutes.length,
+    averageMinutes: Math.round(minutes.reduce((sum, value) => sum + value, 0) / minutes.length),
+  };
+};

@@ -54,6 +54,7 @@ import {
   summarizeCriticalTiming,
   dashboardDayFigures,
   summarizeNabidh,
+  turnaroundToday,
 } from './dashboard-figures';
 import { CollectConfirmDialog } from './CollectConfirmDialog';
 import { canRejectLabOrder, pendingCriticalItemIds, releaseBlock } from './queue-release';
@@ -796,7 +797,9 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
   const { t, i18n } = useTranslation();
   const digits = (value: number) => formatLocaleDigits(value, i18n.language);
   // QA-389: today's figures for the Dubai day, from the real statuses.
-  const day = dashboardDayFigures(data, clinicTodayKey());
+  const todayKey = clinicTodayKey();
+  const day = dashboardDayFigures(data, todayKey);
+  const tat = turnaroundToday(samples, todayKey);
 
   const labMetricCards = [
     {
@@ -814,9 +817,11 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
       tone: 'red' as const,
     },
     {
+      // QA-388: worked out from today's released samples (it was a fixed "3.2h").
       key: 'tat',
-      label: 'Avg TAT',
-      value: '3.2h',
+      label: t('lab.home.kpi.tat'),
+      value: tat.averageMinutes === null ? '—' : formatLabTat(tat.averageMinutes, t),
+      caption: tat.averageMinutes === null ? t('lab.home.kpi.tatNone') : t('lab.home.kpi.tatCaption', { count: tat.samples }),
       tone: 'blue' as const,
     },
     {
