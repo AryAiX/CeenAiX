@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import {
   AlertCircle,
   AlertTriangle,
+  ArrowDown,
   ArrowRight,
   Check,
   CheckCircle2,
@@ -355,6 +356,18 @@ export const PatientAIChat: React.FC = () => {
     setMessages(data.messages.length > 0 ? data.messages : []);
   }, [data, isSending, loading, selectedSessionId, starterMessage]);
 
+  // A small round arrow button shows when the chat is scrolled up, and jumps to the newest message (like other chat apps).
+  const [showJumpToEnd, setShowJumpToEnd] = useState(false);
+  const updateJumpToEnd = () => {
+    const area = scrollAreaRef.current;
+    if (!area) return;
+    setShowJumpToEnd(area.scrollHeight - area.scrollTop - area.clientHeight > 160);
+  };
+  const jumpToEnd = () => {
+    const area = scrollAreaRef.current;
+    if (typeof area?.scrollTo === 'function') area.scrollTo({ top: area.scrollHeight, behavior: 'smooth' });
+  };
+
   const scrollToTop = () => {
     if (typeof scrollAreaRef.current?.scrollTo === 'function') {
       scrollAreaRef.current.scrollTo({ top: 0 });
@@ -371,6 +384,13 @@ export const PatientAIChat: React.FC = () => {
       messagesEndRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
     }
   }, [messages]);
+
+  // Re-check the arrow button when the content or the window size changes.
+  useEffect(() => {
+    updateJumpToEnd();
+    window.addEventListener('resize', updateJumpToEnd);
+    return () => window.removeEventListener('resize', updateJumpToEnd);
+  });
 
   // After "I agree" the page opens at the top, not where the permission text was scrolled to.
   useEffect(() => {
@@ -820,7 +840,8 @@ export const PatientAIChat: React.FC = () => {
 
         <div className="relative flex min-h-0 flex-1">
           <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-            <div ref={scrollAreaRef} className="min-h-0 flex-1 overflow-y-auto">
+            <div className="relative flex min-h-0 flex-1 flex-col">
+            <div ref={scrollAreaRef} onScroll={updateJumpToEnd} className="min-h-0 flex-1 overflow-y-auto">
               <div className="mx-auto max-w-[776px] px-3 py-3.5 sm:px-7 sm:py-6">
                 {loading ? (
                   <div className="flex h-full items-center justify-center py-16">
@@ -1215,6 +1236,19 @@ export const PatientAIChat: React.FC = () => {
 
                 <div ref={messagesEndRef} />
               </div>
+            </div>
+            {showJumpToEnd ? (
+              <button
+                type="button"
+                onClick={jumpToEnd}
+                aria-label={t('patientUi.ai.scrollToBottom')}
+                title={t('patientUi.ai.scrollToBottom')}
+                data-testid="ai-jump-to-end"
+                className="absolute bottom-3 left-1/2 z-10 grid h-9 w-9 -translate-x-1/2 place-items-center rounded-full border border-white/15 bg-[#1E293B] text-white/80 shadow-[0_4px_12px_rgba(0,0,0,0.35)] transition hover:text-white ailt:border-slate-200 ailt:bg-white ailt:text-slate-600 ailt:shadow-[0_4px_12px_rgba(15,23,42,0.12)] ailt:hover:text-slate-900"
+              >
+                <ArrowDown className="h-[18px] w-[18px]" />
+              </button>
+            ) : null}
             </div>
 
             <div className="safe-bottom shrink-0 border-t border-white/5 bg-[#0F172A] px-2.5 pb-2.5 pt-2 sm:px-7 sm:py-3 ailt:border-slate-200 ailt:bg-white">

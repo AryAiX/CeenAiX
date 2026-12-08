@@ -2564,6 +2564,9 @@
         "reportsPending_other": "{{count}} reports pending",
         "noStudyOpen": "No study open"
       }
+    },
+    "ai": {
+      "scrollToBottom": "Go to the newest message"
     }
   }
 }

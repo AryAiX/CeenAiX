@@ -2629,6 +2629,9 @@
         "reportsPending_other": "{{count}} تقرير قيد الانتظار",
         "noStudyOpen": "لا توجد دراسة مفتوحة"
       }
+    },
+    "ai": {
+      "scrollToBottom": "الانتقال إلى أحدث رسالة"
     }
   }
 }
