@@ -1,4 +1,5 @@
 import type { LabPortalCriticalValue, LabPortalNabidhEvent } from '../../hooks';
+import { CLINIC_TIME_ZONE, calendarDayKeyInTimeZone } from '../../lib/i18n-ui';
 
 export type NabidhDepartment = 'lab' | 'radiology';
 
@@ -83,5 +84,68 @@ export const summarizeCriticalTiming = (
     fastestMinutes: Math.min(...minutes),
     slowestMinutes: Math.max(...minutes),
     overTarget: minutes.filter((value) => value > CRITICAL_NOTIFY_TARGET_MINUTES).length,
+  };
+};
+
+export interface DashboardDayFigures {
+  /** Lab orders placed today (Dubai day). */
+  samplesToday: number;
+  /** Of those, released today. */
+  releasedToday: number;
+  /** Critical values found today. */
+  criticalToday: number;
+  /** Critical values still waiting for the doctor to be told (any day). */
+  criticalWaiting: number;
+  qcRunsToday: number;
+  qcPassedToday: number;
+  /** QC runs today that did not pass (warning or failed). */
+  qcNotPassedToday: number;
+  /** Imaging studies scheduled today (rejected ones left out). */
+  studiesToday: number;
+  scanningNow: number;
+  /** Studies waiting for their report to be written. */
+  reportsToWrite: number;
+  /** Written reports waiting to be released. */
+  reportsToRelease: number;
+  /** Studies scheduled today and not started yet. */
+  scheduledRestOfToday: number;
+}
+
+type DayFigureInput = {
+  samples: Array<{ orderedAt: string; releasedAt: string | null }>;
+  criticalValues: Array<{ status: string; observedAt: string }>;
+  qcRuns: Array<{ status: string; runAt: string }>;
+  imagingStudies: Array<{ status: string; scheduledAt: string | null }>;
+};
+
+/**
+ * QA-389: the dashboard's "today" figures counted every row ever (samples fell back to all
+ * samples when there were none today), "in maintenance" counted failed QC runs, "Scheduled ·
+ * today remaining" stopped at 3 and "Pending sign-off" included signed reports. Each figure
+ * now counts the Dubai day (todayKey, as clinicTodayKey gives it) from the real statuses.
+ */
+export const dashboardDayFigures = (
+  data: DayFigureInput | null | undefined,
+  todayKey: string,
+): DashboardDayFigures => {
+  const isToday = (iso: string | null | undefined) =>
+    Boolean(iso) && calendarDayKeyInTimeZone(iso as string, CLINIC_TIME_ZONE) === todayKey;
+  const samples = data?.samples ?? [];
+  const critical = data?.criticalValues ?? [];
+  const qcToday = (data?.qcRuns ?? []).filter((run) => isToday(run.runAt));
+  const studies = (data?.imagingStudies ?? []).filter((study) => study.status !== 'rejected');
+  return {
+    samplesToday: samples.filter((sample) => isToday(sample.orderedAt)).length,
+    releasedToday: samples.filter((sample) => isToday(sample.releasedAt)).length,
+    criticalToday: critical.filter((value) => isToday(value.observedAt)).length,
+    criticalWaiting: critical.filter((value) => value.status === 'pending').length,
+    qcRunsToday: qcToday.length,
+    qcPassedToday: qcToday.filter((run) => run.status === 'passed').length,
+    qcNotPassedToday: qcToday.filter((run) => run.status !== 'passed').length,
+    studiesToday: studies.filter((study) => isToday(study.scheduledAt)).length,
+    scanningNow: studies.filter((study) => study.status === 'scanning').length,
+    reportsToWrite: studies.filter((study) => study.status === 'report_pending').length,
+    reportsToRelease: studies.filter((study) => study.status === 'reported').length,
+    scheduledRestOfToday: studies.filter((study) => study.status === 'scheduled' && isToday(study.scheduledAt)).length,
   };
 };

@@ -52,6 +52,7 @@ import {
   CRITICAL_NOTIFY_TARGET_MINUTES,
   nabidhDepartment,
   summarizeCriticalTiming,
+  dashboardDayFigures,
   summarizeNabidh,
 } from './dashboard-figures';
 import { CollectConfirmDialog } from './CollectConfirmDialog';
@@ -792,64 +793,92 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
   const labEquipment = (data?.equipment ?? []).filter((e) => e.department === 'laboratory').slice(0, 4);
   const radiologyEquipment = (data?.equipment ?? []).filter((e) => e.department === 'radiology').slice(0, 7);
 
+  const { t, i18n } = useTranslation();
+  const digits = (value: number) => formatLocaleDigits(value, i18n.language);
+  // QA-389: today's figures for the Dubai day, from the real statuses.
+  const day = dashboardDayFigures(data, clinicTodayKey());
+
   const labMetricCards = [
     {
-      label: `${formatNumber(data?.metrics.sampleCountToday || samples.length)} Samples`,
-      caption: 'Total today',
+      key: 'samples',
+      label: t('lab.home.kpi.samplesToday'),
+      value: digits(day.samplesToday),
+      caption: t('lab.home.kpi.releasedToday', { count: day.releasedToday }),
       tone: 'indigo' as const,
     },
     {
-      label: `${formatNumber(data?.criticalValues.length)} Critical`,
-      caption: `${formatNumber(data?.metrics.criticalUnnotified)} unnotified ⚠️`,
+      key: 'critical',
+      label: t('lab.home.kpi.criticalToday'),
+      value: digits(day.criticalToday),
+      caption: t('lab.home.kpi.criticalWaiting', { count: day.criticalWaiting }),
       tone: 'red' as const,
     },
     {
-      label: '3.2h',
-      caption: 'Avg TAT',
+      key: 'tat',
+      label: 'Avg TAT',
+      value: '3.2h',
       tone: 'blue' as const,
     },
     {
-      label: `${formatNumber(data?.metrics.nabidhSubmitted)}/${formatNumber((data?.metrics.nabidhSubmitted ?? 0) + (data?.metrics.nabidhPending ?? 0))}`,
-      caption: 'NABIDH submitted',
+      key: 'nabidh',
+      label: t('lab.home.kpi.nabidhSent'),
+      value: digits(data?.metrics.nabidhSubmitted ?? 0),
+      caption: t('lab.home.kpi.nabidhCaption', {
+        pending: data?.metrics.nabidhPending ?? 0,
+        failed: data?.metrics.nabidhFailed ?? 0,
+      }),
       tone: 'violet' as const,
     },
     {
-      label: `${formatNumber(data?.qcRuns.filter((r) => r.status === 'passed').length)}/${formatNumber(data?.qcRuns.length)} QC ✅`,
-      caption: `${formatNumber(data?.metrics.qualityWarnings)} in maintenance`,
-      tone: 'emerald' as const,
+      key: 'qc',
+      label: t('lab.home.kpi.qcToday'),
+      value: day.qcRunsToday === 0 ? '—' : `${digits(day.qcPassedToday)}/${digits(day.qcRunsToday)}`,
+      caption:
+        day.qcRunsToday === 0
+          ? t('lab.home.kpi.qcNone')
+          : t('lab.home.kpi.qcNotPassed', { count: day.qcNotPassedToday }),
+      tone: (day.qcNotPassedToday > 0 ? 'amber' : 'emerald') as 'amber' | 'emerald',
     },
   ];
 
   const radMetricCards = [
     {
-      label: `${formatNumber(studies.length)} Studies`,
-      caption: 'Total today',
+      key: 'studies',
+      label: t('lab.home.kpi.studiesToday'),
+      value: digits(day.studiesToday),
+      caption: t('lab.home.kpi.studiesTodayCaption'),
       tone: 'blue' as const,
     },
     {
-      label: `${formatNumber(activeStudies.length)} Scanning`,
-      caption: 'Active now',
+      key: 'scanning',
+      label: t('lab.home.kpi.scanningNow'),
+      value: digits(day.scanningNow),
       tone: 'violet' as const,
     },
     {
-      label: `${formatNumber(data?.metrics.radiologyReports)} Reports`,
-      caption: 'Pending sign-off',
+      key: 'reports',
+      label: t('lab.home.kpi.reportsWaiting'),
+      value: digits(day.reportsToWrite + day.reportsToRelease),
+      caption: t('lab.home.kpi.reportsCaption', { write: day.reportsToWrite, release: day.reportsToRelease }),
       tone: 'orange' as const,
     },
     {
-      label: `${formatNumber(scheduledStudies.length)} Scheduled`,
-      caption: 'Today remaining',
+      key: 'scheduled',
+      label: t('lab.home.kpi.scheduledToday'),
+      value: digits(day.scheduledRestOfToday),
+      caption: t('lab.home.kpi.scheduledCaption'),
       tone: 'cyan' as const,
     },
     {
-      label: `${formatNumber(data?.metrics.imagingEquipmentWarnings)} Issues ⚠️`,
-      caption: 'Equipment alerts',
+      key: 'equipment',
+      label: t('lab.home.kpi.imagingEquipment'),
+      value: digits(data?.metrics.imagingEquipmentWarnings ?? 0),
+      caption: t('lab.home.kpi.imagingEquipmentCaption'),
       tone: 'amber' as const,
     },
   ];
 
   const navigate = useNavigate();
-  const { t } = useTranslation();
   const nabidh = summarizeNabidh(data?.nabidhEvents ?? []);
 
   return (
@@ -860,7 +889,7 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
         <div className="mb-2 text-[10px] font-bold uppercase tracking-[0.22em] text-indigo-600">LABORATORY</div>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
           {labMetricCards.map((card) => (
-            <KpiTile key={card.label} label={card.label} value="" caption={card.caption} tone={card.tone} />
+            <KpiTile key={card.key} label={card.label} value={card.value} caption={card.caption} tone={card.tone} />
           ))}
         </div>
       </div>
@@ -869,7 +898,7 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
         <div className="mb-2 text-[10px] font-bold uppercase tracking-[0.22em] text-blue-600">RADIOLOGY</div>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
           {radMetricCards.map((card) => (
-            <KpiTile key={card.label} label={card.label} value="" caption={card.caption} tone={card.tone} />
+            <KpiTile key={card.key} label={card.label} value={card.value} caption={card.caption} tone={card.tone} />
           ))}
         </div>
       </div>
@@ -1063,12 +1092,21 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
           </SectionCard>
 
           <SectionCard>
-            <div className="text-[10px] font-bold uppercase tracking-[0.22em] text-slate-400">Volume Today</div>
+            <div className="text-[10px] font-bold uppercase tracking-[0.22em] text-slate-400">{t('lab.home.volume.title')}</div>
+            {/* QA-389: today's samples and studies (it counted every row ever). */}
             <p className="mt-2 text-sm font-bold text-slate-900">
-              {formatNumber(samples.length)} lab + {formatNumber(studies.length)} radiology = {formatNumber(samples.length + studies.length)} total
+              {t('lab.home.volume.total', { lab: day.samplesToday, radiology: day.studiesToday, total: day.samplesToday + day.studiesToday })}
             </p>
-            <p className="mt-1 text-[11px] text-slate-500">Lab: ⚠️ {formatNumber(data?.metrics.criticalUnnotified)} critical · {formatNumber(data?.metrics.labQueue)} pending · {formatNumber(data?.metrics.nabidhPending)} NABIDH</p>
-            <p className="text-[11px] text-slate-500">Radiology: ⚠️ {formatNumber(data?.metrics.radiologyReports)} reports pending</p>
+            <p className="mt-1 text-[11px] text-slate-500">
+              {t('lab.home.volume.labLine', {
+                critical: day.criticalWaiting,
+                queue: data?.metrics.labQueue ?? 0,
+                nabidh: data?.metrics.nabidhPending ?? 0,
+              })}
+            </p>
+            <p className="text-[11px] text-slate-500">
+              {t('lab.home.volume.radiologyLine', { write: day.reportsToWrite, release: day.reportsToRelease })}
+            </p>
             <button type="button" disabled title="Handoff report — coming soon" className="mt-3 w-full cursor-not-allowed rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-[11px] font-bold text-indigo-700 opacity-80">
               📋 Generate Handoff Report
             </button>

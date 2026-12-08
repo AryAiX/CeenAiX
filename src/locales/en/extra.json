@@ -4177,6 +4177,39 @@
         "newImagingOrder": "New imaging order",
         "reportReviewed": "Report reviewed"
       }
+    },
+    "home": {
+      "kpi": {
+        "samplesToday": "Samples today",
+        "releasedToday_one": "{{count}} released today",
+        "releasedToday_other": "{{count}} released today",
+        "criticalToday": "Critical values today",
+        "criticalWaiting_zero": "None waiting to be told",
+        "criticalWaiting_one": "{{count}} waiting to be told",
+        "criticalWaiting_other": "{{count}} waiting to be told",
+        "nabidhSent": "NABIDH records sent",
+        "nabidhCaption": "{{pending}} waiting · {{failed}} failed",
+        "qcToday": "QC passed today",
+        "qcNone": "No QC runs today",
+        "qcNotPassed_zero": "All passed",
+        "qcNotPassed_one": "{{count}} not passed",
+        "qcNotPassed_other": "{{count}} not passed",
+        "studiesToday": "Studies today",
+        "studiesTodayCaption": "Scheduled for today",
+        "scanningNow": "Scanning now",
+        "reportsWaiting": "Reports waiting",
+        "reportsCaption": "{{write}} to write · {{release}} to release",
+        "scheduledToday": "Scheduled today",
+        "scheduledCaption": "Not started yet",
+        "imagingEquipment": "Imaging equipment",
+        "imagingEquipmentCaption": "Not online"
+      },
+      "volume": {
+        "title": "Volume today",
+        "total": "{{lab}} lab + {{radiology}} radiology = {{total}} total",
+        "labLine": "Lab: {{critical}} critical waiting · {{queue}} in queue · {{nabidh}} NABIDH waiting",
+        "radiologyLine": "Radiology: {{write}} reports to write · {{release}} to release"
+      }
     }
   },
   "pharmacy": {

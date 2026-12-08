@@ -4425,6 +4425,49 @@
         "newImagingOrder": "طلب أشعة جديد",
         "reportReviewed": "راجع الطبيب التقرير"
       }
+    },
+    "home": {
+      "kpi": {
+        "samplesToday": "عينات اليوم",
+        "releasedToday_zero": "لم يُصدر شيء اليوم",
+        "releasedToday_one": "صدرت عينة واحدة اليوم",
+        "releasedToday_two": "صدرت عينتان اليوم",
+        "releasedToday_few": "صدرت {{count}} عينات اليوم",
+        "releasedToday_many": "صدرت {{count}} عينة اليوم",
+        "releasedToday_other": "صدرت {{count}} عينة اليوم",
+        "criticalToday": "القيم الحرجة اليوم",
+        "criticalWaiting_zero": "لا شيء بانتظار الإبلاغ",
+        "criticalWaiting_one": "قيمة واحدة بانتظار الإبلاغ",
+        "criticalWaiting_two": "قيمتان بانتظار الإبلاغ",
+        "criticalWaiting_few": "{{count}} قيم بانتظار الإبلاغ",
+        "criticalWaiting_many": "{{count}} قيمة بانتظار الإبلاغ",
+        "criticalWaiting_other": "{{count}} قيمة بانتظار الإبلاغ",
+        "nabidhSent": "سجلات NABIDH المُرسلة",
+        "nabidhCaption": "{{pending}} بالانتظار · {{failed}} فشل",
+        "qcToday": "ضبط الجودة الناجح اليوم",
+        "qcNone": "لا توجد تشغيلات ضبط جودة اليوم",
+        "qcNotPassed_zero": "نجحت كلها",
+        "qcNotPassed_one": "تشغيل واحد لم ينجح",
+        "qcNotPassed_two": "تشغيلان لم ينجحا",
+        "qcNotPassed_few": "{{count}} تشغيلات لم تنجح",
+        "qcNotPassed_many": "{{count}} تشغيلًا لم ينجح",
+        "qcNotPassed_other": "{{count}} تشغيل لم ينجح",
+        "studiesToday": "دراسات اليوم",
+        "studiesTodayCaption": "مجدولة لليوم",
+        "scanningNow": "قيد التصوير الآن",
+        "reportsWaiting": "تقارير بالانتظار",
+        "reportsCaption": "{{write}} للكتابة · {{release}} للإصدار",
+        "scheduledToday": "مجدولة اليوم",
+        "scheduledCaption": "لم تبدأ بعد",
+        "imagingEquipment": "أجهزة الأشعة",
+        "imagingEquipmentCaption": "غير متصلة"
+      },
+      "volume": {
+        "title": "حجم العمل اليوم",
+        "total": "{{lab}} مختبر + {{radiology}} أشعة = {{total}} إجمالي",
+        "labLine": "المختبر: {{critical}} حرجة بالانتظار · {{queue}} في قائمة الانتظار · {{nabidh}} NABIDH بالانتظار",
+        "radiologyLine": "الأشعة: {{write}} تقارير للكتابة · {{release}} للإصدار"
+      }
     }
   },
   "pharmacy": {
