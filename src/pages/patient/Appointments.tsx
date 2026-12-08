@@ -37,7 +37,7 @@ import { ToneIcon, type ToneHue, type ToneIconName } from '../../components/pati
 import { StatusPill, appointmentUi as ui, type StatusTone } from '../../components/patient-ui/ui';
 import { EmptyBox, SectionTabs } from '../../components/patient-ui/SectionParts';
 import { Skeleton } from '../../components/Skeleton';
-import { useAppointments, usePatientPreVisitAssessments, useQuery } from '../../hooks';
+import { queryCacheKey, useAppointments, usePatientPreVisitAssessments, useQuery } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import {
@@ -181,7 +181,8 @@ export const PatientAppointments: React.FC = () => {
         })),
       };
     },
-    [doctorIds.join(',')]
+    [doctorIds.join(',')],
+    { cacheKey: queryCacheKey('patient-appointment-doctors', user?.id, doctorIds.join(',')) }
   );
   const doctorProfiles = useMemo(() => doctorProfilesData?.rows ?? [], [doctorProfilesData]);
 

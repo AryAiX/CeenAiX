@@ -11,7 +11,7 @@ import type {
 import { hydrateLabOrderItemsWithCatalog, loadLabTestCatalogRowsForLabOrderItems, loadLabTestCatalogSuggestionRowsForLabOrderItems } from '../lib/lab-test-catalog';
 import { hydratePrescriptionItemsWithCatalog, loadMedicationCatalogRowsForPrescriptionItems } from '../lib/medication-catalog';
 import { supabase } from '../lib/supabase';
-import { useQuery } from './use-query';
+import { queryCacheKey, useQuery } from './use-query';
 
 export interface PatientAppointmentDoctorProfile {
   userId: string;
@@ -217,5 +217,5 @@ export function usePatientAppointmentDetail(
         items: labOrderItemsByLabOrderId.get(labOrder.id) ?? [],
       })),
     };
-  }, [patientUserId ?? '', appointmentId ?? '']);
+  }, [patientUserId ?? '', appointmentId ?? ''], { cacheKey: queryCacheKey('patient-appointment-detail', patientUserId, appointmentId) });
 }

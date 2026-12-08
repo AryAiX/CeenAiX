@@ -9,7 +9,7 @@ import {
   loadLabTestCatalogRowsForLabOrderItems,
   loadLabTestCatalogSuggestionRowsForLabOrderItems,
 } from '../lib/lab-test-catalog';
-import { useQuery } from './use-query';
+import { queryCacheKey, useQuery } from './use-query';
 import { supabase } from '../lib/supabase';
 
 export type LabReviewStatus = 'pending' | 'reviewed';
@@ -313,5 +313,5 @@ export function usePatientLabResults(userId: string | null | undefined) {
         isUpcoming,
       };
     });
-  }, [userId ?? '']);
+  }, [userId ?? ''], { cacheKey: queryCacheKey('patient-lab-results', userId) });
 }

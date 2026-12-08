@@ -5,7 +5,7 @@ import {
   loadMedicationCatalogRowsForPrescriptionItems,
 } from '../lib/medication-catalog';
 import type { Prescription, PrescriptionItem } from '../types';
-import { useQuery } from './use-query';
+import { queryCacheKey, useQuery } from './use-query';
 
 const doctorFallback = () => i18n.t('shared.doctor', { defaultValue: 'Doctor' });
 
@@ -210,7 +210,7 @@ export function usePatientPrescriptions(userId: string | null | undefined) {
         ...(pharmacyOrgId ? { pharmacyOrganizationId: pharmacyOrgId } : {}),
       };
     });
-  }, [userId]);
+  }, [userId], { cacheKey: queryCacheKey('patient-prescriptions', userId) });
 }
 
 export async function getPatientPrescriptionPharmacyContact(

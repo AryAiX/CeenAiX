@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabase';
-import { useQuery } from './use-query';
+import { queryCacheKey, useQuery } from './use-query';
 
 export type ClinicRecordConsentStatus = 'pending' | 'approved' | 'declined' | 'revoked';
 
@@ -41,7 +41,7 @@ export const usePatientRecordConsents = (userId: string | null | undefined) =>
       expiresAt: row.expires_at,
       approvalMethod: row.approval_method,
     }));
-  }, [userId]);
+  }, [userId], { cacheKey: queryCacheKey('patient-record-consents', userId) });
 
 export type RecordConsentDecision = 'approve' | 'decline' | 'revoke';
 

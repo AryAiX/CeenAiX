@@ -1,4 +1,4 @@
-export { useQuery } from './use-query';
+export { queryCacheKey, useQuery } from './use-query';
 export { useInView } from './use-in-view';
 export { useCounter } from './use-counter';
 export { usePatientAiChat } from './use-patient-ai-chat';

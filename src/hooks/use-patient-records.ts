@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase';
 import type { Allergy, MedicalCondition, Vaccination } from '../types';
-import { useQuery } from './use-query';
+import { queryCacheKey, useQuery } from './use-query';
 
 export interface PatientRecordsData {
   conditions: MedicalCondition[];
@@ -62,5 +62,5 @@ export function usePatientRecords(userId: string | null | undefined) {
       allergies: allergies ?? [],
       vaccinations: vaccinations ?? [],
     };
-  }, [userId]);
+  }, [userId], { cacheKey: queryCacheKey('patient-records', userId) });
 }

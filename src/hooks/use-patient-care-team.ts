@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabase';
-import { useQuery } from './use-query';
+import { queryCacheKey, useQuery } from './use-query';
 
 /**
  * The doctors a patient can message from the Messages page (QA-014): every doctor they have an
@@ -58,6 +58,7 @@ export async function fetchPatientCareTeam(patientId: string): Promise<PatientCa
 export function usePatientCareTeam(patientId: string | null | undefined) {
   return useQuery<PatientCareTeamMember[]>(
     () => (patientId ? fetchPatientCareTeam(patientId) : Promise.resolve([])),
-    [patientId]
+    [patientId],
+    { cacheKey: queryCacheKey('patient-care-team', patientId) }
   );
 }
