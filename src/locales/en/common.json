@@ -2412,6 +2412,7 @@
     "profile": {
       "onThisPage": "On this page",
       "securityTitle": "Account security",
+      "securitySub": "Change password or delete account",
       "insuranceSub": "Optional. Add your insurance details."
     },
     "sections": {

@@ -244,7 +244,8 @@ export const PatientDashboard: React.FC = () => {
             insuranceTitle: 'التأمين',
             annualLimitUsed: 'المستخدم من الحد السنوي',
             remaining: 'متبقٍ',
-            viewFullDetails: 'عرض التفاصيل الكاملة ←',
+            viewFullDetails: 'عرض التفاصيل ←',
+            viewLabResults: 'عرض نتائج المختبر',
             messagesTitle: 'الرسائل',
             newMessages: '{{count}} جديدة',
             newMessage: '+ رسالة جديدة',
@@ -301,7 +302,8 @@ export const PatientDashboard: React.FC = () => {
             insuranceTitle: 'Insurance',
             annualLimitUsed: 'Annual limit used',
             remaining: 'remaining',
-            viewFullDetails: 'View full details →',
+            viewFullDetails: 'View details →',
+            viewLabResults: 'View lab results',
             messagesTitle: 'Messages',
             newMessages: '{{count}} new',
             newMessage: '+ New message',
@@ -653,7 +655,7 @@ export const PatientDashboard: React.FC = () => {
             title={t('patient.dashboard.nextAppointment')}
             action={
               <button type="button" onClick={() => navigate('/patient/appointments')} className={appointmentUi.link}>
-                {t('patientUi.seeAll', { defaultValue: 'See all' })}
+                {t('patient.dashboard.viewAll')}
               </button>
             }
           />
@@ -751,7 +753,7 @@ export const PatientDashboard: React.FC = () => {
             title={t('patientUi.dashboard.healthOverview', { defaultValue: 'Health overview' })}
             action={
               <button type="button" onClick={() => navigate('/patient/lab-results')} className={ui.link}>
-                {localCopy.labsShort}
+                {localCopy.viewLabResults}
               </button>
             }
           />

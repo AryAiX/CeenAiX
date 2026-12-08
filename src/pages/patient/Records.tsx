@@ -7,6 +7,7 @@ import { PathIcon } from '../../components/patient-ui/PathIcon';
 import { BOX, EmptyBox, glideTo, stripSurface } from '../../components/patient-ui/SectionParts';
 import { StatusPill, ui, type StatusTone } from '../../components/patient-ui/ui';
 import { usePatientRecords } from '../../hooks';
+import { useIsPhone } from '../../hooks/use-is-phone';
 import { useAuth } from '../../lib/auth-context';
 import { dateTimeFormatWithNumerals, formatLocaleDigits, resolveLocale } from '../../lib/i18n-ui';
 import { PATIENT_RECORD_FIELD_LIMITS } from '../../lib/patient-records';
@@ -141,6 +142,8 @@ const GLANCE_LABEL = 'text-sm font-semibold text-slate-900';
 
 export const PatientRecords: React.FC = () => {
   const { t, i18n } = useTranslation();
+  /** Phones get a short search hint so it is not cut off; desktop keeps the full one (rezhina 12-08). */
+  const isPhone = useIsPhone();
   const recordCategoryLabel = (c: RecordCategory) =>
     c === 'condition'
       ? t('patient.records.categoryCondition')
@@ -1045,7 +1048,7 @@ export const PatientRecords: React.FC = () => {
               <PathIcon name="search" size={16} className={ui.searchIcon} />
               <input
                 type="text"
-                placeholder={t('patient.records.searchPh')}
+                placeholder={isPhone ? t('patient.records.searchPhShort') : t('patient.records.searchPh')}
                 aria-label={t('patient.records.searchPh')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -1141,7 +1144,7 @@ export const PatientRecords: React.FC = () => {
           <EmptyBox
             icon="file"
             tone="ocean"
-            title={t('patient.records.noMatchTitle')}
+            title={t('patient.records.emptyStateTitle')}
             body={t('patient.records.emptyStateBody')}
             action={
               <button type="button" onClick={() => handleSwitchForm('condition')} className={ui.btnPrimary}>

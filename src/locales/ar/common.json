@@ -2469,6 +2469,7 @@
     "profile": {
       "onThisPage": "في هذه الصفحة",
       "securityTitle": "أمان الحساب",
+      "securitySub": "تغيير كلمة المرور أو حذف الحساب",
       "insuranceSub": "اختياري. أضف تفاصيل تأمينك."
     },
     "sections": {

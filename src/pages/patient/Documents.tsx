@@ -45,6 +45,7 @@ import {
   type PatientVaultDocumentCategory,
 } from '../../hooks';
 import type { PatientPharmacyWorkflowStatus } from '../../hooks/use-patient-prescriptions';
+import { useIsPhone } from '../../hooks/use-is-phone';
 import { useAuth } from '../../lib/auth-context';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import { dateTimeFormatWithNumerals, formatLocaleDigits, localePercentSign, resolveLocale } from '../../lib/i18n-ui';
@@ -107,6 +108,8 @@ const Tag = ({ tone, icon, children }: { tone: 'green' | 'amber' | 'grey' | 'blu
 
 export const PatientDocuments = () => {
   const { t, i18n } = useTranslation('common');
+  /** Phones get a short search hint so it is not cut off; desktop keeps the full one (rezhina 12-08). */
+  const isPhone = useIsPhone();
   const { user } = useAuth();
   const { data: labOrders, loading: labsLoading, error: labsError, refetch: refetchLabs } = usePatientLabResults(user?.id);
   const { data: prescriptions, loading: prescriptionsLoading, error: rxError, refetch: refetchRx } = usePatientPrescriptions(user?.id);
@@ -848,7 +851,7 @@ export const PatientDocuments = () => {
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               maxLength={FORM_FIELD_LIMITS.searchQuery}
-              placeholder={t('patient.documents.searchPlaceholder')}
+              placeholder={isPhone ? t('patient.documents.searchPlaceholderShort') : t('patient.documents.searchPlaceholder')}
               aria-label={t('patient.documents.searchPlaceholder')}
               className={`${ui.input} ${ui.inputSearch}`}
             />
@@ -877,7 +880,11 @@ export const PatientDocuments = () => {
 
       <div key={revealKey} ref={listRef} className={revealKey > 0 ? 'list-reveal' : undefined}>
       {filtered.length === 0 ? (
-        <EmptyBox icon="file" tone="ocean" title={t('patient.documents.noDocsTitle')} body={t('patient.documents.noDocsBody')} />
+        search.trim() ? (
+          <EmptyBox icon="file" tone="ocean" title={t('patient.documents.noMatchTitle')} body={t('patient.documents.noMatchBody')} />
+        ) : (
+          <EmptyBox icon="file" tone="ocean" title={t('patient.documents.noDocsTitle')} body={t('patient.documents.noDocsBody')} />
+        )
       ) : viewMode === 'grid' ? (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {filtered.map((doc) => (

@@ -1421,7 +1421,7 @@ export const Profile: React.FC = () => {
               id="security"
               icon={Lock}
               title={t('patientUi.profile.securityTitle', { defaultValue: 'Account security' })}
-              subtitle={t('accountSecurity.subtitle')}
+              subtitle={t('patientUi.profile.securitySub')}
               open={openSections.includes('security')}
               onToggle={() => toggleSection('security')}
             >
