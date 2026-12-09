@@ -3,7 +3,7 @@ import { dateTimeFormatWithNumerals, resolveLocale } from '../../lib/i18n-ui';
 /**
  * "Calendar page" date tile (approved style A): white page, teal top band with the weekday,
  * the day number large, the month underneath.
- * Edge: thin dark green #35746E, no glow, on every page (rezhina 2026-12-04).
+ * Edge: dark green #35746E, 1.5px, no glow, on every page (rezhina 2026-12-04; 1.5px 2026-12-09).
  */
 export const DateTile = ({
   date,
@@ -26,7 +26,7 @@ export const DateTile = ({
 
   return (
     <div
-      className={`${width} shrink-0 overflow-hidden bg-white text-center ${small ? 'rounded-[14px] pb-1.5' : 'rounded-2xl pb-2'} ${muted && small ? 'opacity-80 grayscale' : ''} shadow-[0_0_0_1px_#35746E,0_1px_2px_rgba(15,23,42,0.06)]`}
+      className={`${width} shrink-0 overflow-hidden bg-white text-center ${small ? 'rounded-[14px] pb-1.5' : 'rounded-2xl pb-2'} ${muted && small ? 'opacity-80 grayscale' : ''} shadow-[0_0_0_1.5px_#35746E,0_1px_2px_rgba(15,23,42,0.06)]`}
     >
       <small
         className={`block font-bold ${small ? 'py-[3px]' : 'py-1'} text-[13px] uppercase tracking-[0.06em] text-white ${
