@@ -52,7 +52,7 @@ import {
 } from '../../lib/dashboard-charts';
 import { ToneIcon, type ToneHue, type ToneIconName } from '../../components/patient-ui/ToneIcon';
 import { AppArt } from '../../components/app-shell/AppArt';
-import type { AppArtName } from '../../components/app-shell/appArt';
+import type { AppArtName } from '../../components/app-shell/app-art-data';
 import { DateTile } from '../../components/patient-ui/DateTile';
 import { DirectionsSheet } from '../../components/patient-ui/AppointmentSheets';
 import { useAppLook } from '../../lib/app-look';

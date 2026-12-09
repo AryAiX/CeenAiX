@@ -52,7 +52,7 @@ import { NOTIFICATIONS_CHANGED_EVENT } from '../lib/notification-events';
 import { setAppDarkMode, setAppUnreadMessages, useAppLook } from '../lib/app-look';
 import { AppTabBar, APP_MENU_PATH, appTabForPath } from './app-shell/AppTabBar';
 import { AppArtDefs } from './app-shell/AppArt';
-import { APP_DIAL_SMALL } from './app-shell/appArt';
+import { APP_DIAL_SMALL } from './app-shell/app-art-data';
 
 /** The Menu page (app look) asks the shell to show the log out question with this event. */
 export const APP_LOGOUT_REQUEST_EVENT = 'ceenaix:request-logout';

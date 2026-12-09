@@ -1,4 +1,4 @@
-import { APP_ART, APP_ART_DEFS, type AppArtName } from './appArt';
+import { APP_ART, APP_ART_DEFS, type AppArtName } from './app-art-data';
 
 /** Adds the shared gradients for the app pictures once (the shell renders it in the app look). */
 export function AppArtDefs() {

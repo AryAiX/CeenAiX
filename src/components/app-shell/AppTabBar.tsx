@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Calendar, LayoutGrid, Menu } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { APP_DIAL_SMALL } from './appArt';
+import { APP_DIAL_SMALL } from './app-art-data';
 import './app-look.css';
 
 export const APP_MENU_PATH = '/patient/menu';

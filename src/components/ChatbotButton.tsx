@@ -4,7 +4,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../lib/auth-context';
 import { BotFace } from './ai/BotFace';
-import { APP_DIAL_LARGE } from './app-shell/appArt';
+import { APP_DIAL_LARGE } from './app-shell/app-art-data';
 import { useAppLook } from '../lib/app-look';
 
 export const ChatbotButton: React.FC = () => {

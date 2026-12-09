@@ -3,7 +3,7 @@ import { ChevronRight, HelpCircle, LogOut } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { AppArt } from '../../components/app-shell/AppArt';
-import type { AppArtName } from '../../components/app-shell/appArt';
+import type { AppArtName } from '../../components/app-shell/app-art-data';
 import { LanguageSwitcher } from '../../components/LanguageSwitcher';
 import { StatusPill } from '../../components/patient-ui/ui';
 import { APP_LOGOUT_REQUEST_EVENT } from '../../components/PortalShell';
