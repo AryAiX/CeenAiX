@@ -1,10 +1,9 @@
 import { useSyncExternalStore } from 'react';
-import { isInsideMobileApp } from './save-file';
 
 /**
  * App look (rezhina, Dec 2026): the dedicated iPhone app design (bottom navigation bar, Menu page, page name on
- * top, dark mode, colour-blind safe colours). It shows ONLY inside the phone app shell; the website, on phones
- * and desktops, stays exactly as it is.
+ * top) lives on the app-design branch. On this branch the patient website wears the same styles (colours, depth,
+ * outline icons, dark mode, colour-blind safe colours) on its own layout: top bar and side menu stay.
  */
 const FORCE_KEY = 'ceenaix.appLook';
 /** Website look: the app's styles (colours, depth, outline icons, dark mode, colour-blind safe colours) on the
@@ -21,16 +20,32 @@ const read = (key: string): boolean => {
   }
 };
 
-/** True inside the phone app. (The preview build can also switch it on to show the app look in a browser.) */
+/**
+ * True when the dedicated app layout shows. On this branch (design-principles, the website) it stays off, also
+ * inside the phone app, which keeps showing the website's own phone layout; the app layout lives on the app-design
+ * branch. The preview build can still switch it on to show the app look in a browser.
+ */
 export function isAppLook(): boolean {
   if (typeof window === 'undefined') return false;
-  return isInsideMobileApp() || read(FORCE_KEY);
+  return read(FORCE_KEY);
 }
 
-/** True on the website when it wears the app's styles (its own layout stays). Never true inside the phone app. */
+/**
+ * True on the patient website: it wears the app's styles on its own layout. Always on (rezhina 12-10); the preview
+ * build can turn it off with ceenaix.siteLook = 0 to show the website as it was. Only the patient portal uses it:
+ * the shell switches it on while a patient page is showing (see setPatientPortal).
+ */
+const siteWanted = (): boolean => {
+  try {
+    return window.localStorage.getItem(SITE_KEY) !== '0';
+  } catch {
+    return true;
+  }
+};
+let patientPortal = false;
 export function isSiteLook(): boolean {
   if (typeof window === 'undefined') return false;
-  return !isAppLook() && read(SITE_KEY);
+  return !isAppLook() && patientPortal && siteWanted();
 }
 
 export interface AppLookState {
@@ -60,11 +75,18 @@ function apply(): void {
 export function startAppLook(): void {
   if (typeof window === 'undefined') return;
   const app = isAppLook();
-  const site = !app && read(SITE_KEY);
+  const site = isSiteLook();
   const look = app || site;
   state = { app, site, look, dark: look && read(DARK_KEY), colourBlind: look && read(COLOUR_BLIND_KEY) };
   apply();
   listeners.forEach((listener) => listener());
+}
+
+/** The shell calls this when a patient page shows (true) or another portal or a public page shows (false). */
+export function setPatientPortal(on: boolean): void {
+  if (patientPortal === on) return;
+  patientPortal = on;
+  startAppLook();
 }
 
 function save(key: string, on: boolean, next: AppLookState): void {

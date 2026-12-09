@@ -1,4 +1,4 @@
-import { isAppLook } from './app-look';
+import { isAppLook, isSiteLook } from './app-look';
 import { isInsideMobileApp } from './save-file';
 
 /**
@@ -167,7 +167,7 @@ export function startAppStatusBarSync(): () => void {
 
   const sync = () => {
     scheduled = false;
-    const color = isAppLook() ? currentTopColor() : currentOverlayColor();
+    const color = isAppLook() || isSiteLook() ? currentTopColor() : currentOverlayColor();
     if (color !== lastSent) {
       lastSent = color;
       window.ReactNativeWebView?.postMessage(JSON.stringify({ type: STATUS_BAR_MESSAGE_TYPE, color }));

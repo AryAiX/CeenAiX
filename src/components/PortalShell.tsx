@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -49,7 +49,7 @@ import {
   resolveLocale,
 } from '../lib/i18n-ui';
 import { NOTIFICATIONS_CHANGED_EVENT } from '../lib/notification-events';
-import { setAppDarkMode, setAppUnreadMessages, useAppLook } from '../lib/app-look';
+import { setAppDarkMode, setAppUnreadMessages, setPatientPortal, useAppLook } from '../lib/app-look';
 import { AppTabBar, APP_MENU_PATH, appTabForPath } from './app-shell/AppTabBar';
 import { AppArtDefs } from './app-shell/AppArt';
 import { APP_DIAL_SMALL } from './app-shell/app-art-data';
@@ -157,6 +157,11 @@ export const PortalShell = ({
 
   // App look: only inside the phone app, and only for patients. The website is not changed.
   const appLook = useAppLook();
+  // Website look: on for the patient portal only; doctor, clinic and other portals keep today's look.
+  useLayoutEffect(() => {
+    setPatientPortal(role === 'patient');
+    return () => setPatientPortal(false);
+  }, [role]);
   const appMode = role === 'patient' && appLook.app;
   // Website look: the app's styles on the website's own layout (top bar and side menu stay where they are).
   const lookMode = role === 'patient' && appLook.look;

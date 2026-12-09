@@ -1133,39 +1133,39 @@ html.cx-look .cx-home-hero ~ * {
    text keeps the branch's sizes, the side menu's 14px included). On computers only the space shrinks: page edges, gaps
    between boxes, padding inside boxes, and the height of buttons, text boxes and side-menu rows. */
 @media (min-width: 1024px) {
-  html.cx-site.cx-compact .cx-app-content.cx-app-content {
+  html.cx-site .cx-app-content.cx-app-content {
     padding: 16px 20px 20px;
   }
-  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) [class~='space-y-6'] > :not(:first-child) { margin-top: 16px; }
-  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) [class~='space-y-5'] > :not(:first-child) { margin-top: 14px; }
-  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) [class~='space-y-4'] > :not(:first-child) { margin-top: 12px; }
-  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) [class~='gap-6'] { gap: 16px; }
-  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) [class~='gap-x-6'] { column-gap: 16px; }
-  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) [class~='gap-5'] { gap: 14px; }
-  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) [class~='gap-4'] { gap: 12px; }
-  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) :is([class~='p-4'], [class~='p-5']) { padding: 12px; }
-  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) :is([class~='p-6'], [class~='lg:p-6']) { padding: 16px; }
-  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) :is([class~='px-4'], [class~='px-5']) { padding-inline: 12px; }
-  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) :is([class~='px-6'], [class~='sm:px-6'], [class~='lg:px-6']) { padding-inline: 16px; }
-  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) :is([class~='py-4'], [class~='py-5']) { padding-block: 12px; }
-  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) :is([class~='py-6'], [class~='lg:py-6']) { padding-block: 16px; }
-  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) [class~='py-3.5'] { padding-block: 10px; }
-  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) [class~='mt-6'] { margin-top: 16px; }
-  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) [class~='mb-6'] { margin-bottom: 16px; }
-  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) :is([class~='min-h-[44px]'], [class~='min-h-11']) { min-height: 38px; }
-  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) [class~='h-11'] { height: 38px; }
-  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) :is(input, select)[class*='h-12'], html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) :is(input, select)[class~='min-h-[48px]'] { height: 42px; min-height: 42px; }
-  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) [class~='min-h-[100px]'] { min-height: 84px; }
+  html.cx-site :is(.cx-app-content, .sheet-backdrop) [class~='space-y-6'] > :not(:first-child) { margin-top: 16px; }
+  html.cx-site :is(.cx-app-content, .sheet-backdrop) [class~='space-y-5'] > :not(:first-child) { margin-top: 14px; }
+  html.cx-site :is(.cx-app-content, .sheet-backdrop) [class~='space-y-4'] > :not(:first-child) { margin-top: 12px; }
+  html.cx-site :is(.cx-app-content, .sheet-backdrop) [class~='gap-6'] { gap: 16px; }
+  html.cx-site :is(.cx-app-content, .sheet-backdrop) [class~='gap-x-6'] { column-gap: 16px; }
+  html.cx-site :is(.cx-app-content, .sheet-backdrop) [class~='gap-5'] { gap: 14px; }
+  html.cx-site :is(.cx-app-content, .sheet-backdrop) [class~='gap-4'] { gap: 12px; }
+  html.cx-site :is(.cx-app-content, .sheet-backdrop) :is([class~='p-4'], [class~='p-5']) { padding: 12px; }
+  html.cx-site :is(.cx-app-content, .sheet-backdrop) :is([class~='p-6'], [class~='lg:p-6']) { padding: 16px; }
+  html.cx-site :is(.cx-app-content, .sheet-backdrop) :is([class~='px-4'], [class~='px-5']) { padding-inline: 12px; }
+  html.cx-site :is(.cx-app-content, .sheet-backdrop) :is([class~='px-6'], [class~='sm:px-6'], [class~='lg:px-6']) { padding-inline: 16px; }
+  html.cx-site :is(.cx-app-content, .sheet-backdrop) :is([class~='py-4'], [class~='py-5']) { padding-block: 12px; }
+  html.cx-site :is(.cx-app-content, .sheet-backdrop) :is([class~='py-6'], [class~='lg:py-6']) { padding-block: 16px; }
+  html.cx-site :is(.cx-app-content, .sheet-backdrop) [class~='py-3.5'] { padding-block: 10px; }
+  html.cx-site :is(.cx-app-content, .sheet-backdrop) [class~='mt-6'] { margin-top: 16px; }
+  html.cx-site :is(.cx-app-content, .sheet-backdrop) [class~='mb-6'] { margin-bottom: 16px; }
+  html.cx-site :is(.cx-app-content, .sheet-backdrop) :is([class~='min-h-[44px]'], [class~='min-h-11']) { min-height: 38px; }
+  html.cx-site :is(.cx-app-content, .sheet-backdrop) [class~='h-11'] { height: 38px; }
+  html.cx-site :is(.cx-app-content, .sheet-backdrop) :is(input, select)[class*='h-12'], html.cx-site :is(.cx-app-content, .sheet-backdrop) :is(input, select)[class~='min-h-[48px]'] { height: 42px; min-height: 42px; }
+  html.cx-site :is(.cx-app-content, .sheet-backdrop) [class~='min-h-[100px]'] { min-height: 84px; }
   /* the greeting band still reaches the page edges */
-  html.cx-site.cx-compact .cx-app-content .cx-home-hero.cx-home-hero {
+  html.cx-site .cx-app-content .cx-home-hero.cx-home-hero {
     margin: -16px -20px 0;
     padding-inline: 20px;
     padding-top: 16px;
   }
   /* side menu and top bar: same text, slimmer rows */
-  html.cx-site.cx-compact .cx-chrome [class~='min-h-11'] { min-height: 38px; }
-  html.cx-site.cx-compact .cx-chrome [class~='py-4'] { padding-block: 10px; }
-  html.cx-site.cx-compact .cx-chrome[class~='sm:py-4'] { padding-block: 10px; }
+  html.cx-site .cx-chrome [class~='min-h-11'] { min-height: 38px; }
+  html.cx-site .cx-chrome [class~='py-4'] { padding-block: 10px; }
+  html.cx-site .cx-chrome[class~='sm:py-4'] { padding-block: 10px; }
 }
 
 /* Website look, computers (her note 12-09 11:28 PM): My Health, Medications, Lab Results, Imaging and Scans, Documents
