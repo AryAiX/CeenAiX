@@ -515,7 +515,7 @@ export const PatientPreVisitAssessment: React.FC = () => {
   return (
     <>
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">{t('patient.preVisit.pageTitle')}</h1>
+        <h1 className="text-[22px] font-bold leading-tight tracking-[-0.02em] text-slate-900">{t('patient.preVisit.pageTitle')}</h1>
         <p className="mt-1 text-sm text-slate-500">{t('patient.preVisit.pageSubtitle')}</p>
       </div>
 

@@ -52,7 +52,7 @@ export const ui = {
   /** Words above a text box: 14 semibold, 6px above the box (use inside a `grid gap-1.5` / `flex flex-col gap-1.5` label). */
   fieldLabel: 'text-sm font-semibold text-slate-700',
   /** Phone 22px (just under the top-bar logo's weight), desktop 26px. */
-  pageTitle: 'cx-page-title text-[22px] font-bold leading-tight tracking-[-0.02em] text-slate-900 lg:text-[26px]',
+  pageTitle: 'cx-page-title text-[22px] font-bold leading-tight tracking-[-0.02em] text-slate-900',
   /** Line under the page title: 4px below it, 14 phone / 15 desktop, same line height on every page (review 3A, 2026-12-04). */
   pageSubtitle: 'mt-1 text-sm text-slate-500 md:text-[15px]',
   /** Space from the title block to the first box: 16 phone / 18 desktop on every page (review 3A). */
