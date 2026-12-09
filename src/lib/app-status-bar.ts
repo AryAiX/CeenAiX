@@ -1,3 +1,4 @@
+import { isAppLook } from './app-look';
 import { isInsideMobileApp } from './save-file';
 
 /**
@@ -116,6 +117,17 @@ function currentBottomColor(): string {
   return [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0];
 }
 
+/**
+ * App look: the page's top row is tinted (light blue, or navy in dark mode), so the strip behind the clock takes
+ * the colour at the very top of the page, read at its left and right edges, with any open sheet's dimming on it.
+ */
+function currentTopColor(): string {
+  if (typeof document.elementsFromPoint !== 'function') return '#ffffff';
+  const left = colorAt(1, 0);
+  const right = colorAt(Math.max(1, window.innerWidth - 2), 0);
+  return left === right ? left : colorAt(Math.round(window.innerWidth / 2), 0);
+}
+
 function currentOverlayColor(): string | null {
   const overlays = [...document.querySelectorAll<HTMLElement>(OVERLAY_SELECTOR)].filter(
     (element) => element.getClientRects().length > 0
@@ -134,7 +146,7 @@ export function startAppStatusBarSync(): () => void {
 
   const sync = () => {
     scheduled = false;
-    const color = currentOverlayColor();
+    const color = isAppLook() ? currentTopColor() : currentOverlayColor();
     if (color !== lastSent) {
       lastSent = color;
       window.ReactNativeWebView?.postMessage(JSON.stringify({ type: STATUS_BAR_MESSAGE_TYPE, color }));

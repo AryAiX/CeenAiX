@@ -1183,6 +1183,15 @@ export const PatientDashboard: React.FC = () => {
                   );
                 })}
               </div>
+            ) : appLook.look ? (
+              // App look: the same empty layout as the other Home boxes (picture beside the words).
+              <div className="flex min-w-0 items-center gap-3 pt-3">
+                {homeIcon('pill', 48, <ToneIcon name="pill" hue="amber" size={40} />)}
+                <div className="min-w-0">
+                  <b className="block text-base text-slate-900">{t('patient.dashboard.noMedTitle')}</b>
+                  <p className="text-sm text-slate-600">{t('patient.dashboard.noMedBody')}</p>
+                </div>
+              </div>
             ) : (
               <div className="grid justify-items-center gap-1.5 px-2 pb-1.5 pt-5 text-center">
                 {homeIcon('pill', 64, <ToneIcon name="pill" hue="amber" size={56} className="mb-1.5 shadow-[0_0_0_1.5px_#F5C07C]" />)}
@@ -1369,7 +1378,8 @@ export const PatientDashboard: React.FC = () => {
             </div>
           )}
 
-          <SectionHeader title={localCopy.insuranceTitle} />
+          {/* App look: the box already says Insurance, so the same word is not shown twice above it. */}
+          {appLook.look ? null : <SectionHeader title={localCopy.insuranceTitle} />}
           <div className={ui.card}>
             <div className="mb-3 flex items-center gap-3">
               {homeIcon('shield', 44, <ToneIcon name="shield" hue="navy" size={40} />)}

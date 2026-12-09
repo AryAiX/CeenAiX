@@ -41,3 +41,10 @@ export function parseBottomBarMessage(data: string): string | undefined {
   if (type !== BOTTOM_BAR_MESSAGE_TYPE) return undefined;
   return typeof color === 'string' && HEX_COLOR.test(color) ? color : undefined;
 }
+
+/** True for a dark #rrggbb strip colour (such as the app's dark mode), so the clock and battery are drawn light on it. */
+export function isDarkStrip(color: string): boolean {
+  if (!HEX_COLOR.test(color)) return false;
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+  return 0.299 * r + 0.587 * g + 0.114 * b < 110;
+}

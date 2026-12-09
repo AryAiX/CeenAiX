@@ -1277,7 +1277,8 @@ export const PatientAIChat: React.FC = () => {
                 <div ref={messagesEndRef} />
               </div>
             </div>
-            {showJumpToEnd ? (
+            {/* Not while the permission card is showing: its own buttons sit where the arrow would be. */}
+            {showJumpToEnd && aiConsentGiven ? (
               <button
                 type="button"
                 onClick={jumpToEnd}

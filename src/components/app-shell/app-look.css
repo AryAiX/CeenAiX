@@ -1193,11 +1193,30 @@ html.cx-look:not(.cx-dark)
     [class~='border-[#EEF2F6]'],
     [class~='border-[#F1F5F9]'],
     [class~='border-[#E8EDF3]']
-  ):not([class~='border']) {
+  ):not([class~='border']):not(.safe-bottom) {
   border-color: #d5dde7;
+}
+/* typing bars: only their top line (their bottom edge is the room kept free for the bar, in the page colour) */
+html.cx-look:not(.cx-dark) .safe-bottom:is([class~='border-t'], [class~='ailt:border-slate-200'], .border-slate-100, .border-slate-200) {
+  border-top-color: #d5dde7;
 }
 /* small boxes inside a card had the same faint edge: give them the same line strength */
 html.cx-look:not(.cx-dark) :is(.cx-app-page main, .sheet-backdrop)
   [class~='border']:is([class~='border-[#EEF2F6]'], .border-slate-100, .border-gray-100, [class~='border-[#F1F5F9]']) {
   border-color: #d5dde7;
+}
+
+/* Imaging & Scans: the page name moved to the top row, so Share studies sits beside the line under it
+   (like Request refill on My Medications) instead of alone above it. */
+@media (max-width: 767.98px) {
+  html.cx-app .cx-app-head-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  html.cx-app .cx-app-head-row > .cx-app-show {
+    display: inline-flex;
+    flex-shrink: 0;
+  }
 }

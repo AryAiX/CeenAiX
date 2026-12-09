@@ -417,15 +417,15 @@ export const PatientImaging = () => {
       ) : null}
 
       {/* Plain title; Share Studies is the small white button (desktop: right of the title block; iPhone: on the title row). */}
-      <div className={`${ui.pageHeaderGap} md:flex md:items-start md:justify-between md:gap-3.5`}>
+      <div className={`${ui.pageHeaderGap} cx-app-head-row md:flex md:items-start md:justify-between md:gap-3.5`}>
         <div className="min-w-0">
           <div className="flex items-center justify-between gap-2.5">
             <h1 className={ui.pageTitle}>{t('nav.imagingScans')}</h1>
-            {shareButton('md:hidden')}
+            {shareButton('md:hidden cx-app-hide')}
           </div>
           <p className={ui.pageSubtitle}>{t('patient.imaging.subtitlePlain')}</p>
         </div>
-        {shareButton('max-md:hidden')}
+        {shareButton('max-md:hidden cx-app-show')}
       </div>
 
       {/* One box per tab, same names and order as the tab bar (design D, rezhina 2026-12-04). Reports pending sits in the Scheduled line. */}

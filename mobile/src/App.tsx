@@ -12,7 +12,7 @@ import { RELOCK_AFTER_MS, START_PATH, USER_AGENT_SUFFIX, WEB_URL } from './confi
 import { IN_WEBVIEW_SCHEMES, SYSTEM_SCHEMES, deepLinkToWebUrl, isPortalUrl, isSignedInArea } from './links';
 import { saveAndShareFile } from './save-file';
 import { parseSaveFileMessage } from './save-file-message';
-import { parseBottomBarMessage, parseStatusBarMessage } from './status-bar-message';
+import { isDarkStrip, parseBottomBarMessage, parseStatusBarMessage } from './status-bar-message';
 import { StatusScreen } from './StatusScreen';
 import { strings } from './strings';
 
@@ -198,7 +198,8 @@ export function App(): React.ReactElement | null {
 
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
+      {/* Light clock and battery on a dark strip (app dark mode), dark ones otherwise. */}
+      <StatusBar style={isDarkStrip(topInsetColor) ? 'light' : 'dark'} />
       {/* The top strip (behind the clock) gets its own colour so it can dim with the page's sheets and menu (QA-102); on iPhone the page runs under the home bar (BOTTOM_EDGES); elsewhere the bottom strip takes the colour at the bottom of the page. */}
       <SafeAreaView style={[styles.root, { backgroundColor: topInsetColor }]} edges={['top']}>
         <SafeAreaView style={[styles.root, { backgroundColor: bottomInsetColor }]} edges={BOTTOM_EDGES}>
