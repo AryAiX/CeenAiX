@@ -216,6 +216,8 @@ export const BookAppointment: React.FC = () => {
   const [showMonthSheet, setShowMonthSheet] = useState(false);
   const [reasonExtraDraft, setReasonExtraDraft] = useState<string | null>(null);
   const [reasonOtherOpen, setReasonOtherOpen] = useState<boolean | null>(null);
+  // Reschedule is one screen (rezhina 2026-12-09): the reason shows as one line until Change opens the tiles.
+  const [reasonEditorOpen, setReasonEditorOpen] = useState(false);
   const [showCancelWarning, setShowCancelWarning] = useState(false);
 
   const isDoctorSelectionLocked = useMemo(
@@ -835,6 +837,168 @@ export const BookAppointment: React.FC = () => {
     </div>
   );
 
+  const reasonFields = () => {
+    const { picked, extra: savedExtra } = splitReason(chiefComplaint);
+    const extra = reasonExtraDraft ?? savedExtra;
+    const otherOn = reasonOtherOpen ?? Boolean(extra.trim());
+    const toggleOther = () => {
+      if (otherOn) {
+        setReasonOtherOpen(false);
+        setReasonExtraDraft('');
+        setChiefComplaint(joinReason(picked, ''));
+      } else {
+        setReasonOtherOpen(true);
+      }
+    };
+    // Compact on purpose (rezhina 2026-12-08): the whole step fits one iPhone screen.
+    return (
+      <div className="space-y-4">
+        <div>
+          <p className="mb-2 text-sm font-semibold text-slate-900">
+            {t('patient.book.reasonLabel')}{' '}
+            <span className="font-normal text-slate-500">· {t('patientUi.book.pickAny', { defaultValue: 'pick any that fit' })}</span>
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            {REASON_CHIPS.map((chip) => {
+              const active = picked.includes(chip.value);
+              return (
+                <button
+                  key={chip.value}
+                  type="button"
+                  role="checkbox"
+                  aria-checked={active}
+                  onClick={() =>
+                    setChiefComplaint(
+                      joinReason(active ? picked.filter((value) => value !== chip.value) : [...picked, chip.value], extra)
+                    )
+                  }
+                  className={`relative flex min-h-[80px] flex-col justify-between rounded-[20px] border-[1.5px] bg-white px-3 py-2.5 text-start shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition ${
+                    active ? 'border-slate-800' : 'border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  <ToneIcon name={chip.icon} hue={chip.hue} size={32} />
+                  <span className="mt-1.5 text-base font-semibold leading-tight text-slate-900">
+                    {t(chip.labelKey, { defaultValue: chip.value })}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={`absolute end-2.5 top-2.5 grid h-[22px] w-[22px] place-items-center rounded-md border-2 ${
+                      active ? 'border-slate-800 bg-slate-800 text-white' : 'border-slate-300 bg-white'
+                    }`}
+                  >
+                    {active ? <Check className="h-3.5 w-3.5" /> : null}
+                  </span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={otherOn}
+              onClick={toggleOther}
+              className={`relative col-span-2 flex min-h-[80px] items-center gap-2.5 rounded-[20px] border-[1.5px] bg-white px-3 py-2.5 pe-11 text-start shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition ${
+                otherOn ? 'border-slate-800' : 'border-slate-200 hover:border-slate-300'
+              }`}
+            >
+              <ToneIcon name="plus" hue="slate" size={32} />
+              <span className="min-w-0">
+                <span className="block text-base font-semibold leading-tight text-slate-900">
+                  {t('patientUi.book.somethingElse', { defaultValue: 'Something else' })}
+                </span>
+                <span className="mt-0.5 block text-[13px] text-slate-500">
+                  {t('patientUi.book.describeOwnWords', { defaultValue: 'Describe it in your own words' })}
+                </span>
+              </span>
+              <span
+                aria-hidden="true"
+                className={`absolute end-2.5 top-1/2 grid h-[22px] w-[22px] -translate-y-1/2 place-items-center rounded-md border-2 ${
+                  otherOn ? 'border-slate-800 bg-slate-800 text-white' : 'border-slate-300 bg-white'
+                }`}
+              >
+                {otherOn ? <Check className="h-3.5 w-3.5" /> : null}
+              </span>
+            </button>
+            {otherOn ? (
+              <input
+                type="text"
+                value={extra}
+                onChange={(event) => {
+                  setReasonExtraDraft(event.target.value);
+                  setChiefComplaint(joinReason(picked, event.target.value));
+                }}
+                maxLength={300}
+                aria-label={t('patientUi.book.somethingElse', { defaultValue: 'Something else' })}
+                className={`${ui.input} col-span-2`}
+                placeholder={t('patient.book.reasonPh')}
+                autoFocus={reasonOtherOpen === true && !extra}
+              />
+            ) : null}
+          </div>
+        </div>
+
+        <label className="block">
+          <span className="text-sm font-semibold text-slate-900">
+            {t('patientUi.book.anythingElse', { defaultValue: 'Anything else?' })}{' '}
+            <span className="font-normal text-slate-500">· {t('patientUi.book.optionalWord', { defaultValue: 'optional' })}</span>
+          </span>
+          <textarea
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+            rows={2}
+            maxLength={2000}
+            className={`${ui.textarea} mt-1.5 !min-h-[80px]`}
+            placeholder={t('patient.book.notesPh')}
+          />
+        </label>
+
+        <p className="flex items-start gap-2 text-[13px] text-slate-500">
+          <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          {t('patientUi.book.privacyNote', { defaultValue: 'Only your doctor and their clinic team can see this.' })}
+        </p>
+      </div>
+    );
+  };
+
+  const reasonDisplay = () => {
+    const { picked, extra } = splitReason(chiefComplaint);
+    const labels = picked.map((value) => {
+      const chip = REASON_CHIPS.find((item) => item.value === value);
+      return chip ? t(chip.labelKey, { defaultValue: value }) : value;
+    });
+    return [...labels, extra.trim()].filter(Boolean).join(i18n.language.startsWith('ar') ? '، ' : ', ');
+  };
+  const rescheduleReason = () => {
+    if (reasonEditorOpen || !chiefComplaint.trim()) {
+      return (
+        <div className="space-y-3">
+          {reasonFields()}
+          <button
+            type="button"
+            onClick={() => setReasonEditorOpen(false)}
+            disabled={!chiefComplaint.trim()}
+            className={`${ui.btnSmallSecondary} w-full`}
+          >
+            {t('patientUi.book.done', { defaultValue: 'Done' })}
+          </button>
+        </div>
+      );
+    }
+    const firstChip = REASON_CHIPS.find((item) => item.value === splitReason(chiefComplaint).picked[0]);
+    return (
+      <div className={`${ui.card} flex items-center gap-3`}>
+        <ToneIcon name={firstChip?.icon ?? 'stethoscope'} hue={firstChip?.hue ?? 'teal'} size={32} />
+        <div className="min-w-0 flex-1">
+          <p className="text-[13px] text-slate-500">{t('patient.book.reasonLabel')}</p>
+          <p className="mt-0.5 font-semibold text-slate-900">{reasonDisplay()}</p>
+          {notes.trim() ? <p className="truncate text-sm text-slate-600">{notes.trim()}</p> : null}
+        </div>
+        <button type="button" onClick={() => setReasonEditorOpen(true)} className={`${ui.link} shrink-0`}>
+          {t('patientUi.book.change', { defaultValue: 'Change' })}
+        </button>
+      </div>
+    );
+  };
+
   const renderStep = () => {
     if (step === 1) {
       return (
@@ -1057,7 +1221,7 @@ export const BookAppointment: React.FC = () => {
         );
       }
       return (
-        <div className="space-y-4">
+        <div className="space-y-3">
           {doctorSummaryRow(true)}
 
           {isRescheduling && rescheduleAppointment ? (
@@ -1081,7 +1245,7 @@ export const BookAppointment: React.FC = () => {
               </button>
             </div>
             {availabilityPending ? (
-              <Skeleton className="h-[84px] w-full rounded-[20px]" />
+              <Skeleton className="h-[72px] w-full rounded-[20px]" />
             ) : (
               <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0">
                 {dayStrip.map(({ date, count }) => {
@@ -1097,7 +1261,7 @@ export const BookAppointment: React.FC = () => {
                         available ? '' : ` – ${t('patient.book.noSlots')}`
                       }`}
                       onClick={() => handleDateSelection(date)}
-                      className={`flex h-[84px] w-[60px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl border text-center transition ${
+                      className={`flex h-[72px] w-[56px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl border text-center transition ${
                         selected
                           ? 'border-slate-800 bg-slate-800 text-white'
                           : available
@@ -1132,7 +1296,7 @@ export const BookAppointment: React.FC = () => {
               // time buttons instead of the "Select a date" sentence.
               <div className="grid grid-cols-3 gap-2 sm:grid-cols-4" aria-hidden="true">
                 {Array.from({ length: 6 }, (_, index) => (
-                  <Skeleton key={index} className="h-12 w-full rounded-[14px]" />
+                  <Skeleton key={index} className="h-11 w-full rounded-[14px]" />
                 ))}
               </div>
             ) : !selectedDate ? (
@@ -1153,7 +1317,7 @@ export const BookAppointment: React.FC = () => {
                             type="button"
                             aria-pressed={selected}
                             onClick={() => setSelectedSlotIso(slot.iso)}
-                            className={`min-h-[48px] rounded-[14px] border px-2 text-sm font-semibold transition ${
+                            className={`min-h-[44px] rounded-[14px] border px-2 text-sm font-semibold transition ${
                               selected
                                 ? 'border-slate-800 bg-slate-800 text-white'
                                 : 'border-slate-200 bg-white text-slate-900 hover:border-slate-400'
@@ -1205,131 +1369,13 @@ export const BookAppointment: React.FC = () => {
               })}
             </p>
           ) : null}
+
+          {isRescheduling ? rescheduleReason() : null}
         </div>
       );
     }
 
-    if (step === 4) {
-      const { picked, extra: savedExtra } = splitReason(chiefComplaint);
-      const extra = reasonExtraDraft ?? savedExtra;
-      const otherOn = reasonOtherOpen ?? Boolean(extra.trim());
-      const toggleOther = () => {
-        if (otherOn) {
-          setReasonOtherOpen(false);
-          setReasonExtraDraft('');
-          setChiefComplaint(joinReason(picked, ''));
-        } else {
-          setReasonOtherOpen(true);
-        }
-      };
-      // Compact on purpose (rezhina 2026-12-08): the whole step fits one iPhone screen.
-      return (
-        <div className="space-y-4">
-          <div>
-            <p className="mb-2 text-sm font-semibold text-slate-900">
-              {t('patient.book.reasonLabel')}{' '}
-              <span className="font-normal text-slate-500">· {t('patientUi.book.pickAny', { defaultValue: 'pick any that fit' })}</span>
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              {REASON_CHIPS.map((chip) => {
-                const active = picked.includes(chip.value);
-                return (
-                  <button
-                    key={chip.value}
-                    type="button"
-                    role="checkbox"
-                    aria-checked={active}
-                    onClick={() =>
-                      setChiefComplaint(
-                        joinReason(active ? picked.filter((value) => value !== chip.value) : [...picked, chip.value], extra)
-                      )
-                    }
-                    className={`relative flex min-h-[80px] flex-col justify-between rounded-[20px] border-[1.5px] bg-white px-3 py-2.5 text-start shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition ${
-                      active ? 'border-slate-800' : 'border-slate-200 hover:border-slate-300'
-                    }`}
-                  >
-                    <ToneIcon name={chip.icon} hue={chip.hue} size={32} />
-                    <span className="mt-1.5 text-base font-semibold leading-tight text-slate-900">
-                      {t(chip.labelKey, { defaultValue: chip.value })}
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className={`absolute end-2.5 top-2.5 grid h-[22px] w-[22px] place-items-center rounded-md border-2 ${
-                        active ? 'border-slate-800 bg-slate-800 text-white' : 'border-slate-300 bg-white'
-                      }`}
-                    >
-                      {active ? <Check className="h-3.5 w-3.5" /> : null}
-                    </span>
-                  </button>
-                );
-              })}
-              <button
-                type="button"
-                role="checkbox"
-                aria-checked={otherOn}
-                onClick={toggleOther}
-                className={`relative col-span-2 flex min-h-[80px] items-center gap-2.5 rounded-[20px] border-[1.5px] bg-white px-3 py-2.5 pe-11 text-start shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition ${
-                  otherOn ? 'border-slate-800' : 'border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                <ToneIcon name="plus" hue="slate" size={32} />
-                <span className="min-w-0">
-                  <span className="block text-base font-semibold leading-tight text-slate-900">
-                    {t('patientUi.book.somethingElse', { defaultValue: 'Something else' })}
-                  </span>
-                  <span className="mt-0.5 block text-[13px] text-slate-500">
-                    {t('patientUi.book.describeOwnWords', { defaultValue: 'Describe it in your own words' })}
-                  </span>
-                </span>
-                <span
-                  aria-hidden="true"
-                  className={`absolute end-2.5 top-1/2 grid h-[22px] w-[22px] -translate-y-1/2 place-items-center rounded-md border-2 ${
-                    otherOn ? 'border-slate-800 bg-slate-800 text-white' : 'border-slate-300 bg-white'
-                  }`}
-                >
-                  {otherOn ? <Check className="h-3.5 w-3.5" /> : null}
-                </span>
-              </button>
-              {otherOn ? (
-                <input
-                  type="text"
-                  value={extra}
-                  onChange={(event) => {
-                    setReasonExtraDraft(event.target.value);
-                    setChiefComplaint(joinReason(picked, event.target.value));
-                  }}
-                  maxLength={300}
-                  aria-label={t('patientUi.book.somethingElse', { defaultValue: 'Something else' })}
-                  className={`${ui.input} col-span-2`}
-                  placeholder={t('patient.book.reasonPh')}
-                  autoFocus={reasonOtherOpen === true && !extra}
-                />
-              ) : null}
-            </div>
-          </div>
-
-          <label className="block">
-            <span className="text-sm font-semibold text-slate-900">
-              {t('patientUi.book.anythingElse', { defaultValue: 'Anything else?' })}{' '}
-              <span className="font-normal text-slate-500">· {t('patientUi.book.optionalWord', { defaultValue: 'optional' })}</span>
-            </span>
-            <textarea
-              value={notes}
-              onChange={(event) => setNotes(event.target.value)}
-              rows={2}
-              maxLength={2000}
-              className={`${ui.textarea} mt-1.5 !min-h-[80px]`}
-              placeholder={t('patient.book.notesPh')}
-            />
-          </label>
-
-          <p className="flex items-start gap-2 text-[13px] text-slate-500">
-            <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            {t('patientUi.book.privacyNote', { defaultValue: 'Only your doctor and their clinic team can see this.' })}
-          </p>
-        </div>
-      );
-    }
+    if (step === 4) return reasonFields();
 
     // Step 5: review
     return (
@@ -1388,8 +1434,9 @@ export const BookAppointment: React.FC = () => {
     );
   };
 
-  const canContinue =
-    step === 1
+  const canContinue = isRescheduling
+    ? Boolean(selectedSlot && chiefComplaint.trim()) && !isSubmitting
+    : step === 1
       ? true
       : step === 2
         ? Boolean(selectedDoctor)
@@ -1398,8 +1445,11 @@ export const BookAppointment: React.FC = () => {
           : step === 4
             ? Boolean(chiefComplaint.trim())
             : Boolean(selectedSlot && chiefComplaint.trim()) && !isSubmitting;
-  const continueLabel =
-    step === 1
+  const continueLabel = isRescheduling
+    ? isSubmitting
+      ? t('patient.book.booking')
+      : t('patient.book.confirmReschedule')
+    : step === 1
       ? selectedSpecializationIds.length > 0
         ? t('patientUi.book.seeDoctors', { defaultValue: 'See doctors' })
         : t('patientUi.book.seeAllDoctors', { defaultValue: 'See all doctors' })
@@ -1411,7 +1461,7 @@ export const BookAppointment: React.FC = () => {
             : t('patient.book.confirmBooking')
         : t('patientUi.book.continue', { defaultValue: 'Continue' });
   const onContinue = () => {
-    if (step === 5) {
+    if (step === 5 || isRescheduling) {
       void handleBooking();
       return;
     }
@@ -1421,7 +1471,7 @@ export const BookAppointment: React.FC = () => {
   const stepCount = doctorFixed ? totalSteps - 2 : totalSteps;
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-2xl pb-28 sm:pb-8">
+    <div className={`mx-auto w-full min-w-0 max-w-2xl sm:pb-8 ${isRescheduling ? 'pb-40' : 'pb-28'}`}>
       <div className="flex items-center gap-2">
         <button
           type="button"
@@ -1444,23 +1494,28 @@ export const BookAppointment: React.FC = () => {
         </button>
       </div>
 
-      <div className="mt-3">
-        <p className="text-[13px] font-semibold text-teal-700">
-          {t('patientUi.book.stepOf', {
-            step: formatLocaleDigits(stepNumber, i18n.language),
-            total: formatLocaleDigits(stepCount, i18n.language),
-            defaultValue: 'Step {{step}} of {{total}}',
-          })}
-        </p>
-        <div className="mt-1.5 flex gap-1" aria-hidden="true">
-          {Array.from({ length: stepCount }, (_, index) => (
-            <span
-              key={index}
-              className={`h-1.5 flex-1 rounded-full ${index < stepNumber ? 'bg-teal-600' : 'bg-slate-200'}`}
-            />
-          ))}
-        </div>
-        <h1 className={`${ui.pageTitle} mt-3`}>{stepTitles[step]}</h1>
+      {/* Reschedule is one screen, so it has no step counter (rezhina 2026-12-09). */}
+      <div className={isRescheduling ? 'mt-2' : 'mt-3'}>
+        {!isRescheduling ? (
+          <>
+            <p className="text-[13px] font-semibold text-teal-700">
+              {t('patientUi.book.stepOf', {
+                step: formatLocaleDigits(stepNumber, i18n.language),
+                total: formatLocaleDigits(stepCount, i18n.language),
+                defaultValue: 'Step {{step}} of {{total}}',
+              })}
+            </p>
+            <div className="mt-1.5 flex gap-1" aria-hidden="true">
+              {Array.from({ length: stepCount }, (_, index) => (
+                <span
+                  key={index}
+                  className={`h-1.5 flex-1 rounded-full ${index < stepNumber ? 'bg-teal-600' : 'bg-slate-200'}`}
+                />
+              ))}
+            </div>
+          </>
+        ) : null}
+        <h1 className={`${ui.pageTitle} ${isRescheduling ? '' : 'mt-3'}`}>{stepTitles[step]}</h1>
         {step === 1 ? (
           <p className="mt-1 text-sm text-slate-500">
             {t('patientUi.book.step1Sub', { defaultValue: 'Pick one or more. You can skip this and see all doctors.' })}
@@ -1498,10 +1553,10 @@ export const BookAppointment: React.FC = () => {
             disabled={!canContinue}
             className={`${ui.btnPrimary} w-full`}
           >
-            {step === 5 ? <Calendar className="h-5 w-5" /> : null}
+            {step === 5 || isRescheduling ? <Calendar className="h-5 w-5" /> : null}
             {continueLabel}
           </button>
-          {step === 5 ? (
+          {step === 5 || isRescheduling ? (
             <button type="button" onClick={leaveBooking} className={`${ui.btnDanger} w-full`}>
               {isRescheduling
                 ? t('patientUi.book.cancelReschedule', { defaultValue: 'Keep my current time' })

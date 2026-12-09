@@ -2364,6 +2364,7 @@
       "stepOf": "Step {{step}} of {{total}}",
       "step1Sub": "Pick one or more. You can skip this and see all doctors.",
       "cancelReschedule": "Keep my current time",
+      "done": "Done",
       "cancelBooking": "Cancel booking",
       "timesFree": "{{value}} times free",
       "hasTimes": "Has free times",
