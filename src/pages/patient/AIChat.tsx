@@ -54,7 +54,7 @@ import { selectMedicalCitations } from '../../lib/medical-citations';
 import { AiDataConsentCard } from '../../components/ai/AiDataConsentCard';
 import { MedicalSources } from '../../components/ai/MedicalSources';
 import { BotFace } from '../../components/ai/BotFace';
-import { APP_DIAL_LARGE } from '../../components/app-shell/app-art-data';
+import { APP_DIAL_SMALL } from '../../components/app-shell/app-art-data';
 import { BottomSheet } from '../../components/patient-ui/BottomSheet';
 import { ui } from '../../components/patient-ui/ui';
 import { dateTimeFormatWithNumerals, formatLocaleDecimal, formatLocaleDigits, localePercentSign, localeUnit, resolveLocale } from '../../lib/i18n-ui';
@@ -863,9 +863,9 @@ export const PatientAIChat: React.FC = () => {
           {appLook.look ? (
             // Website look: the same AI dial as the corner button and the app's bottom bar.
             <span
-              className="cx-app-hide row-span-2 block h-9 w-9 shrink-0 rounded-full shadow-[0_6px_12px_-6px_rgba(10,53,88,0.6)] sm:h-11 sm:w-11 [&>svg]:block [&>svg]:h-full [&>svg]:w-full"
+              className="cx-app-hide row-span-2 block h-11 w-11 shrink-0 rounded-full shadow-[0_8px_16px_-8px_rgba(10,53,88,0.6)] sm:h-14 sm:w-14 [&>svg]:block [&>svg]:h-full [&>svg]:w-full"
               aria-hidden
-              dangerouslySetInnerHTML={{ __html: APP_DIAL_LARGE }}
+              dangerouslySetInnerHTML={{ __html: APP_DIAL_SMALL }}
             />
           ) : (
             <span
