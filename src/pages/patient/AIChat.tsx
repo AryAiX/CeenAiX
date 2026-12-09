@@ -1278,7 +1278,7 @@ export const PatientAIChat: React.FC = () => {
               </div>
             </div>
             {/* Not while the permission card is showing: its own buttons sit where the arrow would be. */}
-            {showJumpToEnd && aiConsentGiven ? (
+            {showJumpToEnd && aiConsentGiven && !showStarterOptions ? (
               <button
                 type="button"
                 onClick={jumpToEnd}

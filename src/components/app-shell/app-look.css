@@ -1174,6 +1174,11 @@ html.cx-look .cx-home-hero ~ * {
   html.cx-site .cx-app-content.cx-app-content:is([data-cx-page='records'], [data-cx-page='prescriptions'], [data-cx-page='lab-results'], [data-cx-page='imaging'], [data-cx-page='documents'], [data-cx-page='insurance']) {
     padding-inline: 48px;
   }
+  /* My Health and Documents fill the width, the other four stop at 72rem; on wide screens they now stop at the same
+     width, so all six start the same distance from the side menu. */
+  html.cx-site .cx-app-content.cx-app-content:is([data-cx-page='records'], [data-cx-page='documents']) {
+    max-width: calc(72rem + 96px);
+  }
 }
 
 /* ---------- Row lines (her note 12-09 11:35 PM): the lines between rows and the lines across a box were so faint
