@@ -13,6 +13,7 @@ import { useAuth } from '../../lib/auth-context';
 import { dateTimeFormatWithNumerals, formatLocaleDigits, formatRelativeTime, resolveLocale } from '../../lib/i18n-ui';
 import { stripEmoji } from '../../lib/strip-emoji';
 import { supabase } from '../../lib/supabase';
+import { useAppLook } from '../../lib/app-look';
 import type { Notification } from '../../types';
 
 type NotificationFilter = 'all' | 'unread' | 'appointment' | 'medication' | 'lab_result';
@@ -33,6 +34,26 @@ const DERIVED_STYLE: Record<Exclude<PatientDerivedNotification['kind'], 'upcomin
   lab_result: { icon: 'lab', hue: 'violet' },
 };
 
+/**
+ * General notices are filed without a section, so they would all show the bell.
+ * When such a notice leads to a section's page, it shows that section's icon instead (display only).
+ */
+const LINK_STYLE: { path: string; icon: ToneIconName; hue: ToneHue }[] = [
+  { path: '/patient/prescriptions', icon: 'pill', hue: 'amber' },
+  { path: '/patient/lab-results', icon: 'lab', hue: 'violet' },
+  { path: '/patient/appointments', icon: 'calendar', hue: 'teal' },
+  { path: '/patient/messages', icon: 'chat', hue: 'sky' },
+  { path: '/patient/insurance', icon: 'shield', hue: 'navy' },
+];
+
+const styleFor = (notification: Notification, byLink: boolean) => {
+  const byType = TYPE_STYLE[notification.type];
+  if (!byLink) return byType ?? TYPE_STYLE.system;
+  if (byType && notification.type !== 'system' && notification.type !== 'alert') return byType;
+  const link = notification.action_url ?? '';
+  return LINK_STYLE.find((entry) => link.startsWith(entry.path)) ?? byType ?? TYPE_STYLE.system;
+};
+
 const isSameDay = (left: Date, right: Date) =>
   left.getFullYear() === right.getFullYear() && left.getMonth() === right.getMonth() && left.getDate() === right.getDate();
 
@@ -48,6 +69,7 @@ const BoxHeader = ({ title, meta }: { title: string; meta: string }) => (
 );
 
 export const PatientNotifications: React.FC = () => {
+  const appLook = useAppLook();
   const { t, i18n } = useTranslation('common');
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -209,7 +231,7 @@ export const PatientNotifications: React.FC = () => {
 
   const summaryButtons = (
     <>
-      <button type="button" onClick={() => void refetch()} className={`${ui.btnSmallSecondary} px-2.5`}>
+      <button type="button" onClick={() => void refetch()} className={`${ui.btnSmallSecondary} px-2.5 max-[374px]:px-2`}>
         <RefreshCcw className="h-4 w-4" />
         <span>{t('patient.notifications.refresh')}</span>
       </button>
@@ -217,7 +239,7 @@ export const PatientNotifications: React.FC = () => {
         type="button"
         onClick={() => void markAllRead()}
         disabled={busyId === 'all' || unreadCount === 0}
-        className={`${ui.btnSmallPrimary} px-2.5`}
+        className={`${ui.btnSmallPrimary} px-2.5 max-[374px]:px-2`}
       >
         {busyId === 'all' ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCheck className="h-4 w-4" />}
         <span>
@@ -280,7 +302,7 @@ export const PatientNotifications: React.FC = () => {
           previous && previous.kind !== 'upcoming_appointment' ? 'border-t border-[#EEF2F6]' : ''
         }`}
       >
-        <ToneIcon name={style.icon} hue={style.hue} size={40} flat />
+        <ToneIcon name={style.icon} hue={style.hue} size={40} flat plain={appLook.look} />
         <span className="min-w-0 flex-1">
           <b className="block text-base font-bold leading-[1.3] text-slate-900">{item.title}</b>
           <span className="mt-0.5 block text-sm leading-[1.45] text-slate-600">
@@ -304,7 +326,7 @@ export const PatientNotifications: React.FC = () => {
       />
       {liveAttentionItems.length === 0 ? (
         <div className="flex items-start gap-3 rounded-[14px] bg-slate-50 p-3.5 ring-1 ring-inset ring-[#E8EDF3]">
-          <ToneIcon name="bell" hue="navy" size={32} flat />
+          <ToneIcon name="bell" hue="navy" size={32} flat plain={appLook.look} />
           <div>
             <b className="block text-base font-bold text-slate-900">
               {t('patientUi.notifications.allCaughtUp', { defaultValue: "You're all caught up" })}
@@ -328,7 +350,7 @@ export const PatientNotifications: React.FC = () => {
         role="tab"
         aria-selected={active}
         onClick={() => setNotificationFilter(option.value)}
-        className={`min-h-[40px] flex-auto whitespace-nowrap rounded-[11px] px-2.5 text-sm font-semibold transition ${
+        className={`min-h-[40px] flex-auto whitespace-nowrap rounded-[11px] px-2.5 max-[374.98px]:px-1.5 text-sm font-semibold transition ${
           active ? 'bg-slate-800 text-white shadow-sm' : 'text-slate-600 hover:bg-white/70'
         }`}
       >
@@ -359,7 +381,7 @@ export const PatientNotifications: React.FC = () => {
             aria-label={t('patientUi.notifications.typeLabel', { defaultValue: 'Type' })}
             value={typeFilterActive ? notificationFilter : 'all'}
             onChange={(event) => setNotificationFilter(event.target.value as NotificationFilter)}
-            className={`${ui.select} ${typeFilterActive ? '!border-slate-800 font-semibold' : ''}`}
+            className={`${ui.select} max-[374.98px]:!pe-7 max-[374.98px]:!ps-2.5 ${typeFilterActive ? '!border-slate-800 font-semibold' : ''}`}
           >
             <option value="all">{t('patientUi.notifications.allTypes', { defaultValue: 'All types' })}</option>
             {filterOptions.slice(2).map((option) => (
@@ -377,13 +399,13 @@ export const PatientNotifications: React.FC = () => {
   const emptyState = (title: string, body: string) => <EmptyInline icon="bell" tone="ocean" title={title} body={body} />;
 
   const renderNotification = (notification: Notification, withDivider: boolean) => {
-    const style = TYPE_STYLE[notification.type] ?? TYPE_STYLE.system;
+    const style = styleFor(notification, appLook.look);
     const tag = typeLabel(notification.type);
     const unread = !notification.is_read;
     return (
       <article
         key={notification.id}
-        className={`relative grid grid-cols-[40px_minmax(0,1fr)] gap-x-3 py-3.5 pe-0.5 ps-3.5 transition-opacity duration-200 motion-reduce:transition-none ${
+        className={`relative grid ${appLook.look ? 'grid-cols-[24px_minmax(0,1fr)]' : 'grid-cols-[40px_minmax(0,1fr)]'} gap-x-3 py-3.5 pe-0.5 ps-3.5 transition-opacity duration-200 motion-reduce:transition-none ${
           withDivider ? 'border-t border-[#EEF2F6]' : ''
         } ${leavingIds.has(notification.id) ? 'pointer-events-none opacity-0' : ''}`}
       >
@@ -393,7 +415,7 @@ export const PatientNotifications: React.FC = () => {
             className="absolute bottom-3.5 start-0 top-3.5 w-[3px] rounded-[3px] bg-gradient-to-b from-blue-600 to-cyan-500"
           />
         ) : null}
-        <ToneIcon name={style.icon} hue={style.hue} size={40} flat />
+        <ToneIcon name={style.icon} hue={style.hue} size={40} flat plain={appLook.look} />
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <p className="text-base font-bold text-slate-900">{stripEmoji(notification.title)}</p>
@@ -529,7 +551,7 @@ export const PatientNotifications: React.FC = () => {
         </div>
       </div>
       {/* Phone: one slim line under the title, with no box around it (approved option B, 2026-12-07). */}
-      <div className="mb-3.5 mt-3 flex items-center gap-2 lg:hidden">
+      <div className="mb-3.5 mt-3 flex items-center gap-2 max-[374px]:gap-1.5 lg:hidden">
         {unreadLabel}
         <span className="flex-1" />
         {summaryButtons}

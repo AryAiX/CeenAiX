@@ -37,6 +37,7 @@ import { PatientSettings } from '../pages/patient/Settings';
 import { PatientImaging } from '../pages/patient/Imaging';
 import { PatientInsurance } from '../pages/patient/Insurance';
 import { PatientDocuments } from '../pages/patient/Documents';
+import { PatientAppMenu } from '../pages/patient/AppMenu';
 import { DoctorDashboard } from '../pages/doctor/Dashboard';
 import { DoctorAppointments } from '../pages/doctor/Appointments';
 import { DoctorAppointmentDetail } from '../pages/doctor/AppointmentDetail';
@@ -270,6 +271,11 @@ export const router = createBrowserRouter([
   {
     path: '/patient/telemedicine/:appointmentId',
     element: withPortalProtection(<PatientTelemedicineConsultation />, 'patient'),
+  },
+  {
+    // App look only (phone app): the Menu page behind the bottom bar's Menu button.
+    path: '/patient/menu',
+    element: withPortalProtection(<PatientAppMenu />, 'patient'),
   },
   {
     path: '/patient/settings',

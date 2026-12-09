@@ -26,7 +26,7 @@ export const DateTile = ({
 
   return (
     <div
-      className={`${width} shrink-0 overflow-hidden bg-white text-center ${small ? 'rounded-[14px] pb-1.5' : 'rounded-2xl pb-2'} ${muted && small ? 'opacity-80 grayscale' : ''} shadow-[0_0_0_1.5px_#35746E,0_1px_2px_rgba(15,23,42,0.06)]`}
+      className={`cx-date-tile ${width} shrink-0 overflow-hidden bg-white text-center ${small ? 'rounded-[14px] pb-1.5' : 'rounded-2xl pb-2'} ${muted && small ? 'opacity-80 grayscale' : ''} shadow-[0_0_0_1.5px_#35746E,0_1px_2px_rgba(15,23,42,0.06)]`}
     >
       <small
         className={`block font-bold ${small ? 'py-[3px]' : 'py-1'} text-[13px] uppercase tracking-[0.06em] text-white ${

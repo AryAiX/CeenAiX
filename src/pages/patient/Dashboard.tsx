@@ -51,8 +51,11 @@ import {
   fitChartDomain,
 } from '../../lib/dashboard-charts';
 import { ToneIcon, type ToneHue, type ToneIconName } from '../../components/patient-ui/ToneIcon';
+import { AppArt } from '../../components/app-shell/AppArt';
+import type { AppArtName } from '../../components/app-shell/appArt';
 import { DateTile } from '../../components/patient-ui/DateTile';
 import { DirectionsSheet } from '../../components/patient-ui/AppointmentSheets';
+import { useAppLook } from '../../lib/app-look';
 import { InitialsAvatar, SectionHeader, StatusPill, appointmentUi, ui } from '../../components/patient-ui/ui';
 import { useStartBooking } from '../../components/patient-ui/UnfinishedBookingSheet';
 import { BOOKING_PATH } from '../../lib/booking-draft';
@@ -105,6 +108,16 @@ const AI_HEALTH_TIPS_AR = [
 
 export const PatientDashboard: React.FC = () => {
   const navigate = useNavigate();
+  const appLook = useAppLook();
+  // App look: Home shows the same drawn picture set as the Menu page; the website keeps its flat icons.
+  const homeIcon = (art: AppArtName, artSize: number, siteIcon: React.ReactNode) =>
+    appLook.look ? (
+      <span className="cx-home-art shrink-0">
+        <AppArt name={art} size={artSize} />
+      </span>
+    ) : (
+      siteIcon
+    );
   const { startBooking, bookingSheet } = useStartBooking();
   const { t, i18n } = useTranslation('common');
   const locale = resolveLocale(i18n.language);
@@ -532,7 +545,7 @@ export const PatientDashboard: React.FC = () => {
       ) : null}
 
       {/* Greeting: a light band that fades into the page, fine logo-cyan arcs top-right, profile ring around the initial. */}
-      <section className="relative isolate -mx-4 -mt-4 overflow-x-clip px-4 pb-8 pt-6 sm:-mx-6 sm:-mt-6 sm:px-6">
+      <section className="cx-home-hero relative isolate -mx-4 -mt-4 overflow-x-clip px-4 pb-8 pt-6 sm:-mx-6 sm:-mt-6 sm:px-6">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 -z-20 bg-[radial-gradient(90%_120%_at_100%_0%,rgba(165,235,247,0.45)_0%,rgba(207,250,254,0.22)_38%,rgba(255,255,255,0)_70%),linear-gradient(180deg,#fff_0%,rgba(255,255,255,0.6)_45%,rgba(255,255,255,0)_100%)] rtl:scale-x-[-1]"
@@ -554,7 +567,22 @@ export const PatientDashboard: React.FC = () => {
         </svg>
 
         <div className="relative flex items-center gap-3.5">
-          <div className="relative h-[60px] w-[60px] shrink-0">
+          {/* App look: the top-right profile circle is gone there, so this circle opens Profile. */}
+          <div
+            className={`relative h-[60px] w-[60px] shrink-0 ${appLook.app ? 'cursor-pointer' : ''}`}
+            {...(appLook.app
+              ? {
+                  role: 'button',
+                  tabIndex: 0,
+                  'aria-label': t('nav.profile'),
+                  'data-testid': 'app-home-profile',
+                  onClick: () => navigate('/patient/profile'),
+                  onKeyDown: (event: React.KeyboardEvent) => {
+                    if (event.key === 'Enter' || event.key === ' ') navigate('/patient/profile');
+                  },
+                }
+              : {})}
+          >
             <svg viewBox="0 0 64 64" className="absolute inset-0 h-full w-full" aria-hidden="true">
               <defs>
                 <linearGradient id="dash-profile-ring" x1="0" y1="0" x2="1" y2="1">
@@ -603,9 +631,31 @@ export const PatientDashboard: React.FC = () => {
             onClick={() => navigate('/patient/profile')}
             className="relative mt-4 flex min-h-[56px] w-full items-center gap-2.5 rounded-2xl border border-[#D9EEF5] bg-white px-3.5 py-2.5 text-start text-sm text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.05),0_12px_22px_-14px_rgba(0,120,168,0.4)] transition hover:border-[#BAE6FD] lg:max-w-xl"
           >
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#E6F7FB] text-[13px] font-bold text-[#0A6A8F]">
-              {formatLocaleDigits(completion.percent, i18n.language)}{localePercentSign(i18n.language)}
-            </span>
+            {appLook.look ? (
+              // App look: a progress ring around the number, so how much is done shows at a glance.
+              <span className="relative grid h-11 w-11 shrink-0 place-items-center text-[11px] font-bold text-[#0A3558]">
+                <svg viewBox="0 0 44 44" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden="true">
+                  <circle cx="22" cy="22" r="18" fill="none" strokeWidth="4" className="stroke-[#DCEBF3]" />
+                  <circle
+                    cx="22"
+                    cy="22"
+                    r="18"
+                    fill="none"
+                    stroke="#0078A8"
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                    strokeDasharray={`${(2 * Math.PI * 18 * Math.max(0, Math.min(100, completion.percent))) / 100} 200`}
+                  />
+                </svg>
+                <span className="relative">
+                  {formatLocaleDigits(completion.percent, i18n.language)}{localePercentSign(i18n.language)}
+                </span>
+              </span>
+            ) : (
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#E6F7FB] text-[13px] font-bold text-[#0A6A8F]">
+                {formatLocaleDigits(completion.percent, i18n.language)}{localePercentSign(i18n.language)}
+              </span>
+            )}
             <span className="min-w-0 flex-1">
               <b className="block font-semibold">
                 {t('patientUi.dashboard.profileComplete', {
@@ -624,8 +674,13 @@ export const PatientDashboard: React.FC = () => {
         ) : null}
       </section>
 
-      <h2 className="sr-only">{localCopy.quickActions}</h2>
       {bookingSheet}
+      {/* App look: the four shortcut boxes are left out, because each one repeats something a thumb away:
+          Ask CeenAI is in the bar, Book is beside "Next appointment", New message and View lab results are in their own sections below,
+          and Messages and Lab results are on the Menu page. Nothing is removed, only not shown twice. */}
+      {appLook.look ? null : (
+      <>
+      <h2 className="sr-only">{localCopy.quickActions}</h2>
       <div className="relative -mt-2 grid grid-cols-4 gap-2.5 sm:gap-3 lg:w-[calc((100%_-_3rem)*2/3_+_1.5rem)]">
         {quickActions.map((action) => (
           <button
@@ -648,15 +703,32 @@ export const PatientDashboard: React.FC = () => {
           </button>
         ))}
       </div>
+      </>
+      )}
 
       <div className="grid gap-x-6 lg:grid-cols-3">
-        <div className="min-w-0 lg:col-span-2">
+        <div className="cx-home-main min-w-0 lg:col-span-2">
           <SectionHeader
             title={t('patient.dashboard.nextAppointment')}
             action={
-              <button type="button" onClick={() => navigate('/patient/appointments')} className={appointmentUi.link}>
-                {t('patient.dashboard.viewAll')}
-              </button>
+              <span className="flex items-baseline gap-4">
+                {appLook.look && nextAppointment ? (
+                  <button
+                    type="button"
+                    onClick={startBooking}
+                    data-testid="app-home-book"
+                    className={appointmentUi.link}
+                  >
+                    {/* the plus sits inside the line of text, so Book and View all share one baseline */}
+                    <Plus className="me-1 inline-block h-4 w-4 align-[-2.5px]" />
+                    <span className="lg:hidden">{localCopy.bookPhoneShort}</span>
+                    <span className="hidden lg:inline">{localCopy.bookDesktop}</span>
+                  </button>
+                ) : null}
+                <button type="button" onClick={() => navigate('/patient/appointments')} className={appointmentUi.link}>
+                  {t('patient.dashboard.viewAll')}
+                </button>
+              </span>
             }
           />
           {dashboardLoading ? (
@@ -732,7 +804,7 @@ export const PatientDashboard: React.FC = () => {
           ) : (
             <div className={`${ui.cardDashed} flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center`}>
               <div className="flex min-w-0 flex-1 items-center gap-3">
-                <ToneIcon name="calendar" hue="teal" size={40} />
+                {homeIcon('cal', 48, <ToneIcon name="calendar" hue="teal" size={40} />)}
                 <div className="min-w-0">
                   <b className="block text-base text-slate-900">{t('patientUi.dashboard.noApptTitle', { defaultValue: 'No appointments yet' })}</b>
                   <p className="text-sm text-slate-600">{t('patient.dashboard.noUpcomingBody')}</p>
@@ -749,6 +821,8 @@ export const PatientDashboard: React.FC = () => {
             </div>
           )}
 
+          {/* App look: on the phone app, Today's medications comes before Health overview (order set in app-look.css). */}
+          <div className="cx-home-health">
           <SectionHeader
             title={t('patientUi.dashboard.healthOverview', { defaultValue: 'Health overview' })}
             action={
@@ -760,7 +834,7 @@ export const PatientDashboard: React.FC = () => {
           <div className="grid gap-3 xl:grid-cols-2">
             <div className={ui.card}>
               <div className="flex items-start gap-2.5">
-                <ToneIcon name="pulse" hue="violet" size={44} />
+                {homeIcon('trend', 48, <ToneIcon name="pulse" hue="violet" size={44} />)}
                 <div className="min-w-0 flex-1">
                   <h3 className="text-base font-semibold text-slate-900">{localCopy.hba1c}</h3>
                   <p className="text-sm text-slate-600">
@@ -804,7 +878,7 @@ export const PatientDashboard: React.FC = () => {
                   </span>
                 </span>
               </div>
-              <div className="my-2.5 h-36 rounded-[14px] bg-gradient-to-b from-[#F3F0FF] to-[#FAF8FF] p-2">
+              <div className="cx-home-chart my-2.5 h-36 rounded-[14px] bg-gradient-to-b from-[#F3F0FF] to-[#FAF8FF] p-2">
                 {/* Time runs left to right in both languages, like the page's other charts. */}
                 <svg
                   viewBox={`0 0 ${HBA1C_CHART_BOX.width} ${HBA1C_CHART_BOX.height}`}
@@ -866,7 +940,7 @@ export const PatientDashboard: React.FC = () => {
 
             <div className={ui.card}>
               <div className="flex items-start gap-2.5">
-                <ToneIcon name="heart" hue="rose" size={44} />
+                {homeIcon('bp', 48, <ToneIcon name="heart" hue="rose" size={44} />)}
                 <div className="min-w-0 flex-1">
                   <h3 className="whitespace-nowrap text-base font-semibold text-slate-900">{localCopy.bloodPressure}</h3>
                   <p className="text-sm text-slate-600">
@@ -904,7 +978,7 @@ export const PatientDashboard: React.FC = () => {
                   </span>
                 </span>
               </div>
-              <div className="my-2.5 h-36 rounded-[14px] bg-slate-50 p-2">
+              <div className="cx-home-chart my-2.5 h-36 rounded-[14px] bg-slate-50 p-2">
                 {/* One scale for both lines; dashed lines mark 130 and 85, the limits used for "within the controlled range" below.
                     The latest reading is labelled to the left of its dot so it never runs into the 130/85 labels. */}
                 <svg
@@ -997,7 +1071,7 @@ export const PatientDashboard: React.FC = () => {
 
             <div className={`${ui.card} xl:col-span-2`}>
               <div className="flex items-start gap-2.5">
-                <ToneIcon name="lab" hue="violet" size={44} />
+                {homeIcon('tube', 48, <ToneIcon name="lab" hue="violet" size={44} />)}
                 <div className="min-w-0 flex-1">
                   <h3 className="text-base font-semibold text-slate-900">{localCopy.lastLabs}</h3>
                   <p className="text-sm text-slate-600">
@@ -1026,6 +1100,8 @@ export const PatientDashboard: React.FC = () => {
             </div>
           </div>
 
+          </div>
+          <div className="cx-home-meds">
           <SectionHeader
             title={localCopy.mainMedicationsTitle}
             action={
@@ -1072,7 +1148,7 @@ export const PatientDashboard: React.FC = () => {
                   const isTaken = takenItemIds.has(medication.id);
                   return (
                     <div key={medication.id} className="flex items-center gap-3 py-3">
-                      <ToneIcon name="pill" hue="amber" size={40} />
+                      {homeIcon('capsule', 48, <ToneIcon name="pill" hue="amber" size={40} />)}
                       <div className="min-w-0 flex-1">
                         <div className="text-base font-semibold text-slate-900">
                           <MedicationNameDisplay
@@ -1109,11 +1185,12 @@ export const PatientDashboard: React.FC = () => {
               </div>
             ) : (
               <div className="grid justify-items-center gap-1.5 px-2 pb-1.5 pt-5 text-center">
-                <ToneIcon name="pill" hue="amber" size={56} className="mb-1.5 shadow-[0_0_0_1.5px_#F5C07C]" />
+                {homeIcon('pill', 64, <ToneIcon name="pill" hue="amber" size={56} className="mb-1.5 shadow-[0_0_0_1.5px_#F5C07C]" />)}
                 <b className="text-[17px] text-slate-900">{t('patient.dashboard.noMedTitle')}</b>
                 <p className="max-w-[280px] text-sm leading-relaxed text-slate-600">{t('patient.dashboard.noMedBody')}</p>
               </div>
             )}
+          </div>
           </div>
         </div>
 
@@ -1175,7 +1252,7 @@ export const PatientDashboard: React.FC = () => {
               </div>
             ) : (
               <div className="flex items-center gap-3.5">
-                <ToneIcon name="chat" hue="sky" size={48} />
+                {homeIcon('chat', 56, <ToneIcon name="chat" hue="sky" size={48} />)}
                 <div>
                   <b className="text-base text-slate-900">{t('patientUi.dashboard.noConversations', { defaultValue: 'No conversations yet' })}</b>
                   <p className="text-sm leading-snug text-slate-600">
@@ -1295,7 +1372,7 @@ export const PatientDashboard: React.FC = () => {
           <SectionHeader title={localCopy.insuranceTitle} />
           <div className={ui.card}>
             <div className="mb-3 flex items-center gap-3">
-              <ToneIcon name="shield" hue="navy" size={40} />
+              {homeIcon('shield', 44, <ToneIcon name="shield" hue="navy" size={40} />)}
               <b className="flex-1 text-[17px] text-slate-900">{localCopy.insuranceTitle}</b>
               <StatusPill tone={insuranceState.tone} dot={insuranceState.tone !== 'grey'}>
                 {insuranceState.label}
@@ -1370,7 +1447,7 @@ export const PatientDashboard: React.FC = () => {
 
           <div className={`${ui.card} mt-6 border-[#D3ECF7]`}>
             <div className="flex items-start gap-3.5">
-              <ToneIcon name="bulb" hue="navy" size={48} />
+              {homeIcon('bulb', 52, <ToneIcon name="bulb" hue="navy" size={48} />)}
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-bold text-[#0A6A96]">{localCopy.aiTipTitle}</p>
                 <p className="mt-1 text-sm leading-relaxed text-slate-800">{aiTip}</p>

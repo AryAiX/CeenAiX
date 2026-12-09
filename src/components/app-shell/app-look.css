@@ -1,0 +1,1203 @@
+/*
+ * App look (rezhina, Dec 2026): the dedicated iPhone app design. Every rule here sits under html.cx-app, which is
+ * set only inside the phone app (src/lib/app-look.ts), so the website on phones and desktops is not changed.
+ * Kept as plain CSS (like the sheet and safe-area rules in index.css) because the glass bar needs masks, layered
+ * shadows and a moving highlight that Tailwind classes cannot express.
+ */
+
+/* ---------- Space for the bar: every page end, input bar and pinned button already keeps --safe-bottom free ---------- */
+html.cx-app {
+  --cx-inset: var(--cx-demo-inset, env(safe-area-inset-bottom, 0px));
+  --cx-bar-bottom: max(10px, calc(var(--cx-inset) - 8px));
+  --safe-bottom: calc(var(--cx-bar-bottom) + 64px + 14px);
+}
+html.cx-app.keyboard-open {
+  --safe-bottom: 0px;
+}
+/* Sheets and pop-ups cover the bar, so inside them only the real home-bar space is kept. */
+html.cx-app .sheet-backdrop,
+html.cx-app [data-dim-status-bar] {
+  --safe-bottom: var(--cx-inset);
+}
+html.cx-app.keyboard-open .cxb-wrap {
+  display: none;
+}
+/* A sheet or pop-up window covers the whole screen, so the bar steps away until it closes. */
+html.cx-app body:has(.sheet-backdrop, [data-dim-status-bar]) .cxb-wrap {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---------- Bottom navigation bar ---------- */
+.cxb-wrap {
+  position: fixed;
+  z-index: 60;
+  left: 14px;
+  right: 14px;
+  bottom: var(--cx-bar-bottom, 10px);
+  display: flex;
+  align-items: center;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transition: opacity 0.15s;
+}
+.cxb-nav {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 64px;
+  border-radius: 32px;
+  border-start-end-radius: 14px;
+  border-end-end-radius: 14px;
+  padding: 0 6px;
+  padding-inline-end: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+/* The bar's body: a blur layer cut to the bar's outline, and over it the drawn glass, rim and shadow (AppTabBar.tsx). */
+.cxb-blur,
+.cxb-skin {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0;
+  height: 64px;
+  pointer-events: none;
+}
+.cxb-blur {
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  backdrop-filter: blur(18px) saturate(1.6);
+}
+.cxb-skin {
+  overflow: visible;
+}
+.cxb-tab {
+  position: relative;
+  z-index: 1;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 48px;
+  min-width: 52px;
+  padding: 0 13px;
+  border-radius: 24px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.15s;
+}
+.cxb-tab svg,
+.cxb-dial {
+  flex: none;
+  display: block;
+}
+.cxb-dial svg {
+  display: block;
+}
+.cxb-tab .cxb-label {
+  display: none;
+}
+.cxb-tab.on .cxb-label {
+  display: inline;
+  /* the name fades in as the highlight arrives */
+  animation: cxb-label-in 0.24s ease-out 0.05s both;
+}
+@keyframes cxb-label-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.cxb-lens {
+  position: absolute;
+  z-index: 0;
+  top: 7px;
+  height: 48px;
+  left: 0;
+  width: 0;
+  border-radius: 24px;
+  pointer-events: none;
+  transition:
+    left 0.4s cubic-bezier(0.25, 1, 0.35, 1),
+    width 0.4s cubic-bezier(0.25, 1, 0.35, 1),
+    transform 0.22s cubic-bezier(0.3, 1.4, 0.5, 1),
+    opacity 0.18s,
+    background 0.22s,
+    box-shadow 0.22s;
+}
+.cxb-nav.moving .cxb-lens {
+  transform: scale(1.02, 1.04);
+}
+.cxb-nav.drag .cxb-lens {
+  transition:
+    width 0.16s,
+    transform 0.18s,
+    opacity 0.18s,
+    background 0.18s;
+  transform: scale(1.03, 1.06);
+}
+.cxb-solo {
+  flex: none;
+  position: relative;
+  width: 62px;
+  height: 62px;
+  margin-inline-start: -3px;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  overflow: visible;
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  backdrop-filter: blur(18px) saturate(1.6);
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 0.28s cubic-bezier(0.3, 1.25, 0.5, 1),
+    color 0.15s,
+    box-shadow 0.2s,
+    background 0.2s;
+}
+.cxb-solo.hot {
+  transform: scale(1.05);
+}
+.cxb-orbit {
+  position: absolute;
+  left: -9px;
+  top: -9px;
+  width: 80px;
+  height: 80px;
+  pointer-events: none;
+}
+[dir='rtl'] .cxb-orbit {
+  left: auto;
+  right: -9px;
+  transform: scaleX(-1);
+}
+/* light bar (light mode) */
+.cxb-skin.B .cxb-fill-a {
+  stop-color: rgba(255, 255, 255, 0.9);
+}
+.cxb-skin.B .cxb-fill-b {
+  stop-color: rgba(229, 238, 246, 0.82);
+}
+.cxb-skin.B .cxb-rim-out {
+  stroke: rgba(10, 53, 88, 0.17);
+}
+.cxb-skin.B .cxb-rim-in {
+  stroke: #fff;
+}
+.cxb-skin.B .cxb-rim-low {
+  stroke: rgba(10, 53, 88, 0.05);
+}
+.cxb-skin.B .cxb-shade-near {
+  fill: rgba(10, 40, 70, 0.2);
+}
+.cxb-skin.B .cxb-shade-far {
+  fill: rgba(10, 40, 70, 0.26);
+}
+.cxb-solo.B {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(229, 238, 246, 0.82));
+  border: 1px solid #fff;
+  outline: 1px solid rgba(10, 53, 88, 0.17);
+  color: #334155;
+  box-shadow:
+    inset 0 1px 0 #fff,
+    inset 0 -2px 3px rgba(10, 53, 88, 0.06),
+    0 1.5px 3px rgba(10, 40, 70, 0.16),
+    0 12px 20px -8px rgba(10, 40, 70, 0.34);
+}
+.cxb-nav.B .cxb-tab {
+  color: #3f4d5f;
+}
+.cxb-nav.B .cxb-tab.on,
+.cxb-nav.B .cxb-tab.hot {
+  color: #0a5f87;
+}
+.cxb-nav.B .cxb-lens {
+  background: linear-gradient(180deg, #e8f5fc, #c6e3f3);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    inset 0 -1px 0 rgba(10, 106, 150, 0.1),
+    0 1px 2px rgba(10, 53, 88, 0.12),
+    0 3px 8px -3px rgba(10, 106, 150, 0.25);
+}
+/* while it moves the highlight keeps its blue; only a brighter glass rim is added */
+.cxb-nav.B.moving .cxb-lens,
+.cxb-nav.B.drag .cxb-lens {
+  background: linear-gradient(180deg, rgba(232, 245, 252, 0.9), rgba(198, 227, 243, 0.84));
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.55),
+    inset 1px 0 0 rgba(255, 255, 255, 0.5),
+    inset -1px 0 0 rgba(255, 255, 255, 0.5),
+    0 0 0 1px rgba(10, 106, 150, 0.14),
+    0 5px 10px -6px rgba(10, 83, 120, 0.4);
+}
+.cxb-solo.B.on,
+.cxb-solo.B.hot {
+  color: #0a5f87;
+  background: linear-gradient(180deg, #e8f5fc, #c6e3f3);
+  border-color: #b3d6e8;
+}
+
+/* navy bar (dark mode) */
+.cxb-skin.A .cxb-fill-a {
+  stop-color: rgba(24, 90, 130, 0.78);
+}
+.cxb-skin.A .cxb-fill-b {
+  stop-color: rgba(10, 53, 88, 0.86);
+}
+.cxb-skin.A .cxb-rim-out {
+  stroke: rgba(255, 255, 255, 0.16);
+}
+.cxb-skin.A .cxb-rim-in {
+  stroke: rgba(255, 255, 255, 0.1);
+}
+.cxb-skin.A .cxb-rim-low {
+  stroke: rgba(0, 0, 0, 0.12);
+}
+.cxb-skin.A .cxb-shade-near {
+  fill: rgba(0, 0, 0, 0.3);
+}
+.cxb-skin.A .cxb-shade-far {
+  fill: rgba(2, 16, 30, 0.5);
+}
+.cxb-solo.A {
+  background: linear-gradient(180deg, rgba(24, 90, 130, 0.78), rgba(10, 53, 88, 0.86));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #e2eef5;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.25),
+    0 1px 2px rgba(0, 0, 0, 0.2),
+    0 14px 28px -12px rgba(2, 16, 30, 0.7);
+}
+.cxb-nav.A .cxb-tab {
+  color: #c7dfec;
+}
+.cxb-nav.A .cxb-tab.on,
+.cxb-nav.A .cxb-tab.hot {
+  color: #0a3558;
+}
+.cxb-nav.A .cxb-lens {
+  background: linear-gradient(180deg, #ffffff, #e6f0f6);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    inset 0 -1px 0 rgba(10, 53, 88, 0.12),
+    0 2px 6px rgba(0, 0, 0, 0.25);
+}
+.cxb-nav.A.moving .cxb-lens,
+.cxb-nav.A.drag .cxb-lens {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(230, 240, 246, 0.9));
+  box-shadow:
+    inset 0 1.5px 0 #fff,
+    inset 0 -1px 0 rgba(10, 53, 88, 0.12),
+    0 0 0 1px rgba(255, 255, 255, 0.3),
+    0 5px 10px -6px rgba(0, 0, 0, 0.5);
+}
+.cxb-solo.A.on,
+.cxb-solo.A.hot {
+  color: #0a3558;
+  background: linear-gradient(180deg, #ffffff, #e6f0f6);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cxb-lens,
+  .cxb-solo {
+    transition: none !important;
+  }
+  .cxb-tab.on .cxb-label {
+    animation: none;
+  }
+}
+
+/* ---------- Page: soft blue wash, and a top row that blends into it ---------- */
+@media (max-width: 1023.98px) {
+  html.cx-app .cx-app-page {
+    background: linear-gradient(180deg, #e6f2f9 0, #eef5fa 400px, #eff4f8 100%);
+  }
+  html.cx-app .cx-app-top {
+    background: transparent;
+    border-color: transparent;
+    padding-inline: 12px 14px;
+  }
+  /* the page's own big title is now the top row, so it is not shown twice */
+  html.cx-app .cx-title-dup {
+    display: none;
+  }
+}
+
+/* ---------- Depth: cards float a little above the wash ---------- */
+html.cx-app .cx-menu-card,
+html.cx-app .cx-menu-tile {
+  border: 1px solid rgba(15, 23, 42, 0.04);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 1px 2px rgba(15, 23, 42, 0.05),
+    0 10px 22px -12px rgba(15, 23, 42, 0.26);
+  -webkit-tap-highlight-color: transparent;
+}
+html.cx-app .cx-menu-tile {
+  transition:
+    transform 0.12s,
+    box-shadow 0.12s;
+}
+html.cx-app .cx-menu-tile:active {
+  transform: translateY(1px) scale(0.985);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 1px 2px rgba(15, 23, 42, 0.06),
+    0 4px 10px -8px rgba(15, 23, 42, 0.3);
+}
+/* her picks 12-09: no box inside the tile, slightly softer picture colours (calmer Menu); the picture casts a soft shadow */
+html.cx-app .cx-menu-well .cx-art {
+  filter: saturate(0.78) drop-shadow(0 4px 4px rgba(15, 40, 70, 0.16));
+  width: 100%;
+  height: 100%;
+}
+/* Menu first screen (her notes 12-09): Profile, the eight big options and the Language row fill the screen; the
+   Language row ends one card gap (12px) above the bar. The height is set in AppMenu (measured per phone). */
+html.cx-app .cx-app-content:has(> [data-testid='app-menu-page']) {
+  padding-bottom: calc(var(--safe-bottom) - 2px) !important;
+}
+html.cx-app .cx-menu-grid {
+  flex: 1 0 auto;
+  grid-auto-rows: minmax(96px, 1fr);
+}
+
+/* ---------- Home in the app: same drawn pictures as Menu, today's items first, charts without spare room ---------- */
+html.cx-look .cx-home-art .cx-art {
+  filter: drop-shadow(0 3px 3px rgba(15, 23, 42, 0.14));
+}
+@media (max-width: 1023.98px) {
+  html.cx-app .cx-home-main {
+    display: flex;
+    flex-direction: column;
+  }
+  html.cx-app .cx-home-health {
+    order: 2;
+  }
+  /* the shortcut boxes are not shown in the app, so the greeting does not keep room for them */
+  html.cx-app .cx-home-hero {
+    padding-top: 14px;
+    padding-bottom: 2px;
+  }
+  /* the chart keeps its size; only the empty band above and below it goes */
+  html.cx-app .cx-home-chart {
+    height: auto;
+  }
+}
+
+/* ---------- Ask CeenAI: the top row continues the page (white in light mode, the page's dark in dark mode) ---------- */
+@media (max-width: 1023.98px) {
+  html.cx-app .cx-app-page.cx-app-page-ai {
+    background: #fff;
+  }
+  html.cx-app.cx-dark .cx-app-page.cx-app-page-ai {
+    background: #203247;
+  }
+  /* the dial in the top row already shows the bot, so the page's own bot circle is not repeated */
+  html.cx-app .cx-app-hide {
+    display: none;
+  }
+}
+
+/* ---------- Depth on the real pages: cards float a little above the wash ---------- */
+html.cx-look .cx-card {
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 1px 2px rgba(15, 23, 42, 0.05),
+    0 10px 22px -12px rgba(15, 23, 42, 0.24);
+}
+
+/* ---------- Colour-blind safe colours: status colours only. Green becomes blue with a tick, amber becomes
+   orange with a caution mark and red gets a cross, so the meaning never depends on telling green from amber or
+   red. Checked with simulations of red-blind, green-blind, blue-blind and no colour vision. ---------- */
+html.cx-cb .cx-pill-green,
+html.cx-cb .cx-pill-teal {
+  background: #e1eef9;
+  color: #00558c;
+}
+html.cx-cb .cx-pill-amber {
+  background: #ffe9cc;
+  color: #8a4500;
+}
+html.cx-cb :is(.cx-pill-green, .cx-pill-teal, .cx-pill-amber, .cx-pill-red) > i {
+  width: 13px;
+  height: 13px;
+  margin-block: -1px;
+  border-radius: 0;
+  -webkit-mask: var(--cx-mark) center / contain no-repeat;
+  mask: var(--cx-mark) center / contain no-repeat;
+}
+html.cx-cb .cx-pill-green > i,
+html.cx-cb .cx-pill-teal > i {
+  --cx-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.5l5 5L20 6.5'/%3E%3C/svg%3E");
+}
+html.cx-cb .cx-pill-amber > i {
+  --cx-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.5 22 20.5H2Z'/%3E%3Cpath d='M12 10v4.5M12 17.4v.2'/%3E%3C/svg%3E");
+}
+html.cx-cb .cx-pill-red > i {
+  --cx-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.2' stroke-linecap='round'%3E%3Cpath d='M5.5 5.5l13 13M18.5 5.5l-13 13'/%3E%3C/svg%3E");
+}
+
+/* The same swap for every other green status on the pages (words, soft boxes, edges, dots): green becomes blue.
+   Section colours and buttons keep their own colours; red stays red. */
+html.cx-cb :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='text-[#047857]'], [class~='text-[#059669]'], [class~='text-emerald-600'], [class~='text-emerald-700'], [class~='text-emerald-800'], [class~='text-green-700'], [class~='text-green-500']) {
+  color: #00558c;
+}
+html.cx-cb :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='bg-[#ECFDF5]'], [class~='bg-emerald-50']) {
+  background-color: #e1eef9;
+}
+html.cx-cb :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='border-emerald-100'], [class~='border-emerald-200']) {
+  border-color: #b9d6ee;
+}
+html.cx-cb :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='bg-emerald-500'], [class~='bg-[#059669]']) {
+  background-color: #0072b2;
+}
+html.cx-dark.cx-cb :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='text-[#047857]'], [class~='text-[#059669]'], [class~='text-emerald-600'], [class~='text-emerald-700'], [class~='text-emerald-800'], [class~='text-green-700'], [class~='text-green-500'], [class~='text-[#34D399]'], [class~='text-emerald-300'], [class~='text-emerald-400']) {
+  color: #a9d2f8;
+}
+html.cx-dark.cx-cb :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='bg-[#ECFDF5]'], [class~='bg-emerald-50']) {
+  background-color: rgba(56, 152, 236, 0.22);
+}
+
+@media (max-width: 1023.98px) {
+  /* the page name sits in the top row now, so the page starts closer to it */
+  html.cx-app .cx-app-page[data-app-tab]:not([data-app-tab='home']) .cx-app-content {
+    padding-top: 6px;
+  }
+}
+
+/* ---------- Dark mode (app only, off by default). A soft dark, not black: page #1C2B3B, cards #27394C.
+   Section colours, buttons, pictures and status colours keep their own colours. ---------- */
+html.cx-dark .cx-app-page {
+  /* a soft navy with two washes of the logo's cyan and ocean blue; the very top stays one flat colour so it joins
+     the phone's status strip without a seam */
+  background:
+    radial-gradient(95% 320px at 100% 250px, rgba(0, 180, 204, 0.2), rgba(0, 180, 204, 0) 70%),
+    radial-gradient(90% 300px at 0 420px, rgba(47, 143, 196, 0.2), rgba(47, 143, 196, 0) 70%),
+    linear-gradient(180deg, #25394f 0, #203247 520px);
+  color: #e2e8f0;
+  color-scheme: dark;
+}
+html.cx-dark .cx-app-top-title,
+html.cx-dark .cx-app-top button {
+  color: #e8eef4;
+}
+html.cx-dark .cx-app-top svg {
+  color: #cbd5e1;
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='bg-white'], .cx-card, .cx-menu-card, .cx-menu-tile),
+html.cx-dark .sheet-backdrop .sheet-panel {
+  background-color: #2e445b;
+  border-color: #4a647e;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 1px 2px rgba(4, 12, 24, 0.3),
+    0 12px 22px -12px rgba(4, 12, 24, 0.7);
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='bg-gray-50'], [class~='bg-slate-50'], [class~='bg-slate-100'], [class~='bg-[#FAFBFC]'], [class~='bg-[#F8FAFC]']) {
+  background-color: #27394d;
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='text-slate-900'], [class~='text-slate-800'], [class~='text-gray-900'], [class~='text-slate-700']) {
+  color: #e8eef4;
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='text-slate-600'], [class~='text-slate-500'], [class~='text-gray-600'], [class~='text-gray-500']) {
+  color: #bccad8;
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='text-slate-400'], [class~='text-gray-400']) {
+  color: #9fb0c2;
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class*='border-slate-'], [class*='border-gray-'], [class*='border-[#E'], [class*='border-[#D'], [class*='divide-slate-']) {
+  border-color: #4a647e;
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is(input, select, textarea) {
+  background-color: #25384c;
+  border-color: #4f6a84;
+  color: #e8eef4;
+}
+/* a typing box that sits inside its own rounded bar (Ask CeenAI, Messages) stays see-through */
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is(input, textarea)[class~='bg-transparent'] {
+  background-color: transparent;
+}
+/* white-ish boxes of every kind become the card colour */
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='bg-white/50'], [class~='bg-white/60'], [class~='bg-white/70'], [class~='bg-white/80'], [class~='bg-white/90'], [class~='bg-white/95'], [class~='bg-slate-200'], [class~='bg-gray-100']) {
+  background-color: #2e445b;
+}
+/* boxes with a soft section tint fading to white: keep a faint sheen at the top only */
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class*='bg-[linear-gradient(180deg,#F'], [class*='bg-[linear-gradient(135deg,#F'], [class*='from-[#F'], [class~='bg-gradient-to-br']:is([class*='-50 '], [class$='-50'], [class*='-50/']), [class~='bg-gradient-to-r']:is([class*='-50 '], [class$='-50'], [class*='-50/']), [class~='bg-gradient-to-b']:is([class*='-50 '], [class$='-50'], [class*='-50/'])) {
+  background-color: #2e445b;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0) 70%);
+}
+/* soft tinted panels turn into a faint tint of the same family */
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='bg-[#F1F8FC]'], [class~='bg-[#F1F7FE]'], [class~='bg-[#E8F4FA]'], [class~='bg-[#E6F3FA]'], [class~='bg-[#EAF5FB]'], [class~='bg-[#EEF2F6]'], [class~='bg-[#CFE6F3]'], [class~='bg-[#E6F7FB]'], [class~='bg-[#F4FAFD]'], [class~='bg-[#E8F3FD]'], [class~='bg-[#F1F5FB]'], [class~='bg-[#F1F5F9]'], [class~='bg-[#EEF3FA]'], [class~='bg-[#EEF1F5]'], [class~='bg-[#EAF0FA]'], [class~='bg-[#E4ECF1]'], [class~='bg-[#DCE7F5]'], [class~='bg-[#FAFBFF]'], [class~='bg-[#FBFEFE]'], [class~='bg-cyan-50'], [class~='bg-sky-50'], [class~='bg-blue-50']) {
+  background-color: rgba(96, 180, 232, 0.22);
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='bg-amber-50'], [class~='bg-[#F3E8D8]'], [class~='bg-[#FDF0DC]'], [class~='bg-[#FFFBEB]'], [class~='bg-[#FEF4E6]'], [class~='bg-[#FEF3C7]'], [class~='bg-orange-50'], [class~='bg-yellow-50']) {
+  background-color: rgba(245, 158, 11, 0.24);
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='bg-red-50'], [class~='bg-[#FDECEF]'], [class~='bg-[#FFF1F3]'], [class~='bg-[#FBDDE3]'], [class~='bg-[#FEF3F2]'], [class~='bg-rose-50']) {
+  background-color: rgba(244, 84, 104, 0.26);
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='bg-[#ECFDF5]'], [class~='bg-[#E6FBF7]'], [class~='bg-[#F0FDFA]'], [class~='bg-[#E6FAF6]'], [class~='bg-[#E2EEE6]'], [class~='bg-teal-50'], [class~='bg-emerald-50'], [class~='bg-green-50']) {
+  background-color: rgba(45, 212, 191, 0.23);
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='bg-[#ECEEFD]'], [class~='bg-[#F3EEFE]'], [class~='bg-[#FAF8FF]'], [class~='bg-[#F7F4FE]'], [class~='bg-[#F1ECFD]'], [class~='bg-[#EFE4EE]'], [class~='bg-violet-50'], [class~='bg-purple-50'], [class~='bg-indigo-50']) {
+  background-color: rgba(157, 124, 250, 0.3);
+}
+/* section-colour words get a lighter shade of the same colour so they read on dark */
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='text-teal-700'], [class~='text-teal-800'], [class~='text-[#0F766E]'], [class~='text-[#047857]'], [class~='text-emerald-600'], [class~='text-emerald-700'], [class~='text-green-700']) {
+  color: #5eead4;
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='text-[#0A6A96]'], [class~='text-[#0A6A8F]'], [class~='text-[#0078A8]'], [class~='text-cyan-600'], [class~='text-cyan-700'], [class~='text-[#0A3558]']) {
+  color: #7cc7e8;
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='text-[#1A5CB8]'], [class~='text-[#1E6FD9]'], [class~='text-blue-600'], [class~='text-blue-700'], [class~='text-[#3F4FD6]'], [class~='text-[#1E3A8A]'], [class~='text-[#1E3A5F]'], [class~='text-blue-800'], [class~='text-blue-900']) {
+  color: #a9c8f5;
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='text-[#B45309]'], [class~='text-amber-800'], [class~='text-orange-600'], [class~='text-[#7A5223]'], [class~='text-amber-700'], [class~='text-amber-600'], [class~='text-[#92400E]'], [class~='text-[#8E3F0B]'], [class~='text-amber-900'], [class~='text-[#C2650C]'], [class~='text-orange-700'], [class~='text-orange-800'], [class~='text-yellow-800']) {
+  color: #fbbf24;
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='text-[#B42318]'], [class~='text-red-700'], [class~='text-[#B3284B]'], [class~='text-red-600'], [class~='text-rose-600'], [class~='text-rose-700'], [class~='text-[#E11D48]'], [class~='text-red-800'], [class~='text-red-500'], [class~='text-rose-500']) {
+  color: #ff9fae;
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='text-[#5B33B6]'], [class~='text-[#6E3FD8]'], [class~='text-[#26307F]'], [class~='text-[#3F4FD6]'], [class~='text-violet-700'], [class~='text-purple-700'], [class~='text-[#4C2A9E]'], [class~='text-[#6D3FD8]'], [class~='text-violet-600'], [class~='text-purple-600'], [class~='text-indigo-600'], [class~='text-indigo-700']) {
+  color: #c4b5fd;
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='text-gray-800'], [class~='text-gray-700'], [class~='text-[#0F172A]'], [class~='text-[#1E293B]'], [class~='text-slate-950'], [class~='text-black']) {
+  color: #e8eef4;
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) {
+  color: #e8eef4;
+}
+/* white buttons with an outline */
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) button:is([class~='bg-white'], [class~='bg-white/70'], [class~='bg-white/80'], [class~='bg-white/95']) {
+  background-color: #3a526a;
+  border-color: #5b7691;
+  color: #e8eef4;
+}
+html.cx-dark.cx-cb .cx-pill-green,
+html.cx-dark.cx-cb .cx-pill-teal {
+  background: rgba(56, 152, 236, 0.22);
+  color: #a9d2f8;
+}
+html.cx-dark.cx-cb .cx-pill-amber {
+  background: rgba(255, 140, 0, 0.22);
+  color: #ffc078;
+}
+/* Menu in dark: the picture stands straight on the tile */
+html.cx-dark .cx-menu-well .cx-art {
+  filter: saturate(0.8) drop-shadow(0 5px 5px rgba(4, 12, 24, 0.45));
+}
+/* date tile: a lighter face and a brighter edge so it stands off the card */
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) .cx-date-tile {
+  background-color: #3a546d;
+  box-shadow:
+    0 0 0 1.5px #58b3a6,
+    0 4px 8px -4px rgba(4, 12, 24, 0.6);
+}
+/* Ask CeenAI in dark follows the same soft navy as the other pages instead of near-black */
+html.cx-dark .cx-app-page-ai :is([class~='bg-slate-900'], [class~='bg-[#0F172A]'], .cx-ai-drawer) {
+  background-color: #203247;
+}
+
+
+html.cx-dark .cx-app-ai-sub {
+  color: #5eead4;
+}
+html.cx-dark .cx-app-ai-sub > span:first-child {
+  background: #22d3ee;
+}
+@media (max-width: 1023.98px) {
+  /* Ask CeenAI in the app: the row under the top now holds only its buttons, at the end */
+  html.cx-app .cx-app-page-ai main .cx-app-hide + div + div,
+  html.cx-app .cx-app-page-ai main [data-testid='ai-export-chat'] {
+    margin-inline-start: 0;
+  }
+}
+@media (max-width: 1023.98px) {
+  /* Ask CeenAI: the space behind the bar continues the page colour instead of showing a grey band */
+  html.cx-app .cx-app-page-ai main .safe-bottom.safe-bottom {
+    border-bottom-color: #fff;
+  }
+  html.cx-app.cx-dark .cx-app-page-ai main .safe-bottom.safe-bottom {
+    border-bottom-color: #203247;
+  }
+}
+
+/* dark mode: the greeting keeps its colour. The pale wash becomes a cyan and ocean glow and the rings stay cyan,
+   only deeper, so Home still looks like CeenAiX with the lights down. */
+html.cx-dark .cx-home-hero > div[aria-hidden='true'] {
+  background-image:
+    radial-gradient(95% 130% at 100% 40%, rgba(0, 180, 204, 0.3) 0%, rgba(0, 120, 168, 0.2) 42%, rgba(0, 120, 168, 0) 74%) !important;
+  -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent 96%);
+  mask-image: linear-gradient(to bottom, #000 45%, transparent 96%);
+}
+html.cx-dark .cx-home-hero > svg[aria-hidden='true'] {
+  opacity: 1;
+}
+html.cx-dark .cx-home-hero > svg[aria-hidden='true'] circle[stroke='#CFFAFE'] {
+  stroke: #22b8d6;
+  opacity: 0.2;
+}
+html.cx-dark .cx-home-hero > svg[aria-hidden='true'] circle[stroke='#BAE6FD'] {
+  stroke: #4aa8e8;
+  opacity: 0.22;
+}
+html.cx-dark .cx-home-hero > svg[aria-hidden='true'] circle[stroke='#0891B2'] {
+  stroke: #67e8f9;
+  opacity: 0.4;
+}
+html.cx-dark .cx-home-hero > svg[aria-hidden='true'] path {
+  stroke: #a5f3fc;
+  opacity: 0.6;
+}
+html.cx-dark .cx-home-hero > svg[aria-hidden='true'] circle[fill='#0891B2'] {
+  fill: #67e8f9;
+  opacity: 0.7;
+}
+
+/* dark mode: the chosen page tab or chip turns light with navy lettering, like the open tab in the bar */
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) [class~='bg-slate-800'][class~='text-white'] {
+  background-color: #e6f0f6;
+  border-color: #e6f0f6;
+  color: #0a3558;
+}
+/* dark mode: Home chart lines and numbers are lifted so they read on the dark plot */
+html.cx-dark .cx-home-chart svg {
+  filter: brightness(1.55) saturate(0.95);
+}
+html.cx-dark .cx-home-chart svg text {
+  fill: #b7c6d6;
+}
+
+/* Ask CeenAI: the Chats button shares the top row with the bell, and a fine line closes the top row.
+   Chats opens a side panel that also holds Export chat and Clear chat. */
+@media (max-width: 1023.98px) {
+  html.cx-app .cx-app-page-ai .cx-app-top {
+    gap: 4px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.24);
+  }
+  html.cx-app .cx-app-page-ai .cx-app-top-title {
+    margin-inline-end: 4px;
+  }
+}
+.cx-ai-drawer {
+  animation: cx-drawer-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+[dir='rtl'] .cx-ai-drawer {
+  animation-name: cx-drawer-in-rtl;
+}
+.cx-ai-drawer-dim {
+  animation: cx-dim-in 0.2s ease-out;
+}
+@keyframes cx-drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes cx-drawer-in-rtl {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes cx-dim-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cx-ai-drawer,
+  .cx-ai-drawer-dim {
+    animation: none;
+  }
+}
+
+/* Ask CeenAI: the "Delete chat" question opens while the Chats side panel is still open, so it sits above the panel. */
+html.cx-app body:has(.cx-ai-drawer) .sheet-backdrop {
+  z-index: 80;
+}
+
+/* dark mode: a switch keeps a white knob, and its "off" track is a quiet grey-blue so "on" (ocean blue) stands out */
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) [role='switch'] > span[class~='bg-white'] {
+  background-color: #fff;
+  box-shadow: 0 1px 3px rgba(4, 12, 24, 0.5);
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) [role='switch'][class~='bg-slate-300'] {
+  background-color: #4f6a84;
+}
+
+/* ---------- Dark mode, colour pass: dark is the same CeenAiX with the lights down, so colour stays. ---------- */
+/* the logo's word is lifted so its teal-to-blue reads on the dark top row */
+html.cx-dark .cx-app-top [data-testid='patient-topbar-logo'] img:last-child {
+  filter: brightness(1.5) saturate(1.15);
+}
+/* allergy alert: a clear red band, as in light mode */
+html.cx-dark .cx-app-page main > [class~='bg-red-50'] {
+  background: linear-gradient(90deg, rgba(225, 29, 72, 0.4), rgba(225, 29, 72, 0.24));
+  border-color: rgba(251, 113, 133, 0.5);
+}
+html.cx-dark .cx-app-page main > [class~='bg-red-50'] :is([class~='text-red-700'], [class~='text-red-600'], svg) {
+  color: #ffd0d6;
+}
+/* tinted boxes keep an edge in their own colour */
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='border-amber-100'], [class~='border-amber-200'], [class~='border-amber-300'], [class~='border-orange-200'], [class~='border-[#F3D9A6]'], [class~='border-[#F5D9A8]']) {
+  border-color: rgba(245, 158, 11, 0.5);
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='border-red-100'], [class~='border-red-200'], [class~='border-rose-100'], [class~='border-rose-200']) {
+  border-color: rgba(251, 113, 133, 0.5);
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='border-teal-100'], [class~='border-teal-200'], [class~='border-emerald-100'], [class~='border-emerald-200']) {
+  border-color: rgba(45, 212, 191, 0.45);
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='border-violet-100'], [class~='border-violet-200'], [class~='border-purple-100'], [class~='border-purple-200'], [class~='border-indigo-100'], [class~='border-indigo-200']) {
+  border-color: rgba(167, 139, 250, 0.5);
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='border-cyan-100'], [class~='border-cyan-200'], [class~='border-sky-100'], [class~='border-sky-200'], [class~='border-blue-100'], [class~='border-blue-200']) {
+  border-color: rgba(96, 180, 232, 0.5);
+}
+/* a box tinted from the page's own colour list (Documents types and the like): same colour, deeper */
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) .cx-tint {
+  background-color: color-mix(in srgb, var(--cx-t, #7dbee6) 30%, #2e445b) !important;
+  color: color-mix(in srgb, var(--cx-t, #7dbee6) 42%, #fff) !important;
+}
+/* the count inside the chosen page tab */
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) [class~='bg-slate-800'][class~='text-white'] [class~='bg-white/20'] {
+  background-color: #0a3558;
+  color: #fff;
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) [class~='bg-slate-800'][class~='text-white'] [class*='text-white/'] {
+  color: rgba(10, 53, 88, 0.72);
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) [class~='!text-[#0A3558]'] {
+  color: #d5ebf7 !important;
+}
+/* a switched-off button (for example Send before anything is typed) is a quiet grey-blue, not a light patch */
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) button:disabled:is([class*='disabled:bg-slate-'], [class*='disabled:bg-[#CBD5E1]'], [class*='disabled:bg-gray-']) {
+  background-color: #3a526a;
+  color: #93a6b9;
+  box-shadow: none;
+}
+
+/* ---------- Typing bars (Ask CeenAI, an open conversation) sit close above the navigation bar: the spare gap
+   between the "encrypted" line and the bar is cut to about 10px so more of the chat shows. ---------- */
+@media (max-width: 1023.98px) {
+  html.cx-app .cx-app-page main :is(div, form).safe-bottom.safe-bottom:has(input, textarea) {
+    border-bottom-width: calc(var(--safe-bottom) - 10px);
+    padding-bottom: 4px;
+  }
+}
+@media (max-width: 1023.98px) {
+  /* an open conversation fills the screen exactly: the app's page starts 6px under the top row, not 16px */
+  html.cx-app .cx-app-page[data-app-tab]:not([data-app-tab='home']) main [class~='-mt-4'][class*='h-[calc(100dvh-56px)]'] {
+    margin-top: -6px;
+  }
+}
+/* dark mode: a pointer hovering a quiet button or tab (mouse, trackpad) gets a soft lift, never a light patch */
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class*='hover:bg-white'], [class*='hover:bg-slate-50'], [class*='hover:bg-slate-100'], [class*='hover:bg-gray-50'], [class*='hover:bg-gray-100']):hover:not([class~='bg-slate-800']) {
+  background-color: #435d77;
+}
+@media (max-width: 1023.98px) {
+  /* the hint inside a message typing box stays on one line on narrow phones */
+  html.cx-app .cx-app-page main form.safe-bottom textarea::placeholder {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 374.98px) {
+  /* small phones: Ask CeenAI's line under the title fits whole (tighter row edges, no gap wasted) */
+  html.cx-app .cx-app-page-ai .cx-app-top {
+    gap: 0;
+    padding-inline: 8px 8px;
+  }
+  html.cx-app .cx-app-page-ai .cx-app-top-title {
+    margin-inline-end: 0;
+  }
+  html.cx-app .cx-app-ai-sub {
+    letter-spacing: -0.01em;
+  }
+}
+/* Menu: the small explanation box of a setting opens with a soft rise */
+.cx-menu-pop {
+  animation: cx-pop-in 0.16s ease-out;
+}
+@keyframes cx-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cx-menu-pop {
+    animation: none;
+  }
+}
+html.cx-dark .cx-app-page main .cx-menu-pop {
+  background-color: #38516a;
+  border-color: #5b7691;
+  box-shadow:
+    0 2px 4px rgba(4, 12, 24, 0.3),
+    0 18px 34px -12px rgba(4, 12, 24, 0.8);
+}
+
+/* Plain line icons (no box): Notifications rows in the app. Lines take the section colour. */
+.cx-tone-plain svg [stroke]{stroke:currentColor}
+.cx-tone-plain svg [fill='#fff']{fill:none}
+.cx-tone-plain svg [fill='#0078A8'],.cx-tone-plain svg [fill='#0D9488']{fill:currentColor}
+.cx-tone-plain svg [fill='#CFE6F3']{fill:currentColor;fill-opacity:.2}
+html.cx-dark .cx-tone-plain[data-hue='teal']{color:#5fd4c4}
+html.cx-dark .cx-tone-plain[data-hue='sky']{color:#7db8f5}
+html.cx-dark .cx-tone-plain[data-hue='violet']{color:#b69cf5}
+html.cx-dark .cx-tone-plain[data-hue='slate']{color:#b4c2d1}
+html.cx-dark .cx-tone-plain[data-hue='amber']{color:#f0b057}
+html.cx-dark .cx-tone-plain[data-hue='rose']{color:#f58aa2}
+html.cx-dark .cx-tone-plain[data-hue='green']{color:#5fd4a0}
+html.cx-dark .cx-tone-plain[data-hue='navy']{color:#6cc3e8}
+html.cx-dark .cx-tone-plain[data-hue='red']{color:#f59a90}
+
+/* ---------- My Profile in the app (her note 12-09: less overstimulating, still with depth and detail) ----------
+   The five section headers are calm white rows. Each section keeps its own colour on a raised icon chip, a faint
+   wash behind it, and a thin colour line under the header while the section is open. */
+html.cx-look #profile-personal { --pc1: #2563eb; --pc2: #0891b2; }
+html.cx-look #profile-emirates { --pc1: #059669; --pc2: #0d9488; }
+html.cx-look #profile-insurance { --pc1: #1e3a5f; --pc2: #1d4ed8; }
+html.cx-look #profile-family { --pc1: #ea580c; --pc2: #d97706; }
+html.cx-look #profile-security { --pc1: #7c3aed; --pc2: #c026d3; }
+html.cx-look:not(.cx-prof-old) section[id^='profile-'] {
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 1px 2px rgba(15, 23, 42, 0.05),
+    0 10px 22px -12px rgba(15, 23, 42, 0.26);
+}
+html.cx-look:not(.cx-prof-old) .cx-prof-head {
+  grid-template-columns: 36px minmax(0, 1fr) 26px;
+  gap: 0 10px;
+  padding: 11px 10px;
+  color: #0f172a;
+  background: #fff;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--pc1) 9%, #fff), #fff 58%);
+  -webkit-tap-highlight-color: transparent;
+}
+html.cx-look[dir='rtl']:not(.cx-prof-old) .cx-prof-head {
+  background: linear-gradient(270deg, color-mix(in srgb, var(--pc1) 9%, #fff), #fff 58%);
+}
+html.cx-look:not(.cx-prof-old) .cx-prof-head[aria-expanded='true'] {
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--pc1) 55%, #fff);
+}
+html.cx-look:not(.cx-prof-old) .cx-prof-chip {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  color: #fff;
+  background: linear-gradient(145deg, var(--pc2), var(--pc1));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.14),
+    0 6px 10px -5px color-mix(in srgb, var(--pc1) 70%, transparent);
+}
+html.cx-look:not(.cx-prof-old) .cx-prof-sub {
+  color: #64748b;
+}
+html.cx-look:not(.cx-prof-old) .cx-prof-chev {
+  color: #475569;
+  background: #f1f5f9;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+html.cx-dark:not(.cx-prof-old) section[id^='profile-'] {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 10px 22px -12px rgba(4, 12, 24, 0.6);
+}
+html.cx-dark:not(.cx-prof-old) .cx-app-page main .cx-prof-head {
+  color: #eef4fa;
+  background: #2e445b;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--pc2) 24%, #2e445b), #2e445b 62%);
+}
+html.cx-dark[dir='rtl']:not(.cx-prof-old) .cx-app-page main .cx-prof-head {
+  background: linear-gradient(270deg, color-mix(in srgb, var(--pc2) 24%, #2e445b), #2e445b 62%);
+}
+html.cx-dark:not(.cx-prof-old) .cx-prof-head[aria-expanded='true'] {
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--pc2) 70%, #2e445b);
+}
+html.cx-dark:not(.cx-prof-old) .cx-app-page main .cx-prof-sub {
+  color: #a9b9c9;
+}
+html.cx-dark:not(.cx-prof-old) .cx-app-page main .cx-prof-chev {
+  color: #d5e2ee;
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: none;
+}
+/* Profile photo in dark: a soft ring instead of a stark white one */
+html.cx-dark .cx-app-page main [class*='shadow-[0_0_0_3px_#EFF6FF'] {
+  border-color: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 0 3px rgba(125, 190, 230, 0.32), 0 10px 18px -10px rgba(4, 12, 24, 0.6);
+}
+
+/* One icon style in the app (her rule 12-09): the small icon squares on list rows (Settings, Documents, Profile
+   fields, Insurance, Imaging reports) become plain outline icons like everywhere else. Colours stay. */
+html.cx-look :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) .cx-icon-sq.cx-icon-sq {
+  width: 24px !important;
+  height: 24px !important;
+  border-radius: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+}
+html.cx-look :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) .cx-icon-sq.cx-icon-sq > svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* =====================================================================================================
+   Website look (html.cx-site): the app's styles on the website's own layout. The top bar and the side
+   menu keep their place and their rows; there is no bottom bar and no Menu page.
+   ===================================================================================================== */
+/* the same soft blue wash behind the pages */
+html.cx-site:not(.cx-dark) .cx-app-page {
+  background: linear-gradient(180deg, #e6f2f9 0, #eef5fa 400px, #eff4f8 100%);
+}
+/* dark mode: the top bar and the side menu are one quiet navy, a shade deeper than the page, with a fine edge */
+html.cx-dark .cx-chrome {
+  background-color: #1d2e42;
+  border-color: #3a5068;
+  color: #e8eef4;
+  box-shadow: none;
+}
+html.cx-dark .cx-chrome img[src*='logo-word'] {
+  filter: brightness(1.5) saturate(1.15);
+}
+html.cx-dark .cx-chrome [class*='border-cyan-100'] {
+  border-color: #4a647e;
+}
+
+/* My Profile on desktop: the same calm section header as on the phone (colour on the chip, a faint wash and a line) */
+html.cx-look:not(.cx-prof-old) .cx-prof-head-d {
+  padding-block: 16px;
+  color: #0f172a;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--pc1) 9%, #fff), #fff 46%);
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--pc1) 55%, #fff);
+}
+html.cx-look[dir='rtl']:not(.cx-prof-old) .cx-prof-head-d {
+  background: linear-gradient(270deg, color-mix(in srgb, var(--pc1) 9%, #fff), #fff 46%);
+}
+html.cx-look:not(.cx-prof-old) .cx-prof-chip-d {
+  color: #fff;
+  background: linear-gradient(145deg, var(--pc2), var(--pc1));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.14),
+    0 8px 12px -6px color-mix(in srgb, var(--pc1) 70%, transparent);
+}
+html.cx-look:not(.cx-prof-old) .cx-prof-act {
+  color: var(--pc1);
+  background: #fff;
+  border-color: color-mix(in srgb, var(--pc1) 34%, #fff);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+html.cx-look:not(.cx-prof-old) .cx-prof-act:hover {
+  background: color-mix(in srgb, var(--pc1) 7%, #fff);
+}
+html.cx-look:not(.cx-prof-old) .cx-prof-act-badge {
+  color: var(--pc1);
+  background: color-mix(in srgb, var(--pc1) 12%, #fff);
+}
+html.cx-dark:not(.cx-prof-old) .cx-app-page main .cx-prof-head-d {
+  color: #eef4fa;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--pc2) 24%, #2e445b), #2e445b 50%);
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--pc2) 70%, #2e445b);
+}
+html.cx-dark[dir='rtl']:not(.cx-prof-old) .cx-app-page main .cx-prof-head-d {
+  background: linear-gradient(270deg, color-mix(in srgb, var(--pc2) 24%, #2e445b), #2e445b 50%);
+}
+html.cx-dark:not(.cx-prof-old) .cx-app-page main .cx-prof-act {
+  color: #e8eef4;
+  background: #3a526a;
+  border-color: #5b7691;
+}
+html.cx-dark:not(.cx-prof-old) .cx-app-page main .cx-prof-act-badge {
+  color: #e8eef4;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+/* dark mode: side menu icons keep their own colour, in a lighter shade that reads on navy */
+html.cx-dark .cx-chrome svg[style*='--cx-hue'] {
+  color: color-mix(in srgb, var(--cx-hue) 48%, #fff) !important;
+}
+/* dark mode: fine lines between rows, and thin outlines drawn as rings, follow the dark edge colour */
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class*='divide-slate-'], [class*='divide-gray-'], [class*='divide-[#E']) > * {
+  border-color: #4a647e;
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class*='ring-[#E'], [class~='ring-[#DBE6F7]'], [class~='ring-slate-100'], [class~='ring-slate-200'], [class~='ring-gray-200']) {
+  --tw-ring-color: #4a647e;
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='ring-[#D3ECF7]'], [class~='ring-[#E3EFFD]'], [class~='ring-blue-200']) {
+  --tw-ring-color: rgba(96, 180, 232, 0.5);
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='ring-teal-100'], [class~='ring-teal-200'], [class~='ring-emerald-200']) {
+  --tw-ring-color: rgba(45, 212, 191, 0.45);
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='ring-red-200'], [class*='border-red-100/'], [class*='border-rose-100/'], [class~='border-[#F3C5CF]']) {
+  --tw-ring-color: rgba(251, 113, 133, 0.5);
+  border-color: rgba(251, 113, 133, 0.5);
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='ring-orange-100'], [class~='ring-orange-200'], [class*='border-orange-100/'], [class*='border-amber-100/'], [class~='border-orange-100']) {
+  --tw-ring-color: rgba(245, 158, 11, 0.5);
+  border-color: rgba(245, 158, 11, 0.5);
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class*='border-blue-100/'], [class*='border-cyan-100/'], [class*='border-sky-100/']) {
+  border-color: rgba(96, 180, 232, 0.5);
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='text-emerald-800'], [class~='text-emerald-900'], [class~='text-teal-900'], [class~='text-green-800'], [class~='text-teal-600']) {
+  color: #5eead4;
+}
+/* a soft tinted header band fading down (calendar month row): a faint teal sheen */
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class*='from-[#E6FBF7]'], [class*='from-[#E']) {
+  background-color: transparent;
+  background-image: linear-gradient(180deg, rgba(45, 212, 191, 0.16), rgba(45, 212, 191, 0.05));
+}
+
+/* dark mode, desktop: the open conversation in the Messages list is a soft blue tint, not a light patch */
+@media (min-width: 1024px) {
+  html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) [class~='lg:bg-[#F1F7FE]'] {
+    background-color: rgba(96, 180, 232, 0.2);
+    box-shadow: inset 0 0 0 1px rgba(96, 180, 232, 0.45);
+  }
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) [class~='before:bg-slate-200']::before,
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) [class~='after:bg-slate-200']::after {
+  background-color: #4a647e;
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) [class~='ring-[#F6D5D1]'] {
+  --tw-ring-color: rgba(251, 113, 133, 0.5);
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) [class~='ring-amber-200'] {
+  --tw-ring-color: rgba(245, 158, 11, 0.5);
+}
+
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) [class~='after:from-slate-200']::after {
+  --tw-gradient-from: #4a647e var(--tw-gradient-from-position);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+}
+/* section-colour words that had no lighter shade yet */
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='text-[#0A5F86]'], [class~='text-[#1E4E8C]'], [class~='text-[#2E5468]']) {
+  color: #a9d4f0;
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) [class~='text-[#2F6B47]'] {
+  color: #5eead4;
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) [class~='text-[#7A3E6E]'] {
+  color: #e3b3da;
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) :is([class~='text-[#D92D20]'], [class~='text-[#D92D51]']):not(.cx-tone-plain) {
+  color: #ff9fae;
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) [class~='text-[#C26A06]']:not(.cx-tone-plain) {
+  color: #fbbf24;
+}
+html.cx-dark :is(.cx-app-page main, .sheet-backdrop, .cx-chrome) [class~='text-[#3F5167]']:not(.cx-tone-plain) {
+  color: #b4c2d1;
+}
+/* dark mode: hovering a top-bar button or a Portals row gives a soft lift, never a pale patch */
+html.cx-dark .cx-chrome :is([class*='hover:from-cyan-50'], [class*='hover:bg-cyan-50']):hover {
+  background-image: none;
+  background-color: #2f455c;
+}
+
+/* Website look, Dashboard: the four shortcut boxes are not shown (each one is a thumb away: Book beside Next
+   appointment, New message in Messages, View lab results in Health overview, the AI button at the corner), so the
+   greeting does not keep room for them. */
+html.cx-look .cx-home-hero {
+  padding-bottom: 2px;
+}
+
+/* the greeting is shorter now, so its soft rings run on behind the next row (as before), and that row is drawn on top
+   of them instead of under a faded wash */
+html.cx-look .cx-home-hero ~ * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Website look, compact size (demo switch; her notes 12-09 11:15 and 11:24 PM: a website can be more compact, but the
+   text keeps the branch's sizes, the side menu's 14px included). On computers only the space shrinks: page edges, gaps
+   between boxes, padding inside boxes, and the height of buttons, text boxes and side-menu rows. */
+@media (min-width: 1024px) {
+  html.cx-site.cx-compact .cx-app-content.cx-app-content {
+    padding: 16px 20px 20px;
+  }
+  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) [class~='space-y-6'] > :not(:first-child) { margin-top: 16px; }
+  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) [class~='space-y-5'] > :not(:first-child) { margin-top: 14px; }
+  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) [class~='space-y-4'] > :not(:first-child) { margin-top: 12px; }
+  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) [class~='gap-6'] { gap: 16px; }
+  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) [class~='gap-x-6'] { column-gap: 16px; }
+  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) [class~='gap-5'] { gap: 14px; }
+  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) [class~='gap-4'] { gap: 12px; }
+  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) :is([class~='p-4'], [class~='p-5']) { padding: 12px; }
+  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) :is([class~='p-6'], [class~='lg:p-6']) { padding: 16px; }
+  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) :is([class~='px-4'], [class~='px-5']) { padding-inline: 12px; }
+  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) :is([class~='px-6'], [class~='sm:px-6'], [class~='lg:px-6']) { padding-inline: 16px; }
+  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) :is([class~='py-4'], [class~='py-5']) { padding-block: 12px; }
+  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) :is([class~='py-6'], [class~='lg:py-6']) { padding-block: 16px; }
+  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) [class~='py-3.5'] { padding-block: 10px; }
+  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) [class~='mt-6'] { margin-top: 16px; }
+  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) [class~='mb-6'] { margin-bottom: 16px; }
+  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) :is([class~='min-h-[44px]'], [class~='min-h-11']) { min-height: 38px; }
+  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) [class~='h-11'] { height: 38px; }
+  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) :is(input, select)[class*='h-12'], html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) :is(input, select)[class~='min-h-[48px]'] { height: 42px; min-height: 42px; }
+  html.cx-site.cx-compact :is(.cx-app-content, .sheet-backdrop) [class~='min-h-[100px]'] { min-height: 84px; }
+  /* the greeting band still reaches the page edges */
+  html.cx-site.cx-compact .cx-app-content .cx-home-hero.cx-home-hero {
+    margin: -16px -20px 0;
+    padding-inline: 20px;
+    padding-top: 16px;
+  }
+  /* side menu and top bar: same text, slimmer rows */
+  html.cx-site.cx-compact .cx-chrome [class~='min-h-11'] { min-height: 38px; }
+  html.cx-site.cx-compact .cx-chrome [class~='py-4'] { padding-block: 10px; }
+  html.cx-site.cx-compact .cx-chrome[class~='sm:py-4'] { padding-block: 10px; }
+}
+
+/* Website look, computers (her note 12-09 11:28 PM): My Health, Medications, Lab Results, Imaging and Scans, Documents
+   and Insurance sit further in from the side menu, so the reading line starts in a calmer place. */
+@media (min-width: 1024px) {
+  html.cx-site .cx-app-content.cx-app-content:is([data-cx-page='records'], [data-cx-page='prescriptions'], [data-cx-page='lab-results'], [data-cx-page='imaging'], [data-cx-page='documents'], [data-cx-page='insurance']) {
+    padding-inline: 48px;
+  }
+}
+
+/* ---------- Row lines (her note 12-09 11:35 PM): the lines between rows and the lines across a box were so faint
+   they were easy to miss. In light mode they now have the same strength as a box edge, on every page. Dark mode
+   keeps its own lines (rules above). ---------- */
+html.cx-look:not(.cx-dark)
+  :is(.divide-slate-100, .divide-slate-200, .divide-gray-100, .divide-gray-200, [class~='divide-[#EEF2F6]'])
+  > :not([hidden]) ~ :not([hidden]) {
+  border-color: #d5dde7;
+}
+html.cx-look:not(.cx-dark)
+  :is([class~='border-t'], [class~='border-b'], [class~='border-y'], [class~='lg:border-t'], [class~='sm:border-t'], [class~='border-l'], [class~='border-r'], [class~='border-s'], [class~='border-e'], [class~='lg:border-l'], [class~='lg:border-r'], [class~='sm:border-l'], [class~='sm:border-r'], [class~='lg:border-s'], [class~='sm:border-s'], [class~='md:border-s']):is(
+    [class~='ailt:border-slate-200'],
+    .border-slate-100,
+    .border-slate-200,
+    .border-gray-100,
+    .border-gray-200,
+    [class~='border-[#EEF2F6]'],
+    [class~='border-[#F1F5F9]'],
+    [class~='border-[#E8EDF3]']
+  ):not([class~='border']) {
+  border-color: #d5dde7;
+}
+/* small boxes inside a card had the same faint edge: give them the same line strength */
+html.cx-look:not(.cx-dark) :is(.cx-app-page main, .sheet-backdrop)
+  [class~='border']:is([class~='border-[#EEF2F6]'], .border-slate-100, .border-gray-100, [class~='border-[#F1F5F9]']) {
+  border-color: #d5dde7;
+}

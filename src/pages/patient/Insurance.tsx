@@ -38,7 +38,7 @@ const NAVY_NOTE = 'flex items-start gap-2.5 rounded-[14px] border border-[#DCE5F
 
 /** Small navy icon tile used beside benefits and documents. */
 const NavyTile = ({ name }: { name: PathIconName }) => (
-  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[#EEF3FA] text-[#1E3A8A]">
+  <span className="cx-icon-sq grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-[#EEF3FA] text-[#1E3A8A]">
     <PathIcon name={name} size={18} />
   </span>
 );
@@ -249,7 +249,7 @@ export const PatientInsurance = () => {
           : t('patient.insurance.contactInsurer');
     return (
       <>
-        <button type="button" onClick={handleDownloadCard} className={`${iui.btnPrimary} ${size === 'phone' ? 'px-2' : ''}`}>
+        <button type="button" onClick={handleDownloadCard} className={`${iui.btnPrimary} ${size === 'phone' ? 'whitespace-nowrap px-2 max-[374px]:gap-1.5 max-[374px]:px-1.5' : ''}`}>
           <PathIcon name="download" size={16} />
           {size === 'desktop' ? t('patient.insurance.downloadCard') : t('patient.insurance.downloadCardShort')}
         </button>
@@ -257,7 +257,7 @@ export const PatientInsurance = () => {
           type="button"
           onClick={handleContactInsurer}
           aria-expanded={contactInfoOpen}
-          className={`${ui.btnSecondary} ${size === 'phone' ? 'min-w-0 px-2 py-1' : ''}`}
+          className={`${ui.btnSecondary} ${size === 'phone' ? 'min-w-0 whitespace-nowrap px-2 py-1 max-[374px]:gap-1.5 max-[374px]:px-1.5' : ''}`}
         >
           <PathIcon name="phone" size={16} className="text-[#1E3A8A]" />
           {/* A long insurer name wraps to a second line on a phone instead of being cut off. */}
@@ -364,7 +364,7 @@ export const PatientInsurance = () => {
               {stat.label}
             </span>
             <span
-              className={`whitespace-nowrap text-[22px] font-extrabold leading-tight tracking-[-0.01em] ${
+              className={`whitespace-nowrap text-[22px] font-extrabold leading-tight tracking-[-0.01em] max-[374px]:text-[19px] ${
                 stat.amber ? 'text-[#B45309]' : stat.muted ? 'text-slate-400' : 'text-slate-900'
               }`}
             >

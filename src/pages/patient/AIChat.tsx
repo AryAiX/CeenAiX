@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useAppLook } from '../../lib/app-look';
 import { useTranslation } from 'react-i18next';
 import {
   AlertCircle,
@@ -198,7 +200,10 @@ export const PatientAIChat: React.FC = () => {
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const scrollAreaRef = useRef<HTMLDivElement | null>(null);
   const [aiTheme, setAiTheme] = useState<'dark' | 'light'>(readStoredAiTheme);
-  const isDarkTheme = aiTheme === 'dark';
+  // App look (phone app): this page follows the app's own Dark mode setting (light by default), so the page's
+  // sun / moon button is not shown there. On the website nothing changes.
+  const appLook = useAppLook();
+  const isDarkTheme = appLook.look ? appLook.dark : aiTheme === 'dark';
   const toggleTheme = () => {
     const next = isDarkTheme ? 'light' : 'dark';
     setAiTheme(next);
@@ -222,6 +227,22 @@ export const PatientAIChat: React.FC = () => {
   const [sendError, setSendError] = useState<string | null>(null);
   const [isSending, setIsSending] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  // App look: Chats, delete and export sit in the app's top row beside the bell (the slot is in PortalShell),
+  // so the page does not spend a second row on them. The slot only exists, and is only visible, in the phone app.
+  const [appToolsSlot, setAppToolsSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!appLook.app) {
+      setAppToolsSlot(null);
+      return undefined;
+    }
+    const find = () => {
+      const slot = document.getElementById('cx-app-top-tools');
+      setAppToolsSlot(slot && slot.parentElement && slot.parentElement.offsetParent !== null ? slot : null);
+    };
+    find();
+    window.addEventListener('resize', find);
+    return () => window.removeEventListener('resize', find);
+  }, [appLook.app]);
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
   const [recordUpdateFeedback, setRecordUpdateFeedback] = useState<string | null>(null);
   const [isApplyingRecordUpdates, setIsApplyingRecordUpdates] = useState(false);
@@ -758,30 +779,13 @@ export const PatientAIChat: React.FC = () => {
     'inline-flex h-[34px] min-w-[34px] items-center justify-center gap-1 rounded-[10px] px-1.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-40';
   const actionIconIdle = 'text-white/50 hover:bg-white/5 hover:text-white/85 ailt:text-slate-500 ailt:hover:bg-slate-100 ailt:hover:text-slate-900';
 
-  return (
-    <div className={`flex h-full w-full overflow-hidden ${isDarkTheme ? 'bg-slate-900 text-white' : 'ai-lt bg-slate-50 text-slate-900'}`}>
-      <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        {/* Header. Phone: the bot spans two rows, "Ask CeenAI" and the buttons share the first, the subtitle goes under the title. */}
-        <div className="grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 border-b border-slate-400/[0.22] bg-[#0F172A] py-2.5 pe-2.5 ps-4 sm:flex sm:gap-3 sm:px-7 sm:py-4 ailt:border-slate-200 ailt:bg-white">
-          <span
-            className="row-span-2 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[radial-gradient(circle_at_32%_26%,#1FB6D4_0%,#0078A8_48%,#0A3558_100%)] text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),inset_0_-4px_8px_rgba(10,53,88,0.45),0_0_14px_1px_rgba(0,180,204,0.45),0_0_4px_rgba(0,180,204,0.35),0_2px_4px_rgba(0,0,0,0.35)] sm:h-11 sm:w-11 ailt:shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),inset_0_-4px_8px_rgba(10,53,88,0.45),0_2px_6px_-1px_rgba(0,120,168,0.35)]"
-            aria-hidden
-          >
-            <BotFace className="h-5 w-5 drop-shadow-[0_1.5px_1.5px_rgba(10,53,88,0.5)] sm:h-6 sm:w-6" />
-          </span>
-          <div className="contents sm:block sm:min-w-0 sm:flex-1">
-            <h1 className="col-start-2 row-start-1 whitespace-nowrap text-[22px] font-bold leading-tight tracking-[-0.02em] lg:text-[26px]">{t('patient.aiChat.heroBrand')}</h1>
-            <p className="col-span-2 col-start-2 row-start-2 mt-0.5 flex items-center gap-1.5 text-[13px] text-[#5EEAD4] ailt:text-[#0F766E]">
-              <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-[#22D3EE] ailt:bg-[#06B6D4]" aria-hidden />
-              {t('patient.aiChat.heroSubtitle')}
-            </p>
-          </div>
-
+  const headerTools = (
           <div className="col-start-3 row-start-1 flex shrink-0 items-center sm:gap-1.5">
             <button
               type="button"
               onClick={() => setIsHistoryOpen((value) => !value)}
               aria-expanded={isHistoryOpen}
+              data-testid="ai-chats-button"
               className="me-0.5 inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/15 bg-white/5 px-2 text-sm font-semibold text-white/85 transition hover:bg-white/10 sm:me-0 sm:min-h-10 sm:rounded-[14px] sm:px-4 sm:text-sm ailt:border-slate-300 ailt:bg-white ailt:text-slate-900 ailt:hover:bg-slate-50"
             >
               {/* On a phone the label stays "Chats": the panel is full screen there and has its own close button. */}
@@ -799,6 +803,10 @@ export const PatientAIChat: React.FC = () => {
                 </span>
               ) : null}
             </button>
+            {/* App look: delete, export (and the theme switch, which follows the app's Dark mode) are not in the top row;
+                delete and export are in the Chats side panel with their names written out. */}
+            {appToolsSlot ? null : (
+            <>
             <button
               type="button"
               onClick={() => setClearConfirmOpen(true)}
@@ -821,6 +829,7 @@ export const PatientAIChat: React.FC = () => {
               <Download className="h-[18px] w-[18px]" />
             </button>
             {/* NEW (rezhina's ask, 3 Dec): light / dark switch. Dark by default; the choice is remembered in this browser only. */}
+            {appLook.look ? null : (
             <button
               type="button"
               onClick={toggleTheme}
@@ -835,7 +844,38 @@ export const PatientAIChat: React.FC = () => {
             >
               {isDarkTheme ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
             </button>
+            )}
+            </>
+            )}
           </div>
+  );
+
+  return (
+    <div className={`flex h-full w-full overflow-hidden ${isDarkTheme ? 'bg-slate-900 text-white' : 'ai-lt bg-slate-50 text-slate-900'}`}>
+      <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        {/* Header. Phone: the bot spans two rows, "Ask CeenAI" and the buttons share the first, the subtitle goes under the title. */}
+        <div
+          className={`grid shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 border-b border-slate-400/[0.22] bg-[#0F172A] py-2.5 pe-2.5 ps-4 sm:flex sm:gap-3 sm:px-7 sm:py-4 ailt:border-slate-200 ailt:bg-white ${
+            appToolsSlot ? '!hidden' : ''
+          }`}
+        >
+          <span
+            className="cx-app-hide row-span-2 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[radial-gradient(circle_at_32%_26%,#1FB6D4_0%,#0078A8_48%,#0A3558_100%)] text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),inset_0_-4px_8px_rgba(10,53,88,0.45),0_0_14px_1px_rgba(0,180,204,0.45),0_0_4px_rgba(0,180,204,0.35),0_2px_4px_rgba(0,0,0,0.35)] sm:h-11 sm:w-11 ailt:shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),inset_0_-4px_8px_rgba(10,53,88,0.45),0_2px_6px_-1px_rgba(0,120,168,0.35)]"
+            aria-hidden
+          >
+            <BotFace className="h-5 w-5 drop-shadow-[0_1.5px_1.5px_rgba(10,53,88,0.5)] sm:h-6 sm:w-6" />
+          </span>
+          <div className="contents sm:block sm:min-w-0 sm:flex-1">
+            <h1 className="col-start-2 row-start-1 whitespace-nowrap text-[22px] font-bold leading-tight tracking-[-0.02em] lg:text-[26px]">{t('patient.aiChat.heroBrand')}</h1>
+            <p className="cx-app-hide col-span-2 col-start-2 row-start-2 mt-0.5 flex items-center gap-1.5 text-[13px] text-[#5EEAD4] ailt:text-[#0F766E]">
+              <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-[#22D3EE] ailt:bg-[#06B6D4]" aria-hidden />
+              {t('patient.aiChat.heroSubtitle')}
+            </p>
+          </div>
+
+          {appToolsSlot
+            ? createPortal(<span className={isDarkTheme ? 'contents' : 'ai-lt contents'}>{headerTools}</span>, appToolsSlot)
+            : headerTools}
         </div>
 
         <div className="relative flex min-h-0 flex-1">
@@ -1360,8 +1400,26 @@ export const PatientAIChat: React.FC = () => {
           </div>
 
           {/* Chat history. Desktop: a side panel. Phone: full screen over the chat, with its own close button. */}
+          {isHistoryOpen && appToolsSlot ? (
+            // App look: tapping the dimmed page beside the side panel closes it.
+            <div
+              data-dim-status-bar
+              data-testid="ai-chats-backdrop"
+              className="cx-ai-drawer-dim fixed inset-0 z-[69] bg-slate-900/45"
+              onClick={() => setIsHistoryOpen(false)}
+              aria-hidden="true"
+            />
+          ) : null}
           {isHistoryOpen ? (
-            <aside className="safe-bottom fixed inset-0 z-[60] flex flex-col bg-[#0F172A] md:static md:inset-auto md:z-auto md:w-[280px] md:shrink-0 md:border-s md:border-white/5 ailt:bg-white ailt:md:border-slate-200">
+            <aside
+              data-dim-status-bar={appToolsSlot ? true : undefined}
+              data-testid="ai-chats-panel"
+              className={
+                appToolsSlot
+                  ? 'cx-ai-drawer safe-bottom fixed inset-y-0 end-0 z-[70] flex w-[86%] max-w-[340px] flex-col bg-[#0F172A] shadow-[0_0_40px_rgba(2,6,23,0.35)] ailt:bg-white'
+                  : 'safe-bottom fixed inset-0 z-[60] flex flex-col bg-[#0F172A] md:static md:inset-auto md:z-auto md:w-[280px] md:shrink-0 md:border-s md:border-white/5 ailt:bg-white ailt:md:border-slate-200'
+              }
+            >
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 border-b border-white/5 px-4 py-3.5 ailt:border-slate-200">
                 <h3 className="text-base font-bold">{t('patient.aiChat.chats')}</h3>
                 <div className="flex items-center gap-1.5">
@@ -1377,6 +1435,7 @@ export const PatientAIChat: React.FC = () => {
                     type="button"
                     onClick={() => setIsHistoryOpen(false)}
                     aria-label={t('shared.close')}
+                    data-testid="ai-chats-close"
                     className="grid h-10 w-10 place-items-center rounded-xl text-white/60 transition hover:bg-white/10 hover:text-white md:hidden ailt:text-slate-500 ailt:hover:bg-slate-100 ailt:hover:text-slate-900"
                   >
                     <X className="h-[18px] w-[18px]" />
@@ -1397,35 +1456,67 @@ export const PatientAIChat: React.FC = () => {
                   <p className="text-sm font-bold">{t('patient.aiChat.newChat')}</p>
                   <p className="mt-0.5 text-[13px] text-white/60 ailt:text-slate-500">{t('patient.aiChat.newChatSub')}</p>
                 </button>
-                {sessions.map((session) => (
-                  <button
-                    key={session.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedSessionId(session.id);
-                      setSendError(null);
-                      setIsHistoryOpen(false);
-                    }}
-                    title={session.preview}
-                    className={`w-full rounded-[14px] border px-3 py-2.5 text-start transition ${
-                      selectedSessionId === session.id
-                        ? 'border-teal-500/40 bg-teal-500/10 ailt:border-[#5EEAD4] ailt:bg-[#F0FDFA]'
-                        : 'border-white/10 bg-white/[0.04] hover:border-white/20 ailt:border-slate-200 ailt:bg-white ailt:hover:bg-slate-100'
-                    }`}
-                  >
-                    <span className="flex items-baseline justify-between gap-2">
-                      <span className="text-sm font-bold">{formatShortDate(session.lastMessageAt, lang)}</span>
-                      <span className="text-[13px] text-white/60 ailt:text-slate-500">{t('patient.aiChat.previous')}</span>
-                    </span>
-                    <span className="mt-0.5 line-clamp-2 text-[13px] text-white/60 ailt:text-slate-500">
-                      <bdi>{session.preview}</bdi>
-                    </span>
-                  </button>
-                ))}
+                {sessions.map((session) => {
+                  const row = (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedSessionId(session.id);
+                        setSendError(null);
+                        setIsHistoryOpen(false);
+                      }}
+                      title={session.preview}
+                      className={`w-full rounded-[14px] border px-3 py-2.5 text-start transition ${
+                        selectedSessionId === session.id
+                          ? 'border-teal-500/40 bg-teal-500/10 ailt:border-[#5EEAD4] ailt:bg-[#F0FDFA]'
+                          : 'border-white/10 bg-white/[0.04] hover:border-white/20 ailt:border-slate-200 ailt:bg-white ailt:hover:bg-slate-100'
+                      }`}
+                    >
+                      <span className="flex items-baseline justify-between gap-2">
+                        <span className="text-sm font-bold">{formatShortDate(session.lastMessageAt, lang)}</span>
+                        <span className="text-[13px] text-white/60 ailt:text-slate-500">{t('patient.aiChat.previous')}</span>
+                      </span>
+                      <span className="mt-0.5 line-clamp-2 text-[13px] text-white/60 ailt:text-slate-500">
+                        <bdi>{session.preview}</bdi>
+                      </span>
+                    </button>
+                  );
+                  return <React.Fragment key={session.id}>{row}</React.Fragment>;
+                })}
                 {!loading && sessions.length === 0 ? (
                   <p className="px-3 py-3.5 text-center text-sm text-white/60 ailt:text-slate-500">{t('patient.aiChat.noChats')}</p>
                 ) : null}
               </div>
+              {appToolsSlot ? (
+                // App look: the two actions for the open chat, with their names written out.
+                <div className="grid gap-0.5 border-t border-white/10 p-2.5 ailt:border-slate-200">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsHistoryOpen(false);
+                      void handleExportChat();
+                    }}
+                    disabled={exportableMessages.length === 0}
+                    data-testid="ai-export-chat"
+                    className="flex min-h-[44px] w-full items-center gap-3 rounded-[12px] px-3 text-start text-sm font-semibold text-white/85 transition active:bg-slate-400/15 disabled:cursor-not-allowed disabled:opacity-40 ailt:text-slate-800"
+                  >
+                    <Download className="h-[18px] w-[18px] shrink-0 text-white/60 ailt:text-slate-500" aria-hidden />
+                    {t('patient.aiChat.exportChat')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsHistoryOpen(false);
+                      setClearConfirmOpen(true);
+                    }}
+                    data-testid="ai-clear-chat"
+                    className="flex min-h-[44px] w-full items-center gap-3 rounded-[12px] px-3 text-start text-sm font-semibold text-[#FCA5A5] transition active:bg-red-400/15 ailt:text-[#B91C1C]"
+                  >
+                    <Trash2 className="h-[18px] w-[18px] shrink-0" aria-hidden />
+                    {t('patient.aiChat.clearChat')}
+                  </button>
+                </div>
+              ) : null}
             </aside>
           ) : null}
         </div>

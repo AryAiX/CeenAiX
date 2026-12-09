@@ -330,7 +330,7 @@ export const PatientImaging = () => {
       <div className={`${BOX} mb-3 divide-y divide-[#EEF2F6] overflow-hidden`}>
         {releasedStudies.map((study) => (
           <div key={study.id} className="flex items-center gap-3 px-4 py-3.5 md:gap-3.5">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#ECEEFD]">
+            <span className="cx-icon-sq grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#ECEEFD]">
               <LineMark name="file" tone="indigo" />
             </span>
             <span className="flex min-w-0 flex-1 flex-col gap-[3px]">

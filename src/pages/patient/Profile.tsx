@@ -106,7 +106,7 @@ const SectionAction = ({
     disabled={disabled}
     className={
       variant === 'desktop'
-        ? 'inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[14px] border border-white/35 bg-white/20 px-3.5 text-sm font-semibold text-white transition hover:bg-white/30 disabled:cursor-not-allowed disabled:opacity-70'
+        ? 'cx-prof-act inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[14px] border border-white/35 bg-white/20 px-3.5 text-sm font-semibold text-white transition hover:bg-white/30 disabled:cursor-not-allowed disabled:opacity-70'
         : `${ui.btnSmallSecondary} disabled:opacity-70`
     }
   >
@@ -115,7 +115,7 @@ const SectionAction = ({
     {badge ? (
       <span
         className={`rounded-full px-2 py-0.5 text-[13px] font-bold ${
-          variant === 'desktop' ? 'bg-white/25 text-white' : 'bg-orange-50 text-orange-700'
+          variant === 'desktop' ? 'cx-prof-act-badge bg-white/25 text-white' : 'bg-orange-50 text-orange-700'
         }`}
       >
         {badge}
@@ -154,29 +154,29 @@ const ProfileSection = ({
         onClick={onToggle}
         aria-expanded={open}
         aria-controls={`profile-${id}-body`}
-        className={`grid w-full grid-cols-[32px_minmax(0,1fr)_26px] items-center gap-x-2.5 bg-gradient-to-r px-3 py-2 text-start text-white ${SECTION_GRADIENT[id]}`}
+        className={`cx-prof-head grid w-full grid-cols-[32px_minmax(0,1fr)_26px] items-center gap-x-2.5 bg-gradient-to-r px-3 py-2 text-start text-white ${SECTION_GRADIENT[id]}`}
       >
-        <span className="grid h-8 w-8 place-items-center rounded-[9px] bg-white/20">
+        <span className="cx-prof-chip grid h-8 w-8 place-items-center rounded-[9px] bg-white/20">
           <Icon className="h-[18px] w-[18px]" />
         </span>
         <span className="min-w-0">
           <span className="block text-[17px] font-bold leading-tight tracking-[-0.01em]">{title}</span>
-          <span className="mt-0.5 block truncate text-[13px] font-normal leading-tight text-white/85">{subtitle}</span>
+          <span className="cx-prof-sub mt-0.5 block truncate text-[13px] font-normal leading-tight text-white/85">{subtitle}</span>
         </span>
-        <span className="grid h-[26px] w-[26px] place-items-center rounded-full bg-white/20">
+        <span className="cx-prof-chev grid h-[26px] w-[26px] place-items-center rounded-full bg-white/20">
           <ChevronDown className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`} />
         </span>
       </button>
     </h3>
     <div
-      className={`hidden grid-cols-[48px_minmax(0,1fr)_auto] items-center gap-x-3 bg-gradient-to-r px-6 py-5 text-white lg:grid ${SECTION_GRADIENT[id]}`}
+      className={`cx-prof-head-d hidden grid-cols-[48px_minmax(0,1fr)_auto] items-center gap-x-3 bg-gradient-to-r px-6 py-5 text-white lg:grid ${SECTION_GRADIENT[id]}`}
     >
-      <span className="grid h-12 w-12 place-items-center rounded-[14px] bg-white/20">
+      <span className="cx-prof-chip-d grid h-12 w-12 place-items-center rounded-[14px] bg-white/20">
         <Icon className="h-6 w-6" />
       </span>
       <div className="min-w-0">
         <h3 className="text-[17px] font-bold tracking-[-0.01em]">{title}</h3>
-        <p className="mt-0.5 text-sm text-white/85">{subtitle}</p>
+        <p className="cx-prof-sub mt-0.5 text-sm text-white/85">{subtitle}</p>
       </div>
       {action ? action('desktop') : null}
     </div>
@@ -191,7 +191,7 @@ const ProfileSection = ({
 
 const FieldIcon = ({ tone, children }: { tone: 'personal' | 'insurance'; children: React.ReactNode }) => (
   <span
-    className={`grid h-[38px] w-[38px] shrink-0 place-items-center rounded-[10px] bg-white ring-1 ring-inset ring-[#E8EDF3] ${
+    className={`cx-icon-sq grid h-[38px] w-[38px] shrink-0 place-items-center rounded-[10px] bg-white ring-1 ring-inset ring-[#E8EDF3] ${
       tone === 'personal' ? 'text-blue-700' : 'text-[#1E3A8A]'
     }`}
   >

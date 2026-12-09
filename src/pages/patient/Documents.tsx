@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { specialtyLabel } from '../../lib/specialty-label';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -575,8 +575,8 @@ export const PatientDocuments = () => {
     return (
       <span
         aria-hidden="true"
-        className={`grid shrink-0 place-items-center rounded-xl ${size === 40 ? 'h-10 w-10' : 'h-9 w-9'}`}
-        style={{ backgroundColor: look.tint, color: look.color }}
+        className={`cx-tint cx-icon-sq grid shrink-0 place-items-center rounded-xl ${size === 40 ? 'h-10 w-10' : 'h-9 w-9'}`}
+        style={{ backgroundColor: look.tint, color: look.color, '--cx-t': look.color } as CSSProperties}
       >
         <FileText className={size === 40 ? 'h-5 w-5' : 'h-[18px] w-[18px]'} />
       </span>
@@ -587,8 +587,8 @@ export const PatientDocuments = () => {
     const look = lookOf(doc.category);
     return (
       <span
-        className="inline-flex rounded-full px-2.5 py-[3px] text-[13px] font-semibold"
-        style={{ backgroundColor: look.tint, color: look.color }}
+        className="cx-tint inline-flex rounded-full px-2.5 py-[3px] text-[13px] font-semibold"
+        style={{ backgroundColor: look.tint, color: look.color, '--cx-t': look.color } as CSSProperties}
       >
         {doc.categoryLabel}
       </span>

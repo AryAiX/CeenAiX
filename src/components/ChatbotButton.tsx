@@ -4,12 +4,15 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../lib/auth-context';
 import { BotFace } from './ai/BotFace';
+import { APP_DIAL_LARGE } from './app-shell/appArt';
+import { useAppLook } from '../lib/app-look';
 
 export const ChatbotButton: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { role } = useAuth();
   const { t } = useTranslation('common');
+  const appLook = useAppLook();
   const [showTooltip, setShowTooltip] = useState(false);
   const targetRoute = role === 'patient' ? '/patient/ai-chat' : '/ai-chat';
 
@@ -55,9 +58,18 @@ export const ChatbotButton: React.FC = () => {
                 aria-hidden
                 className="pointer-events-none absolute inset-0 rounded-full bg-[#0078A8] opacity-0 group-hover:animate-ping group-hover:opacity-20 group-focus-visible:animate-ping group-focus-visible:opacity-20 motion-reduce:group-hover:animate-none motion-reduce:group-focus-visible:animate-none"
               />
+              {appLook.look ? (
+                // Website look: the same AI dial as the app's bottom bar.
+                <span
+                  aria-hidden="true"
+                  className="relative -m-2 block h-[72px] w-[72px] rounded-full shadow-[0_12px_22px_-8px_rgba(10,53,88,0.6)] [&>svg]:h-[72px] [&>svg]:w-[72px]"
+                  dangerouslySetInnerHTML={{ __html: APP_DIAL_LARGE }}
+                />
+              ) : (
               <span className="relative grid h-14 w-14 place-items-center rounded-full bg-[radial-gradient(circle_at_32%_26%,#1FB6D4_0%,#0078A8_48%,#0A3558_100%)] text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),inset_0_-4px_8px_rgba(10,53,88,0.45),0_10px_18px_-4px_rgba(0,180,204,0.42),0_4px_6px_-4px_rgba(10,53,88,0.45)]">
                 <BotFace className="h-[30px] w-[30px] drop-shadow-[0_1.5px_1.5px_rgba(10,53,88,0.5)]" />
               </span>
+              )}
               <span
                 aria-hidden
                 className="absolute -left-1.5 -top-1.5 z-[2] rounded-full bg-gradient-to-r from-[#F97316] to-[#EC4899] px-1.5 py-1 text-[11px] font-extrabold leading-none text-white shadow-[0_2px_6px_-1px_rgba(236,72,153,0.45)]"

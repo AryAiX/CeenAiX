@@ -32,6 +32,8 @@ import {
   Users,
   X,
   type LucideIcon,
+  Moon,
+  Sun,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth-context';
 import { useDoctorPortalChrome, useDoctorClinicMembership } from '../hooks';
@@ -47,6 +49,13 @@ import {
   resolveLocale,
 } from '../lib/i18n-ui';
 import { NOTIFICATIONS_CHANGED_EVENT } from '../lib/notification-events';
+import { setAppDarkMode, setAppUnreadMessages, useAppLook } from '../lib/app-look';
+import { AppTabBar, APP_MENU_PATH, appTabForPath } from './app-shell/AppTabBar';
+import { AppArtDefs } from './app-shell/AppArt';
+import { APP_DIAL_SMALL } from './app-shell/appArt';
+
+/** The Menu page (app look) asks the shell to show the log out question with this event. */
+export const APP_LOGOUT_REQUEST_EVENT = 'ceenaix:request-logout';
 
 type PortalRole = 'patient' | 'doctor';
 
@@ -145,6 +154,86 @@ export const PortalShell = ({
   useEffect(() => {
     patientMainRef.current?.scrollTo({ top: 0 });
   }, [location.pathname]);
+
+  // App look: only inside the phone app, and only for patients. The website is not changed.
+  const appLook = useAppLook();
+  const appMode = role === 'patient' && appLook.app;
+  // Website look: the app's styles on the website's own layout (top bar and side menu stay where they are).
+  const lookMode = role === 'patient' && appLook.look;
+  const siteChrome = lookMode ? 'cx-chrome' : '';
+  // Website look: one light / dark switch for the whole site, in the top bar (it replaces the one on Ask CeenAI).
+  const siteThemeButton =
+    lookMode && !appMode ? (
+      <button
+        type="button"
+        onClick={() => setAppDarkMode(!appLook.dark)}
+        title={appLook.dark ? t('patient.aiChat.lightMode') : t('patient.aiChat.darkMode')}
+        aria-label={appLook.dark ? t('patient.aiChat.switchToLight') : t('patient.aiChat.switchToDark')}
+        data-testid="site-theme-toggle"
+        className="group rounded-lg p-2 text-slate-600 transition-colors hover:bg-cyan-50 hover:text-cyan-600"
+      >
+        {appLook.dark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+      </button>
+    ) : null;
+  useEffect(() => {
+    if (!appMode) return;
+    const ask = () => setShowLogoutConfirm(true);
+    window.addEventListener(APP_LOGOUT_REQUEST_EVENT, ask);
+    return () => window.removeEventListener(APP_LOGOUT_REQUEST_EVENT, ask);
+  }, [appMode]);
+  useEffect(() => {
+    if (appMode) setAppUnreadMessages(unreadMessagesCount);
+  }, [appMode, unreadMessagesCount]);
+  // App look: the trail of pages from the open tab down to this page, each with its place in the phone's history.
+  // Going to a page that is already in the trail returns to it (the pages after it drop off), so the back arrow
+  // always goes up one step and can never bounce between two pages (for example a conversation and its list).
+  const appTrailRef = useRef<Array<{ key: string; idx: number | null }>>([]);
+  useEffect(() => {
+    if (!appMode) {
+      appTrailRef.current = [];
+      return;
+    }
+    const key = location.pathname + location.search;
+    const rawIdx = (window.history.state as { idx?: number } | null)?.idx;
+    const entry = { key, idx: typeof rawIdx === 'number' ? rawIdx : null };
+    const roots = ['/patient/dashboard', '/patient/appointments', '/patient/ai-chat', APP_MENU_PATH];
+    if (roots.includes(location.pathname)) {
+      appTrailRef.current = [entry];
+      return;
+    }
+    const trail = appTrailRef.current;
+    const at = trail.findIndex((item) => item.key === key);
+    appTrailRef.current = at >= 0 ? [...trail.slice(0, at), entry] : [...trail, entry];
+  }, [appMode, location.pathname, location.search]);
+
+  // App look: the top row shows the page's name, so a page title saying the same thing is hidden (not removed:
+  // screen readers still get one title from the top row). Pages load their content late, so this watches for it.
+  const appTopTitleRef = useRef('');
+  const [appPageHeading, setAppPageHeading] = useState('');
+  useEffect(() => {
+    const main = patientMainRef.current;
+    if (!appMode || !main) return;
+    const isHome = location.pathname === '/patient/dashboard';
+    const mark = () => {
+      // The page's own big title (for example "My Medications") moves up into the top row.
+      const keepOwn = isHome || location.pathname.startsWith('/patient/appointments/book');
+      // A page that opens a part of itself as its own screen (a Settings section) marks that name with data-app-title.
+      const own = keepOwn
+        ? null
+        : (main.querySelector<HTMLElement>('[data-app-title]') ?? main.querySelector<HTMLElement>('h1.cx-page-title'));
+      const ownText = (own?.textContent ?? '').trim();
+      setAppPageHeading(ownText);
+      const wanted = ownText || appTopTitleRef.current.trim();
+      main.querySelectorAll('h1, [data-app-title], .cx-title-dup').forEach((heading) => {
+        const same = !isHome && wanted !== '' && (heading === own || (heading.textContent ?? '').trim() === wanted);
+        heading.classList.toggle('cx-title-dup', same);
+      });
+    };
+    mark();
+    const observer = new MutationObserver(mark);
+    observer.observe(main, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-app-title'] });
+    return () => observer.disconnect();
+  }, [appMode, location.pathname, location.search, i18n.language]);
 
   useEffect(() => {
     if (!patientMenuOpen) {
@@ -391,7 +480,7 @@ export const PortalShell = ({
           >
             <Icon
               className={`h-5 w-5 shrink-0 ${active ? 'text-white' : isSignOut ? 'text-slate-500 group-hover:text-red-600' : ''}`}
-              style={!active && item.hue ? { color: item.hue } : undefined}
+              style={!active && item.hue ? ({ color: item.hue, '--cx-hue': item.hue } as React.CSSProperties) : undefined}
             />
             {!collapsed ? <span className="min-w-0 flex-1 truncate">{item.label}</span> : null}
             {!collapsed && item.badge ? (
@@ -416,6 +505,52 @@ export const PortalShell = ({
       (location.pathname === '/patient/notifications' || location.pathname.startsWith('/patient/notifications/')
         ? t('nav.notifications')
         : 'CeenAiX');
+
+    // App look: the top row shows the page's own name instead of the logo (Home keeps the logo). A page opened
+    // from Menu or from another page gets a back arrow beside its name.
+    const appTab = appTabForPath(location.pathname);
+    const appIsHome = location.pathname === '/patient/dashboard';
+    const appIsAi = location.pathname.startsWith('/patient/ai-chat');
+    const appTopTitle = appIsAi
+      ? t('patient.aiChat.heroBrand')
+      : location.pathname === APP_MENU_PATH
+        ? t('nav.menu')
+        : appPageHeading || patientPageTitle;
+    appTopTitleRef.current = appIsHome ? '' : appIsAi ? t('patient.aiChat.heroBrand') : location.pathname === APP_MENU_PATH ? t('nav.menu') : patientPageTitle;
+    const appTabRoots = ['/patient/dashboard', '/patient/appointments', '/patient/ai-chat', APP_MENU_PATH];
+    // Booking and an open conversation already have their own back button, so no second arrow there.
+    const appOwnBack =
+      location.pathname.startsWith('/patient/appointments/book') || /^\/patient\/messages\/.+/.test(location.pathname);
+    const appShowBack = appMode && !appTabRoots.includes(location.pathname) && !appOwnBack;
+    const appGoBack = () => {
+      // Back goes to the page this one was opened from (see appTrailRef), by stepping the phone's own history back
+      // to exactly that page, so the Android back button and the iPhone swipe stay in step with the arrow.
+      const trail = appTrailRef.current;
+      const parent = trail.length > 1 ? trail[trail.length - 2] : null;
+      const idx = (window.history.state as { idx?: number } | null)?.idx;
+      if (parent) {
+        if (typeof idx === 'number' && typeof parent.idx === 'number' && parent.idx < idx) {
+          const from = window.location.pathname + window.location.search;
+          navigate(parent.idx - idx);
+          // Some embedded browsers ignore a history step (it is silently dropped). If the page did not move,
+          // open the parent page directly so the arrow always works.
+          window.setTimeout(() => {
+            if (window.location.pathname + window.location.search === from) navigate(parent.key, { replace: true });
+          }, 280);
+        } else navigate(parent.key, { replace: true });
+        return;
+      }
+      // Opened directly (no earlier page): an open Settings section goes to the Settings list, others to their tab.
+      if (location.pathname === '/patient/settings' && location.search.includes('section=')) {
+        navigate('/patient/settings');
+        return;
+      }
+      if (/^\/patient\/appointments\/.+/.test(location.pathname)) {
+        navigate('/patient/appointments');
+        return;
+      }
+      navigate(appTab === 'appointments' ? '/patient/appointments' : appTab === 'menu' ? APP_MENU_PATH : '/patient/dashboard');
+    };
 
     const renderPatientMobileMenuRow = (item: PortalNavItem) => {
       const Icon = item.icon;
@@ -445,7 +580,7 @@ export const PortalShell = ({
           >
             <Icon
               className={`h-5 w-5 shrink-0 ${active ? 'text-white' : ''}`}
-              style={!active && item.hue ? { color: item.hue } : undefined}
+              style={!active && item.hue ? ({ color: item.hue, '--cx-hue': item.hue } as React.CSSProperties) : undefined}
             />
             <span className="min-w-0 flex-1 truncate">{item.label}</span>
             {item.badge ? (
@@ -461,8 +596,14 @@ export const PortalShell = ({
     return (
       // No grey iPhone tap flash: it showed on buttons as soon as a finger touched them, also when the touch
       // was the start of a scroll (review item 34). A real tap still shows the button's own pressed colour.
-      <div className="h-screen bg-gray-50 flex flex-col overflow-hidden [-webkit-tap-highlight-color:transparent]">
-        <div className="z-50 hidden flex-shrink-0 border-b border-cyan-100 bg-white px-3 py-3 shadow-sm shadow-cyan-500/5 sm:px-6 sm:py-4 lg:block">
+      <div
+        className={`h-screen bg-gray-50 flex flex-col overflow-hidden [-webkit-tap-highlight-color:transparent] ${
+          lookMode ? `cx-app-page ${appIsAi ? 'cx-app-page-ai' : ''}` : ''
+        }`}
+        data-app-tab={appMode ? (appTab ?? 'none') : undefined}
+      >
+        {lookMode ? <AppArtDefs /> : null}
+        <div className={`z-50 hidden flex-shrink-0 border-b border-cyan-100 bg-white px-3 py-3 shadow-sm shadow-cyan-500/5 sm:px-6 sm:py-4 lg:block ${siteChrome}`}>
           <div className={`flex items-center justify-between gap-2 sm:gap-4 ${isArabic ? 'flex-row-reverse' : ''}`}>
             <div className={`flex min-w-0 items-center gap-2 ${isArabic ? 'flex-row-reverse' : ''}`}>
               <button
@@ -552,6 +693,8 @@ export const PortalShell = ({
 
               <LanguageSwitcher dense />
 
+              {siteThemeButton}
+
               <button
                 type="button"
                 onClick={() => {
@@ -591,7 +734,19 @@ export const PortalShell = ({
           </div>
         </div>
 
-        <div className="flex h-14 shrink-0 items-center gap-2 border-b border-cyan-100 bg-white px-3 lg:hidden">
+        <div className={`flex h-14 shrink-0 items-center gap-2 border-b border-cyan-100 bg-white px-3 lg:hidden ${appMode ? 'cx-app-top' : siteChrome}`}>
+          {appShowBack ? (
+            <button
+              type="button"
+              onClick={appGoBack}
+              aria-label={t('nav.goBack')}
+              title={t('nav.goBack')}
+              data-testid="app-back-button"
+              className="-me-1 grid h-10 w-10 shrink-0 place-items-center rounded-full text-slate-700 transition-colors active:bg-slate-900/5"
+            >
+              <ChevronLeft className="h-6 w-6 rtl:rotate-180" />
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={() => {
@@ -600,7 +755,7 @@ export const PortalShell = ({
             }}
             aria-label={t('nav.openMenu')}
             data-testid="patient-menu-button"
-            className="relative rounded-lg p-2 text-slate-600 transition-colors hover:bg-slate-50"
+            className={`relative rounded-lg p-2 text-slate-600 transition-colors hover:bg-slate-50 ${appMode ? 'hidden' : ''}`}
           >
             <Menu className="h-5 w-5" />
             {unreadMessagesCount > 0 ? (
@@ -615,11 +770,38 @@ export const PortalShell = ({
               aria-label={t('nav.dashboard', { defaultValue: 'Dashboard' })}
               title={t('nav.dashboard', { defaultValue: 'Dashboard' })}
               data-testid="patient-topbar-logo"
-              className="inline-flex shrink-0 items-center gap-[7px] rounded-lg py-1 outline-none focus-visible:ring-[3px] focus-visible:ring-teal-200"
+              className={`inline-flex shrink-0 items-center gap-[7px] rounded-lg py-1 outline-none focus-visible:ring-[3px] focus-visible:ring-teal-200 ${
+                appMode && !appIsHome ? 'hidden' : ''
+              } ${appMode ? 'ms-1' : ''}`}
             >
               <img src="/ceenaix-logo-mark.png" alt="" className="h-[30px] w-[30px] shrink-0" />
               <img src="/ceenaix-logo-word.png" alt="CeenAiX" className="h-5 w-auto" />
             </button>
+            {appMode && !appIsHome ? (
+              <p
+                data-testid="app-top-title"
+                className={`cx-app-top-title flex min-w-0 items-center ${appIsAi ? 'gap-2' : 'gap-2.5'} text-[22px] font-bold leading-7 tracking-[-0.01em] text-slate-900 ${
+                  appShowBack ? '' : 'ms-1.5'
+                }`}
+              >
+                {appIsAi ? (
+                  <span aria-hidden="true" className="shrink-0 max-[389px]:hidden [&>svg]:block [&>svg]:h-8 [&>svg]:w-8" dangerouslySetInnerHTML={{ __html: APP_DIAL_SMALL }} />
+                ) : null}
+                {appIsAi ? (
+                  // Ask CeenAI: its short line sits right under the name, as on the page itself.
+                  <span className="min-w-0">
+                    <span className="block truncate leading-[26px]">{appTopTitle}</span>
+                    <span className="cx-app-ai-sub -mt-0.5 flex items-center gap-1.5 text-[13px] font-normal leading-4 tracking-normal text-[#0F766E]">
+                      {/* One mark only: the dial on most phones, this dot on narrow ones where the dial has no room. */}
+                      <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-[#06B6D4] min-[390px]:hidden" aria-hidden="true" />
+                      <span className="truncate">{t('patient.aiChat.heroSubtitle')}</span>
+                    </span>
+                  </span>
+                ) : (
+                  <span className="truncate">{appTopTitle}</span>
+                )}
+              </p>
+            ) : null}
             <p data-testid="patient-page-title" className="sr-only">
               {patientPageTitle}
             </p>
@@ -632,14 +814,21 @@ export const PortalShell = ({
             title={t('nav.aiAssistant')}
             data-testid="patient-ai-button"
             aria-current={location.pathname === '/patient/ai-chat' ? 'page' : undefined}
-            className={`rounded-lg p-2 transition-colors ${
+            className={`${appMode ? 'hidden ' : ''}rounded-lg p-2 transition-colors ${
               location.pathname === '/patient/ai-chat'
                 ? 'bg-cyan-50 text-cyan-600'
                 : 'text-slate-600 hover:bg-cyan-50 hover:text-cyan-600'
             }`}
           >
-            <Bot className="h-5 w-5" />
+            {lookMode ? (
+              <span aria-hidden="true" className="block [&>svg]:block [&>svg]:h-7 [&>svg]:w-7" dangerouslySetInnerHTML={{ __html: APP_DIAL_SMALL }} />
+            ) : (
+              <Bot className="h-5 w-5" />
+            )}
           </button>
+          {/* App look, Ask CeenAI: the page's own Chats button is shown here beside the bell (AIChat.tsx fills this). */}
+          {appMode ? <span id="cx-app-top-tools" data-testid="app-top-tools" className="cx-app-top-tools flex shrink-0 items-center empty:hidden" /> : null}
+          {siteThemeButton}
           <button
             type="button"
             onClick={() => {
@@ -648,7 +837,7 @@ export const PortalShell = ({
             }}
             aria-label={t('nav.notifications')}
             title={t('nav.notifications')}
-            className="group relative rounded-lg p-2 transition-all duration-300 hover:bg-gradient-to-r hover:from-cyan-50 hover:to-blue-50"
+            className="cx-app-bell group relative rounded-lg p-2 transition-all duration-300 hover:bg-gradient-to-r hover:from-cyan-50 hover:to-blue-50"
           >
             <Bell className="h-5 w-5 text-slate-600 transition-colors duration-300 group-hover:text-cyan-600" />
             {unreadNotificationsCount > 0 ? (
@@ -669,7 +858,7 @@ export const PortalShell = ({
               aria-modal="true"
               aria-label={t('nav.menu')}
               data-testid="patient-mobile-menu"
-              className="safe-bottom absolute inset-y-0 start-0 flex w-[85%] max-w-xs flex-col bg-white shadow-xl"
+              className={`safe-bottom absolute inset-y-0 start-0 flex w-[85%] max-w-xs flex-col bg-white shadow-xl ${siteChrome}`}
             >
               <div className="flex items-center gap-2 border-b border-gray-200 py-3.5 pe-3 ps-4">
                 <button
@@ -732,7 +921,7 @@ export const PortalShell = ({
 
         <div className="flex flex-1 overflow-hidden">
           <div
-            className={`hidden flex-shrink-0 flex-col overflow-hidden border-e border-slate-200 bg-white transition-all duration-300 lg:flex ${
+            className={`hidden flex-shrink-0 flex-col overflow-hidden border-e border-slate-200 bg-white transition-all duration-300 lg:flex ${siteChrome} ${
               patientSidebarCollapsed ? 'w-20' : 'w-60'
             }`}
           >
@@ -799,9 +988,10 @@ export const PortalShell = ({
               <div className="h-full">{children}</div>
             ) : (
               <div
+                data-cx-page={lookMode ? location.pathname.split('/')[2] ?? '' : undefined}
                 className={
                   contentClassName ??
-                  'mx-auto w-full max-w-[1320px] space-y-6 px-4 py-4 pb-[calc(1rem+var(--safe-bottom))] sm:px-6 sm:py-6 sm:pb-[calc(1.5rem+var(--safe-bottom))]'
+                  'cx-app-content mx-auto w-full max-w-[1320px] space-y-6 px-4 py-4 pb-[calc(1rem+var(--safe-bottom))] sm:px-6 sm:py-6 sm:pb-[calc(1.5rem+var(--safe-bottom))]'
                 }
               >
                 {children}
@@ -809,6 +999,11 @@ export const PortalShell = ({
             )}
           </main>
         </div>
+        {appMode ? (
+          <div className="lg:hidden">
+            <AppTabBar dark={appLook.dark} />
+          </div>
+        ) : null}
         {toastNotification && (
           <div
             className={`fixed bottom-[calc(1.5rem+var(--safe-bottom))] right-6 z-[100] w-full max-w-sm transition-all duration-300 ${

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { setAppColourBlindSafe, setAppDarkMode, useAppLook } from '../../lib/app-look';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Skeleton } from '../../components/Skeleton';
 import { BottomSheet } from '../../components/patient-ui/BottomSheet';
 import { PathIcon, type PathIconName } from '../../components/patient-ui/PathIcon';
 import { BOX, Note } from '../../components/patient-ui/SectionParts';
-import { ui } from '../../components/patient-ui/ui';
+import { StatusPill, ui } from '../../components/patient-ui/ui';
 import { useUserProfile } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
 import { supabase } from '../../lib/supabase';
@@ -61,6 +62,7 @@ export const PatientSettings = () => {
   const { t, i18n } = useTranslation('common');
   const navigate = useNavigate();
   const { user, requestPasswordReset } = useAuth();
+  const appLook = useAppLook();
   const { data: profile, loading, error, refetch } = useUserProfile();
   const [section, setSection] = useState<SettingsSection>('account');
   // The open section is kept in the address (?section=...) so the back button, iPhone swipe-back and Android back button all return to the list.
@@ -172,7 +174,7 @@ export const PatientSettings = () => {
 
   /** Soft ocean-blue icon tile (Settings uses the CeenAiX ocean blue, approved demo v5). */
   const tile = (name: PathIconName, className = 'h-[38px] w-[38px] rounded-xl') => (
-    <span className={`grid shrink-0 place-items-center bg-[#E8F4FA] text-[#0A6A96] ${className}`}>
+    <span className={`cx-icon-sq grid shrink-0 place-items-center bg-[#E8F4FA] text-[#0A6A96] ${className}`}>
       <PathIcon name={name} size={18} />
     </span>
   );
@@ -204,6 +206,35 @@ export const PatientSettings = () => {
         )}
       </div>
       <p className="mt-0.5 text-sm leading-snug text-slate-500">{body}</p>
+    </div>
+  );
+
+  // A live sample of the three status colours, so the switch shows at once what it changes (existing status words).
+  const cbSample = (
+    <div className="mt-2 flex flex-wrap gap-1.5" aria-hidden="true" data-testid="app-cb-sample">
+      <StatusPill tone="green">{t('shared.appointmentStatus.confirmed')}</StatusPill>
+      <StatusPill tone="amber">{t('shared.labOrderItemStatus.pending')}</StatusPill>
+      <StatusPill tone="red">{t('shared.appointmentStatus.cancelled')}</StatusPill>
+    </div>
+  );
+  const renderAppSwitch = (testId: string, on: boolean, set: (next: boolean) => void, label: string, body: string) => (
+    <div key={testId} className="border-t border-[#EEF2F6] py-3.5 first:border-t-0 first:pt-0.5">
+      <div className="flex items-center justify-between gap-2.5">
+        <b className={ui.rowTitle}>{label}</b>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on}
+          aria-label={label}
+          data-testid={testId}
+          onClick={() => set(!on)}
+          className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? 'bg-[#0A6A96]' : 'bg-slate-300'}`}
+        >
+          <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition ${on ? 'start-6' : 'start-1'}`} />
+        </button>
+      </div>
+      <p className="mt-0.5 text-sm leading-snug text-slate-500">{body}</p>
+      {testId === 'app-cb-switch' ? cbSample : null}
     </div>
   );
 
@@ -310,6 +341,14 @@ export const PatientSettings = () => {
               </select>
             </span>
           </div>
+          {appLook.look ? (
+            // App look (phone app only): working switches, remembered on this phone.
+            <div className="border-t border-[#EEF2F6] pt-3.5" data-testid="app-appearance">
+              <h3 className="mb-2 text-[13px] font-semibold text-slate-500">{t('patient.settings.appearance')}</h3>
+              {renderAppSwitch('app-dark-switch', appLook.dark, setAppDarkMode, t('patient.settings.darkMode'), t('patient.settings.darkModeBody'))}
+              {renderAppSwitch('app-cb-switch', appLook.colourBlind, setAppColourBlindSafe, t('patient.settings.colourBlindSafe'), t('patient.settings.colourBlindSafeBody'))}
+            </div>
+          ) : null}
           <div className="border-t border-[#EEF2F6] pt-3.5">
             {renderToggle('largeText', t('patient.settings.largeText'), t('patient.settings.largeTextBody'), { comingSoon: true })}
             {renderToggle('highContrast', t('patient.settings.highContrast'), t('patient.settings.highContrastBody'), { comingSoon: true })}
@@ -509,7 +548,7 @@ export const PatientSettings = () => {
                   }`}
                 >
                   <span
-                    className={`grid h-8 w-8 shrink-0 place-items-center rounded-[10px] text-[#0A6A96] ${
+                    className={`cx-icon-sq grid h-8 w-8 shrink-0 place-items-center rounded-[10px] text-[#0A6A96] ${
                       active ? 'bg-white shadow-[0_1px_2px_rgba(10,53,88,0.12)]' : 'bg-[#E8F4FA]'
                     }`}
                   >
@@ -529,14 +568,20 @@ export const PatientSettings = () => {
               type="button"
               data-testid="settings-back"
               onClick={backToSettingsList}
-              className="-mt-1.5 mb-0.5 inline-flex min-h-[36px] items-center gap-0.5 pe-1.5 text-sm font-semibold text-[#0A6A96] lg:hidden"
+              className="cx-app-hide -mt-1.5 mb-0.5 inline-flex min-h-[36px] items-center gap-0.5 pe-1.5 text-sm font-semibold text-[#0A6A96] lg:hidden"
             >
               <PathIcon name="chevronRight" size={18} className="rotate-180 rtl:rotate-0" />
               {t('patient.settings.title')}
             </button>
             <div className="mb-3.5 lg:mb-2.5 lg:mt-0.5">
               {/* Phone: the open section is the page, so its name is page-title size; desktop: section-title size. */}
-              <h2 className={`${ui.sectionTitle} max-lg:text-[22px] max-lg:leading-tight max-lg:tracking-[-0.02em]`}>{currentSection.title}</h2>
+              {/* App look: the open section's name moves up into the top row beside the back arrow (data-app-title). */}
+              <h2
+                {...(phoneSection ? { 'data-app-title': '' } : {})}
+                className={`${ui.sectionTitle} max-lg:text-[22px] max-lg:leading-tight max-lg:tracking-[-0.02em]`}
+              >
+                {currentSection.title}
+              </h2>
               <p className="mt-0.5 text-sm text-slate-500">{currentSection.desc}</p>
             </div>
             {saveStatus}

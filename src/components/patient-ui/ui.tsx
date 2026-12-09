@@ -9,7 +9,7 @@ import type { ReactNode } from 'react';
  * green/amber/red only for status.
  */
 export const ui = {
-  card: 'rounded-[20px] border border-slate-900/[0.04] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.05),0_6px_16px_-6px_rgba(15,23,42,0.10)]',
+  card: 'cx-card rounded-[20px] border border-slate-900/[0.04] bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.05),0_6px_16px_-6px_rgba(15,23,42,0.10)]',
   cardDashed: 'rounded-[20px] border-[1.5px] border-dashed border-slate-300 bg-[#FAFBFC] p-4',
   btnPrimary:
     'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[14px] bg-gradient-to-b from-[#0E8FC2] to-[#0A6A96] px-5 text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_8px_18px_-8px_rgba(10,106,150,0.7)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none outline-none focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] focus-visible:ring-offset-1',
@@ -52,7 +52,7 @@ export const ui = {
   /** Words above a text box: 14 semibold, 6px above the box (use inside a `grid gap-1.5` / `flex flex-col gap-1.5` label). */
   fieldLabel: 'text-sm font-semibold text-slate-700',
   /** Phone 22px (just under the top-bar logo's weight), desktop 26px. */
-  pageTitle: 'text-[22px] font-bold leading-tight tracking-[-0.02em] text-slate-900 lg:text-[26px]',
+  pageTitle: 'cx-page-title text-[22px] font-bold leading-tight tracking-[-0.02em] text-slate-900 lg:text-[26px]',
   /** Line under the page title: 4px below it, 14 phone / 15 desktop, same line height on every page (review 3A, 2026-12-04). */
   pageSubtitle: 'mt-1 text-sm text-slate-500 md:text-[15px]',
   /** Space from the title block to the first box: 16 phone / 18 desktop on every page (review 3A). */
@@ -136,7 +136,7 @@ const STATUS_CLASS: Record<StatusTone, string> = {
 
 export const StatusPill = ({ tone, children, dot = true }: { tone: StatusTone; children: ReactNode; dot?: boolean }) => (
   <span
-    className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-[3px] text-[13px] font-semibold ${STATUS_CLASS[tone]}`}
+    className={`cx-pill cx-pill-${tone} inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-[3px] text-[13px] font-semibold ${STATUS_CLASS[tone]}`}
   >
     {dot ? <i className="h-[7px] w-[7px] rounded-full bg-current" /> : null}
     {children}

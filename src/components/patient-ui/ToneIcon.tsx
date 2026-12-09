@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useAppLook } from '../../lib/app-look';
 
 /**
  * Patient redesign (2026-12): one icon style for the dashboard and appointments.
@@ -328,11 +329,25 @@ const SIZE_CLASS: Record<ToneSize, { box: string; svg: number }> = {
   56: { box: 'h-14 w-14 rounded-[18px]', svg: 32 },
 };
 
+/** Line colour of the plain (no box) icons: the section's own colour. */
+const HUE_PLAIN: Record<ToneHue, string> = {
+  teal: 'text-[#0F766E]',
+  sky: 'text-[#1E6FD9]',
+  violet: 'text-[#6E3FD8]',
+  slate: 'text-[#3F5167]',
+  amber: 'text-[#C26A06]',
+  rose: 'text-[#D92D51]',
+  green: 'text-[#059669]',
+  navy: 'text-[#0078A8]',
+  red: 'text-[#B42318]',
+};
+
 export const ToneIcon = ({
   name,
   hue,
   size = 48,
   flat = false,
+  plain = false,
   className = '',
 }: {
   name: ToneIconName;
@@ -340,9 +355,31 @@ export const ToneIcon = ({
   size?: ToneSize;
   /** Calm variant for list rows (Notifications, Profile): no drop shadow, hairline edge only, radius 12. */
   flat?: boolean;
+  /**
+   * Phone app look (2026-12): no box at all, only the line icon drawn in the section colour.
+   * The recolouring of the lines lives in app-look.css (.cx-tone-plain).
+   */
+  plain?: boolean;
   className?: string;
 }) => {
   const { box, svg } = SIZE_CLASS[size];
+  // In the phone app every one of these icons is a plain outline (her rule 12-09: one icon style everywhere).
+  const appLook = useAppLook();
+  if (plain || appLook.look) {
+    const side = size >= 52 ? 36 : size >= 44 ? 28 : size >= 40 ? 24 : 20;
+    return (
+      <span
+        aria-hidden="true"
+        data-hue={hue}
+        className={`cx-tone-plain grid shrink-0 place-items-center ${HUE_PLAIN[hue]} ${className}`}
+        style={{ width: side, height: side }}
+      >
+        <svg width={side} height={side} viewBox="0 0 24 24" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+          {PATHS[name]}
+        </svg>
+      </span>
+    );
+  }
   return (
     <span
       aria-hidden="true"

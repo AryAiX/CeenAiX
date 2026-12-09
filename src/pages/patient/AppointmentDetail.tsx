@@ -258,7 +258,7 @@ export const PatientAppointmentDetail = () => {
       <button
         type="button"
         onClick={() => navigate('/patient/appointments')}
-        className="inline-flex min-h-[44px] items-center gap-2 text-sm font-semibold text-slate-600 transition hover:text-slate-900"
+        className="cx-app-hide inline-flex min-h-[44px] items-center gap-2 text-sm font-semibold text-slate-600 transition hover:text-slate-900"
       >
         <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
         {t('patient.appointmentDetail.backToAppointments', { defaultValue: 'Back to appointments' })}
