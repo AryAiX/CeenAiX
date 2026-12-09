@@ -90,8 +90,29 @@ function layerColors(element: Element): string[] {
   return layers;
 }
 
-function colorAt(x: number, y: number): string {
-  const layers = document.elementsFromPoint(x, y).flatMap(layerColors);
+/**
+ * An element's paint at the top edge, top first: the first stop of its top-to-bottom linear gradient (the
+ * base layer, listed last; soft radial washes over it are skipped) over its background colour.
+ */
+function topLayerColors(element: Element): string[] {
+  const style = getComputedStyle(element);
+  if (style.visibility === 'hidden' || Number(style.opacity) === 0) return [];
+  const layers: string[] = [];
+  const image = style.backgroundImage;
+  const start = image.lastIndexOf('linear-gradient(');
+  if (start >= 0) {
+    const gradient = image.slice(start + 'linear-gradient('.length);
+    if (/^(rgb|to bottom,|180deg,)/.test(gradient)) {
+      const firstStop = gradient.match(/rgba?\([^)]*\)/i);
+      if (firstStop) layers.push(firstStop[0]);
+    }
+  }
+  layers.push(style.backgroundColor);
+  return layers;
+}
+
+function colorAt(x: number, y: number, edge: 'top' | 'bottom' = 'bottom'): string {
+  const layers = document.elementsFromPoint(x, y).flatMap(edge === 'top' ? topLayerColors : layerColors);
   layers.push(getComputedStyle(document.documentElement).backgroundColor);
   return stackedColorOnWhite(layers);
 }
@@ -123,9 +144,9 @@ function currentBottomColor(): string {
  */
 function currentTopColor(): string {
   if (typeof document.elementsFromPoint !== 'function') return '#ffffff';
-  const left = colorAt(1, 0);
-  const right = colorAt(Math.max(1, window.innerWidth - 2), 0);
-  return left === right ? left : colorAt(Math.round(window.innerWidth / 2), 0);
+  const left = colorAt(1, 0, 'top');
+  const right = colorAt(Math.max(1, window.innerWidth - 2), 0, 'top');
+  return left === right ? left : colorAt(Math.round(window.innerWidth / 2), 0, 'top');
 }
 
 function currentOverlayColor(): string | null {
