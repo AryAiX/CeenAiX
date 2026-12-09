@@ -199,6 +199,8 @@ export function startAppStatusBarSync(): () => void {
     attributes: true,
     attributeFilter: ['class', 'style'],
   });
+  // Dark mode and language are switched on the <html> element itself, outside <body>.
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'dir'] });
   // Scrolling and turning the phone change what sits at the bottom edge; animations settle after a moment.
   window.addEventListener('scroll', schedule, { passive: true, capture: true });
   window.addEventListener('resize', schedule);

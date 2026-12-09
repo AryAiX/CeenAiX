@@ -1,7 +1,7 @@
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as Linking from 'expo-linking';
 import * as SplashScreen from 'expo-splash-screen';
-import { StatusBar } from 'expo-status-bar';
+import { StatusBar, setStatusBarStyle } from 'expo-status-bar';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, BackHandler, Platform, StyleSheet, View } from 'react-native';
@@ -169,7 +169,10 @@ export function App(): React.ReactElement | null {
     if (!isPortalUrl(url)) return;
     const statusBarColor = parseStatusBarMessage(data);
     if (statusBarColor !== undefined) {
-      setTopInsetColor(statusBarColor ?? BACKGROUND);
+      const strip = statusBarColor ?? BACKGROUND;
+      setTopInsetColor(strip);
+      // Switch the clock colour right away, together with the strip, so it is never dark on dark for a moment.
+      setStatusBarStyle(isDarkStrip(strip) ? 'light' : 'dark', false);
       return;
     }
     const bottomBarColor = parseBottomBarMessage(data);
