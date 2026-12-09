@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { AppArt } from '../../components/app-shell/AppArt';
 import type { AppArtName } from '../../components/app-shell/app-art-data';
-import { LanguageSwitcher } from '../../components/LanguageSwitcher';
 import { StatusPill } from '../../components/patient-ui/ui';
 import { APP_LOGOUT_REQUEST_EVENT } from '../../components/PortalShell';
 import { isAppLook, setAppColourBlindSafe, setAppDarkMode, useAppLook, useAppUnreadMessages } from '../../lib/app-look';
@@ -21,16 +20,16 @@ interface MenuTile {
 
 /**
  * App look only: the Menu page behind the bar's Menu button. Every section of the side menu is here as a picture
- * tile, except Dashboard, Appointments and AI Assistant, which are in the bar itself. Profile, language and log
- * out are here too, so nothing from the side menu is lost. Each tile opens the full page, exactly as the side
+ * tile, except Dashboard, Appointments and AI Assistant, which are in the bar itself. Profile and log out are here too
+ * (language is in Settings), so nothing from the side menu is lost. Each tile opens the full page, exactly as the side
  * menu does on the website.
  */
 export const PatientAppMenu: React.FC = () => {
   const { t, i18n } = useTranslation('common');
   const [cbInfoOpen, setCbInfoOpen] = React.useState(false);
-  // First screen of the Menu (her notes 12-09): Profile, the eight big options and the Language row fill the
-  // screen exactly, with the Language row one card gap above the bar. Dark mode, Colour-blind safe colours and
-  // Log out follow below. Sizes are measured, because phones differ.
+  // First screen of the Menu (her notes 12-09): Profile, the eight big options and the Dark mode + Colour-blind safe
+  // colours card fill the screen exactly, that card one card gap above the bar. Log out follows below. Language is
+  // set once, so it lives in Settings > Language & accessibility only (her note 12-10). Sizes are measured, because phones differ.
   const firstRef = React.useRef<HTMLDivElement | null>(null);
   const gridRef = React.useRef<HTMLElement | null>(null);
   React.useEffect(() => {
@@ -45,7 +44,7 @@ export const PatientAppMenu: React.FC = () => {
       const wanted = `${Math.max(0, room)}px`;
       if (first.style.minHeight !== wanted) first.style.minHeight = wanted;
       const row = (grid.clientHeight - 3 * 12) / 4;
-      const art = `${Math.floor(Math.max(48, Math.min(row - 50, 92)))}px`;
+      const art = `${Math.floor(Math.max(40, Math.min(row - 50, 92)))}px`;
       if (grid.style.getPropertyValue('--cx-tile-art') !== art) grid.style.setProperty('--cx-tile-art', art);
     };
     fit();
@@ -118,12 +117,6 @@ export const PatientAppMenu: React.FC = () => {
         ))}
       </nav>
 
-      <div className="cx-menu-card mt-3 flex min-h-[50px] items-center justify-between gap-3 rounded-[20px] bg-white px-4">
-        <span className="text-sm font-semibold text-slate-800">{t('nav.language')}</span>
-        <LanguageSwitcher size="menu" />
-      </div>
-      </div>
-
       <div className="cx-menu-card cx-menu-settings mt-3 rounded-[20px] bg-white px-4">
         {/* Dark mode is one tap away here; the same switch is also in Settings > Language & accessibility. */}
         <div className="flex min-h-[48px] items-center justify-between gap-3">
@@ -193,11 +186,15 @@ export const PatientAppMenu: React.FC = () => {
             </>
           ) : null}
         </div>
+      </div>
+      </div>
+
+      <div className="cx-menu-card mt-3 rounded-[20px] bg-white px-4">
         <button
           type="button"
           onClick={() => window.dispatchEvent(new Event(APP_LOGOUT_REQUEST_EVENT))}
           data-testid="app-menu-logout"
-          className="flex min-h-[48px] w-full items-center gap-3 border-t border-slate-100 text-start text-sm font-semibold text-slate-800"
+          className="flex min-h-[48px] w-full items-center gap-3 text-start text-sm font-semibold text-slate-800"
         >
           <LogOut className="h-5 w-5 shrink-0 text-slate-500 rtl:rotate-180" aria-hidden="true" />
           <span>{t('nav.logOut')}</span>
