@@ -876,7 +876,7 @@ export const PatientAIChat: React.FC = () => {
             </span>
           )}
           <div className="contents sm:block sm:min-w-0 sm:flex-1">
-            <h1 className="col-start-2 row-start-1 whitespace-nowrap text-[22px] font-bold leading-tight tracking-[-0.02em] lg:text-[26px]">{t('patient.aiChat.heroBrand')}</h1>
+            <h1 className="col-start-2 row-start-1 whitespace-nowrap text-[22px] font-bold leading-tight tracking-[-0.02em]">{t('patient.aiChat.heroBrand')}</h1>
             <p className="cx-app-hide col-span-2 col-start-2 row-start-2 mt-0.5 flex items-center gap-1.5 text-[13px] text-[#5EEAD4] ailt:text-[#0F766E]">
               <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-[#22D3EE] ailt:bg-[#06B6D4]" aria-hidden />
               {t('patient.aiChat.heroSubtitle')}
