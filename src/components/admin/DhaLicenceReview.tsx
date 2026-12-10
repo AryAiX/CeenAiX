@@ -6,6 +6,7 @@ import {
   type DhaLicenceRow,
   type DhaLicenceSubjectType,
 } from '../../hooks/use-admin-dha-licences';
+import { formatClinicDate } from '../../lib/clinic-booking-time';
 import { DHA_LICENCE_STATUSES } from '../../lib/dha-licence';
 import type { DhaLicenceStatus } from '../../types/database';
 
@@ -165,15 +166,19 @@ export function DhaLicenceDecisionForm({ target, onClose, onSaved }: DecisionFor
   );
 }
 
-const formatDate = (value: string | null) => (value ? value.slice(0, 10) : '—');
+/** QA-481: Dubai date (it was the first 10 characters of the UTC timestamp). */
+const formatDate = (value: string | null) => (value ? formatClinicDate(value, 'en') : '—');
 
-/** QA-238: super admin review of real doctor and clinic DHA licences. */
+/**
+ * QA-238: super admin review of real clinic DHA licences.
+ * QA-481: clinics only. The doctor tab repeated the Doctors list (QA-476), which has its own
+ * search, paging and licence tabs.
+ */
 export function DhaLicenceReviewPanel() {
   const { data, loading, error, refetch } = useAdminDhaLicences();
-  const [tab, setTab] = useState<DhaLicenceSubjectType>('doctor');
   const [target, setTarget] = useState<DhaLicenceTarget | null>(null);
 
-  const rows = (data ?? []).filter((row) => row.subjectType === tab);
+  const rows = (data ?? []).filter((row) => row.subjectType === 'facility');
 
   const open = (row: DhaLicenceRow) =>
     setTarget({
@@ -191,20 +196,7 @@ export function DhaLicenceReviewPanel() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-5 w-5 text-teal-600" />
-          <h2 className="font-bold text-slate-900">DHA licence review</h2>
-        </div>
-        <div className="flex gap-1 rounded-xl bg-slate-100 p-1 text-sm">
-          {(['doctor', 'facility'] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setTab(value)}
-              aria-pressed={tab === value}
-              className={`rounded-lg px-3 py-1 font-semibold ${tab === value ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}
-            >
-              {value === 'doctor' ? 'Doctors' : 'Clinics'}
-            </button>
-          ))}
+          <h2 className="font-bold text-slate-900">Clinic DHA licences</h2>
         </div>
       </div>
       <p className="text-xs text-slate-500">

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { supabase } from '../../lib/supabase';
 import { isDhaLicenceBadgeVisible } from '../../lib/dha-licence';
 import { DhaLicenceDecisionForm, DhaLicenceReviewPanel } from './DhaLicenceReview';
@@ -78,20 +78,41 @@ describe('DhaLicenceDecisionForm (QA-238)', () => {
   });
 });
 
-describe('DhaLicenceReviewPanel (QA-238)', () => {
-  it('lists real doctors and clinics from admin_list_dha_licences', async () => {
+describe('DhaLicenceReviewPanel (QA-238, QA-481)', () => {
+  const ORIGINAL_TZ = process.env.TZ;
+  beforeEach(() => {
+    process.env.TZ = 'America/New_York';
     rpc.mockResolvedValue({
       data: [
         { subject_type: 'doctor', subject_id: 'd1', display_name: 'Dr Active', dha_status: 'active', license_number: 'DHA-1', license_expiry: '2999-01-01', dha_verification_evidence: 'x', dha_verified_at: '2026-11-30T10:00:00Z', dha_verified_by_name: 'Admin', badge_visible: true },
-        { subject_type: 'facility', subject_id: 'f1', display_name: 'Clinic One', dha_status: 'pending', license_number: null, license_expiry: null, dha_verification_evidence: null, dha_verified_at: null, dha_verified_by_name: null, badge_visible: false },
+        { subject_type: 'facility', subject_id: 'f1', display_name: 'Clinic One', dha_status: 'active', license_number: 'CL-1', license_expiry: '2027-03-31', dha_verification_evidence: 'y', dha_verified_at: '2026-11-30T21:30:00Z', dha_verified_by_name: 'Admin', badge_visible: true },
       ],
       error: null,
     } as never);
+  });
+  afterEach(() => {
+    process.env.TZ = ORIGINAL_TZ;
+  });
+
+  it('lists the real clinics from admin_list_dha_licences', async () => {
     render(<DhaLicenceReviewPanel />);
-    expect(await screen.findByText('Dr Active')).toBeInTheDocument();
-    expect(screen.queryByText('Clinic One')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Clinics' }));
-    expect(screen.getByText('Clinic One')).toBeInTheDocument();
+    expect(await screen.findByText('Clinic One')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Clinic DHA licences' })).toBeInTheDocument();
+  });
+
+  it('has no doctor tab and no doctors (the Doctors list covers them)', async () => {
+    render(<DhaLicenceReviewPanel />);
+    await screen.findByText('Clinic One');
     expect(screen.queryByText('Dr Active')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Doctors' })).not.toBeInTheDocument();
+  });
+
+  it('shows the Dubai date of the check (it cut the UTC timestamp)', async () => {
+    render(<DhaLicenceReviewPanel />);
+    const row = (await screen.findByText('Clinic One')).closest('tr') as HTMLElement;
+    // 21:30 UTC on 30 Nov is 1 Dec in Dubai
+    expect(row).toHaveTextContent('Admin · Dec 1, 2026');
+    expect(row).toHaveTextContent('Mar 31, 2027');
+    expect(row).not.toHaveTextContent('2026-11-30');
   });
 });
