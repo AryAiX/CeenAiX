@@ -25,6 +25,7 @@ import {
   ShieldCheck,
   Stethoscope,
   Terminal,
+  UserCog,
   Users,
   Zap,
   type LucideIcon,
@@ -226,6 +227,13 @@ const buildAdminSections = (context: AdminContext): AdminNavSection[] => {
           href: '/admin/insurance',
           label: 'Insurance',
           icon: ShieldCheck,
+        },
+        // QA-474: /admin/users (roles, suspend, reactivate) had no menu entry.
+        {
+          page: 'users',
+          href: '/admin/users',
+          label: 'Users',
+          icon: UserCog,
         },
       ],
     },
