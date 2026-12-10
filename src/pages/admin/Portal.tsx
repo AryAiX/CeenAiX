@@ -55,8 +55,12 @@ import {
   useAdminSystemHealth,
   useAdminUserDirectory,
   normalizeAdminUserSearch,
+  normalizeAdminSearch,
+  useAdminDoctorList,
 } from '../../hooks';
 import type {
+  AdminDoctorLicenceGroup,
+  AdminDoctorListRow,
   AdminComplianceData,
   AdminDiagnosticsData,
   CreateOrganizationInput,
@@ -1713,49 +1717,43 @@ const PatientsView = ({ context }: { context: AdminContext }) => {
 // Doctors view
 // ---------------------------------------------------------------------------
 
-type DoctorFilter = 'all' | 'pending' | 'expiring' | 'flagged';
+type DoctorFilter = 'all' | AdminDoctorLicenceGroup;
+
+const DOCTOR_TABS: DoctorFilter[] = ['all', 'pending', 'expiring', 'expired', 'blocked', 'active'];
+
+const doctorLicenceTone = (group: AdminDoctorLicenceGroup): 'emerald' | 'amber' | 'rose' | 'slate' => {
+  if (group === 'active') return 'emerald';
+  if (group === 'expiring') return 'amber';
+  if (group === 'expired' || group === 'blocked') return 'rose';
+  return 'slate';
+};
 
 const DoctorsView = ({ context }: { context: AdminContext }) => {
   const navigate = useNavigate();
+  const { t, i18n } = useTranslation();
   const ctx = context.dashboard?.context;
   const doctors = context.doctors;
   const [filter, setFilter] = useState<DoctorFilter>('all');
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [licenceTarget, setLicenceTarget] = useState<DhaLicenceTarget | null>(null);
-
-  const filtered = useMemo(() => {
-    let rows = doctors;
-    if (filter === 'pending') rows = rows.filter((d) => d.status_label === 'pending');
-    else if (filter === 'expiring') rows = rows.filter((d) => d.status_label === 'expiring');
-    else if (filter === 'flagged')
-      rows = rows.filter((d) => d.status_label === 'flagged' || d.status_label === 'suspended');
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      rows = rows.filter(
-        (d) =>
-          d.full_name.toLowerCase().includes(q) ||
-          (d.specialty ?? '').toLowerCase().includes(q) ||
-          (d.clinic_name ?? '').toLowerCase().includes(q) ||
-          (d.dha_license ?? '').toLowerCase().includes(q),
-      );
-    }
-    return rows;
-  }, [doctors, filter, search]);
+  // QA-476: real doctors from the database, 50 at a time (it was a made-up example list).
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(search), 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+  const list = useAdminDoctorList({ search: debouncedSearch, licence: filter === 'all' ? null : filter });
+  const searching = normalizeAdminSearch(debouncedSearch) !== '';
+  const left = Math.max(list.total - list.rows.length, 0);
+  const dateOrDash = (value: string | null) => (value ? formatClinicDate(value, i18n.language) : '—');
+  const licenceLabel = (row: AdminDoctorListRow) =>
+    row.licence_group === 'blocked'
+      ? t(`admin.portal.doctors.licence.${row.dha_status === 'rejected' ? 'rejected' : 'suspended'}`)
+      : t(`admin.portal.doctors.licence.${row.licence_group}`);
 
   const expiring = doctors.filter((d) => d.status_label === 'expiring');
   const expiredOrSuspended = doctors.filter((d) => d.status_label === 'suspended');
   const pending = doctors.filter((d) => d.status_label === 'pending');
-
-  const tabs: { key: DoctorFilter; label: string; count: number }[] = [
-    { key: 'all', label: 'All Doctors', count: doctors.length },
-    { key: 'pending', label: 'Pending Verification', count: pending.length },
-    { key: 'expiring', label: 'License Alerts', count: expiring.length },
-    {
-      key: 'flagged',
-      label: 'Flagged / Suspended',
-      count: doctors.filter((d) => d.status_label === 'flagged' || d.status_label === 'suspended').length,
-    },
-  ];
 
   return (
     <div className="space-y-5">
@@ -1771,7 +1769,7 @@ const DoctorsView = ({ context }: { context: AdminContext }) => {
           type="button"
           onClick={() =>
             exportRowsToCsv(
-              filtered.map((d) => ({
+              doctors.map((d) => ({
                 full_name: d.full_name,
                 specialty: d.specialty ?? '',
                 clinic_name: d.clinic_name ?? '',
@@ -1783,7 +1781,7 @@ const DoctorsView = ({ context }: { context: AdminContext }) => {
             )
           }
           className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-          disabled={!filtered.length}
+          disabled={!doctors.length}
         >
           Export
         </button>
@@ -1877,17 +1875,19 @@ const DoctorsView = ({ context }: { context: AdminContext }) => {
       <Card>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-1.5">
-            {tabs.map((tab) => (
+            {DOCTOR_TABS.map((tab) => (
               <button
-                key={tab.key}
-                onClick={() => setFilter(tab.key)}
+                key={tab}
+                type="button"
+                aria-pressed={filter === tab}
+                onClick={() => setFilter(tab)}
                 className={`rounded-xl px-3 py-1.5 text-sm font-semibold transition ${
-                  filter === tab.key
+                  filter === tab
                     ? 'bg-teal-600 text-white shadow-sm'
                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                 }`}
               >
-                {tab.label} <span className="opacity-70">({tab.count})</span>
+                {t(`admin.portal.doctors.tabs.${tab}`, { count: list.counts[tab] })}
               </button>
             ))}
           </div>
@@ -1902,133 +1902,131 @@ const DoctorsView = ({ context }: { context: AdminContext }) => {
         </div>
 
         <div className="mb-3 flex items-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
-          <Search className="mr-2 h-4 w-4 text-slate-400" />
+          <Search className="me-2 h-4 w-4 text-slate-400" />
           <input
+            type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search by name, DHA license, specialty, clinic..."
+            aria-label={t('admin.portal.doctors.list.searchLabel')}
+            placeholder={t('admin.portal.doctors.list.searchPlaceholder')}
             className="w-full bg-transparent placeholder:text-slate-400 focus:outline-none"
           />
         </div>
+        {list.error ? (
+          <div role="alert" className="mb-3 flex flex-wrap items-center gap-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+            {t('admin.portal.doctors.list.loadFailed')}
+            <button type="button" onClick={list.refetch} className="font-semibold underline">
+              {t('admin.portal.doctors.list.retry')}
+            </button>
+          </div>
+        ) : null}
 
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">
-            <thead className="text-left text-[11px] uppercase tracking-wider text-slate-500">
+            <thead className="text-start text-[11px] uppercase tracking-wider text-slate-500 rtl:tracking-normal">
               <tr className="border-b border-slate-200">
-                <th className="px-3 py-2">Doctor</th>
-                <th className="px-3 py-2">DHA License</th>
-                <th className="px-3 py-2">Specialty</th>
-                <th className="px-3 py-2">Clinic</th>
-                <th className="px-3 py-2">Consults · Rating · Expiry</th>
-                <th className="px-3 py-2">Status</th>
-                <th className="px-3 py-2">Actions</th>
+                <th className="px-3 py-2 text-start">{t('admin.portal.doctors.table.doctor')}</th>
+                <th className="px-3 py-2 text-start">{t('admin.portal.doctors.table.licence')}</th>
+                <th className="px-3 py-2 text-start">{t('admin.portal.doctors.table.specialty')}</th>
+                <th className="px-3 py-2 text-start">{t('admin.portal.doctors.table.clinics')}</th>
+                <th className="px-3 py-2 text-start">{t('admin.portal.doctors.table.expiry')}</th>
+                <th className="px-3 py-2 text-start">{t('admin.portal.doctors.table.checkedBy')}</th>
+                <th className="px-3 py-2 text-end">{t('admin.portal.doctors.table.actions')}</th>
               </tr>
             </thead>
             <tbody>
-              {filtered.map((row) => (
-                <tr key={row.id} className="border-b border-slate-100 hover:bg-slate-50/60">
+              {list.rows.map((row) => (
+                <tr key={row.user_id} className="border-b border-slate-100 hover:bg-slate-50/60">
                   <td className="px-3 py-3">
-                    <div className="flex items-center gap-2">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-purple-600 text-xs font-bold text-white">
-                        {row.initials}
-                      </div>
-                      <div>
-                        <div className="font-semibold text-slate-900">
-                          {row.full_name}
-                          {row.badge_emoji ? <span className="ml-1">{row.badge_emoji}</span> : null}
-                          {row.badge_label ? (
-                            <span className="ml-1 text-[10px] font-bold text-amber-600">{row.badge_label}</span>
-                          ) : null}
-                        </div>
-                        <div className="text-xs text-slate-500">
-                          {row.age ? `${row.age}${row.gender === 'female' ? 'F' : row.gender === 'male' ? 'M' : ''}` : ''}
-                          {row.nationality ? ` · ${row.nationality}` : ''}
-                        </div>
-                      </div>
+                    <div className="font-semibold text-slate-900">{row.full_name || '—'}</div>
+                    <div className="text-xs text-slate-500" dir="ltr">
+                      {row.email ?? '—'}
                     </div>
                   </td>
                   <td className="px-3 py-3">
-                    <div className="font-['DM_Mono'] text-xs font-bold text-slate-700">{row.dha_license}</div>
-                    <Pill tone={row.dha_verified ? 'emerald' : 'amber'}>
-                      {row.dha_verified ? '✅ DHA Verified' : '⏳ Pending'}
-                    </Pill>
-                  </td>
-                  <td className="px-3 py-3">
-                    <div className="font-semibold text-slate-900">{row.specialty ?? '—'}</div>
-                    {row.specialty_sub ? <div className="text-xs text-slate-500">{row.specialty_sub}</div> : null}
-                  </td>
-                  <td className="px-3 py-3">
-                    <div className="font-semibold text-slate-700">{row.clinic_name ?? '—'}</div>
-                    <div className="text-xs text-slate-500">{row.city ?? ''}</div>
-                  </td>
-                  <td className="px-3 py-3 text-xs">
-                    <div className="font-bold text-slate-700">
-                      {formatNumber(row.consults_lifetime)} ·{' '}
-                      <span className="text-slate-500">{row.consults_recent_label}</span>
+                    <div className="font-['DM_Mono'] text-xs font-bold text-slate-700" dir="ltr">
+                      {row.license_number || '—'}
                     </div>
-                    <div className="text-slate-700">
-                      {row.rating ? `${row.rating.toFixed(1)} (${row.rating_count})` : '—'}
-                    </div>
-                    <div className="text-slate-500">{row.license_expires_label}</div>
-                    {row.reminder_status ? (
-                      <div className="text-[11px] text-slate-500">{row.reminder_status}</div>
-                    ) : null}
+                    <Pill tone={doctorLicenceTone(row.licence_group)}>{licenceLabel(row)}</Pill>
                   </td>
-                  <td className="px-3 py-3">
-                    <Pill
-                      tone={
-                        row.status_label === 'verified'
-                          ? 'emerald'
-                          : row.status_label === 'expiring'
-                            ? 'amber'
-                            : row.status_label === 'flagged'
-                              ? 'amber'
-                              : row.status_label === 'suspended'
-                                ? 'rose'
-                                : 'slate'
+                  <td className="px-3 py-3 text-slate-700">{row.specialization || '—'}</td>
+                  <td className="px-3 py-3 text-slate-700">{row.clinics || '—'}</td>
+                  <td className="px-3 py-3 text-slate-600">{dateOrDash(row.license_expiry)}</td>
+                  <td className="px-3 py-3 text-xs text-slate-500">
+                    {row.dha_verified_at
+                      ? t('admin.portal.doctors.table.checkedByValue', {
+                          name: row.verified_by_name || '—',
+                          date: dateOrDash(row.dha_verified_at),
+                        })
+                      : '—'}
+                  </td>
+                  <td className="px-3 py-3 text-end">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setLicenceTarget({
+                          subjectType: 'doctor',
+                          subjectId: row.user_id,
+                          displayName: row.full_name,
+                          status: row.dha_status,
+                          licenseNumber: row.license_number,
+                          licenseExpiry: row.license_expiry,
+                          evidence: row.dha_verification_evidence,
+                        })
                       }
+                      aria-label={t('admin.portal.doctors.table.reviewFor', { name: row.full_name || row.email || '—' })}
+                      className="rounded-lg bg-emerald-600 px-2 py-1 text-xs font-bold text-white hover:bg-emerald-700"
                     >
-                      {row.status_label === 'verified'
-                        ? '✅ Verified'
-                        : row.status_label === 'expiring'
-                          ? '⚠️ Expiring'
-                          : row.status_label === 'flagged'
-                            ? '🚩 Flagged'
-                            : row.status_label === 'suspended'
-                              ? '⛔ Suspended'
-                              : '⏳ Pending'}
-                    </Pill>
-                  </td>
-                  <td className="px-3 py-3">
-                    {row.status_label === 'pending' ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setLicenceTarget({ subjectType: 'doctor', subjectId: row.id, displayName: row.full_name })
-                        }
-                        className="rounded-lg bg-emerald-600 px-2 py-1 text-xs font-bold text-white"
-                      >
-                        Review
-                      </button>
-                    ) : (
-                      <span className="text-slate-400">⋯</span>
-                    )}
+                      {t('admin.portal.doctors.table.review')}
+                    </button>
                   </td>
                 </tr>
               ))}
-              {filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-12 text-center text-slate-500">
-                    No doctors match this filter.
-                  </td>
-                </tr>
-              ) : null}
             </tbody>
           </table>
         </div>
 
-        <div className="mt-4 text-sm text-slate-500">
-          Showing {filtered.length} of {doctors.length} doctors
+        {!list.loading && !list.error && list.rows.length === 0 ? (
+          <div className="rounded-xl bg-slate-50 p-6 text-center text-sm text-slate-500">
+            {searching || filter !== 'all' ? (
+              <>
+                <p>{t('admin.portal.doctors.list.noMatch')}</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch('');
+                    setDebouncedSearch('');
+                    setFilter('all');
+                  }}
+                  className="mt-2 font-semibold text-teal-700 underline"
+                >
+                  {t('admin.portal.doctors.list.reset')}
+                </button>
+              </>
+            ) : (
+              <p>{t('admin.portal.doctors.list.empty')}</p>
+            )}
+          </div>
+        ) : null}
+
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-500">
+          <span>
+            {list.loading && list.rows.length === 0
+              ? t('admin.portal.doctors.list.loading')
+              : t('admin.portal.doctors.list.showing', { shown: list.rows.length, count: list.total })}
+          </span>
+          {left > 0 ? (
+            <button
+              type="button"
+              onClick={list.loadMore}
+              disabled={list.loadingMore}
+              className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            >
+              {list.loadingMore
+                ? t('admin.portal.doctors.list.loadingMore')
+                : t('admin.portal.doctors.list.showMore', { count: left })}
+            </button>
+          ) : null}
         </div>
       </Card>
 
@@ -2036,7 +2034,10 @@ const DoctorsView = ({ context }: { context: AdminContext }) => {
         <DhaLicenceDecisionForm
           target={licenceTarget}
           onClose={() => setLicenceTarget(null)}
-          onSaved={() => setLicenceTarget(null)}
+          onSaved={() => {
+            setLicenceTarget(null);
+            list.refetch();
+          }}
         />
       ) : null}
     </div>

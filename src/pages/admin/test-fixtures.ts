@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import type { AdminDoctorListRow } from '../../hooks';
 import type { AdminUserRow } from '../../types';
 
 /** One query result as the admin hooks return it. */
@@ -78,4 +79,56 @@ export const usersPageAnswer = (users: AdminUserRow[], args: RpcArgs) => {
   const offset = Number(args?.p_offset ?? 0);
   const limit = Number(args?.p_limit ?? 50);
   return { data: { total: matching.length, rows: matching.slice(offset, offset + limit) }, error: null };
+};
+
+/** One real doctor as admin_list_doctors_page returns it. */
+export const adminDoctor = (overrides: Partial<AdminDoctorListRow> = {}): AdminDoctorListRow => ({
+  user_id: 'doc-1',
+  full_name: 'Test Doctor Real',
+  email: 'doctor.real@test.local',
+  account_status: 'active',
+  specialization: 'Cardiology',
+  license_number: 'TEST-LIC-0001',
+  dha_status: 'active',
+  license_expiry: '2027-06-30',
+  dha_verification_evidence: 'Test evidence',
+  dha_verified_at: '2026-11-30T21:30:00.000Z',
+  verified_by_name: 'Test Admin',
+  dha_license_verified: true,
+  clinics: 'Test Clinic JLT',
+  licence_group: 'active',
+  ...overrides,
+});
+
+/** Answers admin_list_doctors_page like the database: search, licence group, paging, counts. */
+export const doctorsPageAnswer = (doctors: AdminDoctorListRow[], args: RpcArgs) => {
+  const term = String(args?.p_search ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+  const searched = doctors.filter((doctor) =>
+    term === ''
+      ? true
+      : [doctor.full_name, doctor.email, doctor.license_number, doctor.specialization, doctor.clinics].some((value) =>
+          (value ?? '').toLowerCase().includes(term)
+        )
+  );
+  const licence = (args?.p_licence as string | null) ?? null;
+  const chosen = licence ? searched.filter((doctor) => doctor.licence_group === licence) : searched;
+  const offset = Number(args?.p_offset ?? 0);
+  const limit = Number(args?.p_limit ?? 50);
+  const count = (group: string) => searched.filter((doctor) => doctor.licence_group === group).length;
+  return {
+    data: {
+      total: chosen.length,
+      rows: chosen.slice(offset, offset + limit),
+      counts: {
+        all: searched.length,
+        pending: count('pending'),
+        active: count('active'),
+        expiring: count('expiring'),
+        expired: count('expired'),
+        blocked: count('blocked'),
+      },
+      specialties: [...new Set(doctors.map((doctor) => doctor.specialization).filter(Boolean))].sort(),
+    },
+    error: null,
+  };
 };

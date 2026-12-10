@@ -3406,6 +3406,57 @@
         "noPermission": "Only an active super admin can do this.",
         "notSaved": "The change wasn't saved. Try again.",
         "saveFailed": "The change couldn't be saved. Try again."
+      },
+      "doctors": {
+        "licence": {
+          "pending": "Waiting for review",
+          "active": "Active",
+          "expiring": "Expires soon",
+          "expired": "Expired",
+          "suspended": "Suspended",
+          "rejected": "Rejected"
+        },
+        "table": {
+          "doctor": "Doctor",
+          "licence": "DHA licence",
+          "specialty": "Specialty",
+          "clinics": "Clinics",
+          "expiry": "Licence expiry",
+          "checkedBy": "Checked by",
+          "checkedByValue": "{{name}} · {{date}}",
+          "actions": "Actions",
+          "review": "Review licence",
+          "reviewFor": "Review the licence of {{name}}"
+        },
+        "list": {
+          "searchLabel": "Search doctors",
+          "searchPlaceholder": "Search by name, email, licence, specialty or clinic",
+          "loading": "Loading doctors…",
+          "loadFailed": "Doctors couldn't be loaded.",
+          "retry": "Try again",
+          "noMatch": "No doctors match this search or tab.",
+          "reset": "Reset",
+          "empty": "No doctors yet.",
+          "loadingMore": "Loading…",
+          "showing_one": "Showing {{shown}} of {{count}} doctor",
+          "showing_other": "Showing {{shown}} of {{count}} doctors",
+          "showMore_one": "Show more ({{count}} left)",
+          "showMore_other": "Show more ({{count}} left)"
+        },
+        "tabs": {
+          "all_one": "All ({{count}})",
+          "all_other": "All ({{count}})",
+          "pending_one": "Waiting for review ({{count}})",
+          "pending_other": "Waiting for review ({{count}})",
+          "expiring_one": "Expires within 30 days ({{count}})",
+          "expiring_other": "Expires within 30 days ({{count}})",
+          "expired_one": "Expired ({{count}})",
+          "expired_other": "Expired ({{count}})",
+          "blocked_one": "Suspended or rejected ({{count}})",
+          "blocked_other": "Suspended or rejected ({{count}})",
+          "active_one": "Active ({{count}})",
+          "active_other": "Active ({{count}})"
+        }
       }
     }
   },

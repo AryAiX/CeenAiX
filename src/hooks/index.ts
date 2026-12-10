@@ -227,6 +227,9 @@ export {
   fetchAdminClinicDoctors,
 } from './use-admin-dashboard';
 export type { AdminInsurancePlanInput, AdminUserDirectory } from './use-admin-dashboard';
+export { ADMIN_DOCTOR_LICENCE_GROUPS, useAdminDoctorList } from './use-admin-doctors';
+export type { AdminDoctorCounts, AdminDoctorLicenceGroup, AdminDoctorListRow } from './use-admin-doctors';
+export { ADMIN_LIST_PAGE_SIZE, normalizeAdminSearch, useAdminPagedList } from './use-admin-paged-list';
 export type {
   AdminComplianceData,
   AdminDiagnosticsData,
