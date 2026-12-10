@@ -3475,7 +3475,8 @@
             "label": "Suspended or rejected",
             "caption": "Recorded by an admin"
           }
-        }
+        },
+        "linkToClinic": "Link a doctor to a clinic"
       }
     }
   },

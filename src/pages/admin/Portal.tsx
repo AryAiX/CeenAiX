@@ -1763,15 +1763,14 @@ const DoctorsView = () => {
         >
           Analytics
         </button>
+        {/* QA-479: "Add Doctor" opened the sign-up page with reset=1, which signed the admin out.
+            Doctors sign up themselves or are invited by a clinic; an admin links them to a clinic. */}
         <button
           type="button"
-          // Force the register page to sign-out the admin first (?reset=1)
-          // so the existing session doesn't bounce them back to /auth/onboarding
-          // before the new doctor record can be created.
-          onClick={() => navigate('/auth/register?role=doctor&reset=1')}
+          onClick={() => navigate('/admin/clinics')}
           className="rounded-xl bg-teal-600 px-3 py-2 text-sm font-semibold text-white hover:bg-teal-700"
         >
-          Add Doctor
+          {t('admin.portal.doctors.linkToClinic')}
         </button>
       </PageHeader>
 
