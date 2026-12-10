@@ -46,7 +46,6 @@ import {
   useAdminCompliance,
   useAdminDashboard,
   useAdminDiagnostics,
-  useAdminDoctorDirectory,
   useAdminInsurancePartners,
   useAdminInsurancePlans,
   useAdminMetrics,
@@ -73,7 +72,6 @@ import type {
   AdminAiDashboardPayload,
   AdminAuditEventRow,
   AdminDashboardPayload,
-  AdminDoctorRow,
   AdminInsurancePartnerRow,
   AdminMetricsPayload,
   AdminPatientRow,
@@ -120,7 +118,6 @@ interface AdminContext {
   aiAnalytics: AdminAiAnalyticsPayload | null;
   diagnostics: AdminDiagnosticsData | null;
   dashboard: AdminDashboardPayload | null;
-  doctors: AdminDoctorRow[];
   patients: AdminPatientRow[];
   insurancePartners: AdminInsurancePartnerRow[];
   insurancePlans: InsurancePlan[];
@@ -343,7 +340,6 @@ const useAdminContextValue = (): AdminContext => {
   const aiAnalytics = useAdminAiAnalytics();
   const diagnostics = useAdminDiagnostics();
   const dashboard = useAdminDashboard();
-  const doctors = useAdminDoctorDirectory();
   const patients = useAdminPatientDirectory();
   const insurancePartners = useAdminInsurancePartners();
   const insurancePlans = useAdminInsurancePlans();
@@ -358,7 +354,6 @@ const useAdminContextValue = (): AdminContext => {
       aiAnalytics.error,
       diagnostics.error,
       dashboard.error,
-      doctors.error,
       patients.error,
       insurancePartners.error,
       insurancePlans.error,
@@ -373,7 +368,6 @@ const useAdminContextValue = (): AdminContext => {
     aiAnalytics: aiAnalytics.data ?? null,
     diagnostics: diagnostics.data ?? null,
     dashboard: dashboard.data ?? null,
-    doctors: doctors.data ?? [],
     patients: patients.data ?? [],
     insurancePartners: insurancePartners.data ?? [],
     insurancePlans: insurancePlans.data ?? [],
@@ -386,7 +380,6 @@ const useAdminContextValue = (): AdminContext => {
       aiAnalytics.loading ||
       diagnostics.loading ||
       dashboard.loading ||
-      doctors.loading ||
       patients.loading ||
       insurancePartners.loading ||
       insurancePlans.loading ||
@@ -402,7 +395,6 @@ const useAdminContextValue = (): AdminContext => {
       void aiAnalytics.refetch();
       void diagnostics.refetch();
       void dashboard.refetch();
-      void doctors.refetch();
       void patients.refetch();
       void insurancePartners.refetch();
       void insurancePlans.refetch();
@@ -1738,10 +1730,9 @@ const DOCTOR_SUMMARY_TILES: { group: AdminDoctorLicenceGroup; icon: LucideIcon; 
   { group: 'blocked', icon: Shield, tone: 'bg-rose-50 text-rose-600 ring-rose-100' },
 ];
 
-const DoctorsView = ({ context }: { context: AdminContext }) => {
+const DoctorsView = () => {
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
-  const doctors = context.doctors;
   const [filter, setFilter] = useState<DoctorFilter>('all');
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -1771,26 +1762,6 @@ const DoctorsView = ({ context }: { context: AdminContext }) => {
           className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
         >
           Analytics
-        </button>
-        <button
-          type="button"
-          onClick={() =>
-            exportRowsToCsv(
-              doctors.map((d) => ({
-                full_name: d.full_name,
-                specialty: d.specialty ?? '',
-                clinic_name: d.clinic_name ?? '',
-                dha_license: d.dha_license ?? '',
-                license_expires_at: d.license_expires_at ?? '',
-                status_label: d.status_label,
-              })) as unknown as Record<string, unknown>[],
-              `doctors-${new Date().toISOString().slice(0, 10)}.csv`,
-            )
-          }
-          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-          disabled={!doctors.length}
-        >
-          Export
         </button>
         <button
           type="button"
@@ -3991,7 +3962,7 @@ const AdminBody = ({ page, context }: { page: AdminPage; context: AdminContext }
   }
   if (page === 'dashboard') return <DashboardView context={context} />;
   if (page === 'patients') return <PatientsView context={context} />;
-  if (page === 'doctors') return <DoctorsView context={context} />;
+  if (page === 'doctors') return <DoctorsView />;
   if (page === 'organizations') return <OrganizationsView context={context} />;
   if (page === 'insurance') return <InsuranceView context={context} />;
   if (page === 'ai') return <AiView context={context} />;
