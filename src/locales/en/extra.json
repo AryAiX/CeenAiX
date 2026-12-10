@@ -3373,6 +3373,26 @@
           "empty": "No users yet.",
           "loadFailed": "Users couldn't be loaded.",
           "retry": "Try again"
+        },
+        "title": "All platform users",
+        "table": {
+          "user": "User",
+          "role": "Role",
+          "email": "Email",
+          "city": "City",
+          "joined": "Joined",
+          "lastSignIn": "Last sign-in",
+          "status": "Status",
+          "actions": "Actions",
+          "neverSignedIn": "Never",
+          "roleFor": "Role of {{name}}",
+          "suspend": "Suspend",
+          "reactivate": "Reactivate"
+        },
+        "status": {
+          "active": "Active",
+          "suspended": "Suspended",
+          "onboarding": "Onboarding"
         }
       },
       "errors": {

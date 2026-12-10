@@ -80,6 +80,9 @@ import type {
   UserRole,
 } from '../../types';
 import { UserChangeDialog, type UserChange } from './UserChangeDialog';
+import { useRoleLabel } from './admin-roles';
+import { useIsPhone } from '../../hooks/use-is-phone';
+import { formatClinicDate } from '../../lib/clinic-booking-time';
 
 // ---------------------------------------------------------------------------
 // Types & helpers
@@ -3751,8 +3754,22 @@ const DiagnosticsView = ({ context }: { context: AdminContext }) => {
   );
 };
 
+/** Roles an admin can give on /admin/users (a user's own other role is added to their list). */
+const ADMIN_ROLE_OPTIONS: UserRole[] = [
+  'patient',
+  'doctor',
+  'pharmacy',
+  'lab',
+  'insurance',
+  'clinic',
+  'facility_admin',
+  'super_admin',
+];
+
 const UsersView = ({ role }: { role?: UserRole }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const roleLabel = useRoleLabel();
+  const isPhone = useIsPhone();
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [message, setMessage] = useState<string | null>(null);
@@ -3786,10 +3803,69 @@ const UsersView = ({ role }: { role?: UserRole }) => {
     directory.refetch();
   };
 
+  const dateOrDash = (value: string | null) => (value ? formatClinicDate(value, i18n.language) : '—');
+  const lastSignIn = (row: AdminUserRow) =>
+    row.last_sign_in_at ? dateOrDash(row.last_sign_in_at) : t('admin.portal.users.table.neverSignedIn');
+
+  const roleSelect = (row: AdminUserRow) => {
+    const options = ADMIN_ROLE_OPTIONS.includes(row.role) ? ADMIN_ROLE_OPTIONS : [...ADMIN_ROLE_OPTIONS, row.role];
+    return (
+      <select
+        value={row.role}
+        aria-label={t('admin.portal.users.table.roleFor', { name: row.full_name || row.email || '—' })}
+        onChange={(event) => {
+          const next = event.target.value as UserRole;
+          if (next === row.role) return;
+          setMessage(null);
+          setPending({ user: row, change: { kind: 'role', to: next } });
+        }}
+        className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700"
+      >
+        {options.map((value) => (
+          <option key={value} value={value}>
+            {roleLabel(value)}
+          </option>
+        ))}
+      </select>
+    );
+  };
+
+  const statusPill = (row: AdminUserRow) => (
+    <Pill tone={row.account_status === 'suspended' ? 'rose' : row.profile_completed ? 'emerald' : 'amber'}>
+      {t(
+        row.account_status === 'suspended'
+          ? 'admin.portal.users.status.suspended'
+          : row.profile_completed
+            ? 'admin.portal.users.status.active'
+            : 'admin.portal.users.status.onboarding'
+      )}
+    </Pill>
+  );
+
+  const statusButton = (row: AdminUserRow) => (
+    <button
+      type="button"
+      onClick={() => {
+        setMessage(null);
+        setPending({
+          user: row,
+          change: { kind: 'status', to: row.account_status === 'suspended' ? 'active' : 'suspended' },
+        });
+      }}
+      className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+        row.account_status === 'suspended'
+          ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+          : 'bg-rose-50 text-rose-700 hover:bg-rose-100'
+      }`}
+    >
+      {t(row.account_status === 'suspended' ? 'admin.portal.users.table.reactivate' : 'admin.portal.users.table.suspend')}
+    </button>
+  );
+
   return (
     <div className="space-y-5">
       <PageHeader
-        title="All Platform Users"
+        title={t('admin.portal.users.title')}
         subtitle={
           directory.loading && rows.length === 0
             ? t('admin.portal.users.list.loading')
@@ -3811,7 +3887,7 @@ const UsersView = ({ role }: { role?: UserRole }) => {
       ) : null}
       <Card>
         <div className="mb-3 flex items-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
-          <Search className="mr-2 h-4 w-4 text-slate-400" />
+          <Search className="me-2 h-4 w-4 text-slate-400" />
           <input
             type="search"
             value={search}
@@ -3829,75 +3905,74 @@ const UsersView = ({ role }: { role?: UserRole }) => {
             </button>
           </div>
         ) : null}
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-sm">
-            <thead className="text-left text-[11px] uppercase tracking-wider text-slate-500">
-              <tr>
-                <th className="px-3 py-2">User</th>
-                <th className="px-3 py-2">Role</th>
-                <th className="px-3 py-2">Email</th>
-                <th className="px-3 py-2">City</th>
-                <th className="px-3 py-2">Joined</th>
-                <th className="px-3 py-2">Last Login</th>
-                <th className="px-3 py-2">Status</th>
-                <th className="px-3 py-2 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {rows.map((row) => (
-                <tr key={row.user_id}>
-                  <td className="px-3 py-2 font-semibold text-slate-900">{row.full_name || '—'}</td>
-                  <td className="px-3 py-2">
-                    <select
-                      value={row.role}
-                      onChange={(event) => {
-                        const next = event.target.value as UserRole;
-                        if (next === row.role) return;
-                        setMessage(null);
-                        setPending({ user: row, change: { kind: 'role', to: next } });
-                      }}
-                      className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 disabled:opacity-60"
-                    >
-                      {(['patient', 'doctor', 'pharmacy', 'lab', 'insurance', 'clinic', 'facility_admin', 'super_admin'] as UserRole[]).map((value) => (
-                        <option key={value} value={value}>
-                          {value}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td className="px-3 py-2 text-slate-600">{row.email ?? '—'}</td>
-                  <td className="px-3 py-2 text-slate-600">{row.city ?? '—'}</td>
-                  <td className="px-3 py-2 text-slate-500">{formatDate(row.created_at)}</td>
-                  <td className="px-3 py-2 text-slate-500">{formatDate(row.last_sign_in_at)}</td>
-                  <td className="px-3 py-2">
-                    <Pill tone={row.account_status === 'suspended' ? 'rose' : row.profile_completed ? 'emerald' : 'amber'}>
-                      {row.account_status === 'suspended' ? 'Suspended' : row.profile_completed ? 'Active' : 'Onboarding'}
-                    </Pill>
-                  </td>
-                  <td className="px-3 py-2 text-right">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMessage(null);
-                        setPending({
-                          user: row,
-                          change: { kind: 'status', to: row.account_status === 'suspended' ? 'active' : 'suspended' },
-                        });
-                      }}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition disabled:opacity-60 ${
-                        row.account_status === 'suspended'
-                          ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                          : 'bg-rose-50 text-rose-700 hover:bg-rose-100'
-                      }`}
-                    >
-                      {row.account_status === 'suspended' ? 'Reactivate' : 'Suspend'}
-                    </button>
-                  </td>
+        {isPhone ? (
+          <ul className="space-y-3">
+            {rows.map((row) => (
+              <li key={row.user_id} className="rounded-xl border border-slate-200 p-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-slate-900">{row.full_name || '—'}</p>
+                    <p className="truncate text-xs text-slate-500" dir="ltr">
+                      {row.email ?? '—'}
+                    </p>
+                  </div>
+                  {statusPill(row)}
+                </div>
+                <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                  <dt className="text-slate-500">{t('admin.portal.users.table.city')}</dt>
+                  <dd className="text-end text-slate-700">{row.city ?? '—'}</dd>
+                  <dt className="text-slate-500">{t('admin.portal.users.table.joined')}</dt>
+                  <dd className="text-end text-slate-700">{dateOrDash(row.created_at)}</dd>
+                  <dt className="text-slate-500">{t('admin.portal.users.table.lastSignIn')}</dt>
+                  <dd className="text-end text-slate-700">{lastSignIn(row)}</dd>
+                </dl>
+                <div className="mt-3 flex items-center justify-between gap-2">
+                  {roleSelect(row)}
+                  {statusButton(row)}
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-sm">
+              <thead className="text-start text-[11px] uppercase tracking-wider text-slate-500 rtl:tracking-normal">
+                <tr>
+                  <th className="px-3 py-2 text-start">{t('admin.portal.users.table.user')}</th>
+                  <th className="px-3 py-2 text-start">{t('admin.portal.users.table.role')}</th>
+                  <th className="px-3 py-2 text-start">{t('admin.portal.users.table.email')}</th>
+                  <th className="px-3 py-2 text-start">{t('admin.portal.users.table.city')}</th>
+                  <th className="px-3 py-2 text-start">{t('admin.portal.users.table.joined')}</th>
+                  <th className="px-3 py-2 text-start">{t('admin.portal.users.table.lastSignIn')}</th>
+                  <th className="px-3 py-2 text-start">{t('admin.portal.users.table.status')}</th>
+                  <th className="px-3 py-2 text-end">{t('admin.portal.users.table.actions')}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {rows.map((row) => (
+                  <tr key={row.user_id}>
+                    <td className="px-3 py-2 font-semibold text-slate-900">{row.full_name || '—'}</td>
+                    <td className="px-3 py-2">
+                      {roleSelect(row)}
+                    </td>
+                    <td className="px-3 py-2 text-slate-600" dir="ltr">
+                      {row.email ?? '—'}
+                    </td>
+                    <td className="px-3 py-2 text-slate-600">{row.city ?? '—'}</td>
+                    <td className="px-3 py-2 text-slate-500">{dateOrDash(row.created_at)}</td>
+                    <td className="px-3 py-2 text-slate-500">{lastSignIn(row)}</td>
+                    <td className="px-3 py-2">
+                      {statusPill(row)}
+                    </td>
+                    <td className="px-3 py-2 text-end">
+                      {statusButton(row)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
         {!directory.loading && !directory.error && rows.length === 0 ? (
           <div className="rounded-xl bg-slate-50 p-6 text-center text-sm text-slate-500">
             {searching ? (
