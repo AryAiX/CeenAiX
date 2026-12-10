@@ -1742,8 +1742,14 @@ const DoctorsView = () => {
     const timer = window.setTimeout(() => setDebouncedSearch(search), 300);
     return () => window.clearTimeout(timer);
   }, [search]);
-  const list = useAdminDoctorList({ search: debouncedSearch, licence: filter === 'all' ? null : filter });
-  const searching = normalizeAdminSearch(debouncedSearch) !== '';
+  const [specialty, setSpecialty] = useState('');
+  const list = useAdminDoctorList({
+    search: debouncedSearch,
+    licence: filter === 'all' ? null : filter,
+    specialty: specialty || null,
+  });
+  const specialtyOptions = specialty && !list.specialties.includes(specialty) ? [...list.specialties, specialty] : list.specialties;
+  const searching = normalizeAdminSearch(debouncedSearch) !== '' || specialty !== '';
   const left = Math.max(list.total - list.rows.length, 0);
   const dateOrDash = (value: string | null) => (value ? formatClinicDate(value, i18n.language) : '—');
   const licenceLabel = (row: AdminDoctorListRow) =>
@@ -1756,13 +1762,6 @@ const DoctorsView = () => {
   return (
     <div className="space-y-5">
       <PageHeader title="Doctors" subtitle="DHA license verification & platform-wide doctor management">
-        <button
-          type="button"
-          onClick={() => navigate('/admin/ai-analytics')}
-          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-        >
-          Analytics
-        </button>
         {/* QA-479: "Add Doctor" opened the sign-up page with reset=1, which signed the admin out.
             Doctors sign up themselves or are invited by a clinic; an admin links them to a clinic. */}
         <button
@@ -1823,14 +1822,21 @@ const DoctorsView = () => {
               </button>
             ))}
           </div>
-          <div className="flex items-center gap-2">
-            <select className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm">
-              <option>Specialty: All</option>
-            </select>
-            <select className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm">
-              <option>License: All</option>
-            </select>
-          </div>
+          {/* QA-480: the Specialty and Licence dropdowns did nothing. Specialty filters on the
+              server; the licence tabs already filter by licence. */}
+          <select
+            value={specialty}
+            onChange={(event) => setSpecialty(event.target.value)}
+            aria-label={t('admin.portal.doctors.list.specialtyLabel')}
+            className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm"
+          >
+            <option value="">{t('admin.portal.doctors.list.allSpecialties')}</option>
+            {specialtyOptions.map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className="mb-3 flex items-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
@@ -1929,6 +1935,7 @@ const DoctorsView = () => {
                     setSearch('');
                     setDebouncedSearch('');
                     setFilter('all');
+                    setSpecialty('');
                   }}
                   className="mt-2 font-semibold text-teal-700 underline"
                 >

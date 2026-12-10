@@ -3599,7 +3599,9 @@
           "showMore_two": "عرض المزيد (متبقيان)",
           "showMore_few": "عرض المزيد ({{count}} متبقين)",
           "showMore_many": "عرض المزيد ({{count}} متبقيًا)",
-          "showMore_other": "عرض المزيد ({{count}} متبقٍ)"
+          "showMore_other": "عرض المزيد ({{count}} متبقٍ)",
+          "specialtyLabel": "التصفية حسب التخصص",
+          "allSpecialties": "جميع التخصصات"
         },
         "tabs": {
           "all_zero": "الكل ({{count}})",

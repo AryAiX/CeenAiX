@@ -3441,7 +3441,9 @@
           "showing_one": "Showing {{shown}} of {{count}} doctor",
           "showing_other": "Showing {{shown}} of {{count}} doctors",
           "showMore_one": "Show more ({{count}} left)",
-          "showMore_other": "Show more ({{count}} left)"
+          "showMore_other": "Show more ({{count}} left)",
+          "specialtyLabel": "Filter by specialty",
+          "allSpecialties": "All specialties"
         },
         "tabs": {
           "all_one": "All ({{count}})",
