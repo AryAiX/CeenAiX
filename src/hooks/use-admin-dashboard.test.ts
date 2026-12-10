@@ -20,23 +20,40 @@ beforeEach(() => {
   rpcMock.mockResolvedValue({ data: null, error: null, count: null, status: 200, statusText: 'OK' });
 });
 
+const savedUser = (userId: string) => ({
+  data: { user_id: userId },
+  error: null,
+  count: null,
+  status: 200,
+  statusText: 'OK',
+});
+
 describe('admin mutation RPC helpers', () => {
-  it('updates account lifecycle status through the audited RPC', async () => {
-    await updateAdminUserAccountStatus('user-1', 'suspended');
+  it('updates account lifecycle status through the audited RPC, with the reason (QA-472)', async () => {
+    rpcMock.mockResolvedValueOnce(savedUser('user-1'));
+    await updateAdminUserAccountStatus('user-1', 'suspended', '  Shared login  ');
 
     expect(rpcMock).toHaveBeenCalledWith('admin_update_user_account_status', {
       p_user_id: 'user-1',
       p_account_status: 'suspended',
+      p_reason: 'Shared login',
     });
   });
 
-  it('updates roles through the audited role RPC', async () => {
-    await updateAdminUserRole('user-1', 'facility_admin');
+  it('updates roles through the audited role RPC, with the reason (QA-472)', async () => {
+    rpcMock.mockResolvedValueOnce(savedUser('user-1'));
+    await updateAdminUserRole('user-1', 'facility_admin', 'Runs the clinic');
 
     expect(rpcMock).toHaveBeenCalledWith('admin_update_user_role', {
       p_user_id: 'user-1',
       p_role: 'facility_admin',
+      p_reason: 'Runs the clinic',
     });
+  });
+
+  it('does not report a role or status change as saved when the database returns no user (QA-472)', async () => {
+    await expect(updateAdminUserRole('user-1', 'doctor', 'Licensed')).rejects.toThrow(/not saved/i);
+    await expect(updateAdminUserAccountStatus('user-1', 'active', 'Cleared')).rejects.toThrow(/not saved/i);
   });
 
   it('creates or updates insurance plans through admin plan RPCs', async () => {

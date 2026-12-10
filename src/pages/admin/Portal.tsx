@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   Activity,
   AlertTriangle,
@@ -76,6 +77,7 @@ import type {
   ServiceHealthSnapshot,
   UserRole,
 } from '../../types';
+import { UserChangeDialog, type UserChange } from './UserChangeDialog';
 
 // ---------------------------------------------------------------------------
 // Types & helpers
@@ -3750,50 +3752,50 @@ const DiagnosticsView = ({ context }: { context: AdminContext }) => {
 };
 
 const UsersView = ({ context, role }: { context: AdminContext; role?: UserRole }) => {
+  const { t } = useTranslation();
   const [search, setSearch] = useState('');
-  const [busyUserId, setBusyUserId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  // QA-472: a role or status change waits for the confirmation dialog and a reason.
+  const [pending, setPending] = useState<{ user: AdminUserRow; change: UserChange } | null>(null);
   const rows = context.users.filter((user) => {
     const matchesRole = role ? user.role === role : true;
     const haystack = `${user.full_name} ${user.email ?? ''} ${user.phone ?? ''}`.toLowerCase();
     return matchesRole && haystack.includes(search.toLowerCase());
   });
 
-  const handleStatusChange = async (userId: string, accountStatus: 'active' | 'suspended') => {
-    setBusyUserId(userId);
-    setMessage(null);
-    try {
-      await updateAdminUserAccountStatus(userId, accountStatus);
-      setMessage(accountStatus === 'active' ? 'User reactivated.' : 'User suspended.');
-      await context.refreshUsers();
-    } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'Unable to update user status.');
-    } finally {
-      setBusyUserId(null);
+  const confirmPending = async (reason: string) => {
+    if (!pending) return;
+    const { user, change } = pending;
+    const name = user.full_name || user.email || '—';
+    if (change.kind === 'role') {
+      await updateAdminUserRole(user.user_id, change.to, reason);
+      setMessage(t('admin.portal.users.saved.role', { name }));
+    } else {
+      await updateAdminUserAccountStatus(user.user_id, change.to, reason);
+      setMessage(
+        t(change.to === 'suspended' ? 'admin.portal.users.saved.suspended' : 'admin.portal.users.saved.reactivated', {
+          name,
+        })
+      );
     }
-  };
-
-  const handleRoleChange = async (userId: string, nextRole: UserRole) => {
-    setBusyUserId(userId);
-    setMessage(null);
-    try {
-      await updateAdminUserRole(userId, nextRole);
-      setMessage('User role updated.');
-      await context.refreshUsers();
-    } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'Unable to update user role.');
-    } finally {
-      setBusyUserId(null);
-    }
+    context.refreshUsers();
   };
 
   return (
     <div className="space-y-5">
       <PageHeader title="All Platform Users" subtitle={`${formatNumber(rows.length)} users match the current view`} />
       {message ? (
-        <div className="rounded-2xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-800">
+        <div role="status" className="rounded-2xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-800">
           {message}
         </div>
+      ) : null}
+      {pending ? (
+        <UserChangeDialog
+          user={pending.user}
+          change={pending.change}
+          onConfirm={confirmPending}
+          onClose={() => setPending(null)}
+        />
       ) : null}
       <Card>
         <div className="mb-3 flex items-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
@@ -3826,8 +3828,12 @@ const UsersView = ({ context, role }: { context: AdminContext; role?: UserRole }
                   <td className="px-3 py-2">
                     <select
                       value={row.role}
-                      disabled={busyUserId === row.user_id}
-                      onChange={(event) => void handleRoleChange(row.user_id, event.target.value as UserRole)}
+                      onChange={(event) => {
+                        const next = event.target.value as UserRole;
+                        if (next === row.role) return;
+                        setMessage(null);
+                        setPending({ user: row, change: { kind: 'role', to: next } });
+                      }}
                       className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 disabled:opacity-60"
                     >
                       {(['patient', 'doctor', 'pharmacy', 'lab', 'insurance', 'clinic', 'facility_admin', 'super_admin'] as UserRole[]).map((value) => (
@@ -3849,8 +3855,13 @@ const UsersView = ({ context, role }: { context: AdminContext; role?: UserRole }
                   <td className="px-3 py-2 text-right">
                     <button
                       type="button"
-                      disabled={busyUserId === row.user_id}
-                      onClick={() => void handleStatusChange(row.user_id, row.account_status === 'suspended' ? 'active' : 'suspended')}
+                      onClick={() => {
+                        setMessage(null);
+                        setPending({
+                          user: row,
+                          change: { kind: 'status', to: row.account_status === 'suspended' ? 'active' : 'suspended' },
+                        });
+                      }}
                       className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition disabled:opacity-60 ${
                         row.account_status === 'suspended'
                           ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'

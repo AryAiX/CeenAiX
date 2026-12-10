@@ -215,6 +215,8 @@ export {
   setAdminInsurancePlanActive,
   updateAdminUserAccountStatus,
   updateAdminUserRole,
+  ADMIN_CHANGE_REASON_MAX_LENGTH,
+  AdminChangeNotSavedError,
   upsertAdminInsurancePlan,
   onboardClinic,
   setClinicStatus,

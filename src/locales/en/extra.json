@@ -3318,6 +3318,60 @@
       "featureOutcomesTitle": "Outcomes",
       "featureOutcomesBody": "Correlation between AI guidance and clinician decisions.",
       "actionBack": "Back to admin"
+    },
+    "portal": {
+      "roles": {
+        "patient": "Patient",
+        "doctor": "Doctor",
+        "nurse": "Nurse",
+        "pharmacy": "Pharmacy",
+        "lab": "Lab",
+        "insurance": "Insurance",
+        "clinic": "Clinic",
+        "facility_admin": "Facility admin",
+        "super_admin": "Super admin"
+      },
+      "users": {
+        "change": {
+          "titleRole": "Change role",
+          "titleSuspend": "Suspend account",
+          "titleReactivate": "Reactivate account",
+          "bodyRole": "The user gets the new role from their next sign-in.",
+          "bodySuspend": "The user is signed out and can't sign in until the account is reactivated.",
+          "bodyReactivate": "The user can sign in again.",
+          "labelUser": "User",
+          "labelEmail": "Email",
+          "labelRole": "Role",
+          "labelFrom": "From",
+          "labelTo": "To",
+          "warnGrantAdmin": "A super admin can see and change every user, organisation and setting on the platform.",
+          "warnRemoveAdmin": "This removes the user's super admin access.",
+          "reason": "Reason (required)",
+          "reasonHint": "Saved in the audit log with your name.",
+          "cancel": "Cancel",
+          "confirmRole": "Change role",
+          "confirmSuspend": "Suspend",
+          "confirmReactivate": "Reactivate",
+          "saving": "Saving…"
+        },
+        "saved": {
+          "role": "Role changed for {{name}}.",
+          "suspended": "{{name}} is suspended and signed out.",
+          "reactivated": "{{name}} can sign in again."
+        }
+      },
+      "errors": {
+        "reasonRequired": "Enter a reason.",
+        "reasonTooLong": "The reason is too long (500 characters at most).",
+        "ownRole": "You can't change your own role.",
+        "ownSuspend": "You can't suspend your own account.",
+        "sameRole": "The user already has this role.",
+        "sameStatus": "The account already has this status.",
+        "userNotFound": "This user wasn't found. Reload the list and try again.",
+        "noPermission": "Only an active super admin can do this.",
+        "notSaved": "The change wasn't saved. Try again.",
+        "saveFailed": "The change couldn't be saved. Try again."
+      }
     }
   },
   "lab": {

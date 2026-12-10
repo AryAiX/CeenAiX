@@ -109,27 +109,55 @@ export async function createOrganization(input: CreateOrganizationInput): Promis
   return data as Organization;
 }
 
-export async function updateAdminUserAccountStatus(
-  userId: string,
-  accountStatus: 'active' | 'suspended'
-): Promise<void> {
-  const { error } = await supabase.rpc('admin_update_user_account_status', {
-    p_user_id: userId,
-    p_account_status: accountStatus,
-  });
-  if (error) {
-    throw error;
+/** Longest reason the database accepts for a role or status change (QA-472). */
+export const ADMIN_CHANGE_REASON_MAX_LENGTH = 500;
+
+/** The database answered without the changed user: nothing was saved. */
+export class AdminChangeNotSavedError extends Error {
+  constructor() {
+    super('The change was not saved.');
+    this.name = 'AdminChangeNotSavedError';
   }
 }
 
-export async function updateAdminUserRole(userId: string, role: UserRole): Promise<void> {
-  const { error } = await supabase.rpc('admin_update_user_role', {
+const assertSavedUser = (data: unknown, userId: string) => {
+  const saved = data as { user_id?: string } | null;
+  if (!saved || saved.user_id !== userId) {
+    throw new AdminChangeNotSavedError();
+  }
+};
+
+/**
+ * QA-472: suspend or reactivate with a required reason; the database bans or
+ * unbans the login (QA-471) and saves the reason in the audit log.
+ */
+export async function updateAdminUserAccountStatus(
+  userId: string,
+  accountStatus: 'active' | 'suspended',
+  reason: string
+): Promise<void> {
+  const { data, error } = await supabase.rpc('admin_update_user_account_status', {
     p_user_id: userId,
-    p_role: role,
+    p_account_status: accountStatus,
+    p_reason: reason.trim(),
   });
   if (error) {
     throw error;
   }
+  assertSavedUser(data, userId);
+}
+
+/** QA-472: change a role with a required reason, saved in the audit log. */
+export async function updateAdminUserRole(userId: string, role: UserRole, reason: string): Promise<void> {
+  const { data, error } = await supabase.rpc('admin_update_user_role', {
+    p_user_id: userId,
+    p_role: role,
+    p_reason: reason.trim(),
+  });
+  if (error) {
+    throw error;
+  }
+  assertSavedUser(data, userId);
 }
 
 export function useAdminInsurancePlans() {
