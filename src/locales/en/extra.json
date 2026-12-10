@@ -3456,6 +3456,25 @@
           "blocked_other": "Suspended or rejected ({{count}})",
           "active_one": "Active ({{count}})",
           "active_other": "Active ({{count}})"
+        },
+        "summary": {
+          "label": "Doctor licences",
+          "pending": {
+            "label": "Waiting for review",
+            "caption": "No licence decision recorded yet"
+          },
+          "expiring": {
+            "label": "Expires within 30 days",
+            "caption": "Active licences that end soon"
+          },
+          "expired": {
+            "label": "Expired",
+            "caption": "The licence date has passed"
+          },
+          "blocked": {
+            "label": "Suspended or rejected",
+            "caption": "Recorded by an admin"
+          }
         }
       }
     }

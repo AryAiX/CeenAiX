@@ -108,8 +108,11 @@ const doctorTable = () => {
   const tables = within(screen.getByRole('main')).getAllByRole('table');
   return tables[tables.length - 1];
 };
+/** List calls only (the summary tiles ask for p_limit 1, QA-477). */
 const listCalls = () =>
-  rpcMock.mock.calls.filter(([name]) => name === 'admin_list_doctors_page').map(([, args]) => args as Record<string, unknown>);
+  rpcMock.mock.calls
+    .filter(([name, args]) => name === 'admin_list_doctors_page' && (args as { p_limit?: number }).p_limit !== 1)
+    .map(([, args]) => args as Record<string, unknown>);
 const lastListCall = () => listCalls()[listCalls().length - 1];
 
 beforeEach(() => {

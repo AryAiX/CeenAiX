@@ -57,6 +57,7 @@ import {
   normalizeAdminUserSearch,
   normalizeAdminSearch,
   useAdminDoctorList,
+  useAdminDoctorSummary,
 } from '../../hooks';
 import type {
   AdminDoctorLicenceGroup,
@@ -87,6 +88,7 @@ import { UserChangeDialog, type UserChange } from './UserChangeDialog';
 import { useRoleLabel } from './admin-roles';
 import { useIsPhone } from '../../hooks/use-is-phone';
 import { formatClinicDate } from '../../lib/clinic-booking-time';
+import { formatLocaleDigits } from '../../lib/i18n-ui';
 
 // ---------------------------------------------------------------------------
 // Types & helpers
@@ -1728,10 +1730,17 @@ const doctorLicenceTone = (group: AdminDoctorLicenceGroup): 'emerald' | 'amber' 
   return 'slate';
 };
 
+/** QA-477: real licence counts (made-up banners and tiles removed). */
+const DOCTOR_SUMMARY_TILES: { group: AdminDoctorLicenceGroup; icon: LucideIcon; tone: string }[] = [
+  { group: 'pending', icon: ClipboardList, tone: 'bg-blue-50 text-blue-600 ring-blue-100' },
+  { group: 'expiring', icon: AlertTriangle, tone: 'bg-amber-50 text-amber-600 ring-amber-100' },
+  { group: 'expired', icon: AlertTriangle, tone: 'bg-rose-50 text-rose-600 ring-rose-100' },
+  { group: 'blocked', icon: Shield, tone: 'bg-rose-50 text-rose-600 ring-rose-100' },
+];
+
 const DoctorsView = ({ context }: { context: AdminContext }) => {
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
-  const ctx = context.dashboard?.context;
   const doctors = context.doctors;
   const [filter, setFilter] = useState<DoctorFilter>('all');
   const [search, setSearch] = useState('');
@@ -1751,9 +1760,7 @@ const DoctorsView = ({ context }: { context: AdminContext }) => {
       ? t(`admin.portal.doctors.licence.${row.dha_status === 'rejected' ? 'rejected' : 'suspended'}`)
       : t(`admin.portal.doctors.licence.${row.licence_group}`);
 
-  const expiring = doctors.filter((d) => d.status_label === 'expiring');
-  const expiredOrSuspended = doctors.filter((d) => d.status_label === 'suspended');
-  const pending = doctors.filter((d) => d.status_label === 'pending');
+  const summary = useAdminDoctorSummary();
 
   return (
     <div className="space-y-5">
@@ -1799,78 +1806,33 @@ const DoctorsView = ({ context }: { context: AdminContext }) => {
 
       <DhaLicenceReviewPanel />
 
-      <Card className="!p-4">
-        <div className="grid gap-2 md:grid-cols-3">
-          {expiredOrSuspended.length ? (
-            <div className="flex items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm">
-              <AlertTriangle className="h-5 w-5 text-rose-600" />
-              <span className="font-semibold text-rose-700">
-                {expiredOrSuspended.length} license expired — account auto-suspended
+      <section aria-label={t('admin.portal.doctors.summary.label')} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {DOCTOR_SUMMARY_TILES.map((tile) => (
+          <button
+            key={tile.group}
+            type="button"
+            onClick={() => setFilter(tile.group)}
+            className={`flex items-start justify-between gap-3 rounded-2xl border bg-white p-5 text-start shadow-sm transition hover:border-teal-300 ${
+              filter === tile.group ? 'border-teal-400 ring-1 ring-teal-200' : 'border-slate-200'
+            }`}
+          >
+            <span className="min-w-0">
+              <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 rtl:tracking-normal">
+                {t(`admin.portal.doctors.summary.${tile.group}.label`)}
               </span>
-            </div>
-          ) : null}
-          {expiring.length ? (
-            <div className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm">
-              <AlertTriangle className="h-5 w-5 text-amber-600" />
-              <span className="font-semibold text-amber-700">
-                {expiring.length} licenses expiring in &lt;30 days — reminders not sent
+              <span className="mt-2 block font-['DM_Mono'] text-3xl font-bold text-slate-900">
+                {summary.loading && !summary.data ? '…' : formatLocaleDigits(summary.data?.[tile.group] ?? 0, i18n.language)}
               </span>
-            </div>
-          ) : null}
-          {pending.length ? (
-            <div className="flex items-center gap-3 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm">
-              <ClipboardList className="h-5 w-5 text-blue-600" />
-              <span className="font-semibold text-blue-700">
-                {pending.length} applications pending verification · ready to approve
+              <span className="mt-2 block text-xs text-slate-500">
+                {t(`admin.portal.doctors.summary.${tile.group}.caption`)}
               </span>
-            </div>
-          ) : null}
-        </div>
-      </Card>
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
-        <KpiTile
-          label="Verified Doctors"
-          value={formatNumber(ctx?.verified_doctors ?? 0)}
-          trend={`↑ +${ctx?.doctors_added_this_month ?? 0} this month`}
-          icon={Stethoscope}
-        />
-        <KpiTile
-          label="Pending Verification"
-          value={formatNumber(ctx?.pending_doctors ?? pending.length)}
-          caption="Ready to approve"
-          icon={ClipboardList}
-          iconTone="bg-amber-50 text-amber-600 ring-amber-100"
-        />
-        <KpiTile
-          label="Active Now"
-          value={formatNumber(ctx?.doctors_active_now ?? 0)}
-          caption="In sessions"
-          icon={Activity}
-          iconTone="bg-emerald-50 text-emerald-600 ring-emerald-100"
-        />
-        <KpiTile
-          label="License Alerts"
-          value={formatNumber(ctx?.doctor_license_alerts ?? expiring.length)}
-          caption={`${expiring.length} upcoming · ${expiredOrSuspended.length} expired`}
-          icon={AlertTriangle}
-          iconTone="bg-rose-50 text-rose-600 ring-rose-100"
-        />
-        <KpiTile
-          label="Platform Fees (MTD)"
-          value={formatAed(ctx?.doctor_fees_mtd_aed ?? 0)}
-          caption="From verified doctors · 8% fee"
-          icon={CircleDollarSign}
-          iconTone="bg-blue-50 text-blue-600 ring-blue-100"
-        />
-        <KpiTile
-          label="Avg Doctor Rating"
-          value={`${ctx?.doctor_avg_rating?.toFixed(1) ?? '—'} ★`}
-          caption="Verified reviews"
-          icon={CheckCircle2}
-          iconTone="bg-purple-50 text-purple-600 ring-purple-100"
-        />
-      </div>
+            </span>
+            <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 ${tile.tone}`}>
+              <tile.icon className="h-5 w-5" />
+            </span>
+          </button>
+        ))}
+      </section>
 
       <Card>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -2037,6 +1999,7 @@ const DoctorsView = ({ context }: { context: AdminContext }) => {
           onSaved={() => {
             setLicenceTarget(null);
             list.refetch();
+            summary.refetch();
           }}
         />
       ) : null}

@@ -1,4 +1,6 @@
+import { supabase } from '../lib/supabase';
 import { normalizeAdminSearch, useAdminPagedList } from './use-admin-paged-list';
+import { useQuery } from './use-query';
 
 /** Licence groups worked out by the database by Dubai date (QA-476). */
 export const ADMIN_DOCTOR_LICENCE_GROUPS = ['pending', 'active', 'expiring', 'expired', 'blocked'] as const;
@@ -48,4 +50,23 @@ export function useAdminDoctorList({
   const counts = { ...EMPTY_COUNTS, ...((list.extra.counts as Partial<AdminDoctorCounts> | undefined) ?? {}) };
   const specialties = Array.isArray(list.extra.specialties) ? (list.extra.specialties as string[]) : [];
   return { ...list, counts, specialties };
+}
+
+/**
+ * QA-477: licence counts for the whole platform (the Doctors page banners and tiles were
+ * made up: "auto-suspended", "reminders not sent", an 8% fee, a rating, "active now").
+ */
+export function useAdminDoctorSummary() {
+  return useQuery<AdminDoctorCounts>(async () => {
+    const { data, error } = await supabase.rpc('admin_list_doctors_page', {
+      p_search: null,
+      p_licence: null,
+      p_specialty: null,
+      p_limit: 1,
+      p_offset: 0,
+    });
+    if (error) throw error;
+    const counts = ((data ?? {}) as { counts?: Partial<AdminDoctorCounts> }).counts ?? {};
+    return { ...EMPTY_COUNTS, ...counts };
+  }, []);
 }
