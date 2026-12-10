@@ -31,15 +31,20 @@ import i18n from '../../i18n';
 import { supabase } from '../../lib/supabase';
 import type { AdminUserRow } from '../../types';
 import { AdminUsers } from './Portal';
-import { ADMIN_CONTEXT_HOOKS, adminUser, emptyAdminHooks } from './test-fixtures';
+import { ADMIN_CONTEXT_HOOKS, adminUser, emptyAdminHooks, usersPageAnswer } from './test-fixtures';
 
 const rpcMock = vi.mocked(supabase.rpc);
 
-const renderUsers = (users: AdminUserRow[]) => {
-  const results = emptyAdminHooks(users);
+/** What the change functions answer; the users list is answered from `users`. */
+let changeAnswer: unknown = { data: null, error: null };
+
+const renderUsers = async (users: AdminUserRow[]) => {
+  const results = emptyAdminHooks();
   for (const name of ADMIN_CONTEXT_HOOKS) {
     vi.mocked(hooks[name] as unknown as () => unknown).mockReturnValue(results[name]);
   }
+  rpcMock.mockImplementation(((name: string, args?: Record<string, unknown>) =>
+    Promise.resolve(name === 'admin_list_users_page' ? usersPageAnswer(users, args) : changeAnswer)) as never);
   render(
     <MemoryRouter initialEntries={['/admin/users']}>
       <Routes>
@@ -47,13 +52,18 @@ const renderUsers = (users: AdminUserRow[]) => {
       </Routes>
     </MemoryRouter>
   );
+  await screen.findByRole('cell', { name: users[0].full_name });
   return results;
 };
 
 const row = (name: string) => screen.getByRole('cell', { name }).closest('tr') as HTMLElement;
 
+/** Calls to the change functions only (the list is loaded with admin_list_users_page). */
+const changeCalls = () => rpcMock.mock.calls.filter(([name]) => name !== 'admin_list_users_page');
+
 beforeEach(() => {
   rpcMock.mockReset();
+  changeAnswer = { data: null, error: null };
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 
@@ -65,12 +75,12 @@ afterEach(async () => {
 
 describe('Changing a user role needs a confirmation and a reason (QA-472)', () => {
   it('does not save on the dropdown change; the dialog shows who and what, and needs a reason', async () => {
-    rpcMock.mockResolvedValue({ data: { user_id: 'user-1' }, error: null } as never);
-    const results = renderUsers([adminUser()]);
+    changeAnswer = { data: { user_id: 'user-1' }, error: null };
+    await renderUsers([adminUser()]);
 
     fireEvent.change(within(row('Test Doctor One')).getByRole('combobox'), { target: { value: 'facility_admin' } });
 
-    expect(rpcMock).not.toHaveBeenCalled();
+    expect(changeCalls()).toHaveLength(0);
     const dialog = screen.getByRole('dialog', { name: 'Change role' });
     expect(within(dialog).getByText('Test Doctor One')).toBeInTheDocument();
     expect(within(dialog).getByText('Doctor')).toBeInTheDocument();
@@ -94,27 +104,28 @@ describe('Changing a user role needs a confirmation and a reason (QA-472)', () =
     });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Role changed for Test Doctor One.');
-    expect(results.useAdminUsers.refetch).toHaveBeenCalled();
+    // the list is loaded again after the change
+    expect(rpcMock.mock.calls.filter(([name]) => name === 'admin_list_users_page').length).toBeGreaterThan(1);
   });
 
-  it('warns when making someone a super admin', () => {
-    renderUsers([adminUser()]);
+  it('warns when making someone a super admin', async () => {
+    await renderUsers([adminUser()]);
 
     fireEvent.change(within(row('Test Doctor One')).getByRole('combobox'), { target: { value: 'super_admin' } });
 
     expect(within(screen.getByRole('dialog')).getByText(/can see and change every user/i)).toBeInTheDocument();
   });
 
-  it('warns when taking super admin away', () => {
-    renderUsers([adminUser({ user_id: 'user-2', full_name: 'Other Admin', role: 'super_admin' })]);
+  it('warns when taking super admin away', async () => {
+    await renderUsers([adminUser({ user_id: 'user-2', full_name: 'Other Admin', role: 'super_admin' })]);
 
     fireEvent.change(within(row('Other Admin')).getByRole('combobox'), { target: { value: 'patient' } });
 
     expect(within(screen.getByRole('dialog')).getByText(/removes the user's super admin access/i)).toBeInTheDocument();
   });
 
-  it('Cancel and Escape close the dialog without saving', () => {
-    renderUsers([adminUser()]);
+  it('Cancel and Escape close the dialog without saving', async () => {
+    await renderUsers([adminUser()]);
 
     fireEvent.change(within(row('Test Doctor One')).getByRole('combobox'), { target: { value: 'lab' } });
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
@@ -124,15 +135,12 @@ describe('Changing a user role needs a confirmation and a reason (QA-472)', () =
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
-    expect(rpcMock).not.toHaveBeenCalled();
+    expect(changeCalls()).toHaveLength(0);
   });
 
   it('shows a plain message in the dialog when the database refuses, never the raw text', async () => {
-    rpcMock.mockResolvedValue({
-      data: null,
-      error: { message: 'You cannot change your own admin role.', code: 'P0001' },
-    } as never);
-    renderUsers([adminUser()]);
+    changeAnswer = { data: null, error: { message: 'You cannot change your own admin role.', code: 'P0001' } };
+    await renderUsers([adminUser()]);
 
     fireEvent.change(within(row('Test Doctor One')).getByRole('combobox'), { target: { value: 'patient' } });
     const dialog = screen.getByRole('dialog');
@@ -149,11 +157,11 @@ describe('Changing a user role needs a confirmation and a reason (QA-472)', () =
 
 describe('Suspending and reactivating need a confirmation and a reason (QA-472)', () => {
   it('Suspend opens the dialog; the reason is sent and the user is told', async () => {
-    rpcMock.mockResolvedValue({ data: { user_id: 'user-1' }, error: null } as never);
-    renderUsers([adminUser()]);
+    changeAnswer = { data: { user_id: 'user-1' }, error: null };
+    await renderUsers([adminUser()]);
 
     fireEvent.click(within(row('Test Doctor One')).getByRole('button', { name: 'Suspend' }));
-    expect(rpcMock).not.toHaveBeenCalled();
+    expect(changeCalls()).toHaveLength(0);
 
     const dialog = screen.getByRole('dialog', { name: 'Suspend account' });
     expect(dialog).toHaveTextContent(/signed out/i);
@@ -170,18 +178,18 @@ describe('Suspending and reactivating need a confirmation and a reason (QA-472)'
     expect(screen.getByRole('status')).toHaveTextContent('Test Doctor One is suspended and signed out.');
   });
 
-  it('Reactivate opens its own dialog', () => {
-    renderUsers([adminUser({ account_status: 'suspended' })]);
+  it('Reactivate opens its own dialog', async () => {
+    await renderUsers([adminUser({ account_status: 'suspended' })]);
 
     fireEvent.click(within(row('Test Doctor One')).getByRole('button', { name: 'Reactivate' }));
 
     expect(screen.getByRole('dialog', { name: 'Reactivate account' })).toHaveTextContent(/sign in again/i);
-    expect(rpcMock).not.toHaveBeenCalled();
+    expect(changeCalls()).toHaveLength(0);
   });
 
   it('does not say "suspended" when the database returned no user', async () => {
-    rpcMock.mockResolvedValue({ data: null, error: null } as never);
-    renderUsers([adminUser()]);
+    changeAnswer = { data: null, error: null };
+    await renderUsers([adminUser()]);
 
     fireEvent.click(within(row('Test Doctor One')).getByRole('button', { name: 'Suspend' }));
     const dialog = screen.getByRole('dialog');
@@ -198,7 +206,7 @@ describe('Suspending and reactivating need a confirmation and a reason (QA-472)'
 describe('The change dialog in Arabic (QA-472)', () => {
   it('has no English text and no left/right classes', async () => {
     await i18n.changeLanguage('ar');
-    renderUsers([adminUser({ role: 'super_admin', full_name: 'Test Admin Two', email: 'admin.two@test.local' })]);
+    await renderUsers([adminUser({ role: 'super_admin', full_name: 'Test Admin Two', email: 'admin.two@test.local' })]);
 
     fireEvent.change(within(row('Test Admin Two')).getByRole('combobox'), { target: { value: 'doctor' } });
     const dialog = screen.getByRole('dialog', { name: 'تغيير الدور' });

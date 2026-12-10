@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useQuery } from './use-query';
 import type {
@@ -73,6 +74,116 @@ export function useAdminOrganizations() {
     }
     return (data as Organization[]) ?? [];
   }, []);
+}
+
+/** Users shown per page on /admin/users (QA-473). */
+export const ADMIN_USERS_PAGE_SIZE = 50;
+
+/** Collapse extra spaces so "  Sara   Ali " searches for "Sara Ali" (QA-473). */
+export const normalizeAdminUserSearch = (value: string) => value.trim().replace(/\s+/g, ' ');
+
+export interface AdminUserDirectory {
+  rows: AdminUserRow[];
+  total: number;
+  loading: boolean;
+  loadingMore: boolean;
+  error: string | null;
+  loadMore: () => void;
+  /** Reload the users already shown (after a change), keeping how many are shown. */
+  refetch: () => void;
+}
+
+const fetchAdminUsersPage = async (search: string, role: string | null, limit: number, offset: number) => {
+  const { data, error } = await supabase.rpc('admin_list_users_page', {
+    p_search: search || null,
+    p_role: role || null,
+    p_limit: limit,
+    p_offset: offset,
+  });
+  if (error) throw error;
+  const payload = (data ?? {}) as { total?: number; rows?: AdminUserRow[] };
+  return { total: Number(payload.total ?? 0), rows: payload.rows ?? [] };
+};
+
+/**
+ * QA-473: every user, searched on the server, 50 at a time. The admin frame used to
+ * load only the newest 120 users and the page searched inside those.
+ */
+export function useAdminUserDirectory({ search, role = null }: { search: string; role?: string | null }): AdminUserDirectory {
+  const term = normalizeAdminUserSearch(search);
+  const [rows, setRows] = useState<AdminUserRow[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const requestRef = useRef(0);
+  const shownRef = useRef(0);
+  const lastQueryRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    shownRef.current = rows.length;
+  }, [rows.length]);
+
+  // First page for a new search; after a refetch, the same number of rows as shown.
+  useEffect(() => {
+    const requestId = ++requestRef.current;
+    const query = `${role ?? ''}\u0000${term}`;
+    const sameQuery = lastQueryRef.current === query;
+    lastQueryRef.current = query;
+    const keep = sameQuery ? Math.max(shownRef.current, ADMIN_USERS_PAGE_SIZE) : ADMIN_USERS_PAGE_SIZE;
+    setLoading(true);
+    setError(null);
+    const load = async () => {
+      try {
+        const collected: AdminUserRow[] = [];
+        let count = 0;
+        while (collected.length < keep) {
+          const page = await fetchAdminUsersPage(term, role, Math.min(keep - collected.length, 200), collected.length);
+          count = page.total;
+          collected.push(...page.rows);
+          if (page.rows.length === 0 || collected.length >= page.total) break;
+        }
+        if (requestId !== requestRef.current) return;
+        setRows(collected);
+        setTotal(count);
+      } catch (caught) {
+        if (requestId !== requestRef.current) return;
+        console.error('[admin] users failed to load:', caught);
+        setError('load_failed');
+      } finally {
+        if (requestId === requestRef.current) setLoading(false);
+      }
+    };
+    void load();
+  }, [term, role, reloadKey]);
+
+  const loadMore = useCallback(() => {
+    if (loading || loadingMore || rows.length >= total) return;
+    const requestId = requestRef.current;
+    setLoadingMore(true);
+    void fetchAdminUsersPage(term, role, ADMIN_USERS_PAGE_SIZE, rows.length)
+      .then((page) => {
+        if (requestId !== requestRef.current) return;
+        setRows((current) => {
+          const seen = new Set(current.map((row) => row.user_id));
+          return [...current, ...page.rows.filter((row) => !seen.has(row.user_id))];
+        });
+        setTotal(page.total);
+      })
+      .catch((caught) => {
+        if (requestId !== requestRef.current) return;
+        console.error('[admin] more users failed to load:', caught);
+        setError('load_failed');
+      })
+      .finally(() => {
+        if (requestId === requestRef.current) setLoadingMore(false);
+      });
+  }, [loading, loadingMore, rows.length, total, term, role]);
+
+  const refetch = useCallback(() => setReloadKey((key) => key + 1), []);
+
+  return { rows, total, loading, loadingMore, error, loadMore, refetch };
 }
 
 export interface CreateOrganizationInput {

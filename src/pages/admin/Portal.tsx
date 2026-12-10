@@ -52,7 +52,8 @@ import {
   useAdminOrganizations,
   useAdminPatientDirectory,
   useAdminSystemHealth,
-  useAdminUsers,
+  useAdminUserDirectory,
+  normalizeAdminUserSearch,
 } from '../../hooks';
 import type {
   AdminComplianceData,
@@ -103,7 +104,6 @@ type AdminPage =
 
 interface AdminContext {
   metrics: AdminMetricsPayload | null;
-  users: AdminUserRow[];
   organizations: Organization[];
   compliance: AdminComplianceData | null;
   systemHealth: AdminSystemHealthPayload | null;
@@ -119,7 +119,6 @@ interface AdminContext {
   error: string | null;
   refreshOrganizations: () => void;
   refreshInsurancePlans: () => void;
-  refreshUsers: () => void;
   refetchAll: () => void;
 }
 
@@ -320,9 +319,7 @@ const degradedServiceCount = (systemHealth: AdminSystemHealthPayload | null) => 
 };
 
 const useAdminContextValue = (): AdminContext => {
-  const [roleFilter] = useState<UserRole | ''>('');
   const metrics = useAdminMetrics();
-  const users = useAdminUsers({ role: roleFilter || null, limit: 120 });
   const organizations = useAdminOrganizations();
   const compliance = useAdminCompliance();
   const systemHealth = useAdminSystemHealth();
@@ -338,7 +335,6 @@ const useAdminContextValue = (): AdminContext => {
   const error =
     [
       metrics.error,
-      users.error,
       organizations.error,
       compliance.error,
       systemHealth.error,
@@ -354,7 +350,6 @@ const useAdminContextValue = (): AdminContext => {
 
   return {
     metrics: metrics.data ?? null,
-    users: users.data ?? [],
     organizations: organizations.data ?? [],
     compliance: compliance.data ?? null,
     systemHealth: systemHealth.data ?? null,
@@ -368,7 +363,6 @@ const useAdminContextValue = (): AdminContext => {
     aiDashboard: aiDashboard.data ?? null,
     loading:
       metrics.loading ||
-      users.loading ||
       organizations.loading ||
       compliance.loading ||
       systemHealth.loading ||
@@ -383,10 +377,8 @@ const useAdminContextValue = (): AdminContext => {
     error,
     refreshOrganizations: organizations.refetch,
     refreshInsurancePlans: insurancePlans.refetch,
-    refreshUsers: users.refetch,
     refetchAll: () => {
       void metrics.refetch();
-      void users.refetch();
       void organizations.refetch();
       void compliance.refetch();
       void systemHealth.refetch();
@@ -3751,17 +3743,22 @@ const DiagnosticsView = ({ context }: { context: AdminContext }) => {
   );
 };
 
-const UsersView = ({ context, role }: { context: AdminContext; role?: UserRole }) => {
+const UsersView = ({ role }: { role?: UserRole }) => {
   const { t } = useTranslation();
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   // QA-472: a role or status change waits for the confirmation dialog and a reason.
   const [pending, setPending] = useState<{ user: AdminUserRow; change: UserChange } | null>(null);
-  const rows = context.users.filter((user) => {
-    const matchesRole = role ? user.role === role : true;
-    const haystack = `${user.full_name} ${user.email ?? ''} ${user.phone ?? ''}`.toLowerCase();
-    return matchesRole && haystack.includes(search.toLowerCase());
-  });
+  // QA-473: the server searches every user, 50 at a time (it was the newest 120 only).
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(search), 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+  const directory = useAdminUserDirectory({ search: debouncedSearch, role: role ?? null });
+  const rows = directory.rows;
+  const left = Math.max(directory.total - rows.length, 0);
+  const searching = normalizeAdminUserSearch(debouncedSearch) !== '';
 
   const confirmPending = async (reason: string) => {
     if (!pending) return;
@@ -3778,12 +3775,19 @@ const UsersView = ({ context, role }: { context: AdminContext; role?: UserRole }
         })
       );
     }
-    context.refreshUsers();
+    directory.refetch();
   };
 
   return (
     <div className="space-y-5">
-      <PageHeader title="All Platform Users" subtitle={`${formatNumber(rows.length)} users match the current view`} />
+      <PageHeader
+        title="All Platform Users"
+        subtitle={
+          directory.loading && rows.length === 0
+            ? t('admin.portal.users.list.loading')
+            : t('admin.portal.users.list.showing', { shown: rows.length, count: directory.total })
+        }
+      />
       {message ? (
         <div role="status" className="rounded-2xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-800">
           {message}
@@ -3801,12 +3805,22 @@ const UsersView = ({ context, role }: { context: AdminContext; role?: UserRole }
         <div className="mb-3 flex items-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
           <Search className="mr-2 h-4 w-4 text-slate-400" />
           <input
+            type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search by name, email, phone"
+            aria-label={t('admin.portal.users.list.searchLabel')}
+            placeholder={t('admin.portal.users.list.searchPlaceholder')}
             className="w-full bg-transparent placeholder:text-slate-400 focus:outline-none"
           />
         </div>
+        {directory.error ? (
+          <div role="alert" className="mb-3 flex flex-wrap items-center gap-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+            {t('admin.portal.users.list.loadFailed')}
+            <button type="button" onClick={directory.refetch} className="font-semibold underline">
+              {t('admin.portal.users.list.retry')}
+            </button>
+          </div>
+        ) : null}
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">
             <thead className="text-left text-[11px] uppercase tracking-wider text-slate-500">
@@ -3876,6 +3890,41 @@ const UsersView = ({ context, role }: { context: AdminContext; role?: UserRole }
             </tbody>
           </table>
         </div>
+        {!directory.loading && !directory.error && rows.length === 0 ? (
+          <div className="rounded-xl bg-slate-50 p-6 text-center text-sm text-slate-500">
+            {searching ? (
+              <>
+                <p>{t('admin.portal.users.list.noMatch')}</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch('');
+                    setDebouncedSearch('');
+                  }}
+                  className="mt-2 font-semibold text-teal-700 underline"
+                >
+                  {t('admin.portal.users.list.reset')}
+                </button>
+              </>
+            ) : (
+              <p>{t('admin.portal.users.list.empty')}</p>
+            )}
+          </div>
+        ) : null}
+        {left > 0 ? (
+          <div className="mt-4 flex justify-center">
+            <button
+              type="button"
+              onClick={directory.loadMore}
+              disabled={directory.loadingMore}
+              className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            >
+              {directory.loadingMore
+                ? t('admin.portal.users.list.loadingMore')
+                : t('admin.portal.users.list.showMore', { count: left })}
+            </button>
+          </div>
+        ) : null}
       </Card>
     </div>
   );
@@ -3906,7 +3955,7 @@ const AdminBody = ({ page, context }: { page: AdminPage; context: AdminContext }
     return <ComplianceView context={context} mode={page} />;
   if (page === 'revenue') return <RevenueView context={context} />;
   if (page === 'diagnostics') return <DiagnosticsView context={context} />;
-  if (page === 'users') return <UsersView context={context} />;
+  if (page === 'users') return <UsersView />;
   return <SettingsView context={context} />;
 };
 

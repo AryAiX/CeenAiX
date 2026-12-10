@@ -19,10 +19,20 @@ export const adminUser = (overrides: Partial<AdminUserRow> = {}): AdminUserRow =
   ...overrides,
 });
 
+/** `count` made-up test users, newest first. */
+export const manyAdminUsers = (count: number): AdminUserRow[] =>
+  Array.from({ length: count }, (_, index) =>
+    adminUser({
+      user_id: `user-${String(index + 1).padStart(3, '0')}`,
+      full_name: `Test User ${index + 1}`,
+      email: `test.user.${index + 1}@test.local`,
+      role: 'patient',
+    })
+  );
+
 /** Names of every data hook the admin frame calls (useAdminContextValue). */
 export const ADMIN_CONTEXT_HOOKS = [
   'useAdminMetrics',
-  'useAdminUsers',
   'useAdminOrganizations',
   'useAdminCompliance',
   'useAdminSystemHealth',
@@ -36,10 +46,9 @@ export const ADMIN_CONTEXT_HOOKS = [
   'useAdminAiDashboard',
 ] as const;
 
-/** Empty results for every admin hook, with the given users. */
-export const emptyAdminHooks = (users: AdminUserRow[]) => ({
+/** Empty results for every admin frame hook. */
+export const emptyAdminHooks = () => ({
   useAdminMetrics: queryResult(null),
-  useAdminUsers: queryResult(users),
   useAdminOrganizations: queryResult([]),
   useAdminCompliance: queryResult(null),
   useAdminSystemHealth: queryResult(null),
@@ -52,3 +61,21 @@ export const emptyAdminHooks = (users: AdminUserRow[]) => ({
   useAdminInsurancePlans: queryResult([]),
   useAdminAiDashboard: queryResult(null),
 });
+
+type RpcArgs = Record<string, unknown> | undefined;
+
+/**
+ * Answers admin_list_users_page like the database: search (spaces collapsed, any case)
+ * on name, email and phone, newest first as given, then limit/offset.
+ */
+export const usersPageAnswer = (users: AdminUserRow[], args: RpcArgs) => {
+  const term = String(args?.p_search ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+  const matching = users.filter((user) =>
+    term === ''
+      ? true
+      : [user.full_name, user.email ?? '', user.phone ?? ''].some((value) => value.toLowerCase().includes(term))
+  );
+  const offset = Number(args?.p_offset ?? 0);
+  const limit = Number(args?.p_limit ?? 50);
+  return { data: { total: matching.length, rows: matching.slice(offset, offset + limit) }, error: null };
+};

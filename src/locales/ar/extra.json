@@ -3500,6 +3500,29 @@
           "role": "تم تغيير دور {{name}}.",
           "suspended": "تم إيقاف {{name}} وتسجيل خروجه.",
           "reactivated": "يمكن لـ {{name}} تسجيل الدخول مرة أخرى."
+        },
+        "list": {
+          "loading": "جارٍ تحميل المستخدمين…",
+          "showing_zero": "لا يوجد مستخدمون",
+          "showing_one": "عرض {{shown}} من مستخدم واحد",
+          "showing_two": "عرض {{shown}} من مستخدمَين",
+          "showing_few": "عرض {{shown}} من {{count}} مستخدمين",
+          "showing_many": "عرض {{shown}} من {{count}} مستخدمًا",
+          "showing_other": "عرض {{shown}} من {{count}} مستخدم",
+          "showMore_zero": "عرض المزيد",
+          "showMore_one": "عرض المزيد (متبقٍ واحد)",
+          "showMore_two": "عرض المزيد (متبقيان)",
+          "showMore_few": "عرض المزيد ({{count}} متبقين)",
+          "showMore_many": "عرض المزيد ({{count}} متبقيًا)",
+          "showMore_other": "عرض المزيد ({{count}} متبقٍ)",
+          "loadingMore": "جارٍ التحميل…",
+          "searchLabel": "البحث عن المستخدمين",
+          "searchPlaceholder": "ابحث بالاسم أو البريد الإلكتروني أو الهاتف",
+          "noMatch": "لا يوجد مستخدمون يطابقون هذا البحث.",
+          "reset": "إعادة تعيين البحث",
+          "empty": "لا يوجد مستخدمون بعد.",
+          "loadFailed": "تعذّر تحميل المستخدمين.",
+          "retry": "حاول مرة أخرى"
         }
       },
       "errors": {

@@ -216,6 +216,9 @@ export {
   updateAdminUserAccountStatus,
   updateAdminUserRole,
   ADMIN_CHANGE_REASON_MAX_LENGTH,
+  ADMIN_USERS_PAGE_SIZE,
+  normalizeAdminUserSearch,
+  useAdminUserDirectory,
   AdminChangeNotSavedError,
   upsertAdminInsurancePlan,
   onboardClinic,
@@ -223,7 +226,7 @@ export {
   linkDoctorToClinic,
   fetchAdminClinicDoctors,
 } from './use-admin-dashboard';
-export type { AdminInsurancePlanInput } from './use-admin-dashboard';
+export type { AdminInsurancePlanInput, AdminUserDirectory } from './use-admin-dashboard';
 export type {
   AdminComplianceData,
   AdminDiagnosticsData,

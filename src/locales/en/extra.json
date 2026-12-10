@@ -3358,6 +3358,21 @@
           "role": "Role changed for {{name}}.",
           "suspended": "{{name}} is suspended and signed out.",
           "reactivated": "{{name}} can sign in again."
+        },
+        "list": {
+          "loading": "Loading users…",
+          "showing_one": "Showing {{shown}} of {{count}} user",
+          "showing_other": "Showing {{shown}} of {{count}} users",
+          "showMore_one": "Show more ({{count}} left)",
+          "showMore_other": "Show more ({{count}} left)",
+          "loadingMore": "Loading…",
+          "searchLabel": "Search users",
+          "searchPlaceholder": "Search by name, email or phone",
+          "noMatch": "No users match this search.",
+          "reset": "Reset search",
+          "empty": "No users yet.",
+          "loadFailed": "Users couldn't be loaded.",
+          "retry": "Try again"
         }
       },
       "errors": {
