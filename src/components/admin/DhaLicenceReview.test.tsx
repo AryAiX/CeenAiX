@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import i18n from '../../i18n';
 import { supabase } from '../../lib/supabase';
 import { isDhaLicenceBadgeVisible } from '../../lib/dha-licence';
 import { DhaLicenceDecisionForm, DhaLicenceReviewPanel } from './DhaLicenceReview';
@@ -72,9 +73,73 @@ describe('DhaLicenceDecisionForm (QA-238)', () => {
     render(<DhaLicenceDecisionForm target={target} onClose={vi.fn()} onSaved={onSaved} />);
     fireEvent.change(screen.getByLabelText(/Status/), { target: { value: 'suspended' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save decision' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Only a super admin');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Only an active super admin can record a licence decision.');
     expect(rpc).toHaveBeenCalledWith('admin_set_dha_licence_status', expect.objectContaining({ p_status: 'suspended', p_license_number: null }));
     expect(onSaved).not.toHaveBeenCalled();
+  });
+});
+
+describe('DhaLicenceDecisionForm messages (QA-482)', () => {
+  const target = { subjectType: 'doctor' as const, subjectId: 'doc-1', displayName: 'Dr Test', status: 'pending' as const };
+
+  beforeEach(() => {
+    rpc.mockReset();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await i18n.changeLanguage('en');
+  });
+
+  const saveActive = async () => {
+    fireEvent.change(screen.getByLabelText(/Status/), { target: { value: 'active' } });
+    fireEvent.change(screen.getByLabelText(/Licence number/), { target: { value: 'DHA-1' } });
+    fireEvent.change(screen.getByLabelText(/Licence expiry/), { target: { value: '2027-06-30' } });
+    fireEvent.change(screen.getByLabelText(/Evidence/), { target: { value: 'Checked' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save decision' }));
+    return screen.findByRole('alert');
+  };
+
+  it.each([
+    ['An active licence needs an expiry date that has not passed.', 'An active licence needs an expiry date that has not passed.'],
+    ['Doctor profile not found.', "This doctor wasn't found. Reload the list and try again."],
+    ['An active licence needs evidence of the check.', 'Describe how the licence was checked.'],
+  ])('database reason "%s" shows a plain message', async (raw, plain) => {
+    rpc.mockResolvedValue({ data: null, error: { message: raw, code: '22023' } } as never);
+    render(<DhaLicenceDecisionForm target={target} onClose={vi.fn()} onSaved={vi.fn()} />);
+
+    const alert = await saveActive();
+    expect(alert).toHaveTextContent(plain);
+    expect(console.error).toHaveBeenCalledWith('[admin] licence decision failed:', raw);
+  });
+
+  it('an unknown or non-Error failure says "Try again", never "[object Object]" or the raw text', async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: 'permission denied for table doctor_profiles', code: '42501' } } as never);
+    render(<DhaLicenceDecisionForm target={target} onClose={vi.fn()} onSaved={vi.fn()} />);
+
+    const alert = await saveActive();
+    expect(alert).toHaveTextContent("The decision couldn't be saved. Try again.");
+    expect(alert).not.toHaveTextContent(/permission denied|object Object/);
+  });
+
+  it('Escape closes the form', () => {
+    const onClose = vi.fn();
+    render(<DhaLicenceDecisionForm target={target} onClose={onClose} onSaved={vi.fn()} />);
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('is in Arabic, with Arabic messages', async () => {
+    await i18n.changeLanguage('ar');
+    render(<DhaLicenceDecisionForm target={target} onClose={vi.fn()} onSaved={vi.fn()} />);
+
+    const form = screen.getByRole('dialog', { name: 'قرار ترخيص هيئة الصحة بدبي' });
+    fireEvent.change(screen.getByLabelText(/الحالة/), { target: { value: 'active' } });
+    fireEvent.click(screen.getByRole('button', { name: 'حفظ القرار' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('يحتاج الترخيص الساري');
+    const text = (form.textContent ?? '').replace('Dr Test', '');
+    expect(text).not.toMatch(/[A-Za-z]{3,}/);
   });
 });
 

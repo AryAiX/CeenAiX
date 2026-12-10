@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ShieldCheck, X } from 'lucide-react';
 import {
   recordDhaLicenceDecision,
@@ -42,23 +43,63 @@ interface DecisionFormProps {
   onSaved: () => void;
 }
 
+/**
+ * QA-482: plain, translated messages for the database's reasons. The raw error goes to the
+ * console only (the form showed the database's English text, or "[object Object]").
+ */
+const LICENCE_REASONS: Array<{ match: string; key: string }> = [
+  { match: 'Only a super admin can record', key: 'admin.portal.licence.errors.noPermission' },
+  { match: 'needs the licence number', key: 'admin.portal.licence.errors.needsNumber' },
+  { match: 'expiry date that has not passed', key: 'admin.portal.licence.errors.needsFutureExpiry' },
+  { match: 'needs evidence of the check', key: 'admin.portal.licence.errors.needsEvidence' },
+  { match: 'Doctor profile not found', key: 'admin.portal.licence.errors.doctorNotFound' },
+  { match: 'Clinic not found', key: 'admin.portal.licence.errors.clinicNotFound' },
+];
+
+const rawErrorText = (error: unknown): string => {
+  if (error instanceof Error) return error.message;
+  if (error && typeof error === 'object' && 'message' in error) return String((error as { message: unknown }).message ?? '');
+  return String(error ?? '');
+};
+
+const licenceDecisionErrorKey = (error: unknown): string => {
+  const raw = rawErrorText(error);
+  console.error('[admin] licence decision failed:', raw);
+  return LICENCE_REASONS.find((reason) => raw.includes(reason.match))?.key ?? 'admin.portal.licence.errors.saveFailed';
+};
+
 export function DhaLicenceDecisionForm({ target, onClose, onSaved }: DecisionFormProps) {
+  const { t } = useTranslation();
   const [status, setStatus] = useState<DhaLicenceStatus>(target.status ?? 'pending');
   const [licenseNumber, setLicenseNumber] = useState(target.licenseNumber ?? '');
   const [licenseExpiry, setLicenseExpiry] = useState(target.licenseExpiry?.slice(0, 10) ?? '');
   const [evidence, setEvidence] = useState(target.evidence ?? '');
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errorKey, setErrorKey] = useState<string | null>(null);
+  const savingRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !savingRef.current) onCloseRef.current();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const needsDetails = status === 'active';
+  const required = needsDetails ? ' *' : '';
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    setError(null);
+    setErrorKey(null);
     if (needsDetails && (!licenseNumber.trim() || !licenseExpiry || !evidence.trim())) {
-      setError('An active licence needs the licence number, expiry date and evidence of the check.');
+      setErrorKey('admin.portal.licence.errors.activeNeedsDetails');
       return;
     }
+    savingRef.current = true;
     setSaving(true);
     try {
       await recordDhaLicenceDecision({
@@ -71,8 +112,9 @@ export function DhaLicenceDecisionForm({ target, onClose, onSaved }: DecisionFor
       });
       onSaved();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'The decision could not be saved.');
+      setErrorKey(licenceDecisionErrorKey(err));
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -84,22 +126,27 @@ export function DhaLicenceDecisionForm({ target, onClose, onSaved }: DecisionFor
         aria-modal="true"
         aria-labelledby="dha-decision-title"
         onSubmit={(event) => void submit(event)}
-        className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-xl"
+        className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 text-start shadow-xl"
       >
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 id="dha-decision-title" className="text-lg font-bold text-slate-900">
-              DHA licence decision
+              {t('admin.portal.licence.title')}
             </h3>
             <p className="text-sm text-slate-500">{target.displayName}</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-1 text-slate-400 hover:bg-slate-100">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t('admin.portal.licence.close')}
+            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+          >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         <label className="block text-sm font-semibold text-slate-700">
-          Status
+          {t('admin.portal.licence.status')}
           <select
             value={status}
             onChange={(event) => setStatus(event.target.value as DhaLicenceStatus)}
@@ -107,23 +154,26 @@ export function DhaLicenceDecisionForm({ target, onClose, onSaved }: DecisionFor
           >
             {DHA_LICENCE_STATUSES.map((value) => (
               <option key={value} value={value}>
-                {STATUS_LABEL[value]}
+                {t(`admin.portal.licence.statuses.${value}`)}
               </option>
             ))}
           </select>
         </label>
 
         <label className="block text-sm font-semibold text-slate-700">
-          Licence number{needsDetails ? ' *' : ''}
+          {t('admin.portal.licence.number')}
+          {required}
           <input
             value={licenseNumber}
             onChange={(event) => setLicenseNumber(event.target.value)}
+            dir="ltr"
             className="mt-1 h-10 w-full rounded-lg border border-slate-200 px-3 font-mono text-sm"
           />
         </label>
 
         <label className="block text-sm font-semibold text-slate-700">
-          Licence expiry{needsDetails ? ' *' : ''}
+          {t('admin.portal.licence.expiry')}
+          {required}
           <input
             type="date"
             value={licenseExpiry}
@@ -133,32 +183,33 @@ export function DhaLicenceDecisionForm({ target, onClose, onSaved }: DecisionFor
         </label>
 
         <label className="block text-sm font-semibold text-slate-700">
-          Evidence{needsDetails ? ' *' : ''}
+          {t('admin.portal.licence.evidence')}
+          {required}
           <textarea
             value={evidence}
             onChange={(event) => setEvidence(event.target.value)}
             rows={3}
-            placeholder="Where and how the licence was checked (e.g. Sheryan lookup against the Emirates ID, reference number)"
+            placeholder={t('admin.portal.licence.evidencePlaceholder')}
             className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
           />
         </label>
 
-        {error ? (
+        {errorKey ? (
           <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-            {error}
+            {t(errorKey)}
           </p>
         ) : null}
 
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700">
-            Cancel
+            {t('admin.portal.licence.cancel')}
           </button>
           <button
             type="submit"
             disabled={saving}
             className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
           >
-            {saving ? 'Saving…' : 'Save decision'}
+            {saving ? t('admin.portal.licence.saving') : t('admin.portal.licence.save')}
           </button>
         </div>
       </form>

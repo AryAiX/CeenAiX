@@ -3479,6 +3479,35 @@
           }
         },
         "linkToClinic": "Link a doctor to a clinic"
+      },
+      "licence": {
+        "title": "DHA licence decision",
+        "close": "Close",
+        "status": "Status",
+        "statuses": {
+          "pending": "Pending",
+          "active": "Active",
+          "expired": "Expired",
+          "suspended": "Suspended",
+          "rejected": "Rejected"
+        },
+        "number": "Licence number",
+        "expiry": "Licence expiry",
+        "evidence": "Evidence",
+        "evidencePlaceholder": "Where and how the licence was checked (e.g. Sheryan lookup against the Emirates ID, reference number)",
+        "cancel": "Cancel",
+        "save": "Save decision",
+        "saving": "Saving…",
+        "errors": {
+          "activeNeedsDetails": "An active licence needs the licence number, expiry date and evidence of the check.",
+          "noPermission": "Only an active super admin can record a licence decision.",
+          "needsNumber": "Enter the licence number.",
+          "needsFutureExpiry": "An active licence needs an expiry date that has not passed.",
+          "needsEvidence": "Describe how the licence was checked.",
+          "doctorNotFound": "This doctor wasn't found. Reload the list and try again.",
+          "clinicNotFound": "This clinic wasn't found. Reload the list and try again.",
+          "saveFailed": "The decision couldn't be saved. Try again."
+        }
       }
     }
   },
