@@ -214,6 +214,7 @@
       "location": "Location",
       "reason": "Reason for visit",
       "statusInProgress": "In progress",
+      "statusMissed": "Missed",
       "preVisitPrefix": "Pre-visit form:",
       "reviewIntake": "Review form",
       "continueIntake": "Continue form",

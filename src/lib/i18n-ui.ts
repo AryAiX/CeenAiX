@@ -1,4 +1,5 @@
 import i18n, { type TFunction } from 'i18next';
+import type { PatientVisitBucket } from './patient-visit-state';
 
 export const CLINIC_TIME_ZONE = 'Asia/Dubai';
 
@@ -68,6 +69,14 @@ export const appointmentStatusLabel = (t: TFunction, status: string) => {
  */
 export const patientAppointmentStatusLabel = (t: TFunction, status: string) =>
   status === 'in_progress' ? t('patient.appointments.statusInProgress') : appointmentStatusLabel(t, status);
+
+/** The status word a patient sees for a visit: a past visit nobody checked in reads "Missed", not "Scheduled". */
+export const patientVisitStatusLabel = (t: TFunction, bucket: PatientVisitBucket, status: string) =>
+  bucket === 'missed'
+    ? t('patient.appointments.statusMissed')
+    : bucket === 'completed'
+      ? appointmentStatusLabel(t, 'completed')
+      : patientAppointmentStatusLabel(t, status);
 
 export const preVisitStatusLabel = (t: TFunction, status: string) => {
   const key = `shared.preVisitStatus.${status}`;

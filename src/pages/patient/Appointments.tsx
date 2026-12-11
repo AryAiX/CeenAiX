@@ -42,15 +42,16 @@ import { queryCacheKey, useAppointments, usePatientPreVisitAssessments, useQuery
 import { useAuth } from '../../lib/auth-context';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import {
-  patientAppointmentStatusLabel,
+  patientVisitStatusLabel,
   dateTimeFormatWithNumerals,
   formatLocaleDigits,
   patientPreVisitStatusLabel,
   resolveLocale,
 } from '../../lib/i18n-ui';
 import { supabase } from '../../lib/supabase';
-import type { Appointment, AppointmentStatus } from '../../types';
+import type { Appointment } from '../../types';
 import { patientVisitReasonLabel, patientVisitReasonLine } from '../../lib/patient-visit-reason';
+import { patientVisitBucket } from '../../lib/patient-visit-state';
 
 interface DoctorAppointmentProfile {
   userId: string;
@@ -63,9 +64,6 @@ interface DoctorAppointmentProfile {
 type StatusFilter = 'all' | 'upcoming' | 'completed' | 'cancelled';
 type TypeFilter = 'all' | 'in_person' | 'virtual';
 
-const UPCOMING_STATUSES = new Set<AppointmentStatus>(['scheduled', 'confirmed', 'in_progress']);
-const COMPLETED_STATUSES = new Set<AppointmentStatus>(['completed']);
-const CANCELLED_STATUSES = new Set<AppointmentStatus>(['cancelled', 'no_show']);
 
 async function notifyClinicStaff(facilityId: string, title: string, body: string, actionUrl = '/clinic/appointments') {
   const { data: members } = await supabase
@@ -207,12 +205,19 @@ export const PatientAppointments: React.FC = () => {
     return () => window.clearInterval(id);
   }, []);
 
-  const isUpcoming = useCallback(
-    (appointment: Appointment) =>
-      UPCOMING_STATUSES.has(appointment.status) &&
-      new Date(appointment.scheduled_at).getTime() >= nowTick,
-    [nowTick]
+  // Parnia's review #17: every visit is in exactly one bucket (upcoming, completed, missed, cancelled), so a past
+  // visit nobody checked in reads "Missed" instead of "Scheduled", and the tab counts add up to All.
+  const bucketOf = useCallback((appointment: Appointment) => patientVisitBucket(appointment, nowTick), [nowTick]);
+  const isUpcoming = useCallback((appointment: Appointment) => bucketOf(appointment) === 'upcoming', [bucketOf]);
+  /** Cancelled and missed visits share the Cancelled tab and section (as no-shows always did). */
+  const isClosedVisit = useCallback(
+    (appointment: Appointment) => {
+      const bucket = bucketOf(appointment);
+      return bucket === 'cancelled' || bucket === 'missed';
+    },
+    [bucketOf]
   );
+  const isCompletedVisit = useCallback((appointment: Appointment) => bucketOf(appointment) === 'completed', [bucketOf]);
 
   const filteredAppointments = useMemo(() => {
     const normalizedSpecialty = specialtyQuery.trim().toLowerCase();
@@ -235,8 +240,8 @@ export const PatientAppointments: React.FC = () => {
 
       if (statusFilter !== 'all') {
         if (statusFilter === 'upcoming' && !isUpcoming(appointment)) return false;
-        if (statusFilter === 'completed' && !COMPLETED_STATUSES.has(appointment.status)) return false;
-        if (statusFilter === 'cancelled' && !CANCELLED_STATUSES.has(appointment.status)) return false;
+        if (statusFilter === 'completed' && !isCompletedVisit(appointment)) return false;
+        if (statusFilter === 'cancelled' && !isClosedVisit(appointment)) return false;
       }
 
       if (typeFilter !== 'all' && appointment.type !== typeFilter) return false;
@@ -261,7 +266,7 @@ export const PatientAppointments: React.FC = () => {
 
       return true;
     });
-  }, [appointments, statusFilter, typeFilter, specialtyQuery, providerQuery, quickSearch, dateFrom, dateTo, doctorProfileById, isUpcoming]);
+  }, [appointments, statusFilter, typeFilter, specialtyQuery, providerQuery, quickSearch, dateFrom, dateTo, doctorProfileById, isUpcoming, isCompletedVisit, isClosedVisit]);
 
   const upcomingAppointments = useMemo(
     () => filteredAppointments.filter(isUpcoming),
@@ -273,19 +278,14 @@ export const PatientAppointments: React.FC = () => {
   // check, a future cancelled appointment would otherwise be misfiled as
   // past instead of cancelled-and-upcoming.
   const cancelledAppointments = useMemo(
-    () => filteredAppointments.filter((appointment) => CANCELLED_STATUSES.has(appointment.status)),
-    [filteredAppointments]
+    () => filteredAppointments.filter(isClosedVisit),
+    [filteredAppointments, isClosedVisit]
   );
 
   const pastAppointments = useMemo(
     () =>
-      filteredAppointments.filter(
-        (appointment) =>
-          !CANCELLED_STATUSES.has(appointment.status) &&
-          !isUpcoming(appointment) &&
-          new Date(appointment.scheduled_at).getTime() < nowTick
-      ),
-    [filteredAppointments, isUpcoming, nowTick]
+      filteredAppointments.filter(isCompletedVisit),
+    [filteredAppointments, isCompletedVisit]
   );
 
   const appointmentDaysInMonth = useMemo(() => {
@@ -483,8 +483,10 @@ export const PatientAppointments: React.FC = () => {
   };
 
   const statusToneFor = (appointment: Appointment): StatusTone => {
-    if (CANCELLED_STATUSES.has(appointment.status)) return 'red';
-    if (appointment.status === 'completed') return 'green';
+    const bucket = bucketOf(appointment);
+    if (bucket === 'cancelled') return 'red';
+    if (bucket === 'missed') return 'grey';
+    if (bucket === 'completed') return 'green';
     if (appointment.status === 'confirmed') return isUpcoming(appointment) ? 'green' : 'grey';
     if (appointment.status === 'in_progress') return 'teal';
     return isUpcoming(appointment) ? 'teal' : 'grey';
@@ -510,7 +512,7 @@ export const PatientAppointments: React.FC = () => {
     const clinicName = doctorProfile?.city ?? t('shared.clinicPending');
     const clinicAddress = doctorProfile?.address ?? '';
     const upcoming = isUpcoming(appointment);
-    const cancelled = CANCELLED_STATUSES.has(appointment.status);
+    const cancelled = isClosedVisit(appointment);
     const preVisitAssessment = upcoming ? preVisitAssessmentByAppointmentId.get(appointment.id) : undefined;
     const isTeleconsult = appointment.type === 'virtual';
     const canJoin = upcoming && isTeleconsult && isWithin10Min(appointment);
@@ -599,7 +601,9 @@ export const PatientAppointments: React.FC = () => {
             <div className="flex items-center gap-2">
               <p className="text-[17px] font-bold leading-tight text-slate-900">{timeLabel}</p>
               <span className="ms-auto shrink-0">
-                <StatusPill tone={statusToneFor(appointment)}>{patientAppointmentStatusLabel(t, appointment.status)}</StatusPill>
+                <StatusPill tone={statusToneFor(appointment)}>
+                  {patientVisitStatusLabel(t, bucketOf(appointment), appointment.status)}
+                </StatusPill>
               </span>
             </div>
             <p className="mt-0.5 truncate text-sm text-slate-600">
@@ -757,12 +761,12 @@ export const PatientAppointments: React.FC = () => {
     {
       value: 'completed',
       labelKey: 'patient.appointments.filterCompleted',
-      count: appointments.filter((appointment) => COMPLETED_STATUSES.has(appointment.status)).length,
+      count: appointments.filter(isCompletedVisit).length,
     },
     {
       value: 'cancelled',
       labelKey: 'patient.appointments.filterCancelled',
-      count: appointments.filter((appointment) => CANCELLED_STATUSES.has(appointment.status)).length,
+      count: appointments.filter(isClosedVisit).length,
     },
   ];
 

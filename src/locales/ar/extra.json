@@ -240,6 +240,7 @@
       "location": "الموقع",
       "reason": "سبب الزيارة",
       "statusInProgress": "جارٍ الآن",
+      "statusMissed": "فائت",
       "preVisitPrefix": "استمارة ما قبل الزيارة:",
       "reviewIntake": "مراجعة الاستمارة",
       "continueIntake": "متابعة الاستمارة",

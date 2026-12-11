@@ -14,7 +14,7 @@ import { Skeleton } from '../../components/Skeleton';
 import { usePatientAppointmentDetail } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
 import {
-  patientAppointmentStatusLabel,
+  patientVisitStatusLabel,
   dateTimeFormatWithNumerals,
   formatLocaleDigits,
   labOrderStatusLabel,
@@ -25,6 +25,7 @@ import {
 import { supabase } from '../../lib/supabase';
 import type { AppointmentStatus } from '../../types';
 import { patientVisitReasonLabel } from '../../lib/patient-visit-reason';
+import { patientVisitBucket } from '../../lib/patient-visit-state';
 
 const ACTIVE_STATUSES = new Set<AppointmentStatus>(['scheduled', 'confirmed', 'in_progress']);
 const CANCELLABLE_STATUSES = new Set<AppointmentStatus>(['scheduled', 'confirmed']);
@@ -198,9 +199,13 @@ export const PatientAppointmentDetail = () => {
   const facilityLabel =
     [doctor?.city, doctor?.address].filter(Boolean).join(', ') || t('shared.clinicPending', { defaultValue: 'Clinic pending' });
   const isClosed = ['cancelled', 'no_show'].includes(appointment.status);
-  const statusTone: StatusTone = isClosed
+  // Parnia's review #17: a past visit nobody checked in reads "Missed" (grey), never "Scheduled".
+  const visitBucket = patientVisitBucket(appointment);
+  const statusTone: StatusTone = visitBucket === 'cancelled'
     ? 'red'
-    : appointment.status === 'completed' || (appointment.status === 'confirmed' && isUpcoming)
+    : visitBucket === 'missed'
+      ? 'grey'
+    : visitBucket === 'completed' || (appointment.status === 'confirmed' && isUpcoming)
       ? 'green'
       : isUpcoming
         ? 'teal'
@@ -301,7 +306,7 @@ export const PatientAppointmentDetail = () => {
                 <p className="text-[22px] font-bold leading-tight tracking-tight text-slate-900">
                   {scheduledAt?.toLocaleTimeString(locale, dtOpts({ hour: 'numeric', minute: '2-digit' })) ?? ''}
                 </p>
-                <StatusPill tone={statusTone}>{patientAppointmentStatusLabel(t, appointment.status)}</StatusPill>
+                <StatusPill tone={statusTone}>{patientVisitStatusLabel(t, visitBucket, appointment.status)}</StatusPill>
               </div>
               <p className="text-sm text-slate-600">
                 {scheduledAt?.toLocaleDateString(locale, dtOpts({ weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })) ?? ''}
