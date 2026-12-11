@@ -631,8 +631,8 @@ export const PatientDashboard: React.FC = () => {
             onClick={() => navigate('/patient/profile')}
             className="relative mt-4 flex min-h-[56px] w-full items-center gap-2.5 rounded-2xl border border-[#D9EEF5] bg-white px-3.5 py-2.5 text-start text-sm text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.05),0_12px_22px_-14px_rgba(0,120,168,0.4)] transition hover:border-[#BAE6FD] lg:max-w-xl"
           >
-            {appLook.look ? (
-              // App look: a progress ring around the number, so how much is done shows at a glance.
+            {/* A progress ring around the number, the same in the app and on the website (rezhina 12-11). */}
+            {(
               <span className="relative grid h-11 w-11 shrink-0 place-items-center text-[11px] font-bold text-[#0A3558]">
                 <svg viewBox="0 0 44 44" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden="true">
                   <circle cx="22" cy="22" r="18" fill="none" strokeWidth="4" className="stroke-[#DCEBF3]" />
@@ -650,10 +650,6 @@ export const PatientDashboard: React.FC = () => {
                 <span className="relative">
                   {formatLocaleDigits(completion.percent, i18n.language)}{localePercentSign(i18n.language)}
                 </span>
-              </span>
-            ) : (
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#E6F7FB] text-[13px] font-bold text-[#0A6A8F]">
-                {formatLocaleDigits(completion.percent, i18n.language)}{localePercentSign(i18n.language)}
               </span>
             )}
             <span className="min-w-0 flex-1">
