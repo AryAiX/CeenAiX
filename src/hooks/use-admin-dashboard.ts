@@ -218,7 +218,10 @@ export async function createOrganization(input: CreateOrganizationInput): Promis
   if (error) {
     throw error;
   }
-  return data as Organization;
+  // QA-490: an answer without the new organization means nothing was saved.
+  const created = data as Organization | null;
+  if (!created?.id) throw new AdminChangeNotSavedError();
+  return created;
 }
 
 /**

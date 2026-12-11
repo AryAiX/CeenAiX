@@ -88,6 +88,7 @@ import { OrgEditDialog } from './OrgEditDialog';
 import { OrgMembersDialog } from './OrgMembersDialog';
 import { OrgStatusDialog } from './OrgStatusDialog';
 import { useRoleLabel } from './admin-roles';
+import { adminActionErrorMessage } from './admin-errors';
 import { useIsPhone } from '../../hooks/use-is-phone';
 import { formatClinicDate } from '../../lib/clinic-booking-time';
 import { formatLocaleDigits } from '../../lib/i18n-ui';
@@ -2030,13 +2031,7 @@ const DoctorsView = () => {
 type OrgKindFilter = 'all' | 'hospital' | 'clinic' | 'pharmacy' | 'lab' | 'insurance';
 type OrgKind = Exclude<OrgKindFilter, 'all'>;
 
-const ORG_KIND_OPTIONS: { value: OrgKind; label: string; description: string }[] = [
-  { value: 'hospital', label: 'Hospital', description: 'Multi-specialty facility with inpatient services.' },
-  { value: 'clinic', label: 'Clinic', description: 'Outpatient or specialty clinic group.' },
-  { value: 'lab', label: 'Laboratory', description: 'Pathology and/or imaging lab provider.' },
-  { value: 'pharmacy', label: 'Pharmacy', description: 'Retail or hospital pharmacy chain.' },
-  { value: 'insurance', label: 'Insurance', description: 'Insurance carrier or TPA.' },
-];
+const ORG_KIND_OPTIONS: OrgKind[] = ['hospital', 'clinic', 'lab', 'pharmacy', 'insurance'];
 
 interface OnboardOrganizationModalProps {
   open: boolean;
@@ -2045,12 +2040,14 @@ interface OnboardOrganizationModalProps {
   onCreated: (org: Organization) => void;
 }
 
+/** QA-490: translated, with plain messages for the database's reasons (it showed the raw text). */
 const OnboardOrganizationModal = ({
   open,
   defaultKind = 'hospital',
   onClose,
   onCreated,
 }: OnboardOrganizationModalProps) => {
+  const { t } = useTranslation();
   const [name, setName] = useState('');
   const [kind, setKind] = useState<OrgKind>(defaultKind);
   const [city, setCity] = useState('');
@@ -2082,11 +2079,11 @@ const OnboardOrganizationModal = ({
     setError(null);
     const trimmedName = name.trim();
     if (!trimmedName) {
-      setError('Organization name is required.');
+      setError(t('admin.portal.errors.orgNameRequired'));
       return;
     }
     if (contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail.trim())) {
-      setError('Primary contact email looks invalid.');
+      setError(t('admin.portal.errors.contactEmailInvalid'));
       return;
     }
     const seats = Number.parseInt(seatsAllocated, 10);
@@ -2105,62 +2102,67 @@ const OnboardOrganizationModal = ({
       const created = await createOrganization(payload);
       onCreated(created);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to create organization.';
-      setError(message);
+      setError(adminActionErrorMessage(err, t));
     } finally {
       setSubmitting(false);
     }
   };
 
+  const labelClass = 'text-xs font-bold uppercase tracking-wide text-slate-500 rtl:tracking-normal';
+  const inputClass =
+    'mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/15';
+
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/60 p-4 sm:items-center">
-      <div className="flex max-h-[calc(100vh-2rem)] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="onboard-org-title"
+        className="flex max-h-[calc(100vh-2rem)] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white text-start shadow-2xl"
+      >
         <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-5 py-4">
           <div>
-            <h2 className="font-['Plus_Jakarta_Sans'] text-lg font-bold text-slate-900">
-              Onboard organization
+            <h2 id="onboard-org-title" className="font-['Plus_Jakarta_Sans'] text-lg font-bold text-slate-900">
+              {t('admin.portal.orgs.onboard.title')}
             </h2>
-            <p className="text-xs text-slate-500">
-              Creates a pending tenant. Status flips to active after BAA + go-live.
-            </p>
+            <p className="text-xs text-slate-500">{t('admin.portal.orgs.onboard.subtitle')}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
-            aria-label="Close"
+            aria-label={t('admin.portal.licence.close')}
           >
             ×
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="flex-1 space-y-4 overflow-y-auto p-5">
-          <div>
-            <label className="text-xs font-bold uppercase tracking-wide text-slate-500">
-              Organization type
-            </label>
+          <fieldset>
+            <legend className={labelClass}>{t('admin.portal.orgs.onboard.type')}</legend>
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
               {ORG_KIND_OPTIONS.map((option) => (
                 <button
                   type="button"
-                  key={option.value}
-                  onClick={() => setKind(option.value)}
-                  className={`rounded-xl border p-3 text-left transition ${
-                    kind === option.value
+                  key={option}
+                  aria-pressed={kind === option}
+                  onClick={() => setKind(option)}
+                  className={`rounded-xl border p-3 text-start transition ${
+                    kind === option
                       ? 'border-teal-500 bg-teal-50 ring-2 ring-teal-500/30'
                       : 'border-slate-200 bg-white hover:bg-slate-50'
                   }`}
                 >
-                  <div className="text-sm font-bold text-slate-900">{option.label}</div>
-                  <div className="text-[11px] text-slate-500">{option.description}</div>
+                  <div className="text-sm font-bold text-slate-900">{t(`admin.portal.orgs.kind.${option}`)}</div>
+                  <div className="text-[11px] text-slate-500">{t(`admin.portal.orgs.kindDescription.${option}`)}</div>
                 </button>
               ))}
             </div>
-          </div>
+          </fieldset>
 
           <div>
-            <label htmlFor="org-name" className="text-xs font-bold uppercase tracking-wide text-slate-500">
-              Organization name <span className="text-rose-600">*</span>
+            <label htmlFor="org-name" className={labelClass}>
+              {t('admin.portal.orgs.edit.name')} <span className="text-rose-600">*</span>
             </label>
             <input
               id="org-name"
@@ -2169,16 +2171,15 @@ const OnboardOrganizationModal = ({
               maxLength={FORM_FIELD_LIMITS.shortText}
               onChange={(event) => setName(event.target.value)}
               autoComplete="off"
-              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/15"
-              placeholder="e.g. Mediclinic City Hospital"
+              className={inputClass}
               required
             />
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label htmlFor="org-city" className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                City
+              <label htmlFor="org-city" className={labelClass}>
+                {t('admin.portal.orgs.edit.city')}
               </label>
               <input
                 id="org-city"
@@ -2187,13 +2188,12 @@ const OnboardOrganizationModal = ({
                 maxLength={FORM_FIELD_LIMITS.shortText}
                 onChange={(event) => setCity(event.target.value)}
                 autoComplete="off"
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/15"
-                placeholder="Dubai"
+                className={inputClass}
               />
             </div>
             <div>
-              <label htmlFor="org-seats" className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                Seats allocated
+              <label htmlFor="org-seats" className={labelClass}>
+                {t('admin.portal.orgs.onboard.seats')}
               </label>
               <input
                 id="org-seats"
@@ -2201,15 +2201,15 @@ const OnboardOrganizationModal = ({
                 min={0}
                 value={seatsAllocated}
                 onChange={(event) => setSeatsAllocated(event.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/15"
+                className={inputClass}
               />
             </div>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label htmlFor="org-contact-name" className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                Primary contact name
+              <label htmlFor="org-contact-name" className={labelClass}>
+                {t('admin.portal.orgs.edit.contactName')}
               </label>
               <input
                 id="org-contact-name"
@@ -2218,30 +2218,29 @@ const OnboardOrganizationModal = ({
                 maxLength={FORM_FIELD_LIMITS.personName}
                 onChange={(event) => setContactName(event.target.value)}
                 autoComplete="off"
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/15"
-                placeholder="Operations lead"
+                className={inputClass}
               />
             </div>
             <div>
-              <label htmlFor="org-contact-email" className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                Primary contact email
+              <label htmlFor="org-contact-email" className={labelClass}>
+                {t('admin.portal.orgs.edit.contactEmail')}
               </label>
               <input
                 id="org-contact-email"
                 type="email"
+                dir="ltr"
                 value={contactEmail}
                 maxLength={FORM_FIELD_LIMITS.email}
                 onChange={(event) => setContactEmail(event.target.value)}
                 autoComplete="off"
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/15"
-                placeholder="ops@example.ae"
+                className={inputClass}
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="org-notes" className="text-xs font-bold uppercase tracking-wide text-slate-500">
-              Notes
+            <label htmlFor="org-notes" className={labelClass}>
+              {t('admin.portal.orgs.edit.notes')}
             </label>
             <textarea
               id="org-notes"
@@ -2249,8 +2248,7 @@ const OnboardOrganizationModal = ({
               maxLength={FORM_FIELD_LIMITS.clinicalNotes}
               onChange={(event) => setNotes(event.target.value)}
               rows={3}
-              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/15"
-              placeholder="BAA status, integration scope, NABIDH endpoint, etc."
+              className={inputClass}
             />
           </div>
 
@@ -2267,14 +2265,14 @@ const OnboardOrganizationModal = ({
               className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
               disabled={submitting}
             >
-              Cancel
+              {t('admin.portal.users.change.cancel')}
             </button>
             <button
               type="submit"
               disabled={submitting}
               className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
             >
-              {submitting ? 'Creating…' : 'Create organization'}
+              {submitting ? t('admin.portal.orgs.onboard.creating') : t('admin.portal.orgs.onboard.create')}
             </button>
           </div>
         </form>
@@ -2364,7 +2362,7 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
       </PageHeader>
 
       {createdToast ? (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+        <div role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
           {createdToast}
         </div>
       ) : null}
@@ -2421,7 +2419,9 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
         onCreated={(org) => {
           setOnboardOpen(false);
           context.refreshOrganizations();
-          setCreatedToast(`Created ${org.name} (${titleCase(org.kind)}) — status set to pending.`);
+          setCreatedToast(
+            t('admin.portal.orgs.onboard.created', { name: org.name, kind: t(`admin.portal.orgs.kind.${org.kind}`) })
+          );
           if (createdToastTimeoutRef.current !== null) {
             window.clearTimeout(createdToastTimeoutRef.current);
           }

@@ -3599,6 +3599,29 @@
           "note": "The type and status are changed elsewhere. The changes are saved in the audit log with your name.",
           "save": "Save changes",
           "saved": "{{name}} was updated."
+        },
+        "kind": {
+          "hospital": "Hospital",
+          "clinic": "Clinic",
+          "lab": "Laboratory",
+          "pharmacy": "Pharmacy",
+          "insurance": "Insurance"
+        },
+        "kindDescription": {
+          "hospital": "Multi-specialty facility with inpatient services.",
+          "clinic": "Outpatient or specialty clinic group.",
+          "lab": "Pathology and/or imaging lab provider.",
+          "pharmacy": "Retail or hospital pharmacy chain.",
+          "insurance": "Insurance carrier or TPA."
+        },
+        "onboard": {
+          "title": "Onboard organization",
+          "subtitle": "The organization starts as Pending. Change its status and add its members from its card.",
+          "type": "Organization type",
+          "seats": "Seats allocated",
+          "create": "Create organization",
+          "creating": "Creating…",
+          "created": "{{name}} ({{kind}}) was created as Pending."
         }
       }
     }
