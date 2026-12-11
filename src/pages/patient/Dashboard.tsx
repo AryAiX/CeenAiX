@@ -50,7 +50,7 @@ import {
   chartY,
   fitChartDomain,
 } from '../../lib/dashboard-charts';
-import { ToneIcon, type ToneHue, type ToneIconName } from '../../components/patient-ui/ToneIcon';
+import { ToneIcon } from '../../components/patient-ui/ToneIcon';
 import { AppArt } from '../../components/app-shell/AppArt';
 import type { AppArtName } from '../../components/app-shell/app-art-data';
 import { DateTile } from '../../components/patient-ui/DateTile';
@@ -58,7 +58,6 @@ import { DirectionsSheet } from '../../components/patient-ui/AppointmentSheets';
 import { useAppLook } from '../../lib/app-look';
 import { InitialsAvatar, SectionHeader, StatusPill, appointmentUi, ui } from '../../components/patient-ui/ui';
 import { useStartBooking } from '../../components/patient-ui/UnfinishedBookingSheet';
-import { BOOKING_PATH } from '../../lib/booking-draft';
 import { profileCompletion } from '../../lib/profile-completion';
 import { careTeamCountLabel } from '../../lib/care-team-count';
 import { formatMedicationDetailLine, normalizeMedicationDosageValue } from '../../lib/medication-display';
@@ -448,20 +447,6 @@ export const PatientDashboard: React.FC = () => {
   const firstMissing = completion.missing[0] ?? null;
   const avatarInitial = (displayName.trim()[0] ?? '?').toUpperCase();
 
-  // Phone shows a shorter label where one is set (rezhina 2026-12-04: "Book" on iPhone, "Book Appointment" in full on desktop).
-  const quickActions: Array<{ icon: ToneIconName; hue: ToneHue; label: string; phoneLabel?: string; to: string }> = [
-    {
-      icon: 'calendar',
-      hue: 'teal',
-      label: localCopy.bookDesktop,
-      phoneLabel: localCopy.bookPhoneShort,
-      to: '/patient/appointments/book',
-    },
-    { icon: 'chat', hue: 'sky', label: localCopy.messageShort, to: '/patient/messages' },
-    { icon: 'lab', hue: 'violet', label: localCopy.labsShort, to: '/patient/lab-results' },
-    // Arabic phone: "المساعد" (the full "المساعد الذكي" does not fit the tile below xl).
-    { icon: 'bot', hue: 'slate', label: localCopy.aiAssistantShort, phoneLabel: isArabic ? 'المساعد' : undefined, to: '/patient/ai-chat' },
-  ];
 
   const hba1cBadge = latestHba1c
     ? latestHba1c.value >= 6.5
@@ -616,8 +601,8 @@ export const PatientDashboard: React.FC = () => {
             onClick={() => navigate('/patient/profile')}
             className="relative mt-4 flex min-h-[56px] w-full items-center gap-2.5 rounded-2xl border border-[#D9EEF5] bg-white px-3.5 py-2.5 text-start text-sm text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.05),0_12px_22px_-14px_rgba(0,120,168,0.4)] transition hover:border-[#BAE6FD] lg:max-w-xl"
           >
-            {appLook.look ? (
-              // App look: a progress ring around the number, so how much is done shows at a glance.
+            {/* A progress ring around the number, the same in the app and on the website (rezhina 12-11). */}
+            {(
               <span className="relative grid h-11 w-11 shrink-0 place-items-center text-[11px] font-bold text-[#0A3558]">
                 <svg viewBox="0 0 44 44" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden="true">
                   <circle cx="22" cy="22" r="18" fill="none" strokeWidth="4" className="stroke-[#DCEBF3]" />
@@ -635,10 +620,6 @@ export const PatientDashboard: React.FC = () => {
                 <span className="relative">
                   {formatLocaleDigits(completion.percent, i18n.language)}{localePercentSign(i18n.language)}
                 </span>
-              </span>
-            ) : (
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#E6F7FB] text-[13px] font-bold text-[#0A6A8F]">
-                {formatLocaleDigits(completion.percent, i18n.language)}{localePercentSign(i18n.language)}
               </span>
             )}
             <span className="min-w-0 flex-1">
@@ -660,38 +641,11 @@ export const PatientDashboard: React.FC = () => {
       </section>
 
       {bookingSheet}
-      {/* App look: the four shortcut boxes are left out, because each one repeats something a thumb away:
-          Ask CeenAI is in the bar, Book is beside "Next appointment", New message and View lab results are in their own sections below,
-          and Messages and Lab results are on the Menu page. Nothing is removed, only not shown twice. */}
-      {appLook.look ? null : (
-      <>
-      <h2 className="sr-only">{localCopy.quickActions}</h2>
-      <div className="relative -mt-2 grid grid-cols-4 gap-2.5 sm:gap-3 lg:w-[calc((100%_-_3rem)*2/3_+_1.5rem)]">
-        {quickActions.map((action) => (
-          <button
-            key={action.to}
-            type="button"
-            onClick={() => (action.to === BOOKING_PATH ? startBooking() : navigate(action.to))}
-            className="grid min-h-[100px] content-center justify-items-center gap-2 rounded-[20px] border border-slate-900/[0.04] bg-white px-0.5 py-3 text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.05),0_10px_22px_-12px_rgba(15,23,42,0.24)] transition active:translate-y-0.5"
-          >
-            <ToneIcon name={action.icon} hue={action.hue} size={52} />
-            <span className="whitespace-nowrap text-sm font-semibold leading-tight tracking-[-0.01em]">
-              {action.phoneLabel ? (
-                <>
-                  <span className="xl:hidden">{action.phoneLabel}</span>
-                  <span className="hidden xl:inline">{action.label}</span>
-                </>
-              ) : (
-                action.label
-              )}
-            </span>
-          </button>
-        ))}
-      </div>
-      </>
-      )}
+      {/* The four shortcut boxes are left out on phone and computer (rezhina 12-11): each one repeats something close by.
+          Book is on the Next appointment card and the Care team, New message and View lab results are in their own sections,
+          and Messages, Lab Results and Ask CeenAI are in the side menu / bottom bar. Nothing is removed, only not shown twice. */}
 
-      <div className="grid gap-x-6 lg:grid-cols-3">
+      <div className="relative grid gap-x-6 lg:grid-cols-3">
         <div className="cx-home-main min-w-0 lg:col-span-2">
           <SectionHeader
             title={t('patient.dashboard.nextAppointment')}
