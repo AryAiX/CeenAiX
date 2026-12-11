@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useAppLook } from '../../lib/app-look';
+import { usePatientAppIcons } from '../../lib/app-look';
 
 /**
  * Patient redesign (2026-12): one icon style for the dashboard and appointments.
@@ -364,8 +364,8 @@ export const ToneIcon = ({
 }) => {
   const { box, svg } = SIZE_CLASS[size];
   // In the phone app every one of these icons is a plain outline (her rule 12-09: one icon style everywhere).
-  const appLook = useAppLook();
-  if (plain || appLook.look) {
+  const appIcons = usePatientAppIcons();
+  if (plain || appIcons) {
     const side = size >= 52 ? 36 : size >= 44 ? 28 : size >= 40 ? 24 : 20;
     return (
       <span

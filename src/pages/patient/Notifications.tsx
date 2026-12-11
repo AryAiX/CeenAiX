@@ -13,7 +13,7 @@ import { useAuth } from '../../lib/auth-context';
 import { dateTimeFormatWithNumerals, formatLocaleDigits, formatRelativeTime, resolveLocale } from '../../lib/i18n-ui';
 import { stripEmoji } from '../../lib/strip-emoji';
 import { supabase } from '../../lib/supabase';
-import { useAppLook } from '../../lib/app-look';
+import { usePatientAppIcons } from '../../lib/app-look';
 import type { Notification } from '../../types';
 
 type NotificationFilter = 'all' | 'unread' | 'appointment' | 'medication' | 'lab_result';
@@ -69,7 +69,7 @@ const BoxHeader = ({ title, meta }: { title: string; meta: string }) => (
 );
 
 export const PatientNotifications: React.FC = () => {
-  const appLook = useAppLook();
+  const appIcons = usePatientAppIcons();
   const { t, i18n } = useTranslation('common');
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -285,7 +285,7 @@ export const PatientNotifications: React.FC = () => {
           previous && previous.kind !== 'upcoming_appointment' ? 'border-t border-[#EEF2F6]' : ''
         }`}
       >
-        <ToneIcon name={style.icon} hue={style.hue} size={40} flat plain={appLook.look} />
+        <ToneIcon name={style.icon} hue={style.hue} size={40} flat plain={appIcons} />
         <span className="min-w-0 flex-1">
           <b className="block text-base font-bold leading-[1.3] text-slate-900">{item.title}</b>
           <span className="mt-0.5 block text-sm leading-[1.45] text-slate-600">
@@ -305,7 +305,7 @@ export const PatientNotifications: React.FC = () => {
   // next 2 days it lists the unread notifications instead (newest first, up to 3); with neither, it is not shown.
   const unreadForAttention = storedNotifications.filter((notification) => !notification.is_read).slice(0, 3);
   const unreadAttentionRows = unreadForAttention.map((notification, index) => {
-    const style = styleFor(notification, appLook.look);
+    const style = styleFor(notification, appIcons);
     return (
       <button
         key={notification.id}
@@ -318,7 +318,7 @@ export const PatientNotifications: React.FC = () => {
           index > 0 ? 'border-t border-[#EEF2F6]' : ''
         }`}
       >
-        <ToneIcon name={style.icon} hue={style.hue} size={40} flat plain={appLook.look} />
+        <ToneIcon name={style.icon} hue={style.hue} size={40} flat plain={appIcons} />
         <span className="min-w-0 flex-1">
           <b className="block text-base font-bold leading-[1.3] text-slate-900">{stripEmoji(notification.title)}</b>
           {notification.body ? (
@@ -409,13 +409,13 @@ export const PatientNotifications: React.FC = () => {
   const emptyState = (title: string, body: string) => <EmptyInline icon="bell" tone="ocean" title={title} body={body} />;
 
   const renderNotification = (notification: Notification, withDivider: boolean) => {
-    const style = styleFor(notification, appLook.look);
+    const style = styleFor(notification, appIcons);
     const tag = typeLabel(notification.type);
     const unread = !notification.is_read;
     return (
       <article
         key={notification.id}
-        className={`relative grid ${appLook.look ? 'grid-cols-[24px_minmax(0,1fr)]' : 'grid-cols-[40px_minmax(0,1fr)]'} gap-x-3 py-3.5 pe-0.5 ps-3.5 transition-opacity duration-200 motion-reduce:transition-none ${
+        className={`relative grid ${appIcons ? 'grid-cols-[24px_minmax(0,1fr)]' : 'grid-cols-[40px_minmax(0,1fr)]'} gap-x-3 py-3.5 pe-0.5 ps-3.5 transition-opacity duration-200 motion-reduce:transition-none ${
           withDivider ? 'border-t border-[#EEF2F6]' : ''
         } ${leavingIds.has(notification.id) ? 'pointer-events-none opacity-0' : ''}`}
       >
@@ -427,7 +427,7 @@ export const PatientNotifications: React.FC = () => {
             className="absolute start-0 top-[30px] h-2 w-2 rounded-full bg-[#0A6A96]"
           />
         ) : null}
-        <ToneIcon name={style.icon} hue={style.hue} size={40} flat plain={appLook.look} />
+        <ToneIcon name={style.icon} hue={style.hue} size={40} flat plain={appIcons} />
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <p className="text-base font-bold text-slate-900">{stripEmoji(notification.title)}</p>

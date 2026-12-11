@@ -55,7 +55,7 @@ import { AppArt } from '../../components/app-shell/AppArt';
 import type { AppArtName } from '../../components/app-shell/app-art-data';
 import { DateTile } from '../../components/patient-ui/DateTile';
 import { DirectionsSheet } from '../../components/patient-ui/AppointmentSheets';
-import { useAppLook } from '../../lib/app-look';
+import { useAppLook, usePatientAppIcons } from '../../lib/app-look';
 import { InitialsAvatar, SectionHeader, StatusPill, appointmentUi, ui } from '../../components/patient-ui/ui';
 import { useStartBooking } from '../../components/patient-ui/UnfinishedBookingSheet';
 import { profileCompletion } from '../../lib/profile-completion';
@@ -111,8 +111,9 @@ export const PatientDashboard: React.FC = () => {
   // App look: Home shows the same drawn picture set as the Menu page; the website keeps its flat icons.
   // Parnia's review #25: the drawn pictures stay only on Menu and in empty states; everywhere else Home uses the
   // same plain outline icons as the rest of the app.
+  const appIcons = usePatientAppIcons();
   const homeIcon = (art: AppArtName, artSize: number, siteIcon: React.ReactNode) =>
-    appLook.look ? (
+    appIcons ? (
       <span className="cx-home-art shrink-0">
         <AppArt name={art} size={artSize} />
       </span>

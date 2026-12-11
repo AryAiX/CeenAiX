@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { useLocation } from 'react-router-dom';
 import { isInsideMobileApp } from './save-file';
 
 /**
@@ -110,4 +111,14 @@ export function useAppUnreadMessages(): number {
     () => unreadMessages,
     () => unreadMessages,
   );
+}
+
+/**
+ * One icon style for patients (rezhina 12-11): the patient pages use the app's plain outline icons, its drawn
+ * pictures and its AI dial on the website too (phone and computer). Other portals keep their own icons.
+ */
+export function usePatientAppIcons(): boolean {
+  const look = useAppLook();
+  const { pathname } = useLocation();
+  return look.look || pathname.startsWith('/patient');
 }

@@ -5,14 +5,14 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../lib/auth-context';
 import { BotFace } from './ai/BotFace';
 import { APP_DIAL_LARGE } from './app-shell/app-art-data';
-import { useAppLook } from '../lib/app-look';
+import { usePatientAppIcons } from '../lib/app-look';
 
 export const ChatbotButton: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { role } = useAuth();
   const { t } = useTranslation('common');
-  const appLook = useAppLook();
+  const appIcons = usePatientAppIcons();
   const [showTooltip, setShowTooltip] = useState(false);
   const targetRoute = role === 'patient' ? '/patient/ai-chat' : '/ai-chat';
 
@@ -58,7 +58,7 @@ export const ChatbotButton: React.FC = () => {
                 aria-hidden
                 className="pointer-events-none absolute inset-0 rounded-full bg-[#0078A8] opacity-0 group-hover:animate-ping group-hover:opacity-20 group-focus-visible:animate-ping group-focus-visible:opacity-20 motion-reduce:group-hover:animate-none motion-reduce:group-focus-visible:animate-none"
               />
-              {appLook.look ? (
+              {appIcons ? (
                 // Website look: the same AI dial as the app's bottom bar.
                 <span
                   aria-hidden="true"

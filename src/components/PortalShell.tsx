@@ -599,10 +599,11 @@ export const PortalShell = ({
       <div
         className={`h-screen bg-gray-50 flex flex-col overflow-hidden [-webkit-tap-highlight-color:transparent] ${
           lookMode ? `cx-app-page ${appIsAi ? 'cx-app-page-ai' : ''}` : ''
-        }`}
+        } ${role === 'patient' ? 'cx-patient-page' : ''}`}
         data-app-tab={appMode ? (appTab ?? 'none') : undefined}
       >
-        {lookMode ? <AppArtDefs /> : null}
+        {/* the drawn pictures' shared colours: patient pages use them on the website too (rezhina 12-11) */}
+        {role === 'patient' ? <AppArtDefs /> : null}
         <div className={`z-50 hidden flex-shrink-0 border-b border-cyan-100 bg-white px-3 py-3 shadow-sm shadow-cyan-500/5 sm:px-6 sm:py-4 lg:block ${siteChrome}`}>
           <div className={`flex items-center justify-between gap-2 sm:gap-4 ${isArabic ? 'flex-row-reverse' : ''}`}>
             <div className={`flex min-w-0 items-center gap-2 ${isArabic ? 'flex-row-reverse' : ''}`}>
