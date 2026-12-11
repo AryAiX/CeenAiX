@@ -587,27 +587,8 @@ export const PatientDashboard: React.FC = () => {
                 }
               : {})}
           >
-            <svg viewBox="0 0 64 64" className="absolute inset-0 h-full w-full" aria-hidden="true">
-              <defs>
-                <linearGradient id="dash-profile-ring" x1="0" y1="0" x2="1" y2="1">
-                  <stop stopColor="#22D3EE" />
-                  <stop offset="1" stopColor="#0078A8" />
-                </linearGradient>
-              </defs>
-              <circle cx="32" cy="32" r="27" fill="none" stroke="#E0EEF3" strokeWidth="5" />
-              <circle
-                cx="32"
-                cy="32"
-                r="27"
-                fill="none"
-                stroke="url(#dash-profile-ring)"
-                strokeWidth="5"
-                strokeLinecap="round"
-                strokeDasharray={`${2 * Math.PI * 27 * (completion.percent / 100)} ${2 * Math.PI * 27}`}
-                transform="rotate(-90 32 32)"
-              />
-            </svg>
-            <span className="absolute inset-2 grid place-items-center rounded-full bg-[linear-gradient(145deg,#00B4CC,#005B8E)] text-xl font-bold text-white shadow-[0_0_0_2px_#fff,0_6px_12px_-6px_rgba(0,120,168,0.55)]">
+            {/* Profile progress shows once, on the "Profile % complete" card below (rezhina 12-11). */}
+            <span className="absolute inset-1 grid place-items-center rounded-full bg-[linear-gradient(145deg,#00B4CC,#005B8E)] text-xl font-bold text-white shadow-[0_0_0_2px_#fff,0_6px_12px_-6px_rgba(0,120,168,0.55)]">
               {avatarInitial}
             </span>
           </div>
