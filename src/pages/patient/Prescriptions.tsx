@@ -743,12 +743,6 @@ export const PatientPrescriptions: React.FC = () => {
             <h1 className={ui.pageTitle}>{t('patient.prescriptions.titleMedications')}</h1>
             <p className={ui.pageSubtitle}>{t('patient.prescriptions.subtitleTrack')}</p>
           </div>
-          <div className="flex shrink-0 items-center gap-2.5">
-            <button type="button" onClick={handleRefillCta} className={ui.btnSmallSecondary}>
-              <RefreshCw className="h-4 w-4" />
-              {t('patientUi.meds.requestRefill')}
-            </button>
-          </div>
         </div>
         <div className="space-y-3">
           <Skeleton className="h-28 w-full rounded-[20px]" />
@@ -1734,14 +1728,17 @@ export const PatientPrescriptions: React.FC = () => {
               {t('patient.prescriptions.medsTakenPill', { taken: digits(takenMedsToday), total: digits(totalMedsToday) })}
             </span>
           </button>
-          <button
-            type="button"
-            onClick={handleRefillCta}
-            className={ui.btnSmallSecondary}
-          >
-            <RefreshCw className="h-4 w-4" />
-            {t('patientUi.meds.requestRefill')}
-          </button>
+          {/* Parnia's review #31: Request refill shows once there is a prescription to refill */}
+          {prescriptions.length > 0 ? (
+            <button
+              type="button"
+              onClick={handleRefillCta}
+              className={ui.btnSmallSecondary}
+            >
+              <RefreshCw className="h-4 w-4" />
+              {t('patientUi.meds.requestRefill')}
+            </button>
+          ) : null}
         </div>
       </div>
 
