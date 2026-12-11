@@ -51,8 +51,6 @@ import {
   fitChartDomain,
 } from '../../lib/dashboard-charts';
 import { ToneIcon, type ToneHue, type ToneIconName } from '../../components/patient-ui/ToneIcon';
-import { AppArt } from '../../components/app-shell/AppArt';
-import type { AppArtName } from '../../components/app-shell/app-art-data';
 import { DateTile } from '../../components/patient-ui/DateTile';
 import { DirectionsSheet } from '../../components/patient-ui/AppointmentSheets';
 import { useAppLook } from '../../lib/app-look';
@@ -109,15 +107,8 @@ const AI_HEALTH_TIPS_AR = [
 export const PatientDashboard: React.FC = () => {
   const navigate = useNavigate();
   const appLook = useAppLook();
-  // App look: Home shows the same drawn picture set as the Menu page; the website keeps its flat icons.
-  const homeIcon = (art: AppArtName, artSize: number, siteIcon: React.ReactNode) =>
-    appLook.look ? (
-      <span className="cx-home-art shrink-0">
-        <AppArt name={art} size={artSize} />
-      </span>
-    ) : (
-      siteIcon
-    );
+  // One icon style on Home (rezhina 12-11): every icon is the plain coloured outline, empty states included, in the app
+  // and on the website. The drawn pictures stay on the Menu page only.
   const { startBooking, bookingSheet } = useStartBooking();
   const { t, i18n } = useTranslation('common');
   const locale = resolveLocale(i18n.language);
@@ -800,7 +791,7 @@ export const PatientDashboard: React.FC = () => {
           ) : (
             <div className={`${ui.cardDashed} flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center`}>
               <div className="flex min-w-0 flex-1 items-center gap-3">
-                {homeIcon('cal', 48, <ToneIcon name="calendar" hue="teal" size={40} />)}
+                <ToneIcon name="calendar" hue="teal" size={44} />
                 <div className="min-w-0">
                   <b className="block text-base text-slate-900">{t('patientUi.dashboard.noApptTitle', { defaultValue: 'No appointments yet' })}</b>
                   <p className="text-sm text-slate-600">{t('patient.dashboard.noUpcomingBody')}</p>
@@ -1182,7 +1173,7 @@ export const PatientDashboard: React.FC = () => {
             ) : appLook.look ? (
               // App look: the same empty layout as the other Home boxes (picture beside the words).
               <div className="flex min-w-0 items-center gap-3 pt-3">
-                {homeIcon('pill', 48, <ToneIcon name="pill" hue="amber" size={40} />)}
+                <ToneIcon name="pill" hue="amber" size={44} />
                 <div className="min-w-0">
                   <b className="block text-base text-slate-900">{t('patient.dashboard.noMedTitle')}</b>
                   <p className="text-sm text-slate-600">{t('patient.dashboard.noMedBody')}</p>
@@ -1190,7 +1181,7 @@ export const PatientDashboard: React.FC = () => {
               </div>
             ) : (
               <div className="grid justify-items-center gap-1.5 px-2 pb-1.5 pt-5 text-center">
-                {homeIcon('pill', 64, <ToneIcon name="pill" hue="amber" size={56} className="mb-1.5 shadow-[0_0_0_1.5px_#F5C07C]" />)}
+                <ToneIcon name="pill" hue="amber" size={44} />
                 <b className="text-[17px] text-slate-900">{t('patient.dashboard.noMedTitle')}</b>
                 <p className="max-w-[280px] text-sm leading-relaxed text-slate-600">{t('patient.dashboard.noMedBody')}</p>
               </div>
@@ -1257,7 +1248,7 @@ export const PatientDashboard: React.FC = () => {
               </div>
             ) : (
               <div className="flex items-center gap-3.5">
-                {homeIcon('chat', 56, <ToneIcon name="chat" hue="sky" size={48} />)}
+                <ToneIcon name="chat" hue="sky" size={44} />
                 <div>
                   <b className="text-base text-slate-900">{t('patientUi.dashboard.noConversations', { defaultValue: 'No conversations yet' })}</b>
                   <p className="text-sm leading-snug text-slate-600">
@@ -1361,9 +1352,7 @@ export const PatientDashboard: React.FC = () => {
                 onClick={startBooking}
                 className={`grid ${careTeam.length === 0 ? 'w-full' : 'w-[140px]'} shrink-0 content-center justify-items-center gap-1 rounded-[20px] border-[1.5px] border-dashed border-[#9CCFE6] bg-[#F1F8FC] px-2.5 py-4 text-center text-sm text-slate-900`}
               >
-                <span className="mb-1 grid h-[52px] w-[52px] place-items-center rounded-2xl bg-white shadow-[0_1px_2px_rgba(15,23,42,0.06),0_8px_14px_-8px_rgba(10,106,150,0.45)]">
-                  <ToneIcon name="userAdd" hue="navy" size={40} className="!bg-none !shadow-none" />
-                </span>
+                <ToneIcon name="userAdd" hue="teal" size={44} className="mb-1" />
                 <b>{t('patientUi.dashboard.findDoctor', { defaultValue: 'Find a doctor' })}</b>
                 <span className="text-[13px] leading-snug text-slate-600">
                   {careTeam.length > 0
