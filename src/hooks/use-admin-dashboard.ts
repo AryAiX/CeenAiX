@@ -241,6 +241,68 @@ export async function updateOrganizationStatus(
   return saved;
 }
 
+/** One member of an organization as admin_list_organization_members returns it (QA-485). */
+export interface AdminOrganizationMember {
+  id: string;
+  user_id: string;
+  full_name: string;
+  email: string | null;
+  role: string | null;
+  account_status: string | null;
+  role_title: string;
+  is_primary: boolean;
+  starts_at: string;
+  ends_at: string | null;
+  is_current: boolean;
+}
+
+/** QA-485: current and past members of one organization. */
+export function useAdminOrganizationMembers(orgId: string) {
+  return useQuery<AdminOrganizationMember[]>(async () => {
+    const { data, error } = await supabase.rpc('admin_list_organization_members', { p_org_id: orgId });
+    if (error) throw error;
+    return (data as AdminOrganizationMember[] | null) ?? [];
+  }, [orgId]);
+}
+
+interface OrganizationMemberRow {
+  id: string;
+  organization_id: string;
+  user_id: string;
+  ends_at: string | null;
+}
+
+/** QA-485: add an existing user (by email) to a pharmacy or insurance organization, with a reason. */
+export async function addOrganizationMember(
+  orgId: string,
+  email: string,
+  roleTitle: string,
+  reason: string
+): Promise<OrganizationMemberRow> {
+  const { data, error } = await supabase.rpc('admin_add_organization_member', {
+    p_org_id: orgId,
+    p_email: email.trim(),
+    p_role_title: roleTitle.trim(),
+    p_reason: reason.trim(),
+  });
+  if (error) throw error;
+  const saved = data as OrganizationMemberRow | null;
+  if (!saved || saved.organization_id !== orgId || saved.ends_at) throw new AdminChangeNotSavedError();
+  return saved;
+}
+
+/** QA-485: end a membership with a reason; the member loses the organization's portal at once. */
+export async function endOrganizationMember(orgId: string, userId: string, reason: string): Promise<void> {
+  const { data, error } = await supabase.rpc('admin_end_organization_member', {
+    p_org_id: orgId,
+    p_user_id: userId,
+    p_reason: reason.trim(),
+  });
+  if (error) throw error;
+  const saved = data as OrganizationMemberRow | null;
+  if (!saved || saved.user_id !== userId || !saved.ends_at) throw new AdminChangeNotSavedError();
+}
+
 /** Longest reason the database accepts for a role or status change (QA-472). */
 export const ADMIN_CHANGE_REASON_MAX_LENGTH = 500;
 

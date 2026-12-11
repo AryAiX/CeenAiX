@@ -3407,7 +3407,16 @@
         "notSaved": "The change wasn't saved. Try again.",
         "saveFailed": "The change couldn't be saved. Try again.",
         "orgNotFound": "This organization wasn't found. Reload the page and try again.",
-        "sameOrgStatus": "The organization already has this status."
+        "sameOrgStatus": "The organization already has this status.",
+        "titleRequired": "Enter a job title.",
+        "titleTooLong": "The job title is too long (120 characters at most).",
+        "membersKind": "Members can be added to pharmacy and insurance organizations only.",
+        "noUserWithEmail": "No account has this email.",
+        "memberNotActive": "This account is not active.",
+        "memberRoleMismatch": "This account's role doesn't match the organization type.",
+        "alreadyMember": "This person is already a member.",
+        "notMember": "This person is not a member.",
+        "membershipEnded": "This membership has already ended."
       },
       "doctors": {
         "licence": {
@@ -3545,6 +3554,31 @@
           "newStatus": "New status",
           "save": "Change status",
           "saved": "{{name}} is now {{status}}."
+        },
+        "members": {
+          "open": "Members",
+          "openFor": "Members of {{name}}",
+          "title": "Members of {{name}}",
+          "current": "Current members",
+          "loading": "Loading members…",
+          "loadFailed": "Members couldn't be loaded.",
+          "none": "No members yet.",
+          "since": "{{title}} · since {{date}}",
+          "end": "End membership",
+          "endFor": "End the membership of {{name}}",
+          "endNote": "They can no longer open this organization's portal.",
+          "confirmEnd": "End membership",
+          "past": "Past members",
+          "pastRow": "{{name}} · ended {{date}}",
+          "addTitle": "Add a member",
+          "addHintPharmacy": "The person must already have a pharmacy account.",
+          "addHintInsurance": "The person must already have an insurance account.",
+          "email": "Email of the account",
+          "jobTitle": "Job title",
+          "add": "Add member",
+          "added": "{{email}} was added.",
+          "ended": "The membership of {{name}} has ended.",
+          "otherKinds": "Members can be added to pharmacy and insurance organizations only. The lab portal uses its own staff list."
         }
       }
     }

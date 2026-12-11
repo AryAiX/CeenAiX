@@ -5,6 +5,7 @@ import { AdminChangeNotSavedError } from '../../hooks';
  * Plain, translated messages for admin saves. The raw error goes to the console only.
  * QA-472: reasons from admin_update_user_role / admin_update_user_account_status.
  * QA-484: reasons from admin_update_organization_status.
+ * QA-485: reasons from admin_add_organization_member / admin_end_organization_member.
  */
 const KNOWN_REASONS: Array<{ match: string; key: string }> = [
   { match: 'A reason is required', key: 'admin.portal.errors.reasonRequired' },
@@ -16,6 +17,15 @@ const KNOWN_REASONS: Array<{ match: string; key: string }> = [
   { match: 'User profile not found', key: 'admin.portal.errors.userNotFound' },
   { match: 'Organization not found', key: 'admin.portal.errors.orgNotFound' },
   { match: 'The organization already has this status', key: 'admin.portal.errors.sameOrgStatus' },
+  { match: 'A job title is required', key: 'admin.portal.errors.titleRequired' },
+  { match: 'The job title is too long', key: 'admin.portal.errors.titleTooLong' },
+  { match: 'Members can be added to pharmacy and insurance', key: 'admin.portal.errors.membersKind' },
+  { match: 'No user has this email', key: 'admin.portal.errors.noUserWithEmail' },
+  { match: "account is not active", key: 'admin.portal.errors.memberNotActive' },
+  { match: 'role does not match the organization type', key: 'admin.portal.errors.memberRoleMismatch' },
+  { match: 'This user is already a member', key: 'admin.portal.errors.alreadyMember' },
+  { match: 'This user is not a member', key: 'admin.portal.errors.notMember' },
+  { match: 'This membership has already ended', key: 'admin.portal.errors.membershipEnded' },
   { match: 'Only super_admin users', key: 'admin.portal.errors.noPermission' },
 ];
 

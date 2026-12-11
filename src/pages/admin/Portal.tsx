@@ -83,6 +83,7 @@ import type {
   UserRole,
 } from '../../types';
 import { UserChangeDialog, type UserChange } from './UserChangeDialog';
+import { OrgMembersDialog } from './OrgMembersDialog';
 import { OrgStatusDialog } from './OrgStatusDialog';
 import { useRoleLabel } from './admin-roles';
 import { useIsPhone } from '../../hooks/use-is-phone';
@@ -2294,6 +2295,8 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
   // QA-484: status change with a reason (audited); new organizations stayed pending.
   const [statusTarget, setStatusTarget] = useState<Organization | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  // QA-485: members of an organization (add by email, end membership), audited.
+  const [membersTarget, setMembersTarget] = useState<Organization | null>(null);
 
   useEffect(() => {
     return () => {
@@ -2385,6 +2388,8 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
           {statusNotice}
         </div>
       ) : null}
+
+      {membersTarget ? <OrgMembersDialog org={membersTarget} onClose={() => setMembersTarget(null)} /> : null}
 
       {statusTarget ? (
         <OrgStatusDialog
@@ -2513,7 +2518,12 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
 
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {filtered.map((org) => (
-              <OrganizationCard key={org.id} org={org} onChangeStatus={() => setStatusTarget(org)} />
+              <OrganizationCard
+                key={org.id}
+                org={org}
+                onChangeStatus={() => setStatusTarget(org)}
+                onMembers={() => setMembersTarget(org)}
+              />
             ))}
             {filtered.length === 0 ? (
               <Card className="md:col-span-2 xl:col-span-3">
@@ -2527,7 +2537,15 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
   );
 };
 
-const OrganizationCard = ({ org, onChangeStatus }: { org: Organization; onChangeStatus: () => void }) => {
+const OrganizationCard = ({
+  org,
+  onChangeStatus,
+  onMembers,
+}: {
+  org: Organization;
+  onChangeStatus: () => void;
+  onMembers: () => void;
+}) => {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const dha = org.notes?.match(/DHA-[A-Z]-\d{4}-\d{3,}/)?.[0] ?? '—';
@@ -2617,6 +2635,14 @@ const OrganizationCard = ({ org, onChangeStatus }: { org: Organization; onChange
           className="rounded-lg border border-slate-200 px-3 py-1 text-slate-700 hover:bg-slate-50"
         >
           Audit
+        </button>
+        <button
+          type="button"
+          onClick={onMembers}
+          aria-label={t('admin.portal.orgs.members.openFor', { name: org.name })}
+          className="rounded-lg border border-teal-200 px-3 py-1 text-teal-700 hover:bg-teal-50"
+        >
+          {t('admin.portal.orgs.members.open')}
         </button>
         <button
           type="button"
