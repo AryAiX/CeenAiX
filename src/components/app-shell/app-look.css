@@ -332,7 +332,7 @@ html.cx-app .cx-menu-grid {
 }
 
 /* ---------- Home in the app: same drawn pictures as Menu, today's items first, charts without spare room ---------- */
-html.cx-look .cx-home-art .cx-art {
+.cx-home-art .cx-art {
   filter: drop-shadow(0 3px 3px rgba(15, 23, 42, 0.14));
 }
 @media (max-width: 1023.98px) {
