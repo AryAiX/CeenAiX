@@ -212,6 +212,8 @@ const TILE_TONE = {
   blood: { box: 'from-rose-50 to-red-50 border-red-100/60 hover:border-red-200', label: 'text-red-600' },
   dob: { box: 'from-blue-50 to-cyan-50 border-blue-100/60 hover:border-blue-200', label: 'text-blue-600' },
   emergency: { box: 'from-amber-50 to-orange-50 border-orange-100/60 hover:border-orange-200', label: 'text-orange-600' },
+  /** Parnia's review #33: an empty tile stays neutral; colour comes only once a value is set */
+  empty: { box: 'from-slate-50 to-slate-50 border-slate-200', label: 'text-slate-600' },
 } as const;
 
 /**
@@ -224,22 +226,24 @@ const SummaryTile = ({
   value,
   sub,
   wide = false,
+  empty = false,
 }: {
   tone: keyof typeof TILE_TONE;
+  empty?: boolean;
   label: string;
   value: React.ReactNode;
   sub?: React.ReactNode;
   wide?: boolean;
 }) => (
   <div
-    className={`rounded-[14px] border bg-gradient-to-br px-3 py-2.5 text-start ${TILE_TONE[tone].box} ${
+    className={`rounded-[14px] border bg-gradient-to-br px-3 py-2.5 text-start ${TILE_TONE[empty ? 'empty' : tone].box} ${
       wide
         ? 'col-span-2 grid grid-cols-[auto_minmax(min-content,1fr)] items-center gap-x-3 lg:col-span-1'
         : 'lg:grid lg:grid-cols-[auto_minmax(min-content,1fr)] lg:items-center lg:gap-x-3'
     }`}
   >
     <small
-      className={`mb-0.5 flex items-center text-[13px] font-semibold ${TILE_TONE[tone].label} ${
+      className={`mb-0.5 flex items-center text-[13px] font-semibold ${TILE_TONE[empty ? 'empty' : tone].label} ${
         wide ? 'mb-0' : 'lg:mb-0'
       }`}
     >
@@ -922,17 +926,20 @@ export const Profile: React.FC = () => {
       <div className="col-span-2 grid grid-cols-2 gap-2 lg:mt-0.5 lg:grid-cols-1">
         <SummaryTile
           tone="blood"
+          empty={summaryLoading || !personalInfo.bloodType}
           label={t('patient.profile.cardBloodType')}
           value={summaryLoading ? loadingBar('w-14') : personalInfo.bloodType ? <span dir="ltr">{personalInfo.bloodType}</span> : notSet}
         />
         <SummaryTile
           tone="dob"
+          empty={summaryLoading || !personalInfo.dateOfBirth}
           label={t('patient.profile.cardDob')}
           value={summaryLoading ? loadingBar('w-16') : personalInfo.dateOfBirth ? formatDateOfBirth(personalInfo.dateOfBirth) : notSet}
         />
         <SummaryTile
           tone="emergency"
           wide
+          empty={summaryLoading || !personalInfo.emergencyContactName}
           label={t('patient.profile.cardEmergency')}
           value={summaryLoading ? loadingBar('w-16') : personalInfo.emergencyContactName || notSet}
           sub={
@@ -963,7 +970,7 @@ export const Profile: React.FC = () => {
           onClick={() => scrollToSection(id)}
           className="flex h-[46px] w-full items-center gap-2.5 rounded-xl px-2 text-start text-base font-bold text-slate-800 transition hover:bg-slate-50"
         >
-          <span className={`grid h-[30px] w-[30px] shrink-0 place-items-center rounded-lg bg-gradient-to-r text-white ${SECTION_GRADIENT[id]}`}>
+          <span className={`cx-prof-nav-chip grid h-[30px] w-[30px] shrink-0 place-items-center rounded-lg bg-gradient-to-r text-white ${SECTION_GRADIENT[id]}`}>
             <Icon className="h-4 w-4" />
           </span>
           {title}
