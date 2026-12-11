@@ -2339,26 +2339,7 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
         title="Organization Management"
         subtitle="Manage all healthcare organizations on the CeenAiX platform"
       >
-        <button
-          type="button"
-          onClick={() =>
-            exportRowsToCsv(
-              filtered.map((o) => ({
-                name: o.name,
-                kind: o.kind,
-                status: o.status,
-                slug: o.slug ?? '',
-                city: o.city ?? '',
-                notes: o.notes ?? '',
-              })) as unknown as Record<string, unknown>[],
-              `organizations-${new Date().toISOString().slice(0, 10)}.csv`,
-            )
-          }
-          disabled={!filtered.length}
-          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-        >
-          Export
-        </button>
+        {/* QA-489: the Export (CSV with free-text notes) is removed for now, like the Doctors export. */}
         <button
           type="button"
           onClick={() => openOnboard('pharmacy')}
