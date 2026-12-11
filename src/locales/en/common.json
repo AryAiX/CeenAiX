@@ -2272,6 +2272,8 @@
     "dashboard": {
       "profileComplete": "Profile {{value}}% complete",
       "noApptTitle": "No appointments yet",
+      "noMedsYet": "No medications yet",
+      "addInsurance": "Add your insurance",
       "healthOverview": "Health overview",
       "noResults": "No results",
       "labsEmpty": "Your latest lab results will show here when your lab sends them.",

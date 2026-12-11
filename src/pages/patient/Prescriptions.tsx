@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { specialtyLabel } from '../../lib/specialty-label';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   Check,
@@ -212,7 +212,15 @@ export const PatientPrescriptions: React.FC = () => {
     review_status: string;
   }>>([]);
   const [loadingReportedMeds, setLoadingReportedMeds] = useState(true);
-  const [showAddModal, setShowAddModal] = useState(false);
+  // Home's empty medications row opens this page with ?add=1 so "Add a medication" opens the form straight away.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [showAddModal, setShowAddModal] = useState(() => searchParams.get('add') === '1');
+  useEffect(() => {
+    if (searchParams.get('add') !== '1') return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('add');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
   const [savingMed, setSavingMed] = useState(false);
   const [deletingMedId, setDeletingMedId] = useState<string | null>(null);
   const [newMed, setNewMed] = useState({

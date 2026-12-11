@@ -495,6 +495,7 @@ export const PatientDashboard: React.FC = () => {
   // QA-010: each chart's range fits its readings (and its reference lines), so nothing is drawn past the edge,
   // and systolic and diastolic share one scale. Reference lines sit at their real values.
   const hba1cValues = hba1cHistory.slice(-6).map((point) => point.value);
+  const showHba1cChart = hba1cValues.length >= 2;
   const hba1cDomain = fitChartDomain(hba1cValues, [HBA1C_TARGET], 0.5, 0.5);
   const hba1cPoints = chartPoints(hba1cValues, HBA1C_CHART_BOX, hba1cDomain);
   const hba1cLinePath = hba1cPoints.length > 1 ? chartLinePath(hba1cPoints) : '';
@@ -508,6 +509,7 @@ export const PatientDashboard: React.FC = () => {
     10
   );
   const systolicPoints = chartPoints(bpRecent.map((point) => point.systolic), BP_CHART_BOX, bpDomain);
+  const showBpChart = bpRecent.length >= 2;
   const diastolicPoints = chartPoints(bpRecent.map((point) => point.diastolic), BP_CHART_BOX, bpDomain);
   const systolicChartPath = systolicPoints.length > 1 ? chartLinePath(systolicPoints) : '';
   const diastolicChartPath = diastolicPoints.length > 1 ? chartLinePath(diastolicPoints) : '';
@@ -712,19 +714,7 @@ export const PatientDashboard: React.FC = () => {
             title={t('patient.dashboard.nextAppointment')}
             action={
               <span className="flex items-baseline gap-4">
-                {appLook.look && nextAppointment ? (
-                  <button
-                    type="button"
-                    onClick={startBooking}
-                    data-testid="app-home-book"
-                    className={appointmentUi.link}
-                  >
-                    {/* the plus sits inside the line of text, so Book and View all share one baseline */}
-                    <Plus className="me-1 inline-block h-4 w-4 align-[-2.5px]" />
-                    <span className="lg:hidden">{localCopy.bookPhoneShort}</span>
-                    <span className="hidden lg:inline">{localCopy.bookDesktop}</span>
-                  </button>
-                ) : null}
+                {/* Parnia's review #4: one action per section header; booking lives in the card and the Appointments tab */}
                 <button type="button" onClick={() => navigate('/patient/appointments')} className={appointmentUi.link}>
                   {t('patient.dashboard.viewAll')}
                 </button>
@@ -841,13 +831,12 @@ export const PatientDashboard: React.FC = () => {
                     {isArabic ? `الهدف: أقل من ${formatLocaleDecimal(HBA1C_TARGET, i18n.language, 1)}٪` : 'Target: under 6.5%'}
                   </p>
                 </div>
-                {hba1cBadge ? (
-                  <StatusPill tone={hba1cBadge.tone} dot={false}>{hba1cBadge.label}</StatusPill>
-                ) : (
-                  <StatusPill tone="grey" dot={false}>{t('patientUi.dashboard.noResults', { defaultValue: 'No results' })}</StatusPill>
-                )}
+                {/* Parnia's review #7: with no result, the one line under the card says so (no extra "No results" chip) */}
+                {hba1cBadge ? <StatusPill tone={hba1cBadge.tone} dot={false}>{hba1cBadge.label}</StatusPill> : null}
               </div>
-              {/* Same row as the Blood Pressure legend, so both cards line up side by side. */}
+              {/* Same row as the Blood Pressure legend, so both cards line up side by side.
+                  Parnia's review #7: the chart and its legend show only once there are 2 results to draw a line between. */}
+              {latestHba1c || showHba1cChart ? (
               <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2">
                 {latestHba1c ? (
                 <span className="flex items-baseline gap-2">
@@ -867,6 +856,7 @@ export const PatientDashboard: React.FC = () => {
                 ) : (
                   <span />
                 )}
+                {showHba1cChart ? (
                 <span className="flex gap-2.5 whitespace-nowrap text-[13px] text-slate-600">
                   <span className="inline-flex items-center gap-1">
                     <i className="inline-block h-[3px] w-3.5 rounded bg-[#7C5CDB]" />
@@ -877,7 +867,10 @@ export const PatientDashboard: React.FC = () => {
                     {isArabic ? 'الهدف' : 'Target'}
                   </span>
                 </span>
+                ) : null}
               </div>
+              ) : null}
+              {showHba1cChart ? (
               <div className="cx-home-chart my-2.5 h-36 rounded-[14px] bg-gradient-to-b from-[#F3F0FF] to-[#FAF8FF] p-2">
                 {/* Time runs left to right in both languages, like the page's other charts. */}
                 <svg
@@ -923,6 +916,7 @@ export const PatientDashboard: React.FC = () => {
                   ))}
                 </svg>
               </div>
+              ) : null}
               <p className="flex min-h-[40px] items-center text-sm leading-snug text-slate-600">
                 {latestHba1c
                   ? isArabic
@@ -953,6 +947,8 @@ export const PatientDashboard: React.FC = () => {
                   </StatusPill>
                 ) : null}
               </div>
+              {/* Parnia's review #7: like HbA1c, the chart and its legend show only once there are 2 readings. */}
+              {latestBloodPressure || showBpChart ? (
               <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2">
                 {latestBloodPressure ? (
                   <span className="flex items-baseline gap-2">
@@ -967,6 +963,7 @@ export const PatientDashboard: React.FC = () => {
                 ) : (
                   <span />
                 )}
+                {showBpChart ? (
                 <span className="flex gap-2.5 whitespace-nowrap text-[13px] text-slate-600">
                   <span className="inline-flex items-center gap-1">
                     <i className="inline-block h-[3px] w-3.5 rounded bg-[#E5484D]" />
@@ -977,7 +974,10 @@ export const PatientDashboard: React.FC = () => {
                     {isArabic ? 'انبساطي' : 'Diastolic'}
                   </span>
                 </span>
+                ) : null}
               </div>
+              ) : null}
+              {showBpChart ? (
               <div className="cx-home-chart my-2.5 h-36 rounded-[14px] bg-slate-50 p-2">
                 {/* One scale for both lines; dashed lines mark 130 and 85, the limits used for "within the controlled range" below.
                     The latest reading is labelled to the left of its dot so it never runs into the 130/85 labels. */}
@@ -1041,6 +1041,7 @@ export const PatientDashboard: React.FC = () => {
                   ) : null}
                 </svg>
               </div>
+              ) : null}
               <div className="flex items-center justify-between gap-2.5">
                 {/* The line describes the latest reading, so with none there is nothing to say, and green is reserved for the controlled case. */}
                 {latestBloodPressure ? (
@@ -1061,7 +1062,8 @@ export const PatientDashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setBpModalOpen(true)}
-                  className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-[14px] border border-[#F3C5CF] bg-[#FDECEF] px-3 text-sm font-semibold text-[#B3284B] transition hover:bg-[#FBDDE3]"
+                  // Parnia's review #8: a normal action is never pink-red (red is for errors and out-of-range values)
+                  className={`${appointmentUi.btnSmallSecondary} shrink-0 whitespace-nowrap`}
                 >
                   <Plus className="h-4 w-4" />
                   {isArabic ? 'إضافة قراءة' : 'Add reading'}
@@ -1093,9 +1095,7 @@ export const PatientDashboard: React.FC = () => {
                   <StatusPill tone="amber" dot={false}>{localCopy.attention}</StatusPill>
                 ) : labsSummary.latestStatus === 'normal' ? (
                   <StatusPill tone="green" dot={false}>{localCopy.normal}</StatusPill>
-                ) : (
-                  <StatusPill tone="grey" dot={false}>{t('patientUi.dashboard.noResults', { defaultValue: 'No results' })}</StatusPill>
-                )}
+                ) : null}
               </div>
             </div>
           </div>
@@ -1110,7 +1110,27 @@ export const PatientDashboard: React.FC = () => {
               </button>
             }
           />
-          <div className={`${ui.card} border-s-4 border-s-[#F5C07C]`}>
+          {/* Parnia's review #5: no lone amber stripe; #6: with no medications the card is one compact row with one
+              action, instead of three ways of saying "none" */}
+          {!dashboardLoading && medications.length === 0 ? (
+            <div className={`${ui.card} grid gap-3`}>
+              <div className="flex min-w-0 items-center gap-3">
+                {homeIcon('pill', 48, <ToneIcon name="pill" hue="amber" size={40} />)}
+                <b className="min-w-0 flex-1 text-base text-slate-900">
+                  {t('patientUi.dashboard.noMedsYet', { defaultValue: 'No medications yet' })}
+                </b>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/patient/prescriptions?add=1')}
+                className={`${appointmentUi.btnSmallPrimary} w-full`}
+              >
+                <Plus className="h-4 w-4" />
+                {t('patient.prescriptions.reportedAdd')}
+              </button>
+            </div>
+          ) : (
+          <div className={ui.card}>
             <div className="grid grid-cols-2 gap-2.5">
               <div className="grid gap-px rounded-[14px] border border-slate-200 bg-slate-50 px-3 py-2.5">
                 <span className="text-[13px] font-semibold text-slate-600">{t('patientUi.dashboard.takenToday', { defaultValue: 'Taken today' })}</span>
@@ -1172,8 +1192,8 @@ export const PatientDashboard: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => void handleMarkTaken(medication.id)}
-                          // Medications lighter golden amber, same as Mark taken on the Medications page (rezhina 2026-12-07, option I).
-                          className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-[14px] bg-gradient-to-b from-[#D99A2E] to-[#B98020] px-3 text-sm font-semibold text-white transition hover:from-[#CF9028] hover:to-[#AE771C]"
+                          // Parnia's review #10: one action colour on Home (teal); the section colour stays on the picture.
+                          className={`${appointmentUi.btnSmallPrimary} shrink-0 whitespace-nowrap`}
                         >
                           <CheckCircle2 className="h-4 w-4" />
                           {isArabic ? 'سجّل التناول' : 'Mark taken'}
@@ -1183,23 +1203,9 @@ export const PatientDashboard: React.FC = () => {
                   );
                 })}
               </div>
-            ) : appLook.look ? (
-              // App look: the same empty layout as the other Home boxes (picture beside the words).
-              <div className="flex min-w-0 items-center gap-3 pt-3">
-                {homeIcon('pill', 48, <ToneIcon name="pill" hue="amber" size={40} />)}
-                <div className="min-w-0">
-                  <b className="block text-base text-slate-900">{t('patient.dashboard.noMedTitle')}</b>
-                  <p className="text-sm text-slate-600">{t('patient.dashboard.noMedBody')}</p>
-                </div>
-              </div>
-            ) : (
-              <div className="grid justify-items-center gap-1.5 px-2 pb-1.5 pt-5 text-center">
-                {homeIcon('pill', 64, <ToneIcon name="pill" hue="amber" size={56} className="mb-1.5 shadow-[0_0_0_1.5px_#F5C07C]" />)}
-                <b className="text-[17px] text-slate-900">{t('patient.dashboard.noMedTitle')}</b>
-                <p className="max-w-[280px] text-sm leading-relaxed text-slate-600">{t('patient.dashboard.noMedBody')}</p>
-              </div>
-            )}
+            ) : null}
           </div>
+          )}
           </div>
         </div>
 
@@ -1272,11 +1278,11 @@ export const PatientDashboard: React.FC = () => {
                 </div>
               </div>
             )}
-            {/* Same look as New message on the Messages page: white with a sky-blue edge (review 7A). */}
+            {/* Parnia's review #10: Home's secondary actions share one plain style */}
             <button
               type="button"
               onClick={() => navigate('/patient/messages')}
-              className="mt-3 inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-[14px] border-[1.5px] border-[#8DBAF0] bg-white px-3.5 text-sm font-semibold text-[#1A5CB8] shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition hover:bg-[#F1F7FE] outline-none focus-visible:ring-[3px] focus-visible:ring-[#E3EFFD]"
+              className={`${appointmentUi.btnSmallSecondary} mt-3 w-full`}
             >
               <Plus className="h-[18px] w-[18px]" />
               {localCopy.newMessage.replace('+ ', '')}
@@ -1343,7 +1349,7 @@ export const PatientDashboard: React.FC = () => {
                       type="button"
                       onClick={() => navigate(`/patient/messages?doctor=${member.doctorId}`)}
                       aria-label={`${localCopy.messageShort} ${member.doctorName}`}
-                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[14px] bg-[#1E6FD9] px-2 text-sm font-semibold text-white transition hover:bg-[#1A5CB8]"
+                      className={`${appointmentUi.btnSmallPrimary} whitespace-nowrap px-2`}
                     >
                       <MessageSquare className="h-3.5 w-3.5" />
                       {localCopy.messageShort}
@@ -1352,7 +1358,7 @@ export const PatientDashboard: React.FC = () => {
                       type="button"
                       onClick={() => navigate(`/patient/appointments/book?doctor=${member.doctorId}`)}
                       aria-label={`${localCopy.bookApptShort} ${member.doctorName}`}
-                      className="inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[14px] px-2 border border-teal-200 bg-white text-sm font-semibold text-teal-700 transition hover:bg-teal-50"
+                      className={`${appointmentUi.btnSmallSecondary} whitespace-nowrap px-2`}
                     >
                       <Calendar className="h-3.5 w-3.5" />
                       {localCopy.bookApptShort}
@@ -1380,6 +1386,24 @@ export const PatientDashboard: React.FC = () => {
 
           {/* App look: the box already says Insurance, so the same word is not shown twice above it. */}
           {appLook.look ? null : <SectionHeader title={localCopy.insuranceTitle} />}
+          {/* Parnia's review #9: with no insurance linked, one empty state with one button (no empty card, no bar) */}
+          {!dashboardLoading && !insurance ? (
+            <div className={`${ui.card} grid gap-3`}>
+              <div className="flex min-w-0 items-center gap-3">
+                {homeIcon('shield', 48, <ToneIcon name="shield" hue="navy" size={40} />)}
+                <b className="min-w-0 flex-1 text-base text-slate-900">
+                  {t('patientUi.dashboard.addInsurance', { defaultValue: 'Add your insurance' })}
+                </b>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/patient/insurance')}
+                className={`${appointmentUi.btnSmallSecondary} w-full`}
+              >
+                {localCopy.viewFullDetails.replace(/\s*[←→]\s*$/, '')}
+              </button>
+            </div>
+          ) : (
           <div className={ui.card}>
             <div className="mb-3 flex items-center gap-3">
               {homeIcon('shield', 44, <ToneIcon name="shield" hue="navy" size={40} />)}
@@ -1454,6 +1478,7 @@ export const PatientDashboard: React.FC = () => {
               </button>
             </div>
           </div>
+          )}
 
           <div className={`${ui.card} mt-6 border-[#D3ECF7]`}>
             <div className="flex items-start gap-3.5">
@@ -1462,7 +1487,7 @@ export const PatientDashboard: React.FC = () => {
                 <p className="text-sm font-bold text-[#0A6A96]">{localCopy.aiTipTitle}</p>
                 <p className="mt-1 text-sm leading-relaxed text-slate-800">{aiTip}</p>
                 <div className="mt-3 flex items-center gap-2.5">
-                  <button type="button" onClick={() => navigate('/patient/ai-chat')} className={ui.btnSmallPrimary}>
+                  <button type="button" onClick={() => navigate('/patient/ai-chat')} className={appointmentUi.btnSmallPrimary}>
                     {localCopy.askMore}
                   </button>
                   <button
@@ -1578,7 +1603,7 @@ export const PatientDashboard: React.FC = () => {
                 type="button"
                 onClick={handleBpSave}
                 disabled={!bpIsComplete || bpSaving}
-                className={`${ui.btnPrimary} flex-1`}
+                className={`${appointmentUi.btnPrimary} flex-1`}
               >
                 {bpSaving ? (isArabic ? 'جارٍ الحفظ...' : 'Saving...') : isArabic ? 'حفظ' : 'Save'}
               </button>
