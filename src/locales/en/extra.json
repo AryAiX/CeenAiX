@@ -3420,7 +3420,9 @@
         "orgNameRequired": "Enter the organization name.",
         "fieldTooLong": "One of the fields is too long.",
         "contactEmailInvalid": "The contact email doesn't look right.",
-        "nothingChanged": "Nothing was changed."
+        "nothingChanged": "Nothing was changed.",
+        "clinicAdminNotClinic": "The clinic admin email belongs to an account that isn't a clinic account. Change its role on the Users page first (that change is recorded with a reason).",
+        "clinicAdminInactive": "The clinic admin account is suspended. Reactivate it on the Users page first."
       },
       "doctors": {
         "licence": {
@@ -3647,6 +3649,9 @@
           "showing_one": "Showing {{shown}} of {{count}} organization",
           "showing_other": "Showing {{shown}} of {{count}} organizations"
         }
+      },
+      "clinics": {
+        "adminEmailHint": "The clinic admin email must belong to an active clinic account. Onboarding never changes anyone's role."
       }
     }
   },

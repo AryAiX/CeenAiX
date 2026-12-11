@@ -7,6 +7,7 @@ import { AdminChangeNotSavedError } from '../../hooks';
  * QA-484: reasons from admin_update_organization_status.
  * QA-485: reasons from admin_add_organization_member / admin_end_organization_member.
  * QA-488: reasons from admin_update_organization_details.
+ * QA-493: reasons from admin_onboard_clinic.
  */
 const KNOWN_REASONS: Array<{ match: string; key: string }> = [
   { match: 'A reason is required', key: 'admin.portal.errors.reasonRequired' },
@@ -22,7 +23,7 @@ const KNOWN_REASONS: Array<{ match: string; key: string }> = [
   { match: 'The job title is too long', key: 'admin.portal.errors.titleTooLong' },
   { match: 'Members can be added to pharmacy and insurance', key: 'admin.portal.errors.membersKind' },
   { match: 'No user has this email', key: 'admin.portal.errors.noUserWithEmail' },
-  { match: "account is not active", key: 'admin.portal.errors.memberNotActive' },
+  { match: "This user's account is not active", key: 'admin.portal.errors.memberNotActive' },
   { match: 'role does not match the organization type', key: 'admin.portal.errors.memberRoleMismatch' },
   { match: 'This user is already a member', key: 'admin.portal.errors.alreadyMember' },
   { match: 'This user is not a member', key: 'admin.portal.errors.notMember' },
@@ -31,6 +32,8 @@ const KNOWN_REASONS: Array<{ match: string; key: string }> = [
   { match: 'A field is too long', key: 'admin.portal.errors.fieldTooLong' },
   { match: 'The contact email is not valid', key: 'admin.portal.errors.contactEmailInvalid' },
   { match: 'Nothing was changed', key: 'admin.portal.errors.nothingChanged' },
+  { match: 'not a clinic account', key: 'admin.portal.errors.clinicAdminNotClinic' },
+  { match: 'The clinic admin account is not active', key: 'admin.portal.errors.clinicAdminInactive' },
   { match: 'Only super_admin users', key: 'admin.portal.errors.noPermission' },
 ];
 

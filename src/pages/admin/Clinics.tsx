@@ -11,6 +11,7 @@ import {
   useAdminUnlinkedDoctors,
 } from '../../hooks';
 import { ADMIN_NAV_ITEMS } from './navItems';
+import { adminActionErrorMessage } from './admin-errors';
 import type { AdminClinicDoctorRecord, AdminClinicRecord } from '../../types';
 
 const emptyForm = {
@@ -85,7 +86,8 @@ export const AdminClinics = () => {
       await refetch();
       setSelectedClinicId(result.facility_id);
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : t('admin.clinics.onboardFailed'));
+      // QA-493: plain messages (e.g. the admin email belongs to a non-clinic account).
+      setMessage(adminActionErrorMessage(err, t));
     } finally {
       setSubmitting(false);
     }
@@ -307,6 +309,7 @@ export const AdminClinics = () => {
               <h3 className="text-lg font-bold text-slate-900">{t('admin.clinics.onboardClinic')}</h3>
             </div>
             <p className="mt-2 text-sm text-slate-500">{t('admin.clinics.onboardHint')}</p>
+            <p className="mt-1 text-xs text-slate-500">{t('admin.portal.clinics.adminEmailHint')}</p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               {(
                 [
