@@ -926,20 +926,20 @@ export const Profile: React.FC = () => {
       <div className="col-span-2 grid grid-cols-2 gap-2 lg:mt-0.5 lg:grid-cols-1">
         <SummaryTile
           tone="blood"
-          empty={!summaryLoading && !personalInfo.bloodType}
+          empty={summaryLoading || !personalInfo.bloodType}
           label={t('patient.profile.cardBloodType')}
           value={summaryLoading ? loadingBar('w-14') : personalInfo.bloodType ? <span dir="ltr">{personalInfo.bloodType}</span> : notSet}
         />
         <SummaryTile
           tone="dob"
-          empty={!summaryLoading && !personalInfo.dateOfBirth}
+          empty={summaryLoading || !personalInfo.dateOfBirth}
           label={t('patient.profile.cardDob')}
           value={summaryLoading ? loadingBar('w-16') : personalInfo.dateOfBirth ? formatDateOfBirth(personalInfo.dateOfBirth) : notSet}
         />
         <SummaryTile
           tone="emergency"
           wide
-          empty={!summaryLoading && !personalInfo.emergencyContactName}
+          empty={summaryLoading || !personalInfo.emergencyContactName}
           label={t('patient.profile.cardEmergency')}
           value={summaryLoading ? loadingBar('w-16') : personalInfo.emergencyContactName || notSet}
           sub={
@@ -970,7 +970,7 @@ export const Profile: React.FC = () => {
           onClick={() => scrollToSection(id)}
           className="flex h-[46px] w-full items-center gap-2.5 rounded-xl px-2 text-start text-base font-bold text-slate-800 transition hover:bg-slate-50"
         >
-          <span className={`grid h-[30px] w-[30px] shrink-0 place-items-center rounded-lg bg-gradient-to-r text-white ${SECTION_GRADIENT[id]}`}>
+          <span className={`cx-prof-nav-chip grid h-[30px] w-[30px] shrink-0 place-items-center rounded-lg bg-gradient-to-r text-white ${SECTION_GRADIENT[id]}`}>
             <Icon className="h-4 w-4" />
           </span>
           {title}
