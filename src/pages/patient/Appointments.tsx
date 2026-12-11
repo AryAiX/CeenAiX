@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { AddToCalendarSheet, DirectionsSheet } from '../../components/patient-ui/AppointmentSheets';
 import { BottomSheet } from '../../components/patient-ui/BottomSheet';
+import { AppArt } from '../../components/app-shell/AppArt';
 import { DateTile } from '../../components/patient-ui/DateTile';
 import {
   CalendarLegendDot,
@@ -1607,7 +1608,9 @@ export const PatientAppointments: React.FC = () => {
         ) : !hasAnyAppointments ? (
           <div className={`${ui.card} overflow-hidden !p-0`}>
             <div className="grid justify-items-center gap-2 bg-gradient-to-b from-[#ECFDF9] to-white px-6 pb-6 pt-10 text-center">
-              <ToneIcon name="calendar" hue="teal" size={56} className="mb-1" />
+              <span className="cx-home-art mb-1">
+                <AppArt name="cal" size={64} />
+              </span>
               <h2 className="text-[17px] font-bold text-slate-900">
                 {t('patientUi.appointments.firstBookingTitle', { defaultValue: 'Get started with your first booking' })}
               </h2>
@@ -1667,7 +1670,9 @@ export const PatientAppointments: React.FC = () => {
                 {sectionHeading(t('patient.appointments.upcomingTitle'), upcomingAppointments.length)}
                 {upcomingAppointments.length === 0 ? (
                   <div className={`${ui.cardDashed} grid justify-items-center gap-1 px-4 py-6 text-center`}>
-                    <ToneIcon name="calendar" hue="teal" size={48} className="mb-1" />
+                    <span className="cx-home-art mb-1">
+                      <AppArt name="cal" size={56} />
+                    </span>
                     <p className="font-semibold text-slate-900">{t('patient.appointments.noUpcomingTitle')}</p>
                     <p className="text-sm text-slate-500">{t('patient.appointments.noUpcomingBody')}</p>
                   </div>

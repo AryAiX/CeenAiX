@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { ChevronRight, Info } from 'lucide-react';
 import { ui } from './ui';
+import { AppArt } from '../app-shell/AppArt';
+import type { AppArtName } from '../app-shell/app-art-data';
 
 /**
  * Shared pieces for the Medications and Lab results pages (approved demo v14, 2026-12-02):
@@ -670,21 +672,38 @@ export const LineMark = ({
  * The same empty-state look for use inside a box that is already white (a list card with its own search or filters):
  * line icon in the section colour, 16px bold title, one grey line, centred. No second box around it (review 6A).
  */
+/** The drawn picture each section shows in its empty boxes (rezhina 12-11: big icons are the drawn pictures, in the app
+ *  and on the website; small row icons stay outlines). */
+const EMPTY_ART: Record<LineMarkTone, AppArtName> = {
+  violet: 'labflask',
+  amber: 'pill',
+  green: 'heart',
+  navy: 'shield',
+  teal: 'cal',
+  sky: 'chat',
+  ocean: 'folder',
+  indigo: 'scan',
+};
+
 export const EmptyInline = ({
-  icon,
   tone,
+  art,
   title,
   body,
   action,
 }: {
-  icon: LineMarkName;
+  /** kept for callers; the box now shows a drawn picture */
+  icon?: LineMarkName;
   tone: LineMarkTone;
+  art?: AppArtName;
   title: string;
   body: string;
   action?: ReactNode;
 }) => (
   <div className="flex min-h-[200px] flex-col items-center justify-center px-4 py-[22px] text-center md:min-h-[230px] md:px-5 md:py-7">
-    <LineMark name={icon} tone={tone} className="mb-2" />
+    <span className="cx-home-art mb-2">
+      <AppArt name={art ?? EMPTY_ART[tone]} size={56} />
+    </span>
     <b className={ui.itemTitle}>{title}</b>
     <p className="mt-2 max-w-[560px] text-sm leading-normal text-slate-500 [text-wrap:balance]">{body}</p>
     {action ? <div className="mt-3">{action}</div> : null}
@@ -695,15 +714,19 @@ export const EmptyInline = ({
  * Calm empty tab: a plain white box, one small line icon in the page colour, a title and one sentence, centred.
  * Every empty tab has the same height (200px phone, 230px desktop) so the box doesn't jump when you switch tabs.
  */
+
 export const EmptyBox = ({
-  icon,
   tone,
+  art,
   title,
   body,
   action,
 }: {
-  icon: LineMarkName;
+  /** kept for callers; the box now shows its section's drawn picture */
+  icon?: LineMarkName;
   tone: LineMarkTone;
+  /** a picture other than the section's own (e.g. My Health heart, Lab trends chart) */
+  art?: AppArtName;
   title: string;
   body: string;
   action?: ReactNode;
@@ -711,7 +734,9 @@ export const EmptyBox = ({
   <div
     className={`${BOX} mb-3 flex min-h-[200px] flex-col items-center justify-center px-4 py-[22px] text-center md:min-h-[230px] md:px-5 md:py-7`}
   >
-    <LineMark name={icon} tone={tone} className="mb-2" />
+    <span className="cx-home-art mb-2">
+      <AppArt name={art ?? EMPTY_ART[tone]} size={56} />
+    </span>
     <b className={ui.itemTitle}>{title}</b>
     <p className="mt-2 max-w-[560px] text-sm leading-normal text-slate-500 [text-wrap:balance]">{body}</p>
     {action ? <div className="mt-3">{action}</div> : null}

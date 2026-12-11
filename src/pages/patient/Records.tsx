@@ -1150,6 +1150,7 @@ export const PatientRecords: React.FC = () => {
           <EmptyBox
             icon="file"
             tone="ocean"
+            art="heart"
             title={t('patient.records.emptyStateTitle')}
             body={t('patient.records.emptyStateBody')}
             action={

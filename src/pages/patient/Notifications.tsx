@@ -406,7 +406,7 @@ export const PatientNotifications: React.FC = () => {
   );
 
   // Same empty-state look as every other page (review 6A), in CeenAiX ocean blue.
-  const emptyState = (title: string, body: string) => <EmptyInline icon="bell" tone="ocean" title={title} body={body} />;
+  const emptyState = (title: string, body: string) => <EmptyInline icon="bell" tone="ocean" art="bell" title={title} body={body} />;
 
   const renderNotification = (notification: Notification, withDivider: boolean) => {
     const style = styleFor(notification, appIcons);
