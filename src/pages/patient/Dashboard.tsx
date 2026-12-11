@@ -51,6 +51,8 @@ import {
   fitChartDomain,
 } from '../../lib/dashboard-charts';
 import { ToneIcon, type ToneHue, type ToneIconName } from '../../components/patient-ui/ToneIcon';
+import { AppArt } from '../../components/app-shell/AppArt';
+import type { AppArtName } from '../../components/app-shell/app-art-data';
 import { DateTile } from '../../components/patient-ui/DateTile';
 import { DirectionsSheet } from '../../components/patient-ui/AppointmentSheets';
 import { useAppLook } from '../../lib/app-look';
@@ -107,8 +109,13 @@ const AI_HEALTH_TIPS_AR = [
 export const PatientDashboard: React.FC = () => {
   const navigate = useNavigate();
   const appLook = useAppLook();
-  // One icon style on Home (rezhina 12-11): every icon is the plain coloured outline, empty states included, in the app
-  // and on the website. The drawn pictures stay on the Menu page only.
+  // One icon style on Home (rezhina 12-11, second pick): the detailed drawn pictures from the app's Menu, in the app and on
+  // the website alike (Parnia's #25: one style).
+  const homeArt = (art: AppArtName, size: number) => (
+    <span className="cx-home-art shrink-0">
+      <AppArt name={art} size={size} />
+    </span>
+  );
   const { startBooking, bookingSheet } = useStartBooking();
   const { t, i18n } = useTranslation('common');
   const locale = resolveLocale(i18n.language);
@@ -791,7 +798,7 @@ export const PatientDashboard: React.FC = () => {
           ) : (
             <div className={`${ui.cardDashed} flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center`}>
               <div className="flex min-w-0 flex-1 items-center gap-3">
-                <ToneIcon name="calendar" hue="teal" size={44} />
+                {homeArt('cal', 48)}
                 <div className="min-w-0">
                   <b className="block text-base text-slate-900">{t('patientUi.dashboard.noApptTitle', { defaultValue: 'No appointments yet' })}</b>
                   <p className="text-sm text-slate-600">{t('patient.dashboard.noUpcomingBody')}</p>
@@ -821,7 +828,7 @@ export const PatientDashboard: React.FC = () => {
           <div className="grid gap-3 xl:grid-cols-2">
             <div className={ui.card}>
               <div className="flex items-start gap-2.5">
-                {<ToneIcon name="pulse" hue="violet" size={44} />}
+                {homeArt('trend', 48)}
                 <div className="min-w-0 flex-1">
                   <h3 className="text-base font-semibold text-slate-900">{localCopy.hba1c}</h3>
                   <p className="text-sm text-slate-600">
@@ -927,7 +934,7 @@ export const PatientDashboard: React.FC = () => {
 
             <div className={ui.card}>
               <div className="flex items-start gap-2.5">
-                {<ToneIcon name="heart" hue="rose" size={44} />}
+                {homeArt('bp', 48)}
                 <div className="min-w-0 flex-1">
                   <h3 className="whitespace-nowrap text-base font-semibold text-slate-900">{localCopy.bloodPressure}</h3>
                   <p className="text-sm text-slate-600">
@@ -1058,7 +1065,7 @@ export const PatientDashboard: React.FC = () => {
 
             <div className={`${ui.card} xl:col-span-2`}>
               <div className="flex items-start gap-2.5">
-                {<ToneIcon name="lab" hue="violet" size={44} />}
+                {homeArt('tube', 48)}
                 <div className="min-w-0 flex-1">
                   <h3 className="text-base font-semibold text-slate-900">{localCopy.lastLabs}</h3>
                   <p className="text-sm text-slate-600">
@@ -1135,7 +1142,7 @@ export const PatientDashboard: React.FC = () => {
                   const isTaken = takenItemIds.has(medication.id);
                   return (
                     <div key={medication.id} className="flex items-center gap-3 py-3">
-                      {<ToneIcon name="pill" hue="amber" size={40} />}
+                      {homeArt('capsule', 44)}
                       <div className="min-w-0 flex-1">
                         <div className="text-base font-semibold text-slate-900">
                           <MedicationNameDisplay
@@ -1173,7 +1180,7 @@ export const PatientDashboard: React.FC = () => {
             ) : appLook.look ? (
               // App look: the same empty layout as the other Home boxes (picture beside the words).
               <div className="flex min-w-0 items-center gap-3 pt-3">
-                <ToneIcon name="pill" hue="amber" size={44} />
+                {homeArt('pill', 48)}
                 <div className="min-w-0">
                   <b className="block text-base text-slate-900">{t('patient.dashboard.noMedTitle')}</b>
                   <p className="text-sm text-slate-600">{t('patient.dashboard.noMedBody')}</p>
@@ -1181,7 +1188,7 @@ export const PatientDashboard: React.FC = () => {
               </div>
             ) : (
               <div className="grid justify-items-center gap-1.5 px-2 pb-1.5 pt-5 text-center">
-                <ToneIcon name="pill" hue="amber" size={44} />
+                {homeArt('pill', 48)}
                 <b className="text-[17px] text-slate-900">{t('patient.dashboard.noMedTitle')}</b>
                 <p className="max-w-[280px] text-sm leading-relaxed text-slate-600">{t('patient.dashboard.noMedBody')}</p>
               </div>
@@ -1248,7 +1255,7 @@ export const PatientDashboard: React.FC = () => {
               </div>
             ) : (
               <div className="flex items-center gap-3.5">
-                <ToneIcon name="chat" hue="sky" size={44} />
+                {homeArt('chat', 48)}
                 <div>
                   <b className="text-base text-slate-900">{t('patientUi.dashboard.noConversations', { defaultValue: 'No conversations yet' })}</b>
                   <p className="text-sm leading-snug text-slate-600">
@@ -1352,7 +1359,7 @@ export const PatientDashboard: React.FC = () => {
                 onClick={startBooking}
                 className={`grid ${careTeam.length === 0 ? 'w-full' : 'w-[140px]'} shrink-0 content-center justify-items-center gap-1 rounded-[20px] border-[1.5px] border-dashed border-[#9CCFE6] bg-[#F1F8FC] px-2.5 py-4 text-center text-sm text-slate-900`}
               >
-                <ToneIcon name="userAdd" hue="teal" size={44} className="mb-1" />
+                <span className="mb-1">{homeArt('doctor', 52)}</span>
                 <b>{t('patientUi.dashboard.findDoctor', { defaultValue: 'Find a doctor' })}</b>
                 <span className="text-[13px] leading-snug text-slate-600">
                   {careTeam.length > 0
@@ -1367,7 +1374,7 @@ export const PatientDashboard: React.FC = () => {
           {appLook.look ? null : <SectionHeader title={localCopy.insuranceTitle} />}
           <div className={ui.card}>
             <div className="mb-3 flex items-center gap-3">
-              {<ToneIcon name="shield" hue="navy" size={40} />}
+              {homeArt('shield', 44)}
               <b className="flex-1 text-[17px] text-slate-900">{localCopy.insuranceTitle}</b>
               <StatusPill tone={insuranceState.tone} dot={insuranceState.tone !== 'grey'}>
                 {insuranceState.label}
@@ -1442,7 +1449,7 @@ export const PatientDashboard: React.FC = () => {
 
           <div className={`${ui.card} mt-6 border-[#D3ECF7]`}>
             <div className="flex items-start gap-3.5">
-              {<ToneIcon name="bulb" hue="navy" size={48} />}
+              {homeArt('bulb', 48)}
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-bold text-[#0A6A96]">{localCopy.aiTipTitle}</p>
                 <p className="mt-1 text-sm leading-relaxed text-slate-800">{aiTip}</p>

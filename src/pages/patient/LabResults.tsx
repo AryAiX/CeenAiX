@@ -839,6 +839,7 @@ export const PatientLabResults: React.FC = () => {
     if (!hba1c || hba1c.points.length < 2) {
       return (
         <EmptyBox
+          art="trend"
           icon="trend"
           tone="violet"
           title={t('patientUi.labs.empty.trends.title')}
