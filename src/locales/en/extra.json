@@ -378,7 +378,7 @@
     },
     "prescriptions": {
       "title": "My Prescriptions",
-      "titleMedications": "My Medications",
+      "titleMedications": "Medications",
       "subtitleTrack": "Track your medications, doses, and refills",
       "subtitleLive": "Live medication data from canonical prescriptions and prescription items",
       "subtitleLoading": "Track active medications and review historical prescriptions",
@@ -846,7 +846,7 @@
       "exportCopied": "Conversation copied. You can paste it anywhere."
     },
     "profile": {
-      "title": "My Profile",
+      "title": "Profile",
       "subtitle": "Manage your personal information and health records",
       "scanAlert": "Emirates ID scanning will be integrated with the device camera. This feature extracts information automatically from the ID card.",
       "altProfile": "Profile",
@@ -1034,7 +1034,7 @@
       "windowComplete": "Complete form"
     },
     "labResults": {
-      "title": "My Lab Results",
+      "title": "Lab Results",
       "subtitle": "Test results from {{primaryLab}} and {{partnerLab}}",
       "subtitleOne": "Test results from {{primaryLab}}",
       "subtitleFallback": "Test results and investigations from your connected laboratories.",
@@ -1443,7 +1443,7 @@
       "statusNotReleased": "Report not released yet"
     },
     "insurance": {
-      "title": "My Insurance",
+      "title": "Insurance",
       "subtitle": "Coverage · claims · benefits",
       "featureCoverageTitle": "Coverage at a glance",
       "featureCoverageBody": "See policy, network, deductibles, and what is covered this year.",

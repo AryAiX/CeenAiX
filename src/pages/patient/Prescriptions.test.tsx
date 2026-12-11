@@ -152,7 +152,7 @@ describe('PatientPrescriptions', () => {
     renderWithRouter(<PatientPrescriptions />);
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: /My Medications/ })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /^Medications$/ })).toBeInTheDocument();
     });
     await waitFor(() => {
       expect(screen.getByText(/Across 1 active care plan/)).toBeInTheDocument();

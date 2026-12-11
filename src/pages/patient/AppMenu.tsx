@@ -107,7 +107,8 @@ export const PatientAppMenu: React.FC = () => {
             <span className="cx-menu-well grid h-[var(--cx-tile-art,64px)] w-[var(--cx-tile-art,64px)] shrink-0 place-items-center">
               <AppArt name={tile.art} size={64} />
             </span>
-            <span className="block min-w-0 text-base font-semibold leading-5 text-slate-900">{tile.label}</span>
+            {/* Parnia's review #29: a long name wraps to two balanced lines, never cut off */}
+            <span className="block min-w-0 text-base font-semibold leading-5 text-slate-900 [text-wrap:balance]">{tile.label}</span>
             {tile.badge && tile.badge > 0 ? (
               <span className="absolute end-2.5 top-2.5 grid h-5 min-w-5 place-items-center rounded-full bg-red-500 px-1.5 text-xs font-bold text-white shadow-[0_0_0_2px_#fff]">
                 {formatLocaleDigits(tile.badge, i18n.language)}

@@ -827,11 +827,9 @@ html.cx-dark .cx-tone-plain[data-hue='red']{color:#f59a90}
 /* ---------- My Profile in the app (her note 12-09: less overstimulating, still with depth and detail) ----------
    The five section headers are calm white rows. Each section keeps its own colour on a raised icon chip, a faint
    wash behind it, and a thin colour line under the header while the section is open. */
-html.cx-look #profile-personal { --pc1: #2563eb; --pc2: #0891b2; }
-html.cx-look #profile-emirates { --pc1: #059669; --pc2: #0d9488; }
-html.cx-look #profile-insurance { --pc1: #1e3a5f; --pc2: #1d4ed8; }
-html.cx-look #profile-family { --pc1: #ea580c; --pc2: #d97706; }
-html.cx-look #profile-security { --pc1: #7c3aed; --pc2: #c026d3; }
+/* Parnia's review #34 (11 Dec): no rainbow of gradient squares. Every section uses one calm style in the CeenAiX
+   ocean blue: a soft blue chip with an outline icon. */
+html.cx-look section[id^='profile-'] { --pc1: #0a6a96; --pc2: #0078a8; }
 html.cx-look:not(.cx-prof-old) section[id^='profile-'] {
   box-shadow:
     inset 0 1px 0 #fff,
@@ -857,12 +855,14 @@ html.cx-look:not(.cx-prof-old) .cx-prof-chip {
   width: 36px;
   height: 36px;
   border-radius: 11px;
-  color: #fff;
-  background: linear-gradient(145deg, var(--pc2), var(--pc1));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.38),
-    inset 0 -1px 0 rgba(15, 23, 42, 0.14),
-    0 6px 10px -5px color-mix(in srgb, var(--pc1) 70%, transparent);
+  color: #0a6a96;
+  background: #eaf5fb;
+  box-shadow: inset 0 0 0 1px #d3ecf7;
+}
+html.cx-dark:not(.cx-prof-old) .cx-app-page main .cx-prof-chip {
+  color: #9fd3ee;
+  background: rgba(125, 190, 230, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(125, 190, 230, 0.22);
 }
 html.cx-look:not(.cx-prof-old) .cx-prof-sub {
   color: #64748b;
