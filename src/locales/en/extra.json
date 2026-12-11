@@ -3579,6 +3579,9 @@
           "added": "{{email}} was added.",
           "ended": "The membership of {{name}} has ended.",
           "otherKinds": "Members can be added to pharmacy and insurance organizations only. The lab portal uses its own staff list."
+        },
+        "card": {
+          "activeMembers": "Active members"
         }
       }
     }

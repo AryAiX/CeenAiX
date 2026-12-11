@@ -154,7 +154,7 @@ describe('Change an organization status (QA-484)', () => {
     openDialog();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(rpcMock).not.toHaveBeenCalled();
+    expect(rpcMock.mock.calls.filter(([name]) => name === 'admin_update_organization_status')).toHaveLength(0);
   });
 
   it('the dialog is in Arabic', async () => {

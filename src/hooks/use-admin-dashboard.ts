@@ -303,6 +303,22 @@ export async function endOrganizationMember(orgId: string, userId: string, reaso
   if (!saved || saved.user_id !== userId || !saved.ends_at) throw new AdminChangeNotSavedError();
 }
 
+/**
+ * QA-487: current members per organization (the cards showed seats_used, a stored number
+ * nothing updates). Same rule as the portal check: ends_at empty or in the future.
+ */
+export function useAdminOrganizationMemberCounts() {
+  return useQuery<Record<string, number>>(async () => {
+    const { data, error } = await supabase.rpc('admin_organization_member_counts');
+    if (error) throw error;
+    const counts: Record<string, number> = {};
+    for (const row of (data as Array<{ organization_id: string; active_members: number }> | null) ?? []) {
+      counts[row.organization_id] = Number(row.active_members ?? 0);
+    }
+    return counts;
+  }, []);
+}
+
 /** Longest reason the database accepts for a role or status change (QA-472). */
 export const ADMIN_CHANGE_REASON_MAX_LENGTH = 500;
 

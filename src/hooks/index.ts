@@ -222,6 +222,7 @@ export {
   AdminChangeNotSavedError,
   updateOrganizationStatus,
   useAdminOrganizationMembers,
+  useAdminOrganizationMemberCounts,
   addOrganizationMember,
   endOrganizationMember,
   upsertAdminInsurancePlan,

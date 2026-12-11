@@ -57,6 +57,7 @@ import {
   normalizeAdminSearch,
   useAdminDoctorList,
   useAdminDoctorSummary,
+  useAdminOrganizationMemberCounts,
 } from '../../hooks';
 import type {
   AdminDoctorLicenceGroup,
@@ -2297,6 +2298,7 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   // QA-485: members of an organization (add by email, end membership), audited.
   const [membersTarget, setMembersTarget] = useState<Organization | null>(null);
+  const memberCounts = useAdminOrganizationMemberCounts();
 
   useEffect(() => {
     return () => {
@@ -2389,7 +2391,15 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
         </div>
       ) : null}
 
-      {membersTarget ? <OrgMembersDialog org={membersTarget} onClose={() => setMembersTarget(null)} /> : null}
+      {membersTarget ? (
+        <OrgMembersDialog
+          org={membersTarget}
+          onClose={() => {
+            setMembersTarget(null);
+            memberCounts.refetch();
+          }}
+        />
+      ) : null}
 
       {statusTarget ? (
         <OrgStatusDialog
@@ -2521,6 +2531,7 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
               <OrganizationCard
                 key={org.id}
                 org={org}
+                activeMembers={memberCounts.data ? (memberCounts.data[org.id] ?? 0) : null}
                 onChangeStatus={() => setStatusTarget(org)}
                 onMembers={() => setMembersTarget(org)}
               />
@@ -2539,17 +2550,18 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
 
 const OrganizationCard = ({
   org,
+  activeMembers,
   onChangeStatus,
   onMembers,
 }: {
   org: Organization;
+  /** QA-487: real count of current members; null while loading or when it failed. */
+  activeMembers: number | null;
   onChangeStatus: () => void;
   onMembers: () => void;
 }) => {
   const navigate = useNavigate();
-  const { t } = useTranslation();
-  const dha = org.notes?.match(/DHA-[A-Z]-\d{4}-\d{3,}/)?.[0] ?? '—';
-  const nabidh = org.notes?.toLowerCase().includes('nabidh connected') ? 'connected' : 'disconnected';
+  const { t, i18n } = useTranslation();
   const kindTone =
     org.kind === 'hospital'
       ? 'violet'
@@ -2565,7 +2577,9 @@ const OrganizationCard = ({
       <div className="mb-2 flex items-start justify-between gap-2">
         <div>
           <h3 className="font-['Plus_Jakarta_Sans'] text-lg font-bold text-slate-900">{org.name}</h3>
-          <div className="font-['DM_Mono'] text-[11px] text-slate-500">{dha}</div>
+          <div className="font-['DM_Mono'] text-[11px] text-slate-500" dir="ltr">
+            {org.slug}
+          </div>
         </div>
       </div>
       <div className="mb-3 flex flex-wrap gap-1.5">
@@ -2587,18 +2601,16 @@ const OrganizationCard = ({
       </div>
       <dl className="grid grid-cols-2 gap-3 text-xs">
         <div className="rounded-xl bg-slate-50 p-2">
-          <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Active Users</dt>
-          <dd className="font-['DM_Mono'] text-base font-bold text-slate-900">{org.seats_used}</dd>
+          <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-500 rtl:tracking-normal">
+            {t('admin.portal.orgs.card.activeMembers')}
+          </dt>
+          <dd className="font-['DM_Mono'] text-base font-bold text-slate-900">
+            {activeMembers === null ? '—' : formatLocaleDigits(activeMembers, i18n.language)}
+          </dd>
         </div>
         <div className="rounded-xl bg-slate-50 p-2">
           <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Type</dt>
           <dd className="font-['DM_Mono'] text-base font-bold text-slate-900">{titleCase(org.kind)}</dd>
-        </div>
-        <div className="col-span-2 rounded-xl bg-slate-50 p-2">
-          <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-500">NABIDH Status</dt>
-          <dd className="font-bold text-emerald-700">
-            {nabidh === 'connected' ? '✅ connected' : '❌ disconnected'}
-          </dd>
         </div>
       </dl>
       <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
