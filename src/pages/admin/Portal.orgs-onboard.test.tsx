@@ -73,7 +73,7 @@ afterEach(async () => {
 });
 
 const openOnboard = () => {
-  fireEvent.click(screen.getByRole('button', { name: 'Onboard Lab' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Onboard lab' }));
   return screen.getByRole('dialog', { name: 'Onboard organization' });
 };
 
@@ -136,7 +136,7 @@ describe('Onboard an organization: plain messages (QA-490)', () => {
     await i18n.changeLanguage('ar');
     renderOrgs([]);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Onboard Lab' }));
+    fireEvent.click(screen.getByRole('button', { name: 'إضافة مختبر' }));
     const dialog = screen.getByRole('dialog', { name: 'إضافة منظمة' });
     fireEvent.change(within(dialog).getByLabelText(/البريد الإلكتروني لجهة الاتصال/), { target: { value: 'bad' } });
     fireEvent.change(within(dialog).getByLabelText(/اسم المنظمة/), { target: { value: 'Test Lab' } });

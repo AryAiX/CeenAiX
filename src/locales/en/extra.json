@@ -3622,6 +3622,30 @@
           "create": "Create organization",
           "creating": "Creating…",
           "created": "{{name}} ({{kind}}) was created as Pending."
+        },
+        "page": {
+          "title": "Organizations",
+          "subtitle": "Pharmacies, labs, insurers and other organizations on the platform",
+          "onboardPharmacy": "Onboard pharmacy",
+          "onboardLab": "Onboard lab",
+          "add": "Add organization",
+          "filters": "Filters",
+          "searchLabel": "Search organizations",
+          "searchPlaceholder": "Name, city or notes",
+          "status": "Status",
+          "clear": "Clear filters",
+          "count": {
+            "hospital": "Hospitals:",
+            "clinic": "Clinics:",
+            "lab": "Labs:",
+            "pharmacy": "Pharmacies:",
+            "insurance": "Insurers:",
+            "total": "Total:"
+          },
+          "empty": "No organizations yet.",
+          "noMatch": "No organizations match these filters.",
+          "showing_one": "Showing {{shown}} of {{count}} organization",
+          "showing_other": "Showing {{shown}} of {{count}} organizations"
         }
       }
     }

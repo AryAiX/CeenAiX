@@ -2032,6 +2032,7 @@ type OrgKindFilter = 'all' | 'hospital' | 'clinic' | 'pharmacy' | 'lab' | 'insur
 type OrgKind = Exclude<OrgKindFilter, 'all'>;
 
 const ORG_KIND_OPTIONS: OrgKind[] = ['hospital', 'clinic', 'lab', 'pharmacy', 'insurance'];
+const ORG_PAGE_SIZE = 50;
 
 interface OnboardOrganizationModalProps {
   open: boolean;
@@ -2283,7 +2284,6 @@ const OnboardOrganizationModal = ({
 
 const OrganizationsView = ({ context }: { context: AdminContext }) => {
   const orgs = context.organizations;
-  const orgsSummary = context.dashboard?.orgsSummary;
   const [filterKind, setFilterKind] = useState<OrgKindFilter>('all');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -2291,7 +2291,12 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
   const [onboardKind, setOnboardKind] = useState<OrgKind>('hospital');
   const [createdToast, setCreatedToast] = useState<string | null>(null);
   const createdToastTimeoutRef = useRef<number | null>(null);
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const resetFilters = () => {
+    setFilterKind('all');
+    setStatusFilter('all');
+    setSearch('');
+  };
   // QA-484: status change with a reason (audited); new organizations stayed pending.
   const [statusTarget, setStatusTarget] = useState<Organization | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
@@ -2314,12 +2319,23 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
     setOnboardOpen(true);
   };
 
+  // QA-491: 50 at a time; a new search or filter starts again at 50; extra spaces ignored.
+  const [shown, setShown] = useState(ORG_PAGE_SIZE);
+  useEffect(() => {
+    setShown(ORG_PAGE_SIZE);
+  }, [filterKind, statusFilter, search]);
+  const kindCounts = useMemo(() => {
+    const counts: Record<OrgKind, number> = { hospital: 0, clinic: 0, pharmacy: 0, lab: 0, insurance: 0 };
+    for (const org of orgs) counts[org.kind as OrgKind] = (counts[org.kind as OrgKind] ?? 0) + 1;
+    return counts;
+  }, [orgs]);
   const filtered = useMemo(() => {
     let rows = orgs;
     if (filterKind !== 'all') rows = rows.filter((o) => o.kind === filterKind);
     if (statusFilter !== 'all') rows = rows.filter((o) => o.status === statusFilter);
-    if (search.trim()) {
-      const q = search.toLowerCase();
+    const term = normalizeAdminSearch(search).toLowerCase();
+    if (term) {
+      const q = term;
       rows = rows.filter(
         (o) =>
           o.name.toLowerCase().includes(q) ||
@@ -2333,31 +2349,28 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        title="Organization Management"
-        subtitle="Manage all healthcare organizations on the CeenAiX platform"
-      >
+      <PageHeader title={t('admin.portal.orgs.page.title')} subtitle={t('admin.portal.orgs.page.subtitle')}>
         {/* QA-489: the Export (CSV with free-text notes) is removed for now, like the Doctors export. */}
         <button
           type="button"
           onClick={() => openOnboard('pharmacy')}
           className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
         >
-          Onboard Pharmacy
+          {t('admin.portal.orgs.page.onboardPharmacy')}
         </button>
         <button
           type="button"
           onClick={() => openOnboard('lab')}
           className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
         >
-          Onboard Lab
+          {t('admin.portal.orgs.page.onboardLab')}
         </button>
         <button
           type="button"
           onClick={() => openOnboard('hospital')}
           className="rounded-xl bg-teal-600 px-3 py-2 text-sm font-semibold text-white hover:bg-teal-700"
         >
-          + Add Organization
+          {t('admin.portal.orgs.page.add')}
         </button>
       </PageHeader>
 
@@ -2434,49 +2447,51 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
 
       <div className="grid gap-5 lg:grid-cols-[260px,1fr]">
         <Card>
-          <h3 className="mb-3 font-['Plus_Jakarta_Sans'] text-base font-bold">Filters</h3>
+          <h3 className="mb-3 font-['Plus_Jakarta_Sans'] text-base font-bold">{t('admin.portal.orgs.page.filters')}</h3>
           <div className="mb-3 flex items-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
-            <Search className="mr-2 h-4 w-4 text-slate-400" />
+            <Search className="me-2 h-4 w-4 text-slate-400" />
             <input
               value={search}
               maxLength={FORM_FIELD_LIMITS.searchQuery}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search"
+              type="search"
+              aria-label={t('admin.portal.orgs.page.searchLabel')}
+              placeholder={t('admin.portal.orgs.page.searchPlaceholder')}
               className="w-full bg-transparent placeholder:text-slate-400 focus:outline-none"
             />
           </div>
           <div className="mb-3">
-            <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Type</div>
+            <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500 rtl:tracking-normal">
+              {t('admin.portal.orgs.onboard.type')}
+            </div>
             <div className="mt-2 flex flex-wrap gap-2">
-              {(
-                [
-                  { key: 'hospital', label: 'Hospital' },
-                  { key: 'clinic', label: 'Clinic' },
-                  { key: 'pharmacy', label: 'Pharmacy' },
-                  { key: 'lab', label: 'Laboratory' },
-                  { key: 'insurance', label: 'Insurance' },
-                ] as const
-              ).map((kind) => (
+              {ORG_KIND_OPTIONS.map((kind) => (
                 <button
-                  key={kind.key}
-                  onClick={() => setFilterKind((current) => (current === kind.key ? 'all' : kind.key))}
+                  key={kind}
+                  type="button"
+                  aria-pressed={filterKind === kind}
+                  onClick={() => setFilterKind((current) => (current === kind ? 'all' : kind))}
                   className={`rounded-full px-3 py-1 text-xs font-bold transition ${
-                    filterKind === kind.key
+                    filterKind === kind
                       ? 'bg-teal-600 text-white'
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                   }`}
                 >
-                  {kind.label}
+                  {t(`admin.portal.orgs.kind.${kind}`)}
                 </button>
               ))}
             </div>
           </div>
           <div className="mb-3">
-            <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Status</div>
+            <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500 rtl:tracking-normal">
+              {t('admin.portal.orgs.page.status')}
+            </div>
             <div className="mt-2 flex flex-wrap gap-2">
               {['active', 'pending', 'suspended', 'archived'].map((status) => (
                 <button
                   key={status}
+                  type="button"
+                  aria-pressed={statusFilter === status}
                   onClick={() => setStatusFilter((current) => (current === status ? 'all' : status))}
                   className={`rounded-full px-3 py-1 text-xs font-bold transition ${
                     statusFilter === status
@@ -2484,46 +2499,38 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                   }`}
                 >
-                  {titleCase(status)}
+                  {t(`admin.portal.orgs.status.${status}`)}
                 </button>
               ))}
             </div>
           </div>
           <button
-            onClick={() => {
-              setFilterKind('all');
-              setStatusFilter('all');
-              setSearch('');
-            }}
+            type="button"
+            onClick={resetFilters}
             className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
           >
-            Clear All Filters
+            {t('admin.portal.orgs.page.clear')}
           </button>
         </Card>
 
         <div className="space-y-4">
           <Card className="!p-4">
-            <div className="grid gap-2 text-sm sm:grid-cols-3 xl:grid-cols-5">
-              <span>
-                <span className="font-bold text-slate-900">Hospitals:</span> {orgsSummary?.hospitals ?? 0}
-              </span>
-              <span>
-                <span className="font-bold text-slate-900">Clinics:</span> {orgsSummary?.clinics ?? 0}
-              </span>
-              <span>
-                <span className="font-bold text-slate-900">Pharmacies:</span> {orgsSummary?.pharmacies ?? 0}
-              </span>
-              <span>
-                <span className="font-bold text-slate-900">Labs:</span> {orgsSummary?.labs ?? 0}
-              </span>
-              <span>
-                <span className="font-bold text-slate-900">Total:</span> {orgsSummary?.total ?? orgs.length}
-              </span>
-            </div>
+            <dl className="grid gap-2 text-sm sm:grid-cols-3 xl:grid-cols-6">
+              {ORG_KIND_OPTIONS.map((kind) => (
+                <div key={kind} className="flex gap-1">
+                  <dt className="font-bold text-slate-900">{t(`admin.portal.orgs.page.count.${kind}`)}</dt>
+                  <dd>{formatLocaleDigits(kindCounts[kind], i18n.language)}</dd>
+                </div>
+              ))}
+              <div className="flex gap-1">
+                <dt className="font-bold text-slate-900">{t('admin.portal.orgs.page.count.total')}</dt>
+                <dd>{formatLocaleDigits(orgs.length, i18n.language)}</dd>
+              </div>
+            </dl>
           </Card>
 
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {filtered.map((org) => (
+            {filtered.slice(0, shown).map((org) => (
               <OrganizationCard
                 key={org.id}
                 org={org}
@@ -2535,8 +2542,31 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
             ))}
             {filtered.length === 0 ? (
               <Card className="md:col-span-2 xl:col-span-3">
-                <div className="py-12 text-center text-slate-500">No organizations match your filters.</div>
+                <div className="py-12 text-center text-slate-500">
+                  {orgs.length === 0 ? (
+                    t('admin.portal.orgs.page.empty')
+                  ) : (
+                    <>
+                      <p>{t('admin.portal.orgs.page.noMatch')}</p>
+                      <button type="button" onClick={resetFilters} className="mt-2 font-semibold text-teal-700 underline">
+                        {t('admin.portal.orgs.page.clear')}
+                      </button>
+                    </>
+                  )}
+                </div>
               </Card>
+            ) : null}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-slate-500">
+            <span>{t('admin.portal.orgs.page.showing', { shown: Math.min(shown, filtered.length), count: filtered.length })}</span>
+            {filtered.length > shown ? (
+              <button
+                type="button"
+                onClick={() => setShown((current) => current + ORG_PAGE_SIZE)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                {t('admin.portal.doctors.list.showMore', { count: filtered.length - shown })}
+              </button>
             ) : null}
           </div>
         </div>
@@ -2581,8 +2611,8 @@ const OrganizationCard = ({
         </div>
       </div>
       <div className="mb-3 flex flex-wrap gap-1.5">
-        <Pill tone={kindTone}>{titleCase(org.kind)}</Pill>
-        <Pill tone="slate">{org.city ?? 'UAE'}</Pill>
+        <Pill tone={kindTone}>{t(`admin.portal.orgs.kind.${org.kind}`)}</Pill>
+        {org.city ? <Pill tone="slate">{org.city}</Pill> : null}
         <Pill
           tone={
             org.status === 'active'
@@ -2594,7 +2624,7 @@ const OrganizationCard = ({
                   : 'slate'
           }
         >
-          {titleCase(org.status)}
+          {t(`admin.portal.orgs.status.${org.status}`)}
         </Pill>
       </div>
       <dl className="grid grid-cols-2 gap-3 text-xs">
@@ -2607,8 +2637,10 @@ const OrganizationCard = ({
           </dd>
         </div>
         <div className="rounded-xl bg-slate-50 p-2">
-          <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Type</dt>
-          <dd className="font-['DM_Mono'] text-base font-bold text-slate-900">{titleCase(org.kind)}</dd>
+          <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-500 rtl:tracking-normal">
+            {t('admin.portal.orgs.onboard.type')}
+          </dt>
+          <dd className="text-base font-bold text-slate-900">{t(`admin.portal.orgs.kind.${org.kind}`)}</dd>
         </div>
       </dl>
       <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">

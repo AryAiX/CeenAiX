@@ -3804,6 +3804,34 @@
           "create": "إنشاء المنظمة",
           "creating": "جارٍ الإنشاء…",
           "created": "تم إنشاء {{name}} ({{kind}}) بحالة قيد الانتظار."
+        },
+        "page": {
+          "title": "المنظمات",
+          "subtitle": "الصيدليات والمختبرات وشركات التأمين والمنظمات الأخرى على المنصة",
+          "onboardPharmacy": "إضافة صيدلية",
+          "onboardLab": "إضافة مختبر",
+          "add": "إضافة منظمة",
+          "filters": "التصفية",
+          "searchLabel": "البحث عن المنظمات",
+          "searchPlaceholder": "الاسم أو المدينة أو الملاحظات",
+          "status": "الحالة",
+          "clear": "مسح التصفية",
+          "count": {
+            "hospital": "المستشفيات:",
+            "clinic": "العيادات:",
+            "lab": "المختبرات:",
+            "pharmacy": "الصيدليات:",
+            "insurance": "شركات التأمين:",
+            "total": "المجموع:"
+          },
+          "empty": "لا توجد منظمات بعد.",
+          "noMatch": "لا توجد منظمات تطابق هذه التصفية.",
+          "showing_zero": "لا توجد منظمات",
+          "showing_one": "عرض {{shown}} من منظمة واحدة",
+          "showing_two": "عرض {{shown}} من منظمتين",
+          "showing_few": "عرض {{shown}} من {{count}} منظمات",
+          "showing_many": "عرض {{shown}} من {{count}} منظمةً",
+          "showing_other": "عرض {{shown}} من {{count}} منظمة"
         }
       }
     }
