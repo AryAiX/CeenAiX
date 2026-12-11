@@ -910,9 +910,19 @@ export const PatientAIChat: React.FC = () => {
             <div className="relative flex min-h-0 flex-1 flex-col">
             <div ref={scrollAreaRef} onScroll={updateJumpToEnd} className="min-h-0 flex-1 overflow-y-auto">
               <div className="mx-auto max-w-[776px] px-3 py-3.5 sm:px-7 sm:py-6">
+                {/* Parnia's review #32: one loading style in the app: grey shapes in the page's own layout (greeting,
+                    summary card, suggested questions), not a spinner */}
                 {loading ? (
-                  <div className="flex h-full items-center justify-center py-16">
-                    <Loader2 className="h-6 w-6 animate-spin text-teal-400 ailt:text-teal-600" />
+                  <div aria-hidden="true" data-testid="ai-loading" className="animate-pulse space-y-3">
+                    <div className="mx-auto h-5 w-32 rounded-md bg-white/10 ailt:bg-slate-200" />
+                    <div className="mx-auto h-4 w-48 rounded-md bg-white/10 ailt:bg-slate-200" />
+                    <div className="h-9 w-full rounded-[14px] bg-white/10 ailt:bg-slate-200" />
+                    <div className="h-48 w-full rounded-[20px] bg-white/10 ailt:bg-slate-200" />
+                    <div className="grid grid-cols-2 gap-2">
+                      {[0, 1, 2, 3].map((index) => (
+                        <div key={index} className="h-[52px] rounded-[14px] bg-white/10 ailt:bg-slate-200" />
+                      ))}
+                    </div>
                   </div>
                 ) : null}
 

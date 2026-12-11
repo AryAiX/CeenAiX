@@ -166,7 +166,25 @@ export const PatientSettings = () => {
       <div className="mx-auto w-full max-w-6xl animate-fadeIn pb-6">
         <h1 className={ui.pageTitle}>{t('patient.settings.title')}</h1>
         <p className={ui.pageSubtitle}>{t('patient.settings.subtitle')}</p>
-        <Skeleton className="mt-4 h-[420px] w-full rounded-[20px]" />
+        {/* Parnia's review #32: the loading shapes follow the page's layout (cards of rows), not one big block */}
+        <div className="mt-4 space-y-3">
+          {[3, 2].map((rows, card) => (
+            <div key={card} className="rounded-[20px] border border-slate-200 bg-white p-4">
+              <Skeleton className="h-5 w-40" />
+              <div className="mt-3 space-y-3">
+                {Array.from({ length: rows }).map((_, row) => (
+                  <div key={row} className="flex items-center gap-3">
+                    <Skeleton className="h-9 w-9 shrink-0 rounded-[10px]" />
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <Skeleton className="h-4 w-1/2" />
+                      <Skeleton className="h-3 w-3/4" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
