@@ -16,64 +16,31 @@ const TAB_PATHS: Record<TabId, string> = {
   menu: APP_MENU_PATH,
 };
 
-/** Which tab a page belongs to. Pages opened from Menu (Medications, Lab results, Settings...) keep Menu lit. */
-export function appTabForPath(pathname: string): TabId | null {
-  if (pathname === '/patient/dashboard') return 'home';
-  if (pathname.startsWith('/patient/appointments')) return 'appointments';
-  if (pathname.startsWith('/patient/ai-chat')) return 'ai';
-  if (pathname.startsWith('/patient/notifications') || pathname.startsWith('/patient/profile')) return null;
-  return 'menu';
+/**
+ * Which tab a page belongs to, so one tab is always lit (Parnia's review #15). Pages opened from Menu (Medications,
+ * Lab results, Settings...) keep Menu lit. Notifications and Profile open from the top row of any page, so they keep
+ * the tab you came from lit (Home when opened straight away).
+ */
+let lastRootTab: TabId = 'home';
+export function appTabForPath(pathname: string): TabId {
+  let tab: TabId;
+  if (pathname === '/patient/dashboard') tab = 'home';
+  else if (pathname.startsWith('/patient/appointments')) tab = 'appointments';
+  else if (pathname.startsWith('/patient/ai-chat')) tab = 'ai';
+  else if (pathname.startsWith('/patient/notifications') || pathname.startsWith('/patient/profile')) return lastRootTab;
+  else tab = 'menu';
+  lastRootTab = tab;
+  return tab;
 }
 
 const BAR_HEIGHT = 64;
 
-/**
- * The bar's outline as one exact path: a pill whose end curves in around the round Menu button (the "socket"),
- * with softly rounded tips. One path draws the glass, its rim and its shadow, and clips the blur, so all four
- * always line up on every phone width.
- */
-function barOutline(width: number, mirror: boolean): string {
+/** The bar's outline: one pill. One path draws the glass, its rim and its shadow, and clips the blur. */
+function barOutline(width: number): string {
   const h = BAR_HEIGHT;
   const r = h / 2;
-  const corner = 14;
-  const socket = 38;
-  const tip = 5;
-  const w = Math.max(width, 160);
-  // centre of the corner arc and of the socket (the Menu button sits 28px past the bar's end)
-  const ax = w - corner;
-  const ay = corner;
-  const sx = w + 28;
-  const sy = r;
-  // the small circle that rounds the tip: it touches the corner arc from inside and the socket from outside
-  const ra = corner - tip;
-  const rs = socket + tip;
-  const d = Math.hypot(sx - ax, sy - ay);
-  const along = (ra * ra - rs * rs + d * d) / (2 * d);
-  const off = Math.sqrt(Math.max(0, ra * ra - along * along));
-  const ux = (sx - ax) / d;
-  const uy = (sy - ay) / d;
-  const fx = ax + along * ux + off * uy;
-  const fy = ay + along * uy - off * ux;
-  const tax = ax + ((fx - ax) * corner) / ra;
-  const tay = ay + ((fy - ay) * corner) / ra;
-  const tsx = sx + ((fx - sx) * socket) / rs;
-  const tsy = sy + ((fy - sy) * socket) / rs;
-  const x = (value: number) => (mirror ? w - value : value).toFixed(2);
-  const y = (value: number) => value.toFixed(2);
-  const cw = mirror ? 0 : 1;
-  const ccw = mirror ? 1 : 0;
-  return [
-    `M${x(r)} 0`,
-    `L${x(ax)} 0`,
-    `A${corner} ${corner} 0 0 ${cw} ${x(tax)} ${y(tay)}`,
-    `A${tip} ${tip} 0 0 ${cw} ${x(tsx)} ${y(tsy)}`,
-    `A${socket} ${socket} 0 0 ${ccw} ${x(tsx)} ${y(h - tsy)}`,
-    `A${tip} ${tip} 0 0 ${cw} ${x(tax)} ${y(h - tay)}`,
-    `A${corner} ${corner} 0 0 ${cw} ${x(ax)} ${h}`,
-    `L${x(r)} ${h}`,
-    `A${r} ${r} 0 0 ${cw} ${x(r)} 0`,
-    'Z',
-  ].join('');
+  const w = Math.max(width, 2 * r);
+  return `M${r} 0H${(w - r).toFixed(2)}A${r} ${r} 0 0 1 ${(w - r).toFixed(2)} ${h}H${r}A${r} ${r} 0 0 1 ${r} 0Z`;
 }
 
 interface AppTabBarProps {
@@ -81,8 +48,9 @@ interface AppTabBarProps {
 }
 
 /**
- * The app's bottom navigation bar (rezhina's picks, Dec 2026): a frosted glass bar with Home, Appointments and
- * Ask CeenAI, and Menu on its own round button set into the end of the bar with the CeenAiX logo orbit line.
+ * The app's bottom navigation bar (rezhina's picks, Dec 2026; Parnia's review #2, 11 Dec: Menu is the fourth tab
+ * inside the bar, no separate circle): a frosted glass pill with Home, Appointments, Ask CeenAI and Menu, anchored
+ * to the bottom with a solid floor under it so no page shows below or beside it (#3).
  * The open tab shows its name beside its icon inside a light blue highlight. Hold and slide moves the highlight
  * with the finger; letting go opens that tab. Pressing the tab you are already on does nothing.
  */
@@ -96,15 +64,14 @@ export function AppTabBar({ dark = false }: AppTabBarProps) {
   const activeRef = useRef(active);
   activeRef.current = active;
   /** True only on the tab's own first page: there a repeat press does nothing. Deeper pages go back to it. */
-  const onTabRoot = active !== null && location.pathname === TAB_PATHS[active];
+  const onTabRoot = location.pathname === TAB_PATHS[active];
   const onTabRootRef = useRef(onTabRoot);
   onTabRootRef.current = onTabRoot;
 
   const wrapRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const [navWidth, setNavWidth] = useState(0);
-  const isRtl = i18n.dir() === 'rtl';
-  const outline = useMemo(() => (navWidth > 0 ? barOutline(navWidth, isRtl) : ''), [navWidth, isRtl]);
+  const outline = useMemo(() => (navWidth > 0 ? barOutline(navWidth) : ''), [navWidth]);
   const lensRef = useRef<HTMLElement>(null);
   const lastLens = useRef<{ x: number; w: number } | null>(null);
   const drag = useRef<{
@@ -222,11 +189,6 @@ export function AppTabBar({ dark = false }: AppTabBarProps) {
   const tabAt = (x: number): HTMLElement | null => {
     const wrap = wrapRef.current;
     if (!wrap) return null;
-    const solo = wrap.querySelector<HTMLElement>('.cxb-solo');
-    if (solo) {
-      const r = solo.getBoundingClientRect();
-      if (x >= r.left - 4 && x <= r.right + 4) return solo;
-    }
     let best: HTMLElement | null = null;
     let bestDistance = Infinity;
     wrap.querySelectorAll<HTMLElement>('.cxb-tab').forEach((tab) => {
@@ -259,7 +221,7 @@ export function AppTabBar({ dark = false }: AppTabBarProps) {
     const hot = tabAt(x);
     wrap.querySelectorAll<HTMLElement>('[data-tab]').forEach((el) => el.classList.toggle('hot', el === hot));
     current.hot = hot;
-    if (hot && hot.classList.contains('cxb-tab')) {
+    if (hot) {
       const navRect = nav.getBoundingClientRect();
       const w = hot.offsetWidth;
       const left = Math.max(4, Math.min(navRect.width - w - 6, x - navRect.left - w / 2));
@@ -338,7 +300,7 @@ export function AppTabBar({ dark = false }: AppTabBarProps) {
     menu: t('nav.menu'),
   };
   const style = dark ? 'A' : 'B';
-  const tab = (id: Exclude<TabId, 'menu'>, icon: React.ReactNode) => (
+  const tab = (id: TabId, icon: React.ReactNode) => (
     <button
       key={id}
       type="button"
@@ -357,7 +319,7 @@ export function AppTabBar({ dark = false }: AppTabBarProps) {
   return (
     <div
       ref={wrapRef}
-      className="cxb-wrap"
+      className={`cxb-wrap ${style}`}
       data-testid="app-tab-bar"
       data-hide-chatbot
       onPointerDown={onPointerDown}
@@ -406,32 +368,8 @@ export function AppTabBar({ dark = false }: AppTabBarProps) {
         {tab('home', <LayoutGrid size={22} strokeWidth={2} aria-hidden="true" />)}
         {tab('appointments', <Calendar size={22} strokeWidth={2} aria-hidden="true" />)}
         {tab('ai', <span className="cxb-dial" aria-hidden="true" dangerouslySetInnerHTML={{ __html: APP_DIAL_SMALL }} />)}
+        {tab('menu', <Menu size={22} strokeWidth={2} aria-hidden="true" />)}
       </nav>
-      <button
-        type="button"
-        data-tab="menu"
-        data-testid="app-tab-menu"
-        aria-label={labels.menu}
-        aria-current={active === 'menu' ? 'page' : undefined}
-        onClick={onKeyActivate('menu')}
-        className={`cxb-solo ${style} ${active === 'menu' ? 'on' : ''}`}
-      >
-        <Menu size={24} strokeWidth={2.1} aria-hidden="true" />
-        <svg className="cxb-orbit" viewBox="0 0 80 80" aria-hidden="true">
-          <defs>
-            <linearGradient id="cxbOrbit" gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="67">
-              {/* the line fades in softly at its far end instead of stopping with a hard edge */}
-              <stop offset="0" stopColor={dark ? '#2F8FC4' : '#0A3558'} stopOpacity="0" />
-              <stop offset=".3" stopColor={dark ? '#2F8FC4' : '#0A3558'} />
-              <stop offset=".62" stopColor="#0078A8" />
-              <stop offset="1" stopColor="#00B4CC" />
-            </linearGradient>
-          </defs>
-          <path d="M26.5 8.3A34.5 34.5 0 0 0 20.2 66.8" fill="none" stroke="url(#cxbOrbit)" strokeWidth="2" />
-          <circle cx="20.2" cy="66.8" r="3.1" fill="#00B4CC" />
-          <circle cx="20.2" cy="66.8" r="5.8" fill="none" stroke="#00B4CC" strokeWidth="1" opacity=".4" />
-        </svg>
-      </button>
     </div>
   );
 }
