@@ -534,7 +534,7 @@ export const PatientDashboard: React.FC = () => {
       ) : null}
 
       {/* Greeting: a light band that fades into the page, fine logo-cyan arcs top-right, profile ring around the initial. */}
-      <section className="cx-home-hero relative isolate -mx-4 -mt-4 overflow-x-clip px-4 pb-8 pt-6 sm:-mx-6 sm:-mt-6 sm:px-6">
+      <section className="cx-home-hero relative isolate -mx-4 -mt-4 overflow-x-clip px-4 pb-2 pt-6 sm:-mx-6 sm:-mt-6 sm:px-6">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 -z-20 bg-[radial-gradient(90%_120%_at_100%_0%,rgba(165,235,247,0.45)_0%,rgba(207,250,254,0.22)_38%,rgba(255,255,255,0)_70%),linear-gradient(180deg,#fff_0%,rgba(255,255,255,0.6)_45%,rgba(255,255,255,0)_100%)] rtl:scale-x-[-1]"
@@ -854,7 +854,7 @@ export const PatientDashboard: React.FC = () => {
                 </svg>
               </div>
               ) : null}
-              <p className="flex min-h-[40px] items-center text-sm leading-snug text-slate-600">
+              <p className="mt-3 flex min-h-[40px] items-center text-sm leading-snug text-slate-600">
                 {latestHba1c
                   ? isArabic
                     ? `آخر قراءة هي ${formatLocaleDecimal(latestHba1c.value, i18n.language)}${localeUnit(latestHba1c.unit ?? '%', i18n.language)}${
@@ -979,7 +979,7 @@ export const PatientDashboard: React.FC = () => {
                 </svg>
               </div>
               ) : null}
-              <div className="flex items-center justify-between gap-2.5">
+              <div className="mt-3 flex items-center justify-between gap-2.5">
                 {/* The line describes the latest reading, so with none there is nothing to say, and green is reserved for the controlled case. */}
                 {latestBloodPressure ? (
                   <span className={`text-sm font-semibold ${bpControlled ? 'text-emerald-600' : 'text-amber-700'}`}>
