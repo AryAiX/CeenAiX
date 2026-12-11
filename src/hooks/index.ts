@@ -220,6 +220,7 @@ export {
   normalizeAdminUserSearch,
   useAdminUserDirectory,
   AdminChangeNotSavedError,
+  updateOrganizationStatus,
   upsertAdminInsurancePlan,
   onboardClinic,
   setClinicStatus,

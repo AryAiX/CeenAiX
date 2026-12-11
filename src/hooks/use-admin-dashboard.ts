@@ -16,6 +16,7 @@ import type {
   FeatureFlag,
   InsurancePlan,
   Organization,
+  OrganizationStatus,
   PlatformSetting,
   UserRole,
 } from '../types';
@@ -218,6 +219,26 @@ export async function createOrganization(input: CreateOrganizationInput): Promis
     throw error;
   }
   return data as Organization;
+}
+
+/**
+ * QA-484: change an organization's status with a required reason; the database writes
+ * the audit log. Nothing on the admin side could activate a new (pending) organization.
+ */
+export async function updateOrganizationStatus(
+  orgId: string,
+  status: OrganizationStatus,
+  reason: string
+): Promise<Organization> {
+  const { data, error } = await supabase.rpc('admin_update_organization_status', {
+    p_org_id: orgId,
+    p_status: status,
+    p_reason: reason.trim(),
+  });
+  if (error) throw error;
+  const saved = data as Organization | null;
+  if (!saved || saved.id !== orgId) throw new AdminChangeNotSavedError();
+  return saved;
 }
 
 /** Longest reason the database accepts for a role or status change (QA-472). */

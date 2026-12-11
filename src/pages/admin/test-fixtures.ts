@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 import type { AdminDoctorListRow } from '../../hooks';
-import type { AdminUserRow } from '../../types';
+import type { AdminUserRow, Organization } from '../../types';
 
 /** One query result as the admin hooks return it. */
 export const queryResult = <T,>(data: T) => ({ data, loading: false, error: null, refetch: vi.fn() });
@@ -130,3 +130,26 @@ export const doctorsPageAnswer = (doctors: AdminDoctorListRow[], args: RpcArgs) 
     error: null,
   };
 };
+
+/** One organization as admin_list_organizations returns it. */
+export const adminOrganization = (overrides: Partial<Organization> = {}): Organization =>
+  ({
+    id: 'org-1',
+    slug: 'test-pharmacy',
+    name: 'Test Pharmacy',
+    kind: 'pharmacy',
+    city: 'Dubai',
+    country: 'AE',
+    primary_contact_name: null,
+    primary_contact_email: null,
+    baa_signed_at: null,
+    contract_started_at: null,
+    contract_ends_at: null,
+    seats_allocated: 0,
+    seats_used: 0,
+    status: 'pending',
+    notes: null,
+    created_at: '2026-12-01T08:00:00.000Z',
+    updated_at: '2026-12-01T08:00:00.000Z',
+    ...overrides,
+  }) as Organization;

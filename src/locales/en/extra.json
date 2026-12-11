@@ -3405,7 +3405,9 @@
         "userNotFound": "This user wasn't found. Reload the list and try again.",
         "noPermission": "Only an active super admin can do this.",
         "notSaved": "The change wasn't saved. Try again.",
-        "saveFailed": "The change couldn't be saved. Try again."
+        "saveFailed": "The change couldn't be saved. Try again.",
+        "orgNotFound": "This organization wasn't found. Reload the page and try again.",
+        "sameOrgStatus": "The organization already has this status."
       },
       "doctors": {
         "licence": {
@@ -3526,6 +3528,24 @@
         "hidden": "Hidden",
         "record": "Record decision",
         "recordFor": "Record a licence decision for {{name}}"
+      },
+      "orgs": {
+        "status": {
+          "active": "Active",
+          "pending": "Pending",
+          "suspended": "Suspended",
+          "archived": "Archived"
+        },
+        "statusChange": {
+          "open": "Change status",
+          "openFor": "Change the status of {{name}}",
+          "title": "Change organization status",
+          "organization": "Organization",
+          "current": "Current status",
+          "newStatus": "New status",
+          "save": "Change status",
+          "saved": "{{name}} is now {{status}}."
+        }
       }
     }
   },

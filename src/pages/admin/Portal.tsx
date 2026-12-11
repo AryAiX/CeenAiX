@@ -83,6 +83,7 @@ import type {
   UserRole,
 } from '../../types';
 import { UserChangeDialog, type UserChange } from './UserChangeDialog';
+import { OrgStatusDialog } from './OrgStatusDialog';
 import { useRoleLabel } from './admin-roles';
 import { useIsPhone } from '../../hooks/use-is-phone';
 import { formatClinicDate } from '../../lib/clinic-booking-time';
@@ -2289,6 +2290,10 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
   const [onboardKind, setOnboardKind] = useState<OrgKind>('hospital');
   const [createdToast, setCreatedToast] = useState<string | null>(null);
   const createdToastTimeoutRef = useRef<number | null>(null);
+  const { t } = useTranslation();
+  // QA-484: status change with a reason (audited); new organizations stayed pending.
+  const [statusTarget, setStatusTarget] = useState<Organization | null>(null);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
   useEffect(() => {
     return () => {
@@ -2373,6 +2378,29 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
           {createdToast}
         </div>
+      ) : null}
+
+      {statusNotice ? (
+        <div role="status" className="rounded-2xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-800">
+          {statusNotice}
+        </div>
+      ) : null}
+
+      {statusTarget ? (
+        <OrgStatusDialog
+          org={statusTarget}
+          onClose={() => setStatusTarget(null)}
+          onSaved={(updated) => {
+            setStatusTarget(null);
+            setStatusNotice(
+              t('admin.portal.orgs.statusChange.saved', {
+                name: updated.name,
+                status: t(`admin.portal.orgs.status.${updated.status}`),
+              })
+            );
+            context.refreshOrganizations();
+          }}
+        />
       ) : null}
 
       <OnboardOrganizationModal
@@ -2485,7 +2513,7 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
 
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {filtered.map((org) => (
-              <OrganizationCard key={org.id} org={org} />
+              <OrganizationCard key={org.id} org={org} onChangeStatus={() => setStatusTarget(org)} />
             ))}
             {filtered.length === 0 ? (
               <Card className="md:col-span-2 xl:col-span-3">
@@ -2499,8 +2527,9 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
   );
 };
 
-const OrganizationCard = ({ org }: { org: Organization }) => {
+const OrganizationCard = ({ org, onChangeStatus }: { org: Organization; onChangeStatus: () => void }) => {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const dha = org.notes?.match(/DHA-[A-Z]-\d{4}-\d{3,}/)?.[0] ?? '—';
   const nabidh = org.notes?.toLowerCase().includes('nabidh connected') ? 'connected' : 'disconnected';
   const kindTone =
@@ -2588,6 +2617,14 @@ const OrganizationCard = ({ org }: { org: Organization }) => {
           className="rounded-lg border border-slate-200 px-3 py-1 text-slate-700 hover:bg-slate-50"
         >
           Audit
+        </button>
+        <button
+          type="button"
+          onClick={onChangeStatus}
+          aria-label={t('admin.portal.orgs.statusChange.openFor', { name: org.name })}
+          className="rounded-lg bg-teal-600 px-3 py-1 text-white hover:bg-teal-700"
+        >
+          {t('admin.portal.orgs.statusChange.open')}
         </button>
       </div>
     </Card>

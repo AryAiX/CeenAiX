@@ -4,6 +4,7 @@ import { AdminChangeNotSavedError } from '../../hooks';
 /**
  * Plain, translated messages for admin saves. The raw error goes to the console only.
  * QA-472: reasons from admin_update_user_role / admin_update_user_account_status.
+ * QA-484: reasons from admin_update_organization_status.
  */
 const KNOWN_REASONS: Array<{ match: string; key: string }> = [
   { match: 'A reason is required', key: 'admin.portal.errors.reasonRequired' },
@@ -13,6 +14,8 @@ const KNOWN_REASONS: Array<{ match: string; key: string }> = [
   { match: 'The user already has this role', key: 'admin.portal.errors.sameRole' },
   { match: 'The account already has this status', key: 'admin.portal.errors.sameStatus' },
   { match: 'User profile not found', key: 'admin.portal.errors.userNotFound' },
+  { match: 'Organization not found', key: 'admin.portal.errors.orgNotFound' },
+  { match: 'The organization already has this status', key: 'admin.portal.errors.sameOrgStatus' },
   { match: 'Only super_admin users', key: 'admin.portal.errors.noPermission' },
 ];
 
