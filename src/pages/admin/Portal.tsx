@@ -1752,6 +1752,27 @@ const DoctorsView = () => {
   const searching = normalizeAdminSearch(debouncedSearch) !== '' || specialty !== '';
   const left = Math.max(list.total - list.rows.length, 0);
   const dateOrDash = (value: string | null) => (value ? formatClinicDate(value, i18n.language) : '—');
+  const isPhone = useIsPhone();
+  const reviewButton = (row: AdminDoctorListRow) => (
+    <button
+      type="button"
+      onClick={() =>
+        setLicenceTarget({
+          subjectType: 'doctor',
+          subjectId: row.user_id,
+          displayName: row.full_name,
+          status: row.dha_status,
+          licenseNumber: row.license_number,
+          licenseExpiry: row.license_expiry,
+          evidence: row.dha_verification_evidence,
+        })
+      }
+      aria-label={t('admin.portal.doctors.table.reviewFor', { name: row.full_name || row.email || '—' })}
+      className="rounded-lg bg-emerald-600 px-2 py-1 text-xs font-bold text-white hover:bg-emerald-700"
+    >
+      {t('admin.portal.doctors.table.review')}
+    </button>
+  );
   const licenceLabel = (row: AdminDoctorListRow) =>
     row.licence_group === 'blocked'
       ? t(`admin.portal.doctors.licence.${row.dha_status === 'rejected' ? 'rejected' : 'suspended'}`)
@@ -1761,7 +1782,7 @@ const DoctorsView = () => {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Doctors" subtitle="DHA license verification & platform-wide doctor management">
+      <PageHeader title={t('admin.portal.doctors.title')} subtitle={t('admin.portal.doctors.subtitle')}>
         {/* QA-479: "Add Doctor" opened the sign-up page with reset=1, which signed the admin out.
             Doctors sign up themselves or are invited by a clinic; an admin links them to a clinic. */}
         <button
@@ -1859,6 +1880,36 @@ const DoctorsView = () => {
           </div>
         ) : null}
 
+        {isPhone ? (
+          <ul className="space-y-3">
+            {list.rows.map((row) => (
+              <li key={row.user_id} className="rounded-xl border border-slate-200 p-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-slate-900">{row.full_name || '—'}</p>
+                    <p className="truncate text-xs text-slate-500" dir="ltr">
+                      {row.email ?? '—'}
+                    </p>
+                  </div>
+                  <Pill tone={doctorLicenceTone(row.licence_group)}>{licenceLabel(row)}</Pill>
+                </div>
+                <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                  <dt className="text-slate-500">{t('admin.portal.doctors.table.licence')}</dt>
+                  <dd className="text-end font-['DM_Mono'] text-slate-700" dir="ltr">
+                    {row.license_number || '—'}
+                  </dd>
+                  <dt className="text-slate-500">{t('admin.portal.doctors.table.specialty')}</dt>
+                  <dd className="text-end text-slate-700">{row.specialization || '—'}</dd>
+                  <dt className="text-slate-500">{t('admin.portal.doctors.table.clinics')}</dt>
+                  <dd className="text-end text-slate-700">{row.clinics || '—'}</dd>
+                  <dt className="text-slate-500">{t('admin.portal.doctors.table.expiry')}</dt>
+                  <dd className="text-end text-slate-700">{dateOrDash(row.license_expiry)}</dd>
+                </dl>
+                <div className="mt-3 flex justify-end">{reviewButton(row)}</div>
+              </li>
+            ))}
+          </ul>
+        ) : (
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">
             <thead className="text-start text-[11px] uppercase tracking-wider text-slate-500 rtl:tracking-normal">
@@ -1899,30 +1950,14 @@ const DoctorsView = () => {
                       : '—'}
                   </td>
                   <td className="px-3 py-3 text-end">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setLicenceTarget({
-                          subjectType: 'doctor',
-                          subjectId: row.user_id,
-                          displayName: row.full_name,
-                          status: row.dha_status,
-                          licenseNumber: row.license_number,
-                          licenseExpiry: row.license_expiry,
-                          evidence: row.dha_verification_evidence,
-                        })
-                      }
-                      aria-label={t('admin.portal.doctors.table.reviewFor', { name: row.full_name || row.email || '—' })}
-                      className="rounded-lg bg-emerald-600 px-2 py-1 text-xs font-bold text-white hover:bg-emerald-700"
-                    >
-                      {t('admin.portal.doctors.table.review')}
-                    </button>
+                    {reviewButton(row)}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        )}
 
         {!list.loading && !list.error && list.rows.length === 0 ? (
           <div className="rounded-xl bg-slate-50 p-6 text-center text-sm text-slate-500">

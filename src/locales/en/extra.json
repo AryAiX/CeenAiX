@@ -3478,7 +3478,9 @@
             "caption": "Recorded by an admin"
           }
         },
-        "linkToClinic": "Link a doctor to a clinic"
+        "linkToClinic": "Link a doctor to a clinic",
+        "title": "Doctors",
+        "subtitle": "DHA licence checks for every doctor on the platform"
       },
       "licence": {
         "title": "DHA licence decision",
@@ -3508,6 +3510,22 @@
           "clinicNotFound": "This clinic wasn't found. Reload the list and try again.",
           "saveFailed": "The decision couldn't be saved. Try again."
         }
+      },
+      "clinicLicences": {
+        "title": "Clinic DHA licences",
+        "note": "The badge shows only when the licence is active and its expiry date has not passed. Expired licences are set to Expired every night.",
+        "loadFailed": "Clinic licences couldn't be loaded.",
+        "empty": "No clinics to review.",
+        "name": "Clinic",
+        "status": "Status",
+        "licence": "Licence",
+        "expiry": "Expiry",
+        "checked": "Checked by",
+        "badge": "Badge",
+        "shown": "Shown",
+        "hidden": "Hidden",
+        "record": "Record decision",
+        "recordFor": "Record a licence decision for {{name}}"
       }
     }
   },
