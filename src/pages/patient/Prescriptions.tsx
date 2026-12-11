@@ -1834,7 +1834,8 @@ export const PatientPrescriptions: React.FC = () => {
               </span>
             ) : null
           }
-          onClick={() => navigate('/patient/insurance')}
+          // rezhina 12-11: opens Costs & coverage, like the other boxes open their tabs
+          onClick={() => setActiveTab('costs')}
         />
       </StatStrip>
 
