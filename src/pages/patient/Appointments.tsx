@@ -630,7 +630,9 @@ export const PatientAppointments: React.FC = () => {
               {' · '}
               {t('shared.minutesUnit', { count: appointment.duration_minutes })}
               </span>
-              {!isTeleconsult ? (
+              {/* Parnia's review #19: the "Clinic details will be confirmed…" placeholder is not squeezed into this
+                  one line (it was always cut off); the visit's own page still says it in full. */}
+              {!isTeleconsult && doctorProfile?.city ? (
                 <>
                   <span className="shrink-0 whitespace-pre">{' · '}</span>
                   <span dir="auto" className="min-w-0 truncate rtl:text-right">

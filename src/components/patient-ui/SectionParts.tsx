@@ -283,6 +283,13 @@ export function SectionTabs<T extends string>({
     };
   }, [update, tabs.length]);
 
+  // Parnia's review #16: the counts arrive after the first paint and widen the tabs without changing the row's own
+  // size, so the row is measured again whenever a name or count changes (arrows and edge fade then show at once).
+  const tabsKey = tabs.map((tab) => `${tab.label}:${tab.count ?? ''}`).join('|');
+  useEffect(() => {
+    update();
+  }, [update, tabsKey]);
+
   // Keep the selected tab in view (it can be chosen from a stat box above).
   useEffect(() => {
     const row = rowRef.current;
@@ -368,6 +375,11 @@ export function SectionTabs<T extends string>({
                   }`}
                 >
                   {formatCount(tab.count)}
+                </em>
+              ) : tab.count === null ? (
+                // A count still loading (null) keeps its place with an empty pill, so the tabs do not widen when it arrives.
+                <em aria-hidden="true" className="invisible rounded-full px-[7px] py-px text-[13px] font-bold not-italic">
+                  {formatCount(0)}
                 </em>
               ) : null}
             </button>
