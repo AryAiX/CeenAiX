@@ -319,6 +319,30 @@ export function useAdminOrganizationMemberCounts() {
   }, []);
 }
 
+export interface OrganizationDetailsInput {
+  name: string;
+  city: string;
+  contactName: string;
+  contactEmail: string;
+  notes: string;
+}
+
+/** QA-488: edit an organization's name, city, contact and notes; the database writes the audit log. */
+export async function updateOrganizationDetails(orgId: string, input: OrganizationDetailsInput): Promise<Organization> {
+  const { data, error } = await supabase.rpc('admin_update_organization_details', {
+    p_org_id: orgId,
+    p_name: input.name.trim(),
+    p_city: input.city.trim(),
+    p_contact_name: input.contactName.trim(),
+    p_contact_email: input.contactEmail.trim(),
+    p_notes: input.notes.trim(),
+  });
+  if (error) throw error;
+  const saved = data as Organization | null;
+  if (!saved || saved.id !== orgId) throw new AdminChangeNotSavedError();
+  return saved;
+}
+
 /** Longest reason the database accepts for a role or status change (QA-472). */
 export const ADMIN_CHANGE_REASON_MAX_LENGTH = 500;
 

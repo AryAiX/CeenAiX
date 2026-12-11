@@ -3416,7 +3416,11 @@
         "memberRoleMismatch": "This account's role doesn't match the organization type.",
         "alreadyMember": "This person is already a member.",
         "notMember": "This person is not a member.",
-        "membershipEnded": "This membership has already ended."
+        "membershipEnded": "This membership has already ended.",
+        "orgNameRequired": "Enter the organization name.",
+        "fieldTooLong": "One of the fields is too long.",
+        "contactEmailInvalid": "The contact email doesn't look right.",
+        "nothingChanged": "Nothing was changed."
       },
       "doctors": {
         "licence": {
@@ -3582,6 +3586,19 @@
         },
         "card": {
           "activeMembers": "Active members"
+        },
+        "edit": {
+          "open": "Edit",
+          "openFor": "Edit the details of {{name}}",
+          "title": "Edit {{name}}",
+          "name": "Organization name",
+          "city": "City",
+          "contactName": "Primary contact name",
+          "contactEmail": "Primary contact email",
+          "notes": "Notes",
+          "note": "The type and status are changed elsewhere. The changes are saved in the audit log with your name.",
+          "save": "Save changes",
+          "saved": "{{name}} was updated."
         }
       }
     }

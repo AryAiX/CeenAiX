@@ -221,6 +221,7 @@ export {
   useAdminUserDirectory,
   AdminChangeNotSavedError,
   updateOrganizationStatus,
+  updateOrganizationDetails,
   useAdminOrganizationMembers,
   useAdminOrganizationMemberCounts,
   addOrganizationMember,
@@ -231,7 +232,12 @@ export {
   linkDoctorToClinic,
   fetchAdminClinicDoctors,
 } from './use-admin-dashboard';
-export type { AdminInsurancePlanInput, AdminOrganizationMember, AdminUserDirectory } from './use-admin-dashboard';
+export type {
+  AdminInsurancePlanInput,
+  AdminOrganizationMember,
+  AdminUserDirectory,
+  OrganizationDetailsInput,
+} from './use-admin-dashboard';
 export { ADMIN_DOCTOR_LICENCE_GROUPS, useAdminDoctorList, useAdminDoctorSummary } from './use-admin-doctors';
 export type { AdminDoctorCounts, AdminDoctorLicenceGroup, AdminDoctorListRow } from './use-admin-doctors';
 export { ADMIN_LIST_PAGE_SIZE, normalizeAdminSearch, useAdminPagedList } from './use-admin-paged-list';

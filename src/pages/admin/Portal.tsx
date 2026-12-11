@@ -84,6 +84,7 @@ import type {
   UserRole,
 } from '../../types';
 import { UserChangeDialog, type UserChange } from './UserChangeDialog';
+import { OrgEditDialog } from './OrgEditDialog';
 import { OrgMembersDialog } from './OrgMembersDialog';
 import { OrgStatusDialog } from './OrgStatusDialog';
 import { useRoleLabel } from './admin-roles';
@@ -2299,6 +2300,8 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
   // QA-485: members of an organization (add by email, end membership), audited.
   const [membersTarget, setMembersTarget] = useState<Organization | null>(null);
   const memberCounts = useAdminOrganizationMemberCounts();
+  // QA-488: edit an organization's details (audited).
+  const [editTarget, setEditTarget] = useState<Organization | null>(null);
 
   useEffect(() => {
     return () => {
@@ -2397,6 +2400,18 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
           onClose={() => {
             setMembersTarget(null);
             memberCounts.refetch();
+          }}
+        />
+      ) : null}
+
+      {editTarget ? (
+        <OrgEditDialog
+          org={editTarget}
+          onClose={() => setEditTarget(null)}
+          onSaved={(updated) => {
+            setEditTarget(null);
+            setStatusNotice(t('admin.portal.orgs.edit.saved', { name: updated.name }));
+            context.refreshOrganizations();
           }}
         />
       ) : null}
@@ -2534,6 +2549,7 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
                 activeMembers={memberCounts.data ? (memberCounts.data[org.id] ?? 0) : null}
                 onChangeStatus={() => setStatusTarget(org)}
                 onMembers={() => setMembersTarget(org)}
+                onEdit={() => setEditTarget(org)}
               />
             ))}
             {filtered.length === 0 ? (
@@ -2553,14 +2569,15 @@ const OrganizationCard = ({
   activeMembers,
   onChangeStatus,
   onMembers,
+  onEdit,
 }: {
   org: Organization;
   /** QA-487: real count of current members; null while loading or when it failed. */
   activeMembers: number | null;
   onChangeStatus: () => void;
   onMembers: () => void;
+  onEdit: () => void;
 }) => {
-  const navigate = useNavigate();
   const { t, i18n } = useTranslation();
   const kindTone =
     org.kind === 'hospital'
@@ -2614,39 +2631,15 @@ const OrganizationCard = ({
         </div>
       </dl>
       <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
+        {/* QA-488: "View" (an ignored ?org= on Users), "Billing" (made-up revenue) and "Audit"
+            (the unfiltered log) are removed; "Edit" edits the details, audited. */}
         <button
           type="button"
-          onClick={() => {
-            // No per-org detail page yet, so surface the user-management page
-            // pre-filtered to this organisation's name — that's the closest
-            // working roster view today.
-            navigate(`/admin/users?org=${encodeURIComponent(org.name)}`);
-          }}
+          onClick={onEdit}
+          aria-label={t('admin.portal.orgs.edit.openFor', { name: org.name })}
           className="rounded-lg border border-slate-200 px-3 py-1 text-slate-700 hover:bg-slate-50"
         >
-          View
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate('/admin/organizations')}
-          className="rounded-lg border border-slate-200 px-3 py-1 text-slate-700 hover:bg-slate-50"
-          title="Edit organization details in the onboarding workspace"
-        >
-          Edit
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate('/admin/revenue')}
-          className="rounded-lg border border-slate-200 px-3 py-1 text-slate-700 hover:bg-slate-50"
-        >
-          Billing
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate('/admin/audit')}
-          className="rounded-lg border border-slate-200 px-3 py-1 text-slate-700 hover:bg-slate-50"
-        >
-          Audit
+          {t('admin.portal.orgs.edit.open')}
         </button>
         <button
           type="button"

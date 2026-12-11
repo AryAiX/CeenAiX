@@ -6,6 +6,7 @@ import { AdminChangeNotSavedError } from '../../hooks';
  * QA-472: reasons from admin_update_user_role / admin_update_user_account_status.
  * QA-484: reasons from admin_update_organization_status.
  * QA-485: reasons from admin_add_organization_member / admin_end_organization_member.
+ * QA-488: reasons from admin_update_organization_details.
  */
 const KNOWN_REASONS: Array<{ match: string; key: string }> = [
   { match: 'A reason is required', key: 'admin.portal.errors.reasonRequired' },
@@ -26,6 +27,10 @@ const KNOWN_REASONS: Array<{ match: string; key: string }> = [
   { match: 'This user is already a member', key: 'admin.portal.errors.alreadyMember' },
   { match: 'This user is not a member', key: 'admin.portal.errors.notMember' },
   { match: 'This membership has already ended', key: 'admin.portal.errors.membershipEnded' },
+  { match: 'Organization name is required', key: 'admin.portal.errors.orgNameRequired' },
+  { match: 'A field is too long', key: 'admin.portal.errors.fieldTooLong' },
+  { match: 'The contact email is not valid', key: 'admin.portal.errors.contactEmailInvalid' },
+  { match: 'Nothing was changed', key: 'admin.portal.errors.nothingChanged' },
   { match: 'Only super_admin users', key: 'admin.portal.errors.noPermission' },
 ];
 
