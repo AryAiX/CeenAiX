@@ -788,15 +788,8 @@ export const PortalShell = ({
                   <span aria-hidden="true" className="shrink-0 max-[389px]:hidden [&>svg]:block [&>svg]:h-8 [&>svg]:w-8" dangerouslySetInnerHTML={{ __html: APP_DIAL_SMALL }} />
                 ) : null}
                 {appIsAi ? (
-                  // Ask CeenAI: its short line sits right under the name, as on the page itself.
-                  <span className="min-w-0">
-                    <span className="block truncate leading-[26px]">{appTopTitle}</span>
-                    <span className="cx-app-ai-sub -mt-0.5 flex items-center gap-1.5 text-[13px] font-normal leading-4 tracking-normal text-[#0F766E]">
-                      {/* One mark only: the dial on most phones, this dot on narrow ones where the dial has no room. */}
-                      <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-[#06B6D4] min-[390px]:hidden" aria-hidden="true" />
-                      <span className="truncate">{t('patient.aiChat.heroSubtitle')}</span>
-                    </span>
-                  </span>
+                  // Parnia's review #22: the app header keeps the dial and the name only (no subtitle line)
+                  <span className="block min-w-0 truncate">{appTopTitle}</span>
                 ) : (
                   <span className="truncate">{appTopTitle}</span>
                 )}

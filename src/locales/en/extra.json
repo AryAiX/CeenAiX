@@ -782,6 +782,8 @@
       "heroStatus": "Online · personalized for you",
       "greeting": "Hi {{name}}!",
       "howCanHelp": "How can I help you today?",
+      "safetyShort": "Not medical advice. Emergency: 998.",
+      "safetyLearnMore": "Learn more",
       "safety": "I provide general health information based on your health profile. I am NOT a substitute for your doctors. For emergencies, call 998 (UAE ambulance). You should always verify with your medical team before acting on any advice.",
       "healthSummary": "Your health summary",
       "labelHba1c": "HbA1c",
