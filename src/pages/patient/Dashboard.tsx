@@ -830,7 +830,7 @@ export const PatientDashboard: React.FC = () => {
           <div className="grid gap-3 xl:grid-cols-2">
             <div className={ui.card}>
               <div className="flex items-start gap-2.5">
-                {homeIcon('trend', 48, <ToneIcon name="pulse" hue="violet" size={44} />)}
+                {<ToneIcon name="pulse" hue="violet" size={44} />}
                 <div className="min-w-0 flex-1">
                   <h3 className="text-base font-semibold text-slate-900">{localCopy.hba1c}</h3>
                   <p className="text-sm text-slate-600">
@@ -936,7 +936,7 @@ export const PatientDashboard: React.FC = () => {
 
             <div className={ui.card}>
               <div className="flex items-start gap-2.5">
-                {homeIcon('bp', 48, <ToneIcon name="heart" hue="rose" size={44} />)}
+                {<ToneIcon name="heart" hue="rose" size={44} />}
                 <div className="min-w-0 flex-1">
                   <h3 className="whitespace-nowrap text-base font-semibold text-slate-900">{localCopy.bloodPressure}</h3>
                   <p className="text-sm text-slate-600">
@@ -1067,7 +1067,7 @@ export const PatientDashboard: React.FC = () => {
 
             <div className={`${ui.card} xl:col-span-2`}>
               <div className="flex items-start gap-2.5">
-                {homeIcon('tube', 48, <ToneIcon name="lab" hue="violet" size={44} />)}
+                {<ToneIcon name="lab" hue="violet" size={44} />}
                 <div className="min-w-0 flex-1">
                   <h3 className="text-base font-semibold text-slate-900">{localCopy.lastLabs}</h3>
                   <p className="text-sm text-slate-600">
@@ -1144,7 +1144,7 @@ export const PatientDashboard: React.FC = () => {
                   const isTaken = takenItemIds.has(medication.id);
                   return (
                     <div key={medication.id} className="flex items-center gap-3 py-3">
-                      {homeIcon('capsule', 48, <ToneIcon name="pill" hue="amber" size={40} />)}
+                      {<ToneIcon name="pill" hue="amber" size={40} />}
                       <div className="min-w-0 flex-1">
                         <div className="text-base font-semibold text-slate-900">
                           <MedicationNameDisplay
@@ -1378,7 +1378,7 @@ export const PatientDashboard: React.FC = () => {
           {appLook.look ? null : <SectionHeader title={localCopy.insuranceTitle} />}
           <div className={ui.card}>
             <div className="mb-3 flex items-center gap-3">
-              {homeIcon('shield', 44, <ToneIcon name="shield" hue="navy" size={40} />)}
+              {<ToneIcon name="shield" hue="navy" size={40} />}
               <b className="flex-1 text-[17px] text-slate-900">{localCopy.insuranceTitle}</b>
               <StatusPill tone={insuranceState.tone} dot={insuranceState.tone !== 'grey'}>
                 {insuranceState.label}
@@ -1453,7 +1453,7 @@ export const PatientDashboard: React.FC = () => {
 
           <div className={`${ui.card} mt-6 border-[#D3ECF7]`}>
             <div className="flex items-start gap-3.5">
-              {homeIcon('bulb', 52, <ToneIcon name="bulb" hue="navy" size={48} />)}
+              {<ToneIcon name="bulb" hue="navy" size={48} />}
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-bold text-[#0A6A96]">{localCopy.aiTipTitle}</p>
                 <p className="mt-1 text-sm leading-relaxed text-slate-800">{aiTip}</p>
