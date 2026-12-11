@@ -1153,13 +1153,13 @@ export const PatientRecords: React.FC = () => {
             title={t('patient.records.emptyStateTitle')}
             body={t('patient.records.emptyStateBody')}
             action={
-              <div className="grid w-full max-w-[320px] gap-2">
+              <div className="grid w-full max-w-[320px] gap-2 sm:flex sm:w-auto sm:max-w-none sm:flex-wrap sm:justify-center">
                 {addButtons.map((button) => (
                   <button
                     key={button.id}
                     type="button"
                     onClick={() => handleSwitchForm(button.id)}
-                    className={`${ui.btnSmallSecondary} w-full`}
+                    className={`${ui.btnSmallSecondary} w-full sm:w-auto`}
                   >
                     <Plus aria-hidden="true" className="h-4 w-4 text-[#0A6A96]" />
                     {button.full}

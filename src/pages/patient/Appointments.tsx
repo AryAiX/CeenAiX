@@ -212,12 +212,18 @@ export const PatientAppointments: React.FC = () => {
   /** Cancelled and missed visits share the Cancelled tab and section (as no-shows always did). */
   const isClosedVisit = useCallback(
     (appointment: Appointment) => {
-      const bucket = bucketOf(appointment);
-      return bucket === 'cancelled' || bucket === 'missed';
+      // Missed visits sit with past activity (rezhina 12-11), not cancelled.
+      return bucketOf(appointment) === 'cancelled';
     },
     [bucketOf]
   );
-  const isCompletedVisit = useCallback((appointment: Appointment) => bucketOf(appointment) === 'completed', [bucketOf]);
+  const isCompletedVisit = useCallback(
+    (appointment: Appointment) => {
+      const bucket = bucketOf(appointment);
+      return bucket === 'completed' || bucket === 'missed';
+    },
+    [bucketOf]
+  );
 
   const filteredAppointments = useMemo(() => {
     const normalizedSpecialty = specialtyQuery.trim().toLowerCase();
@@ -512,7 +518,8 @@ export const PatientAppointments: React.FC = () => {
     const clinicName = doctorProfile?.city ?? t('shared.clinicPending');
     const clinicAddress = doctorProfile?.address ?? '';
     const upcoming = isUpcoming(appointment);
-    const cancelled = isClosedVisit(appointment);
+    // Missed visits keep the cancelled actions (Book again), they just list under past activity.
+    const cancelled = isClosedVisit(appointment) || bucketOf(appointment) === 'missed';
     const preVisitAssessment = upcoming ? preVisitAssessmentByAppointmentId.get(appointment.id) : undefined;
     const isTeleconsult = appointment.type === 'virtual';
     const canJoin = upcoming && isTeleconsult && isWithin10Min(appointment);
