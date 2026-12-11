@@ -601,14 +601,15 @@ export const PatientAppointments: React.FC = () => {
     return (
       <article
         key={appointment.id}
-        className={`${ui.card} px-4 py-3 xl:grid xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center xl:gap-x-4`}
+        className={`${ui.card} px-4 py-3 xl:grid xl:grid-cols-[minmax(0,1fr)_auto] xl:grid-rows-[auto_1fr] xl:gap-x-4`}
       >
-        <div className="flex min-w-0 items-start gap-3">
+        <div className="flex min-w-0 items-start gap-3 xl:row-span-2">
           <DateTile date={when} language={i18n.language} size="sm" muted={!upcoming} />
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <p className="text-[17px] font-bold leading-tight text-slate-900">{timeLabel}</p>
-              <span className="ms-auto shrink-0">
+              {/* Computers: the status sits in the card's top corner, like on the phone (rezhina 12-11). */}
+              <span className="ms-auto shrink-0 xl:hidden">
                 <StatusPill tone={statusToneFor(appointment)}>
                   {patientVisitStatusLabel(t, bucketOf(appointment), appointment.status)}
                 </StatusPill>
@@ -692,7 +693,12 @@ export const PatientAppointments: React.FC = () => {
         </div>
 
         {/* Phone and narrower desktop: under a thin divider, More on the left. Wide desktop: on the right of the same row. */}
-        <div className="mt-2.5 flex items-center gap-2 border-t border-slate-100 pt-2.5 xl:mt-0 xl:border-0 xl:pt-0">
+        <span className="hidden xl:col-start-2 xl:row-start-1 xl:flex xl:justify-end xl:self-start">
+          <StatusPill tone={statusToneFor(appointment)}>
+            {patientVisitStatusLabel(t, bucketOf(appointment), appointment.status)}
+          </StatusPill>
+        </span>
+        <div className="mt-2.5 flex items-center gap-2 border-t border-slate-100 pt-2.5 xl:col-start-2 xl:row-start-2 xl:mt-2 xl:justify-end xl:self-end xl:border-0 xl:pt-0">
           <button
             type="button"
             onClick={() => setMoreOptionsId(expanded ? null : appointment.id)}

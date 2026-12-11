@@ -1303,7 +1303,7 @@ export const PatientDashboard: React.FC = () => {
                 onClick={startBooking}
                 className={`grid ${careTeam.length === 0 ? 'w-full' : 'w-[140px]'} shrink-0 content-center justify-items-center gap-1 rounded-[20px] border-[1.5px] border-dashed border-[#9CCFE6] bg-[#F1F8FC] px-2.5 py-4 text-center text-sm text-slate-900`}
               >
-                <span className="mb-1">{homeArt('doctor', 52)}</span>
+                <span className="mb-1">{homeArt('doctor', 56)}</span>
                 <b>{t('patientUi.dashboard.findDoctor', { defaultValue: 'Find a doctor' })}</b>
                 <span className="text-[13px] leading-snug text-slate-600">
                   {careTeam.length > 0

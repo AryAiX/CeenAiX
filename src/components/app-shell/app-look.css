@@ -335,6 +335,15 @@ html.cx-app .cx-menu-grid {
 .cx-home-art .cx-art {
   filter: drop-shadow(0 3px 3px rgba(15, 23, 42, 0.14));
 }
+/* Computers (rezhina 12-11, "make it look like it does on the app"): wider cards make the pictures look small and faint,
+   so each one is drawn a step bigger there, keeping the same weight as on the phone. */
+@media (min-width: 1024px) {
+  .cx-home-art > .cx-art[width='44'] { width: 52px; height: 52px; }
+  .cx-home-art > .cx-art[width='48'] { width: 58px; height: 58px; }
+  .cx-home-art > .cx-art[width='52'] { width: 64px; height: 64px; }
+  .cx-home-art > .cx-art[width='56'] { width: 68px; height: 68px; }
+  .cx-home-art > .cx-art[width='64'] { width: 76px; height: 76px; }
+}
 @media (max-width: 1023.98px) {
   html.cx-app .cx-home-main {
     display: flex;

@@ -54,6 +54,7 @@ import { selectMedicalCitations } from '../../lib/medical-citations';
 import { AiDataConsentCard } from '../../components/ai/AiDataConsentCard';
 import { MedicalSources } from '../../components/ai/MedicalSources';
 import { BotFace } from '../../components/ai/BotFace';
+import { APP_DIAL_SMALL } from '../../components/app-shell/app-art-data';
 import { BottomSheet } from '../../components/patient-ui/BottomSheet';
 import { ui } from '../../components/patient-ui/ui';
 import { dateTimeFormatWithNumerals, formatLocaleDecimal, formatLocaleDigits, localePercentSign, localeUnit, resolveLocale } from '../../lib/i18n-ui';
@@ -886,12 +887,12 @@ export const PatientAIChat: React.FC = () => {
             appToolsSlot ? '!hidden' : ''
           }`}
         >
+          {/* The same AI dial as the app's bar and the floating button (rezhina 12-11: "make it look like the app"). */}
           <span
-            className="cx-app-hide row-span-2 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[radial-gradient(circle_at_32%_26%,#1FB6D4_0%,#0078A8_48%,#0A3558_100%)] text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),inset_0_-4px_8px_rgba(10,53,88,0.45),0_0_14px_1px_rgba(0,180,204,0.45),0_0_4px_rgba(0,180,204,0.35),0_2px_4px_rgba(0,0,0,0.35)] sm:h-11 sm:w-11 ailt:shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),inset_0_-4px_8px_rgba(10,53,88,0.45),0_2px_6px_-1px_rgba(0,120,168,0.35)]"
+            className="cx-app-hide row-span-2 block shrink-0 [&>svg]:block [&>svg]:h-11 [&>svg]:w-11 sm:[&>svg]:h-14 sm:[&>svg]:w-14"
             aria-hidden
-          >
-            <BotFace className="h-5 w-5 drop-shadow-[0_1.5px_1.5px_rgba(10,53,88,0.5)] sm:h-6 sm:w-6" />
-          </span>
+            dangerouslySetInnerHTML={{ __html: APP_DIAL_SMALL }}
+          />
           <div className="contents sm:block sm:min-w-0 sm:flex-1">
             <h1 className="col-start-2 row-start-1 whitespace-nowrap text-[22px] font-bold leading-tight tracking-[-0.02em] lg:text-[26px]">{t('patient.aiChat.heroBrand')}</h1>
             <p className="cx-app-hide col-span-2 col-start-2 row-start-2 mt-0.5 flex items-center gap-1.5 text-[13px] text-[#5EEAD4] ailt:text-[#0F766E]">
