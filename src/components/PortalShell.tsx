@@ -829,25 +829,28 @@ export const PortalShell = ({
           {/* App look, Ask CeenAI: the page's own Chats button is shown here beside the bell (AIChat.tsx fills this). */}
           {appMode ? <span id="cx-app-top-tools" data-testid="app-top-tools" className="cx-app-top-tools flex shrink-0 items-center empty:hidden" /> : null}
           {siteThemeButton}
-          <button
-            type="button"
-            onClick={() => {
-              navigate('/patient/notifications');
-              setUnreadNotificationsCount(0);
-            }}
-            aria-label={t('nav.notifications')}
-            title={t('nav.notifications')}
-            className="cx-app-bell group relative rounded-lg p-2 transition-all duration-300 hover:bg-gradient-to-r hover:from-cyan-50 hover:to-blue-50"
-          >
-            <Bell className="h-5 w-5 text-slate-600 transition-colors duration-300 group-hover:text-cyan-600" />
-            {unreadNotificationsCount > 0 ? (
-              <span className="absolute -end-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
-                {unreadNotificationsCount > 9
-                  ? `${formatLocaleDigits(9, i18n.language)}+`
-                  : formatLocaleDigits(unreadNotificationsCount, i18n.language)}
-              </span>
-            ) : null}
-          </button>
+          {/* Parnia's review #14: no bell on the Notifications page itself */}
+          {onNotificationsPage ? null : (
+            <button
+              type="button"
+              onClick={() => {
+                navigate('/patient/notifications');
+                setUnreadNotificationsCount(0);
+              }}
+              aria-label={t('nav.notifications')}
+              title={t('nav.notifications')}
+              className="cx-app-bell group relative rounded-lg p-2 transition-all duration-300 hover:bg-gradient-to-r hover:from-cyan-50 hover:to-blue-50"
+            >
+              <Bell className="h-5 w-5 text-slate-600 transition-colors duration-300 group-hover:text-cyan-600" />
+              {unreadNotificationsCount > 0 ? (
+                <span className="absolute -end-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
+                  {unreadNotificationsCount > 9
+                    ? `${formatLocaleDigits(9, i18n.language)}+`
+                    : formatLocaleDigits(unreadNotificationsCount, i18n.language)}
+                </span>
+              ) : null}
+            </button>
+          )}
         </div>
 
         {patientMenuOpen ? (
