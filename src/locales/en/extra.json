@@ -3660,7 +3660,20 @@
         "suspendTitle": "Suspend {{name}}",
         "reactivateTitle": "Reactivate {{name}}",
         "suspendBody": "Patients can no longer book this clinic's doctors, and its organization is suspended too.",
-        "reactivateBody": "Patients can book this clinic's doctors again, and its organization is active again."
+        "reactivateBody": "Patients can book this clinic's doctors again, and its organization is active again.",
+        "doctorsLoadFailed": "This clinic's doctors couldn't be loaded.",
+        "linkStatus": {
+          "accepted": "Linked (accepted the clinic's invitation)",
+          "active": "Linked by an admin",
+          "pending": "Invitation pending",
+          "invited": "Invitation pending",
+          "suspended": "Suspended",
+          "rejected": "Rejected",
+          "declined": "Declined",
+          "removed": "Removed",
+          "cancelled": "Cancelled",
+          "other": "Unknown status"
+        }
       }
     }
   },

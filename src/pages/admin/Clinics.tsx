@@ -13,6 +13,7 @@ import {
 import { ADMIN_NAV_ITEMS } from './navItems';
 import { adminActionErrorMessage } from './admin-errors';
 import { ReasonDialog } from './ReasonDialog';
+import { formatLocaleCurrency } from '../../lib/i18n-ui';
 import type { AdminClinicDoctorRecord, AdminClinicRecord } from '../../types';
 
 const emptyForm = {
@@ -42,6 +43,8 @@ export const AdminClinics = () => {
   const [message, setMessage] = useState<string | null>(null);
   const [selectedClinicId, setSelectedClinicId] = useState<string | null>(null);
   const [clinicDoctors, setClinicDoctors] = useState<AdminClinicDoctorRecord[]>([]);
+  const [doctorsError, setDoctorsError] = useState(false);
+  const [doctorsReloadKey, setDoctorsReloadKey] = useState(0);
   const [doctorsLoading, setDoctorsLoading] = useState(false);
   const [migrateDoctorId, setMigrateDoctorId] = useState('');
   const [migrateClinicId, setMigrateClinicId] = useState('');
@@ -66,11 +69,28 @@ export const AdminClinics = () => {
       setClinicDoctors([]);
       return;
     }
+    // QA-495: a failed load shows a plain message with Try again (it was not handled).
+    let cancelled = false;
     setDoctorsLoading(true);
+    setDoctorsError(false);
     void fetchAdminClinicDoctors(selectedClinicId)
-      .then(setClinicDoctors)
-      .finally(() => setDoctorsLoading(false));
-  }, [selectedClinicId]);
+      .then((rows) => {
+        if (!cancelled) setClinicDoctors(rows);
+      })
+      .catch((caught: unknown) => {
+        console.error('[admin] clinic doctors failed to load:', caught);
+        if (!cancelled) {
+          setClinicDoctors([]);
+          setDoctorsError(true);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setDoctorsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedClinicId, doctorsReloadKey]);
 
   const selectedClinic = clinics.find((c) => c.facility_id === selectedClinicId) ?? null;
 
@@ -118,7 +138,7 @@ export const AdminClinics = () => {
       setMigrateReason('');
       await Promise.all([refetch(), unlinked.refetch()]);
       if (selectedClinicId === migrateClinicId) {
-        setClinicDoctors(await fetchAdminClinicDoctors(migrateClinicId));
+        setDoctorsReloadKey((key) => key + 1);
       }
     } catch (err) {
       // QA-494: the message shows in the form, plain and translated.
@@ -144,8 +164,8 @@ export const AdminClinics = () => {
           role="alert"
           className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"
         >
-          {t('admin.clinics.loadFailed')}: {error}
-          <button type="button" onClick={() => void refetch()} className="ml-2 font-semibold underline">
+          {t('admin.clinics.loadFailed')}
+          <button type="button" onClick={() => void refetch()} className="ms-2 font-semibold underline">
             {t('clinic.actions.retry')}
           </button>
         </div>
@@ -283,6 +303,17 @@ export const AdminClinics = () => {
             <p className="mt-3 text-sm text-slate-500">{t('admin.clinics.selectClinic')}</p>
           ) : doctorsLoading ? (
             <p className="mt-3 text-sm text-slate-500">{t('admin.clinics.loadingDoctors')}</p>
+          ) : doctorsError ? (
+            <div role="alert" className="mt-3 flex flex-wrap items-center gap-2 text-sm text-rose-700">
+              {t('admin.portal.clinics.doctorsLoadFailed')}
+              <button
+                type="button"
+                onClick={() => setDoctorsReloadKey((key) => key + 1)}
+                className="font-semibold underline"
+              >
+                {t('admin.portal.doctors.list.retry')}
+              </button>
+            </div>
           ) : clinicDoctors.length === 0 ? (
             <p className="mt-3 text-sm text-slate-500">{t('admin.clinics.noDoctors')}</p>
           ) : (
@@ -292,8 +323,12 @@ export const AdminClinics = () => {
                   <p className="font-semibold text-slate-900">{doctor.full_name}</p>
                   <p className="text-slate-500">{doctor.specialization ?? doctor.email ?? '—'}</p>
                   <p className="mt-1 text-xs text-slate-400">
-                    {doctor.invitation_status}
-                    {doctor.consultation_fee != null ? ` · AED ${doctor.consultation_fee}` : ''}
+                    {t(`admin.portal.clinics.linkStatus.${doctor.invitation_status}`, {
+                      defaultValue: t('admin.portal.clinics.linkStatus.other'),
+                    })}
+                    {doctor.consultation_fee != null
+                      ? ` · ${formatLocaleCurrency(Number(doctor.consultation_fee), i18n.language)}`
+                      : ''}
                   </p>
                 </li>
               ))}
