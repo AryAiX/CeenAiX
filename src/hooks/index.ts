@@ -250,6 +250,8 @@ export { ADMIN_LIST_PAGE_SIZE, normalizeAdminSearch, useAdminPagedList } from '.
 export { useAdminClinicList, useAdminUnlinkedDoctorList } from './use-admin-clinic-lists';
 export { ADMIN_AUDIT_ACTIONS, useAdminAuditList } from './use-admin-audit';
 export { ADMIN_SECURITY_KINDS, useAdminSecurityList } from './use-admin-security';
+export { useAdminInsurerList } from './use-admin-insurers';
+export type { AdminInsurerRow, AdminInsurerTotals } from './use-admin-insurers';
 export type { AdminSecurityCounts, AdminSecurityEventRow, AdminSecurityKind } from './use-admin-security';
 export type { AdminAuditAction, AdminAuditFilters, AdminAuditListRow } from './use-admin-audit';
 export type { AdminClinicListRow, AdminUnlinkedDoctorListRow } from './use-admin-clinic-lists';

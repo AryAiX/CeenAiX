@@ -3876,6 +3876,30 @@
           "signedIn30d": "Signed in, last 30 days",
           "loadFailed": "Patient counts couldn't be loaded."
         }
+      },
+      "insurers": {
+        "title": "Insurers",
+        "tiles": {
+          "insurers": "Insurers",
+          "members": "Active members",
+          "claimsToday": "Claims today",
+          "claimsTodayValue": "{{value}} total (Dubai day)",
+          "fraud": "Open fraud alerts"
+        },
+        "card": {
+          "members": "Active members",
+          "claimsToday": "Claims today",
+          "pending": "Claims waiting for a decision",
+          "fraud": "Open fraud alerts"
+        },
+        "searchLabel": "Search insurers",
+        "searchPlaceholder": "Search by name or city",
+        "loadFailed": "Insurers couldn't be loaded.",
+        "loading": "Loading insurers…",
+        "noMatch": "No insurers match this search.",
+        "empty": "No insurance organizations yet. Onboard one from Organizations.",
+        "showing_one": "Showing {{shown}} of {{count}} insurer",
+        "showing_other": "Showing {{shown}} of {{count}} insurers"
       }
     }
   },
