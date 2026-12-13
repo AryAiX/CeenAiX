@@ -3862,6 +3862,11 @@
         "openIncidents": "Open incidents",
         "auditEvents30d": "Audit events, last 30 days",
         "openHighSeverity": "Open high or critical incidents"
+      },
+      "patients": {
+        "title": "Patients",
+        "showing_one": "Showing {{shown}} of {{count}} patient",
+        "showing_other": "Showing {{shown}} of {{count}} patients"
       }
     }
   },

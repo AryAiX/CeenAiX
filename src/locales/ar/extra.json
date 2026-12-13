@@ -4068,6 +4068,15 @@
         "openIncidents": "الحوادث المفتوحة",
         "auditEvents30d": "أحداث التدقيق، آخر ٣٠ يومًا",
         "openHighSeverity": "حوادث مفتوحة عالية أو حرجة"
+      },
+      "patients": {
+        "title": "المرضى",
+        "showing_zero": "لا يوجد مرضى",
+        "showing_one": "عرض {{shown}} من مريض واحد",
+        "showing_two": "عرض {{shown}} من مريضَين",
+        "showing_few": "عرض {{shown}} من {{count}} مرضى",
+        "showing_many": "عرض {{shown}} من {{count}} مريضًا",
+        "showing_other": "عرض {{shown}} من {{count}} مريض"
       }
     }
   },
