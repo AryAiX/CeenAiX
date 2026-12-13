@@ -3694,7 +3694,31 @@
         }
       },
       "audit": {
-        "subtitle": "Changes recorded by the platform. They can't be edited or deleted."
+        "subtitle": "Changes recorded by the platform. They can't be edited or deleted.",
+        "list": {
+          "searchLabel": "Search the audit log",
+          "searchPlaceholder": "Search by person, email, record ID or area",
+          "actionLabel": "Filter by action",
+          "allActions": "All actions",
+          "areaLabel": "Filter by area",
+          "allAreas": "All areas",
+          "from": "From (Dubai date)",
+          "to": "To (Dubai date)",
+          "reset": "Reset filters",
+          "datesBackwards": "The end date is before the start date. The dates are not applied.",
+          "loadFailed": "The audit log couldn't be loaded.",
+          "loading": "Loading the audit log…",
+          "noMatch": "No audit events match these filters.",
+          "empty": "No audit events yet.",
+          "showing_one": "Showing {{shown}} of {{count}} event",
+          "showing_other": "Showing {{shown}} of {{count}} events"
+        },
+        "actions": {
+          "create": "Created",
+          "update": "Changed",
+          "delete": "Deleted",
+          "access": "Viewed"
+        }
       }
     }
   },

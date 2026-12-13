@@ -56,11 +56,14 @@ import {
   useAdminUserDirectory,
   normalizeAdminUserSearch,
   normalizeAdminSearch,
+  ADMIN_AUDIT_ACTIONS,
+  useAdminAuditList,
   useAdminDoctorList,
   useAdminDoctorSummary,
   useAdminOrganizationMemberCounts,
 } from '../../hooks';
 import type {
+  AdminAuditAction,
   AdminDoctorLicenceGroup,
   AdminDoctorListRow,
   AdminComplianceData,
@@ -72,7 +75,6 @@ import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import type {
   AdminAiAnalyticsPayload,
   AdminAiDashboardPayload,
-  AdminAuditEventRow,
   AdminDashboardPayload,
   AdminInsurancePartnerRow,
   AdminMetricsPayload,
@@ -91,7 +93,7 @@ import { OrgStatusDialog } from './OrgStatusDialog';
 import { useRoleLabel } from './admin-roles';
 import { adminActionErrorMessage } from './admin-errors';
 import { useIsPhone } from '../../hooks/use-is-phone';
-import { formatClinicDate } from '../../lib/clinic-booking-time';
+import { formatClinicDate, formatClinicTime } from '../../lib/clinic-booking-time';
 import { formatLocaleDigits } from '../../lib/i18n-ui';
 
 // ---------------------------------------------------------------------------
@@ -3598,7 +3600,7 @@ const ComplianceView = ({
   context: AdminContext;
   mode: 'compliance' | 'audit' | 'security';
 }) => {
-  if (mode === 'audit') return <AuditTable events={context.compliance?.recentAuditEvents ?? []} />;
+  if (mode === 'audit') return <AuditLogsView />;
   const incidents = context.compliance?.incidents ?? [];
   // QA-498: the compliance checklist (licence, NABIDH, ISO, encryption, retention claims, always
   // ticked) and the DHA score (97.4% when missing) were made up; removed for now.
@@ -3660,44 +3662,181 @@ const ComplianceView = ({
   );
 };
 
-const AuditTable = ({ events }: { events: AdminAuditEventRow[] }) => {
-  const { t } = useTranslation();
+/**
+ * QA-499: the whole audit log, 50 at a time, with a search and filters (action, area, Dubai
+ * dates). The page showed the latest 25 events only.
+ */
+const AuditLogsView = () => {
+  const { t, i18n } = useTranslation();
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [action, setAction] = useState<AdminAuditAction | ''>('');
+  const [table, setTable] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(search), 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+  const datesBackwards = from !== '' && to !== '' && to < from;
+  const list = useAdminAuditList({
+    search: debouncedSearch,
+    action: action || null,
+    table: table || null,
+    from: datesBackwards ? null : from || null,
+    to: datesBackwards ? null : to || null,
+  });
+  const left = list.total - list.rows.length;
+  const filtered = normalizeAdminSearch(debouncedSearch) !== '' || action !== '' || table !== '' || from !== '' || to !== '';
+  const reset = () => {
+    setSearch('');
+    setDebouncedSearch('');
+    setAction('');
+    setTable('');
+    setFrom('');
+    setTo('');
+  };
+  const when = (value: string) => `${formatClinicDate(value, i18n.language)} · ${formatClinicTime(value, i18n.language)}`;
+  const fieldClass = 'rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm';
+
   return (
     <div className="space-y-5">
       {/* QA-498: "7yr retention" was not true (nothing keeps or removes rows by age). The database
           has no rule that lets anyone edit or delete an audit row. */}
       <PageHeader title="Audit Logs" subtitle={t('admin.portal.audit.subtitle')} />
       <Card>
+        <div className="mb-4 flex flex-wrap items-end gap-3">
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            aria-label={t('admin.portal.audit.list.searchLabel')}
+            placeholder={t('admin.portal.audit.list.searchPlaceholder')}
+            className={`${fieldClass} w-full max-w-sm`}
+          />
+          <select
+            value={action}
+            onChange={(event) => setAction(event.target.value as AdminAuditAction | '')}
+            aria-label={t('admin.portal.audit.list.actionLabel')}
+            className={fieldClass}
+          >
+            <option value="">{t('admin.portal.audit.list.allActions')}</option>
+            {ADMIN_AUDIT_ACTIONS.map((value) => (
+              <option key={value} value={value}>
+                {t(`admin.portal.audit.actions.${value}`)}
+              </option>
+            ))}
+          </select>
+          <select
+            value={table}
+            onChange={(event) => setTable(event.target.value)}
+            aria-label={t('admin.portal.audit.list.areaLabel')}
+            className={fieldClass}
+          >
+            <option value="">{t('admin.portal.audit.list.allAreas')}</option>
+            {list.tables.map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+          </select>
+          <label className="text-xs text-slate-500">
+            {t('admin.portal.audit.list.from')}
+            <input
+              type="date"
+              value={from}
+              onChange={(event) => setFrom(event.target.value)}
+              className={`${fieldClass} mt-1 block`}
+            />
+          </label>
+          <label className="text-xs text-slate-500">
+            {t('admin.portal.audit.list.to')}
+            <input
+              type="date"
+              value={to}
+              onChange={(event) => setTo(event.target.value)}
+              className={`${fieldClass} mt-1 block`}
+            />
+          </label>
+          {filtered ? (
+            <button type="button" onClick={reset} className="px-2 py-2 text-sm font-semibold text-teal-700 underline">
+              {t('admin.portal.audit.list.reset')}
+            </button>
+          ) : null}
+        </div>
+        {datesBackwards ? (
+          <p role="alert" className="mb-3 text-sm text-rose-700">
+            {t('admin.portal.audit.list.datesBackwards')}
+          </p>
+        ) : null}
+        {list.error ? (
+          <div role="alert" className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">
+            {t('admin.portal.audit.list.loadFailed')}
+            <button type="button" onClick={list.refetch} className="font-semibold underline">
+              {t('admin.portal.doctors.list.retry')}
+            </button>
+          </div>
+        ) : null}
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">
-            <thead className="text-left text-[11px] uppercase tracking-wider text-slate-500">
+            <thead className="text-start text-[11px] uppercase tracking-wider text-slate-500">
               <tr>
-                <th className="px-3 py-2">Actor</th>
-                <th className="px-3 py-2">Action</th>
-                <th className="px-3 py-2">Table</th>
-                <th className="px-3 py-2">Record</th>
-                <th className="px-3 py-2">Timestamp</th>
+                <th className="px-3 py-2 text-start">Actor</th>
+                <th className="px-3 py-2 text-start">Action</th>
+                <th className="px-3 py-2 text-start">Table</th>
+                <th className="px-3 py-2 text-start">Record</th>
+                <th className="px-3 py-2 text-start">Timestamp</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {events.map((event) => (
+              {list.rows.map((event) => (
                 <tr key={event.id}>
-                  <td className="px-3 py-2 font-semibold text-slate-900">{event.actor_name ?? 'System'}</td>
-                  <td className="px-3 py-2 text-slate-700">{titleCase(event.action)}</td>
+                  <td className="px-3 py-2">
+                    <div className="font-semibold text-slate-900">{event.actor_name ?? 'System'}</div>
+                    {event.actor_email ? (
+                      <div dir="ltr" className="text-start text-xs text-slate-500">
+                        {event.actor_email}
+                      </div>
+                    ) : null}
+                  </td>
+                  <td className="px-3 py-2 text-slate-700">{t(`admin.portal.audit.actions.${event.action}`)}</td>
                   <td className="px-3 py-2 text-slate-500">{event.table_name}</td>
-                  <td className="px-3 py-2 font-['DM_Mono'] text-xs text-slate-500">{event.record_id ?? '—'}</td>
-                  <td className="px-3 py-2 text-slate-500">{formatDate(event.created_at)}</td>
+                  <td dir="ltr" className="px-3 py-2 text-start font-['DM_Mono'] text-xs text-slate-500">
+                    {event.record_id ?? '—'}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2 text-slate-500">{when(event.created_at)}</td>
                 </tr>
               ))}
-              {events.length === 0 ? (
+              {!list.loading && !list.error && list.rows.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="py-12 text-center text-sm text-slate-500">
-                    No audit events found.
+                    {filtered ? t('admin.portal.audit.list.noMatch') : t('admin.portal.audit.list.empty')}
                   </td>
                 </tr>
               ) : null}
             </tbody>
           </table>
+        </div>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
+          <span>
+            {list.loading && list.rows.length === 0
+              ? t('admin.portal.audit.list.loading')
+              : list.error
+                ? null
+                : t('admin.portal.audit.list.showing', { shown: list.rows.length, count: list.total })}
+          </span>
+          {left > 0 ? (
+            <button
+              type="button"
+              onClick={list.loadMore}
+              disabled={list.loadingMore}
+              className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            >
+              {list.loadingMore
+                ? t('admin.portal.doctors.list.loadingMore')
+                : t('admin.portal.doctors.list.showMore', { count: left })}
+            </button>
+          ) : null}
         </div>
       </Card>
     </div>
