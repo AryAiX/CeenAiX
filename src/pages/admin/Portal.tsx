@@ -52,6 +52,7 @@ import {
   useAdminMetrics,
   useAdminOrganizations,
   useAdminSystemHealth,
+  useAdminUserAccountCounts,
   useAdminUserDirectory,
   normalizeAdminUserSearch,
   normalizeAdminSearch,
@@ -64,6 +65,7 @@ import {
   useAdminOrganizationMemberCounts,
 } from '../../hooks';
 import type {
+  AdminAccountStatus,
   AdminAuditAction,
   AdminAuditListRow,
   AdminSecurityEventRow,
@@ -223,8 +225,7 @@ const buildAdminSections = (context: AdminContext): AdminNavSection[] => {
           href: '/admin/patients',
           label: 'Patients',
           icon: Users,
-          badge: compactBadge(ctx?.total_patients),
-          badgeTone: 'teal',
+          // QA-505: the badge showed the seeded example total, not real patients.
         },
         {
           page: 'doctors',
@@ -1455,14 +1456,30 @@ const DashboardView = ({ context }: { context: AdminContext }) => {
  * QA-504 (and QA-506): "Export" downloaded the made-up list's names, ages, genders, cities and
  * insurance plans as a CSV with nothing recorded; removed for now.
  */
-const PatientsView = ({ context }: { context: AdminContext }) => {
-  const { t } = useTranslation();
+const PatientsView = () => {
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const ctx = context.dashboard?.context;
+  // QA-505: real counts (the tiles and tabs were seeded example figures) and an account status
+  // filter: an account is active or suspended ("Inactive" and "Flagged" did not exist).
+  const counts = useAdminUserAccountCounts('patient');
+  const [status, setStatus] = useState<AdminAccountStatus | null>(null);
+  const digits = (value: number | undefined) =>
+    counts.loading && !counts.data ? '…' : formatLocaleDigits(value ?? 0, i18n.language);
+  const filterTiles: { key: AdminAccountStatus | null; label: string; value: number | undefined }[] = [
+    { key: null, label: t('admin.portal.patients.tiles.all'), value: counts.data?.all },
+    { key: 'active', label: t('admin.portal.patients.tiles.active'), value: counts.data?.active },
+    { key: 'suspended', label: t('admin.portal.patients.tiles.suspended'), value: counts.data?.suspended },
+  ];
+  const infoTiles = [
+    { label: t('admin.portal.patients.tiles.newThisMonth'), value: counts.data?.new_this_month },
+    { label: t('admin.portal.patients.tiles.signedIn30d'), value: counts.data?.signed_in_30d },
+  ];
 
   return (
     <UsersView
       role="patient"
+      status={status}
+      onChanged={() => void counts.refetch()}
       title={t('admin.portal.patients.title')}
       showingKey="admin.portal.patients.showing"
       actions={
@@ -1484,47 +1501,36 @@ const PatientsView = ({ context }: { context: AdminContext }) => {
         </>
       }
     >
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <KpiTile
-          label="Total Patients"
-          value={formatNumber(ctx?.total_patients ?? 0)}
-          trend={`↑ +${ctx?.patient_change_pct?.toFixed(1) ?? '0.0'}% vs last month`}
-          icon={Users}
-          iconTone="bg-teal-50 text-teal-600 ring-teal-100"
-        />
-        <KpiTile
-          label="Active (30 days)"
-          value={formatNumber(ctx?.patients_30d_active ?? 0)}
-          caption={
-            ctx?.total_patients
-              ? `${(((ctx?.patients_30d_active ?? 0) / ctx.total_patients) * 100).toFixed(1)}% of total`
-              : ''
-          }
-          icon={Activity}
-          iconTone="bg-emerald-50 text-emerald-600 ring-emerald-100"
-        />
-        <KpiTile
-          label="New This Month"
-          value={formatNumber(ctx?.patients_new_month ?? 0)}
-          trend="↑ +12.4% vs March"
-          icon={CheckCircle2}
-          iconTone="bg-blue-50 text-blue-600 ring-blue-100"
-        />
-        <KpiTile
-          label="Pending Verification"
-          value="0"
-          caption="All patients auto-verified ✅"
-          icon={ShieldCheck}
-          iconTone="bg-purple-50 text-purple-600 ring-purple-100"
-        />
-        <KpiTile
-          label="Flagged / Suspended"
-          value={`${(ctx?.patients_flagged ?? 0) + (ctx?.patients_suspended ?? 0)}`}
-          caption={`${ctx?.patients_flagged ?? 0} flagged · ${ctx?.patients_suspended ?? 0} suspended`}
-          icon={AlertTriangle}
-          iconTone="bg-rose-50 text-rose-600 ring-rose-100"
-        />
-      </div>
+      {counts.error && !counts.data ? (
+        <div role="alert" className="flex flex-wrap items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+          {t('admin.portal.patients.tiles.loadFailed')}
+          <button type="button" onClick={() => void counts.refetch()} className="font-semibold underline">
+            {t('admin.portal.doctors.list.retry')}
+          </button>
+        </div>
+      ) : null}
+      <section aria-label={t('admin.portal.patients.tiles.label')} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        {filterTiles.map((tile) => (
+          <button
+            key={tile.key ?? 'all'}
+            type="button"
+            aria-pressed={status === tile.key}
+            onClick={() => setStatus(tile.key)}
+            className={`rounded-2xl border bg-white p-5 text-start shadow-sm transition hover:border-teal-300 ${
+              status === tile.key ? 'border-teal-400 ring-2 ring-teal-100' : 'border-slate-200'
+            }`}
+          >
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">{tile.label}</p>
+            <p className="mt-2 font-['DM_Mono'] text-3xl font-bold text-slate-900">{digits(tile.value)}</p>
+          </button>
+        ))}
+        {infoTiles.map((tile) => (
+          <div key={tile.label} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">{tile.label}</p>
+            <p className="mt-2 font-['DM_Mono'] text-3xl font-bold text-slate-900">{digits(tile.value)}</p>
+          </div>
+        ))}
+      </section>
     </UsersView>
   );
 };
@@ -3991,12 +3997,18 @@ const ADMIN_ROLE_OPTIONS: UserRole[] = [
 
 const UsersView = ({
   role,
+  status = null,
+  onChanged,
   title,
   showingKey = 'admin.portal.users.list.showing',
   actions,
   children,
 }: {
   role?: UserRole;
+  /** QA-505: only active or only suspended accounts. */
+  status?: AdminAccountStatus | null;
+  /** QA-505: called after a role or status change (the Patients tiles reload). */
+  onChanged?: () => void;
   /** QA-504: the Patients page reuses this list for patients only. */
   title?: string;
   showingKey?: string;
@@ -4016,7 +4028,7 @@ const UsersView = ({
     const timer = window.setTimeout(() => setDebouncedSearch(search), 300);
     return () => window.clearTimeout(timer);
   }, [search]);
-  const directory = useAdminUserDirectory({ search: debouncedSearch, role: role ?? null });
+  const directory = useAdminUserDirectory({ search: debouncedSearch, role: role ?? null, status });
   const rows = directory.rows;
   const left = Math.max(directory.total - rows.length, 0);
   const searching = normalizeAdminUserSearch(debouncedSearch) !== '';
@@ -4037,6 +4049,7 @@ const UsersView = ({
       );
     }
     directory.refetch();
+    onChanged?.();
   };
 
   const dateOrDash = (value: string | null) => (value ? formatClinicDate(value, i18n.language) : '—');
@@ -4265,7 +4278,7 @@ const AdminBody = ({ page, context }: { page: AdminPage; context: AdminContext }
     );
   }
   if (page === 'dashboard') return <DashboardView context={context} />;
-  if (page === 'patients') return <PatientsView context={context} />;
+  if (page === 'patients') return <PatientsView />;
   if (page === 'doctors') return <DoctorsView />;
   if (page === 'organizations') return <OrganizationsView context={context} />;
   if (page === 'insurance') return <InsuranceView context={context} />;

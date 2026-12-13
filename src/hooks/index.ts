@@ -219,6 +219,7 @@ export {
   ADMIN_USERS_PAGE_SIZE,
   normalizeAdminUserSearch,
   useAdminUserDirectory,
+  useAdminUserAccountCounts,
   AdminChangeNotSavedError,
   updateOrganizationStatus,
   updateOrganizationDetails,
@@ -235,6 +236,8 @@ export {
   updateIncident,
 } from './use-admin-dashboard';
 export type {
+  AdminAccountStatus,
+  AdminUserAccountCounts,
   AdminInsurancePlanInput,
   AdminOrganizationMember,
   AdminRecordIncidentInput,

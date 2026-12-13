@@ -3866,7 +3866,16 @@
       "patients": {
         "title": "Patients",
         "showing_one": "Showing {{shown}} of {{count}} patient",
-        "showing_other": "Showing {{shown}} of {{count}} patients"
+        "showing_other": "Showing {{shown}} of {{count}} patients",
+        "tiles": {
+          "label": "Patient accounts",
+          "all": "All patients",
+          "active": "Active",
+          "suspended": "Suspended",
+          "newThisMonth": "Joined this month",
+          "signedIn30d": "Signed in, last 30 days",
+          "loadFailed": "Patient counts couldn't be loaded."
+        }
       }
     }
   },

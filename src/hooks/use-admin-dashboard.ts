@@ -77,6 +77,33 @@ export function useAdminOrganizations() {
   }, []);
 }
 
+export type AdminAccountStatus = 'active' | 'suspended';
+
+export interface AdminUserAccountCounts {
+  all: number;
+  active: number;
+  suspended: number;
+  /** Since the first day of this month, Dubai time. */
+  new_this_month: number;
+  signed_in_30d: number;
+}
+
+/** QA-505: real account counts for one role (the Patients tiles were seeded example figures). */
+export function useAdminUserAccountCounts(role: string | null) {
+  return useQuery<AdminUserAccountCounts>(async () => {
+    const { data, error } = await supabase.rpc('admin_user_account_counts', { p_role: role });
+    if (error) throw error;
+    const counts = (data ?? {}) as Partial<AdminUserAccountCounts>;
+    return {
+      all: Number(counts.all ?? 0),
+      active: Number(counts.active ?? 0),
+      suspended: Number(counts.suspended ?? 0),
+      new_this_month: Number(counts.new_this_month ?? 0),
+      signed_in_30d: Number(counts.signed_in_30d ?? 0),
+    };
+  }, [role]);
+}
+
 /** Users shown per page on /admin/users (QA-473). */
 export const ADMIN_USERS_PAGE_SIZE = 50;
 
@@ -94,13 +121,28 @@ export interface AdminUserDirectory {
   refetch: () => void;
 }
 
-const fetchAdminUsersPage = async (search: string, role: string | null, limit: number, offset: number) => {
-  const { data, error } = await supabase.rpc('admin_list_users_page', {
-    p_search: search || null,
-    p_role: role || null,
-    p_limit: limit,
-    p_offset: offset,
-  });
+const fetchAdminUsersPage = async (
+  search: string,
+  role: string | null,
+  limit: number,
+  offset: number,
+  status: AdminAccountStatus | null = null
+) => {
+  // QA-505: with an account status filter, the status-aware page function is used.
+  const { data, error } = status
+    ? await supabase.rpc('admin_list_users_by_status_page', {
+        p_search: search || null,
+        p_role: role || null,
+        p_status: status,
+        p_limit: limit,
+        p_offset: offset,
+      })
+    : await supabase.rpc('admin_list_users_page', {
+        p_search: search || null,
+        p_role: role || null,
+        p_limit: limit,
+        p_offset: offset,
+      });
   if (error) throw error;
   const payload = (data ?? {}) as { total?: number; rows?: AdminUserRow[] };
   return { total: Number(payload.total ?? 0), rows: payload.rows ?? [] };
@@ -110,7 +152,16 @@ const fetchAdminUsersPage = async (search: string, role: string | null, limit: n
  * QA-473: every user, searched on the server, 50 at a time. The admin frame used to
  * load only the newest 120 users and the page searched inside those.
  */
-export function useAdminUserDirectory({ search, role = null }: { search: string; role?: string | null }): AdminUserDirectory {
+export function useAdminUserDirectory({
+  search,
+  role = null,
+  status = null,
+}: {
+  search: string;
+  role?: string | null;
+  /** QA-505: only active or only suspended accounts. */
+  status?: AdminAccountStatus | null;
+}): AdminUserDirectory {
   const term = normalizeAdminUserSearch(search);
   const [rows, setRows] = useState<AdminUserRow[]>([]);
   const [total, setTotal] = useState(0);
@@ -129,7 +180,7 @@ export function useAdminUserDirectory({ search, role = null }: { search: string;
   // First page for a new search; after a refetch, the same number of rows as shown.
   useEffect(() => {
     const requestId = ++requestRef.current;
-    const query = `${role ?? ''}\u0000${term}`;
+    const query = `${role ?? ''}\u0000${status ?? ''}\u0000${term}`;
     const sameQuery = lastQueryRef.current === query;
     lastQueryRef.current = query;
     const keep = sameQuery ? Math.max(shownRef.current, ADMIN_USERS_PAGE_SIZE) : ADMIN_USERS_PAGE_SIZE;
@@ -140,7 +191,7 @@ export function useAdminUserDirectory({ search, role = null }: { search: string;
         const collected: AdminUserRow[] = [];
         let count = 0;
         while (collected.length < keep) {
-          const page = await fetchAdminUsersPage(term, role, Math.min(keep - collected.length, 200), collected.length);
+          const page = await fetchAdminUsersPage(term, role, Math.min(keep - collected.length, 200), collected.length, status);
           count = page.total;
           collected.push(...page.rows);
           if (page.rows.length === 0 || collected.length >= page.total) break;
@@ -157,13 +208,13 @@ export function useAdminUserDirectory({ search, role = null }: { search: string;
       }
     };
     void load();
-  }, [term, role, reloadKey]);
+  }, [term, role, status, reloadKey]);
 
   const loadMore = useCallback(() => {
     if (loading || loadingMore || rows.length >= total) return;
     const requestId = requestRef.current;
     setLoadingMore(true);
-    void fetchAdminUsersPage(term, role, ADMIN_USERS_PAGE_SIZE, rows.length)
+    void fetchAdminUsersPage(term, role, ADMIN_USERS_PAGE_SIZE, rows.length, status)
       .then((page) => {
         if (requestId !== requestRef.current) return;
         setRows((current) => {
@@ -180,7 +231,7 @@ export function useAdminUserDirectory({ search, role = null }: { search: string;
       .finally(() => {
         if (requestId === requestRef.current) setLoadingMore(false);
       });
-  }, [loading, loadingMore, rows.length, total, term, role]);
+  }, [loading, loadingMore, rows.length, total, term, role, status]);
 
   const refetch = useCallback(() => setReloadKey((key) => key + 1), []);
 

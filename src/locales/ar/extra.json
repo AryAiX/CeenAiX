@@ -4076,7 +4076,16 @@
         "showing_two": "عرض {{shown}} من مريضَين",
         "showing_few": "عرض {{shown}} من {{count}} مرضى",
         "showing_many": "عرض {{shown}} من {{count}} مريضًا",
-        "showing_other": "عرض {{shown}} من {{count}} مريض"
+        "showing_other": "عرض {{shown}} من {{count}} مريض",
+        "tiles": {
+          "label": "حسابات المرضى",
+          "all": "كل المرضى",
+          "active": "نشط",
+          "suspended": "موقوف",
+          "newThisMonth": "انضموا هذا الشهر",
+          "signedIn30d": "سجّلوا الدخول خلال آخر ٣٠ يومًا",
+          "loadFailed": "تعذّر تحميل أعداد المرضى."
+        }
       }
     }
   },
