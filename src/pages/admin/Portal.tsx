@@ -40,7 +40,6 @@ import {
   updateAdminUserAccountStatus,
   updateAdminUserRole,
   upsertAdminInsurancePlan,
-  useAdminAiAnalytics,
   useAdminCompliance,
   useAdminDashboard,
   useAdminDiagnostics,
@@ -75,7 +74,6 @@ import type {
 import { useAuth } from '../../lib/auth-context';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import type {
-  AdminAiAnalyticsPayload,
   AdminDashboardPayload,
   AdminMetricsPayload,
   AdminSystemHealthPayload,
@@ -127,7 +125,6 @@ interface AdminContext {
   organizations: Organization[];
   compliance: AdminComplianceData | null;
   systemHealth: AdminSystemHealthPayload | null;
-  aiAnalytics: AdminAiAnalyticsPayload | null;
   diagnostics: AdminDiagnosticsData | null;
   dashboard: AdminDashboardPayload | null;
   insurancePlans: InsurancePlan[];
@@ -344,7 +341,6 @@ const useAdminContextValue = (): AdminContext => {
   const organizations = useAdminOrganizations();
   const compliance = useAdminCompliance();
   const systemHealth = useAdminSystemHealth();
-  const aiAnalytics = useAdminAiAnalytics();
   const diagnostics = useAdminDiagnostics();
   const dashboard = useAdminDashboard();
   const insurancePlans = useAdminInsurancePlans();
@@ -355,7 +351,6 @@ const useAdminContextValue = (): AdminContext => {
       organizations.error,
       compliance.error,
       systemHealth.error,
-      aiAnalytics.error,
       diagnostics.error,
       dashboard.error,
       insurancePlans.error,
@@ -366,7 +361,6 @@ const useAdminContextValue = (): AdminContext => {
     organizations: organizations.data ?? [],
     compliance: compliance.data ?? null,
     systemHealth: systemHealth.data ?? null,
-    aiAnalytics: aiAnalytics.data ?? null,
     diagnostics: diagnostics.data ?? null,
     dashboard: dashboard.data ?? null,
     insurancePlans: insurancePlans.data ?? [],
@@ -375,7 +369,6 @@ const useAdminContextValue = (): AdminContext => {
       organizations.loading ||
       compliance.loading ||
       systemHealth.loading ||
-      aiAnalytics.loading ||
       diagnostics.loading ||
       dashboard.loading ||
       insurancePlans.loading,
@@ -390,7 +383,6 @@ const useAdminContextValue = (): AdminContext => {
       void organizations.refetch();
       void compliance.refetch();
       void systemHealth.refetch();
-      void aiAnalytics.refetch();
       void diagnostics.refetch();
       void dashboard.refetch();
       void insurancePlans.refetch();
@@ -2764,78 +2756,23 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
 // AI Analytics view
 // ---------------------------------------------------------------------------
 
-type AiTab = 'safety';
-
-const AiView = ({ context }: { context: AdminContext }) => {
+/**
+ * QA-513: real AI chat figures only.
+ * QA-515: the Safety Monitor tab is removed. It claimed "All flagged conversations are reviewed
+ * by a CeenAiX clinical operations agent within 5 minutes", "Critical safety events trigger DHA
+ * notification per protocol", "All reviewed ✅" and "Within SLA", with seeded counts; nothing in
+ * the platform does this. The only "flag" count (admin_get_ai_analytics) matched AI replies
+ * containing the words "flagged" or "unsafe", which is not a safety signal, and is not shown.
+ */
+const AiView = () => {
   const { t } = useTranslation();
-  // QA-513: the seeded AI tables (admin_ai_usage_breakdown) are no longer loaded.
-  const ctx = context.dashboard?.context ?? null;
-  const [tab, setTab] = useState<AiTab>('safety');
-
-  const tabs: { key: AiTab; label: string }[] = [
-    { key: 'safety', label: 'Safety Monitor' },
-  ];
-
   return (
     <div className="space-y-5">
       {/* QA-513 (and QA-516): the status pill (operational / response / uptime), the always-disabled
-          today / week / month buttons and "Export AI Report" (made-up figures) are removed. */}
+          today / week / month buttons and "Export AI Report" (made-up figures) are removed.
+          QA-514: the model, vendor and region claims are removed. */}
       <PageHeader title={t('admin.portal.ai.title')} subtitle={t('admin.portal.ai.subtitle')} />
       <AiUsageSection />
-
-      {/* QA-514: the card said "Powered by Claude Sonnet · Anthropic" with a version, "Production",
-          "UAE Region" and "FHIR R4", and the Model Management tab listed Claude Sonnet / Haiku in
-          the UAE region. The AI chat calls OpenAI gpt-4o (supabase/functions/ai-chat). Removed. */}
-
-      <div className="flex flex-wrap gap-2 border-b border-slate-200">
-        {tabs.map((entry) => (
-          <button
-            key={entry.key}
-            onClick={() => setTab(entry.key)}
-            className={`rounded-t-xl px-4 py-2 text-sm font-semibold transition ${
-              tab === entry.key
-                ? 'border-x border-t border-slate-200 bg-white text-slate-900'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            {entry.label}
-          </button>
-        ))}
-      </div>
-
-      {tab === 'safety' ? (
-        <Card>
-          <h2 className="mb-4 font-['Plus_Jakarta_Sans'] text-lg font-bold">Safety Monitor</h2>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <KpiTile
-              label="Flags Today"
-              value={ctx?.ai_safety_flags_today ?? 0}
-              caption="All reviewed ✅"
-              icon={AlertTriangle}
-              iconTone="bg-amber-50 text-amber-600 ring-amber-100"
-            />
-            <KpiTile
-              label="Escalated"
-              value={ctx?.ai_safety_escalated ?? 0}
-              caption="To human doctors"
-              icon={Stethoscope}
-              iconTone="bg-rose-50 text-rose-600 ring-rose-100"
-            />
-            <KpiTile
-              label="Resolved"
-              value={ctx?.ai_safety_resolved ?? 0}
-              caption="Within SLA"
-              icon={CheckCircle2}
-              iconTone="bg-emerald-50 text-emerald-600 ring-emerald-100"
-            />
-          </div>
-          <p className="mt-4 text-sm text-slate-600">
-            All flagged conversations are reviewed by a CeenAiX clinical operations agent within 5 minutes. Critical
-            safety events trigger DHA notification per protocol.
-          </p>
-        </Card>
-      ) : null}
-
     </div>
   );
 };
@@ -3781,7 +3718,7 @@ const AdminBody = ({ page, context }: { page: AdminPage; context: AdminContext }
   if (page === 'doctors') return <DoctorsView />;
   if (page === 'organizations') return <OrganizationsView context={context} />;
   if (page === 'insurance') return <InsuranceView context={context} />;
-  if (page === 'ai') return <AiView context={context} />;
+  if (page === 'ai') return <AiView />;
   if (page === 'integrations') return <ServicesView context={context} mode="integrations" />;
   if (page === 'system') return <ServicesView context={context} mode="system" />;
   if (page === 'nabidh') return <ServicesView context={context} mode="nabidh" />;
