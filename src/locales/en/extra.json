@@ -3439,7 +3439,9 @@
         "incidentNotFound": "This incident no longer exists. Reload the page.",
         "samePlanStatus": "The plan already has this status. Reload the page.",
         "planStatusByButton": "Use Activate or Deactivate to change a plan's status.",
-        "planNotFound": "This plan no longer exists. Reload the page."
+        "planNotFound": "This plan no longer exists. Reload the page.",
+        "planNameRequired": "Enter the plan name.",
+        "planProviderRequired": "Enter the insurer (provider)."
       },
       "doctors": {
         "licence": {
@@ -3917,6 +3919,20 @@
           "activate": "Activate",
           "deactivated": "Insurance plan deactivated.",
           "activated": "Insurance plan activated."
+        },
+        "form": {
+          "provider": "Insurer (provider)",
+          "name": "Plan name",
+          "coverage": "Coverage type",
+          "network": "Network",
+          "limit": "Annual limit (AED)",
+          "coPay": "Co-pay (%)",
+          "create": "Create plan",
+          "update": "Save changes",
+          "created": "Insurance plan created.",
+          "updated": "Insurance plan updated.",
+          "limitInvalid": "The annual limit must be 0 or more.",
+          "coPayInvalid": "The co-pay must be between 0 and 100%."
         }
       }
     }

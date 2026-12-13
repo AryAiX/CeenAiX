@@ -2472,6 +2472,8 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
   const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
   const [planBusy, setPlanBusy] = useState(false);
   const [planMessage, setPlanMessage] = useState<string | null>(null);
+  // QA-510: a failed save shows a plain, translated message (it showed the raw database text).
+  const [planError, setPlanError] = useState<string | null>(null);
 
   const resetPlanForm = () => {
     setEditingPlanId(null);
@@ -2491,27 +2493,38 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
     });
   };
 
+  // QA-510: limit and co-pay are checked before saving.
+  const limitValue = planForm.annualLimit === '' ? null : Number(planForm.annualLimit);
+  const coPayValue = planForm.coPayPercentage === '' ? null : Number(planForm.coPayPercentage);
+  const planFormProblem =
+    limitValue !== null && (!Number.isFinite(limitValue) || limitValue < 0)
+      ? t('admin.portal.plans.form.limitInvalid')
+      : coPayValue !== null && (!Number.isFinite(coPayValue) || coPayValue < 0 || coPayValue > 100)
+        ? t('admin.portal.plans.form.coPayInvalid')
+        : null;
+
   const submitPlan = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (planFormProblem) return;
     setPlanBusy(true);
     setPlanMessage(null);
+    setPlanError(null);
     try {
       await upsertAdminInsurancePlan({
         planId: editingPlanId,
         name: planForm.name,
         providerCompany: planForm.providerCompany,
         coverageType: planForm.coverageType || null,
-        annualLimit: planForm.annualLimit ? Number(planForm.annualLimit) : null,
-        coPayPercentage: planForm.coPayPercentage ? Number(planForm.coPayPercentage) : null,
+        annualLimit: limitValue,
+        coPayPercentage: coPayValue,
         networkType: planForm.networkType || null,
         isActive: planForm.isActive,
       });
-      setPlanMessage(editingPlanId ? 'Insurance plan updated.' : 'Insurance plan created.');
+      setPlanMessage(t(editingPlanId ? 'admin.portal.plans.form.updated' : 'admin.portal.plans.form.created'));
       resetPlanForm();
       await context.refreshInsurancePlans();
-      context.refetchAll();
     } catch (err) {
-      setPlanMessage(err instanceof Error ? err.message : 'Unable to save insurance plan.');
+      setPlanError(adminActionErrorMessage(err, t));
     } finally {
       setPlanBusy(false);
     }
@@ -2574,59 +2587,78 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
           <Pill tone="blue">{plans.length} plans</Pill>
         </div>
         {planMessage ? (
-          <div className="mb-4 rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-sm text-teal-800">
+          <div role="status" className="mb-4 rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-sm text-teal-800">
             {planMessage}
           </div>
         ) : null}
-        <form onSubmit={submitPlan} className="mb-5 grid gap-3 lg:grid-cols-8">
-          <input
-            value={planForm.providerCompany}
-            onChange={(event) => setPlanForm((current) => ({ ...current, providerCompany: event.target.value }))}
-            maxLength={FORM_FIELD_LIMITS.shortText}
-            placeholder="Provider"
-            className="rounded-xl border border-slate-200 px-3 py-2 text-sm lg:col-span-2"
-            required
-          />
-          <input
-            value={planForm.name}
-            onChange={(event) => setPlanForm((current) => ({ ...current, name: event.target.value }))}
-            maxLength={FORM_FIELD_LIMITS.shortText}
-            placeholder="Plan name"
-            className="rounded-xl border border-slate-200 px-3 py-2 text-sm lg:col-span-2"
-            required
-          />
-          <input
-            value={planForm.coverageType}
-            onChange={(event) => setPlanForm((current) => ({ ...current, coverageType: event.target.value }))}
-            maxLength={FORM_FIELD_LIMITS.shortText}
-            placeholder="Coverage type"
-            className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
-          />
-          <input
-            value={planForm.annualLimit}
-            onChange={(event) => setPlanForm((current) => ({ ...current, annualLimit: event.target.value }))}
-            type="number"
-            min={0}
-            placeholder="Limit AED"
-            className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
-          />
-          <input
-            value={planForm.coPayPercentage}
-            onChange={(event) => setPlanForm((current) => ({ ...current, coPayPercentage: event.target.value }))}
-            type="number"
-            min={0}
-            max={100}
-            step="0.01"
-            placeholder="Co-pay %"
-            className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
-          />
+        {planError || planFormProblem ? (
+          <div role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+            {planFormProblem ?? planError}
+          </div>
+        ) : null}
+        {/* QA-510: each field has a label (they had placeholders only); network type is shown. */}
+        <form onSubmit={submitPlan} className="mb-5 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="block text-xs font-semibold text-slate-600">
+            {t('admin.portal.plans.form.provider')}
+            <input
+              value={planForm.providerCompany}
+              onChange={(event) => setPlanForm((current) => ({ ...current, providerCompany: event.target.value }))}
+              type="text" maxLength={FORM_FIELD_LIMITS.shortText}
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-900" required
+            />
+          </label>
+          <label className="block text-xs font-semibold text-slate-600">
+            {t('admin.portal.plans.form.name')}
+            <input
+              value={planForm.name}
+              onChange={(event) => setPlanForm((current) => ({ ...current, name: event.target.value }))}
+              type="text" maxLength={FORM_FIELD_LIMITS.shortText}
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-900" required
+            />
+          </label>
+          <label className="block text-xs font-semibold text-slate-600">
+            {t('admin.portal.plans.form.coverage')}
+            <input
+              value={planForm.coverageType}
+              onChange={(event) => setPlanForm((current) => ({ ...current, coverageType: event.target.value }))}
+              type="text" maxLength={FORM_FIELD_LIMITS.shortText}
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-900"
+            />
+          </label>
+          <label className="block text-xs font-semibold text-slate-600">
+            {t('admin.portal.plans.form.network')}
+            <input
+              value={planForm.networkType}
+              onChange={(event) => setPlanForm((current) => ({ ...current, networkType: event.target.value }))}
+              type="text" maxLength={FORM_FIELD_LIMITS.shortText}
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-900"
+            />
+          </label>
+          <label className="block text-xs font-semibold text-slate-600">
+            {t('admin.portal.plans.form.limit')}
+            <input
+              value={planForm.annualLimit}
+              onChange={(event) => setPlanForm((current) => ({ ...current, annualLimit: event.target.value }))}
+              type="number" min={0}
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-900"
+            />
+          </label>
+          <label className="block text-xs font-semibold text-slate-600">
+            {t('admin.portal.plans.form.coPay')}
+            <input
+              value={planForm.coPayPercentage}
+              onChange={(event) => setPlanForm((current) => ({ ...current, coPayPercentage: event.target.value }))}
+              type="number" min={0} max={100} step="0.01"
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal text-slate-900"
+            />
+          </label>
           <div className="flex gap-2">
             <button
               type="submit"
-              disabled={planBusy}
+              disabled={planBusy || Boolean(planFormProblem)}
               className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
             >
-              {editingPlanId ? 'Update' : 'Create'}
+              {t(editingPlanId ? 'admin.portal.plans.form.update' : 'admin.portal.plans.form.create')}
             </button>
             {editingPlanId ? (
               <button
@@ -2634,7 +2666,7 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
                 onClick={resetPlanForm}
                 className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700"
               >
-                Cancel
+                {t('admin.portal.users.change.cancel')}
               </button>
             ) : null}
           </div>

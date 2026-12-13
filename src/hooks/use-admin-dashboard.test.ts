@@ -57,6 +57,14 @@ describe('admin mutation RPC helpers', () => {
   });
 
   it('creates or updates insurance plans through admin plan RPCs', async () => {
+    // QA-510: the saved plan is checked against what was sent.
+    rpcMock.mockResolvedValueOnce({
+      data: { id: 'plan-1', name: 'Enhanced', provider_company: 'Daman' },
+      error: null,
+      count: null,
+      status: 200,
+      statusText: 'OK',
+    } as never);
     await upsertAdminInsurancePlan({
       planId: 'plan-1',
       name: 'Enhanced',
@@ -103,5 +111,18 @@ describe('admin mutation RPC helpers', () => {
       statusText: 'OK',
     } as never);
     await expect(setAdminInsurancePlanActive('plan-1', false, 'x')).rejects.toThrow(/not saved/i);
+  });
+
+  it('a plan that does not come back as sent is an error (QA-510)', async () => {
+    rpcMock.mockResolvedValueOnce({
+      data: { id: 'plan-1', name: 'Other', provider_company: 'Daman' },
+      error: null,
+      count: null,
+      status: 200,
+      statusText: 'OK',
+    } as never);
+    await expect(
+      upsertAdminInsurancePlan({ planId: 'plan-1', name: 'Enhanced', providerCompany: 'Daman', isActive: true })
+    ).rejects.toThrow(/not saved/i);
   });
 });

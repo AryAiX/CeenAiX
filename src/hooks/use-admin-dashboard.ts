@@ -483,7 +483,17 @@ export async function upsertAdminInsurancePlan(input: AdminInsurancePlanInput): 
   if (error) {
     throw error;
   }
-  return data as InsurancePlan;
+  // QA-510: the saved plan must come back with what was sent.
+  const saved = data as InsurancePlan | null;
+  if (
+    !saved?.id ||
+    (input.planId && saved.id !== input.planId) ||
+    saved.name !== input.name.trim() ||
+    saved.provider_company !== input.providerCompany.trim()
+  ) {
+    throw new AdminChangeNotSavedError();
+  }
+  return saved;
 }
 
 /** QA-509: activate or deactivate a plan with a required reason (audited by the database). */
