@@ -150,47 +150,27 @@ const physicalClasses = (root: HTMLElement) =>
     .filter((name) => /^-?(ml|mr|pl|pr|left|right|border-l|border-r|rounded-l|rounded-r)-|^text-(left|right)$/.test(name));
 
 describe('Doctors page in Arabic (QA-483)', () => {
-  it('has no English text on the page, including the clinic licence panel', async () => {
+  // QA-496: the clinic licence panel moved to the Clinics page (Portal.clinics-frame.test.tsx).
+  it('has no English text on the page', async () => {
     await i18n.changeLanguage('ar');
     await renderDoctors([doctor]);
-    await screen.findByText(clinicLicence.display_name);
 
     expect(pageText().match(/[A-Za-z]{3,}/g)).toBeNull();
     expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 })).toHaveTextContent('الأطباء');
-    expect(screen.getByRole('heading', { name: 'تراخيص العيادات من هيئة الصحة بدبي' })).toBeInTheDocument();
-    expect(screen.getByText('ظاهرة')).toBeInTheDocument();
   });
 
   it('uses start/end classes only (no left/right)', async () => {
     await i18n.changeLanguage('ar');
     await renderDoctors([doctor]);
-    await screen.findByText(clinicLicence.display_name);
 
     expect(physicalClasses(screen.getByRole('main'))).toEqual([]);
   });
 });
 
-describe('Clinic licence panel load error (QA-483)', () => {
-  it('shows a plain message with Try again, not the raw error', async () => {
-    failPanel = true;
-    await renderDoctors([doctor]);
-
-    const panel = screen.getByRole('region', { name: 'Clinic DHA licences' });
-    const alert = await within(panel).findByRole('alert');
-    expect(alert).toHaveTextContent("Clinic licences couldn't be loaded.");
-    expect(alert).not.toHaveTextContent(/permission denied/);
-
-    failPanel = false;
-    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
-    expect(await within(panel).findByText(clinicLicence.display_name)).toBeInTheDocument();
-  });
-});
-
 describe('Doctors page on a phone (QA-483)', () => {
-  it('shows cards for doctors and clinic licences, no tables, and Review still works', async () => {
+  it('shows cards for doctors, no tables, and Review still works', async () => {
     restoreScreen = mockScreen(true);
     await renderDoctors([doctor]);
-    await screen.findByText(clinicLicence.display_name);
 
     expect(within(screen.getByRole('main')).queryAllByRole('table')).toHaveLength(0);
     const card = screen.getByText('Test Doctor Arabic').closest('li') as HTMLElement;

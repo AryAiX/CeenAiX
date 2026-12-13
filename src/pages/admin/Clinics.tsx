@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Building2, Link2, Plus, RefreshCcw, Stethoscope, UserPlus } from 'lucide-react';
-import { OpsShell } from '../../components/OpsShell';
+import { DhaLicenceReviewPanel } from '../../components/admin/DhaLicenceReview';
 import {
   fetchAdminClinicDoctors,
   linkDoctorToClinic,
@@ -10,7 +10,6 @@ import {
   useAdminClinics,
   useAdminUnlinkedDoctors,
 } from '../../hooks';
-import { ADMIN_NAV_ITEMS } from './navItems';
 import { adminActionErrorMessage } from './admin-errors';
 import { ReasonDialog } from './ReasonDialog';
 import { formatLocaleCurrency } from '../../lib/i18n-ui';
@@ -28,7 +27,11 @@ const emptyForm = {
   admin_email: '',
 };
 
-export const AdminClinics = () => {
+/**
+ * QA-496: the Clinics page body. It is shown inside the admin frame (AdminClinics in Portal.tsx),
+ * not the old frame with its own menu, and it holds the clinic licence panel (moved from Doctors).
+ */
+export const ClinicsView = () => {
   const { t, i18n } = useTranslation('common');
   const isArabic = i18n.language.startsWith('ar');
   const { data, loading, error, refetch } = useAdminClinics();
@@ -152,13 +155,11 @@ export const AdminClinics = () => {
     isArabic ? clinic.name_ar ?? clinic.name_en ?? clinic.name : clinic.name_en ?? clinic.name;
 
   return (
-    <OpsShell
-      title={t('admin.clinics.title')}
-      subtitle={t('admin.clinics.subtitle')}
-      eyebrow="Admin Portal"
-      navItems={ADMIN_NAV_ITEMS(t)}
-      accent="slate"
-    >
+    <div className="space-y-5">
+      <div className="mb-5">
+        <h1 className="font-['Plus_Jakarta_Sans'] text-3xl font-bold text-slate-900">{t('admin.clinics.title')}</h1>
+        <p className="mt-1 text-sm text-slate-500">{t('admin.clinics.subtitle')}</p>
+      </div>
       {error ? (
         <div
           role="alert"
@@ -337,6 +338,8 @@ export const AdminClinics = () => {
         </aside>
       </div>
 
+      <DhaLicenceReviewPanel />
+
       {showOnboard ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <form
@@ -481,6 +484,6 @@ export const AdminClinics = () => {
           onClose={() => setStatusTarget(null)}
         />
       ) : null}
-    </OpsShell>
+    </div>
   );
 };

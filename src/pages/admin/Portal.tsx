@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   BarChart3,
   Bell,
+  Building,
   Bot,
   Brain,
   Building2,
@@ -32,9 +33,9 @@ import {
 } from 'lucide-react';
 import {
   DhaLicenceDecisionForm,
-  DhaLicenceReviewPanel,
   type DhaLicenceTarget,
 } from '../../components/admin/DhaLicenceReview';
+import { ClinicsView } from './Clinics';
 import {
   createOrganization,
   setAdminInsurancePlanActive,
@@ -113,7 +114,8 @@ type AdminPage =
   | 'system'
   | 'diagnostics'
   | 'settings'
-  | 'users';
+  | 'users'
+  | 'clinics';
 
 interface AdminContext {
   metrics: AdminMetricsPayload | null;
@@ -232,6 +234,13 @@ const buildAdminSections = (context: AdminContext): AdminNavSection[] => {
           icon: Building2,
           badge: compactBadge(context.dashboard?.orgsSummary.total ?? context.organizations.length),
           badgeTone: 'blue',
+        },
+        // QA-496: /admin/clinics opened in the old frame with its own menu; it is now part of this frame.
+        {
+          page: 'clinics',
+          href: '/admin/clinics',
+          label: 'Clinics',
+          icon: Building,
         },
         {
           page: 'insurance',
@@ -494,6 +503,7 @@ const titleForPage = (page: AdminPage): string => {
     diagnostics: 'Diagnostics',
     settings: 'Platform Settings',
     users: 'Users',
+    clinics: 'Clinics',
   };
   return map[page];
 };
@@ -1798,8 +1808,6 @@ const DoctorsView = () => {
           {t('admin.portal.doctors.linkToClinic')}
         </button>
       </PageHeader>
-
-      <DhaLicenceReviewPanel />
 
       <section aria-label={t('admin.portal.doctors.summary.label')} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {DOCTOR_SUMMARY_TILES.map((tile) => (
@@ -4096,6 +4104,7 @@ const AdminBody = ({ page, context }: { page: AdminPage; context: AdminContext }
   if (page === 'revenue') return <RevenueView context={context} />;
   if (page === 'diagnostics') return <DiagnosticsView context={context} />;
   if (page === 'users') return <UsersView />;
+  if (page === 'clinics') return <ClinicsView />;
   return <SettingsView context={context} />;
 };
 
@@ -4127,3 +4136,4 @@ export const AdminSystemHealth = () => <AdminRoute page="system" />;
 export const AdminPlatformSettings = () => <AdminRoute page="settings" />;
 export const AdminUsers = () => <AdminRoute page="users" />;
 export const AdminDiagnostics = () => <AdminRoute page="diagnostics" />;
+export const AdminClinics = () => <AdminRoute page="clinics" />;

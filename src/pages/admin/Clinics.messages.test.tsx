@@ -1,12 +1,8 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../lib/supabase', () => ({ supabase: { rpc: vi.fn(), from: vi.fn() } }));
-vi.mock('../../components/OpsShell', () => ({
-  OpsShell: ({ children }: { children: ReactNode }) => <main>{children}</main>,
-}));
 const clinicsRefetch = vi.fn();
 const unlinkedRefetch = vi.fn();
 let clinicsError: string | null = null;
@@ -52,13 +48,13 @@ vi.mock('../../hooks', async (importOriginal) => {
 import i18n from '../../i18n';
 import { supabase } from '../../lib/supabase';
 import { formatLocaleCurrency } from '../../lib/i18n-ui';
-import { AdminClinics } from './Clinics';
+import { ClinicsView } from './Clinics';
 
 const rpcMock = vi.mocked(supabase.rpc);
 const renderPage = () =>
   render(
     <MemoryRouter>
-      <AdminClinics />
+      <ClinicsView />
     </MemoryRouter>
   );
 

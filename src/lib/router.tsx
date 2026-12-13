@@ -72,8 +72,8 @@ import {
   AdminSecurity,
   AdminSystemHealth,
   AdminUsers,
+  AdminClinics,
 } from '../pages/admin/Portal';
-import { AdminClinics } from '../pages/admin/Clinics';
 import {
   LabAnalytics,
   LabDashboard,
