@@ -3673,6 +3673,24 @@
           "removed": "Removed",
           "cancelled": "Cancelled",
           "other": "Unknown status"
+        },
+        "list": {
+          "searchLabel": "Search clinics",
+          "noMatch": "No clinics match this search.",
+          "showing_one": "Showing {{shown}} of {{count}} clinic",
+          "showing_other": "Showing {{shown}} of {{count}} clinics"
+        },
+        "picker": {
+          "searchClinics": "Search clinics",
+          "searchClinicsPlaceholder": "Type a clinic name, city or licence",
+          "searchDoctors": "Search doctors without a clinic",
+          "searchDoctorsPlaceholder": "Type a name, email, specialty or licence",
+          "loading": "Loading…",
+          "loadFailed": "The list couldn't be loaded.",
+          "noMatch": "No matches. Try another search.",
+          "narrow_one": "Showing the first {{shown}} of {{count}} match. Type to narrow the list.",
+          "narrow_other": "Showing the first {{shown}} of {{count}} matches. Type to narrow the list.",
+          "clinicLabel": "Clinic"
         }
       }
     }

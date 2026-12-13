@@ -241,6 +241,8 @@ export type {
 export { ADMIN_DOCTOR_LICENCE_GROUPS, useAdminDoctorList, useAdminDoctorSummary } from './use-admin-doctors';
 export type { AdminDoctorCounts, AdminDoctorLicenceGroup, AdminDoctorListRow } from './use-admin-doctors';
 export { ADMIN_LIST_PAGE_SIZE, normalizeAdminSearch, useAdminPagedList } from './use-admin-paged-list';
+export { useAdminClinicList, useAdminUnlinkedDoctorList } from './use-admin-clinic-lists';
+export type { AdminClinicListRow, AdminUnlinkedDoctorListRow } from './use-admin-clinic-lists';
 export type {
   AdminComplianceData,
   AdminDiagnosticsData,

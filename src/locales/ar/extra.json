@@ -3859,6 +3859,32 @@
           "removed": "أُزيل",
           "cancelled": "أُلغيت",
           "other": "حالة غير معروفة"
+        },
+        "list": {
+          "searchLabel": "البحث في العيادات",
+          "noMatch": "لا توجد عيادات تطابق هذا البحث.",
+          "showing_zero": "لا توجد عيادات",
+          "showing_one": "عرض {{shown}} من عيادة واحدة",
+          "showing_two": "عرض {{shown}} من عيادتين",
+          "showing_few": "عرض {{shown}} من {{count}} عيادات",
+          "showing_many": "عرض {{shown}} من {{count}} عيادة",
+          "showing_other": "عرض {{shown}} من {{count}} عيادة"
+        },
+        "picker": {
+          "searchClinics": "البحث في العيادات",
+          "searchClinicsPlaceholder": "اكتب اسم العيادة أو المدينة أو رقم الترخيص",
+          "searchDoctors": "البحث عن أطباء غير مرتبطين بعيادة",
+          "searchDoctorsPlaceholder": "اكتب الاسم أو البريد الإلكتروني أو التخصص أو رقم الترخيص",
+          "loading": "جارٍ التحميل…",
+          "loadFailed": "تعذّر تحميل القائمة.",
+          "noMatch": "لا توجد نتائج. جرّب بحثًا آخر.",
+          "narrow_zero": "لا توجد نتائج.",
+          "narrow_one": "عرض أول {{shown}} من نتيجة واحدة. اكتب لتضييق القائمة.",
+          "narrow_two": "عرض أول {{shown}} من نتيجتين. اكتب لتضييق القائمة.",
+          "narrow_few": "عرض أول {{shown}} من {{count}} نتائج. اكتب لتضييق القائمة.",
+          "narrow_many": "عرض أول {{shown}} من {{count}} نتيجة. اكتب لتضييق القائمة.",
+          "narrow_other": "عرض أول {{shown}} من {{count}} نتيجة. اكتب لتضييق القائمة.",
+          "clinicLabel": "العيادة"
         }
       }
     }

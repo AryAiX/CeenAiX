@@ -24,8 +24,6 @@ vi.mock('../../hooks', async (importOriginal) => {
     useAdminInsurancePartners: vi.fn(),
     useAdminInsurancePlans: vi.fn(),
     useAdminAiDashboard: vi.fn(),
-    useAdminClinics: vi.fn(),
-    useAdminUnlinkedDoctors: vi.fn(),
   };
 });
 
@@ -77,10 +75,9 @@ const renderAt = (path: '/admin/clinics' | '/admin/doctors') => {
     vi.mocked(hooks[name] as unknown as () => unknown).mockReturnValue(results[name]);
   }
   vi.mocked(hooks.useAdminUsers).mockReturnValue(queryResult([]) as never);
-  vi.mocked(hooks.useAdminClinics).mockReturnValue(queryResult([clinic]) as never);
-  vi.mocked(hooks.useAdminUnlinkedDoctors).mockReturnValue(queryResult([]) as never);
   rpcMock.mockImplementation(((name: string, args?: Record<string, unknown>) => {
     if (name === 'admin_list_doctors_page') return Promise.resolve(doctorsPageAnswer([], args));
+    if (name === 'admin_list_clinics_page') return Promise.resolve({ data: { total: 1, rows: [clinic] }, error: null });
     if (name === 'admin_list_dha_licences') {
       return Promise.resolve(
         failPanel
@@ -116,7 +113,7 @@ afterEach(() => {
 });
 
 describe('Clinics page inside the admin frame (QA-496)', () => {
-  it('opens in the admin frame with Clinics marked as the current page', () => {
+  it('opens in the admin frame with Clinics marked as the current page', async () => {
     renderAt('/admin/clinics');
 
     // The frame's side menu comes first; the page has its own aside (the clinic's doctors).
@@ -128,7 +125,7 @@ describe('Clinics page inside the admin frame (QA-496)', () => {
     expect(within(side).getByRole('link', { name: 'Users' })).toBeInTheDocument();
     expect(within(side).getByRole('link', { name: 'Audit Logs' })).toBeInTheDocument();
     expect(within(screen.getByRole('main')).getByRole('heading', { level: 1, name: 'Clinics' })).toBeInTheDocument();
-    expect(screen.getByText('Test Clinic Frame')).toBeInTheDocument();
+    expect(await screen.findByText('Test Clinic Frame')).toBeInTheDocument();
   });
 
   it('the phone menu has a Clinics button', () => {

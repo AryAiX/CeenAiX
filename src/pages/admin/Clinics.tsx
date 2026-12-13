@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Building2, Link2, Plus, RefreshCcw, Stethoscope, UserPlus } from 'lucide-react';
 import { DhaLicenceReviewPanel } from '../../components/admin/DhaLicenceReview';
@@ -7,13 +7,21 @@ import {
   linkDoctorToClinic,
   onboardClinic,
   setClinicStatus,
-  useAdminClinics,
-  useAdminUnlinkedDoctors,
+  useAdminClinicList,
+  useAdminUnlinkedDoctorList,
 } from '../../hooks';
+import type { AdminClinicListRow, AdminUnlinkedDoctorListRow } from '../../hooks';
+import { AdminSearchPicker } from './AdminSearchPicker';
 import { adminActionErrorMessage } from './admin-errors';
 import { ReasonDialog } from './ReasonDialog';
-import { formatLocaleCurrency } from '../../lib/i18n-ui';
+import { formatLocaleCurrency, formatLocaleDigits } from '../../lib/i18n-ui';
 import type { AdminClinicDoctorRecord, AdminClinicRecord } from '../../types';
+
+/** QA-497: emails, phone and licence numbers read left to right on the Arabic page too. */
+const LTR_FIELDS = new Set(['phone', 'email', 'license_number', 'admin_email']);
+
+/** Keeps an email left to right inside an Arabic drop-down option (options can't take dir). */
+const ltr = (value: string) => `\u2066${value}\u2069`;
 
 const emptyForm = {
   name_en: '',
@@ -34,38 +42,34 @@ const emptyForm = {
 export const ClinicsView = () => {
   const { t, i18n } = useTranslation('common');
   const isArabic = i18n.language.startsWith('ar');
-  const { data, loading, error, refetch } = useAdminClinics();
-  const unlinked = useAdminUnlinkedDoctors();
-  const clinics = useMemo(() => data ?? [], [data]);
-
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(search), 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+  // QA-497: 50 clinics at a time, searched on the server (the page loaded every clinic).
+  const list = useAdminClinicList(debouncedSearch);
+  const { rows: clinics, loading, error, refetch } = list;
+  const left = list.total - clinics.length;
+  const digits = (value: number) => formatLocaleDigits(value, i18n.language);
+
   const [showOnboard, setShowOnboard] = useState(false);
   const [showMigrate, setShowMigrate] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [selectedClinicId, setSelectedClinicId] = useState<string | null>(null);
+  const [selectedClinicName, setSelectedClinicName] = useState<string | null>(null);
   const [clinicDoctors, setClinicDoctors] = useState<AdminClinicDoctorRecord[]>([]);
   const [doctorsError, setDoctorsError] = useState(false);
   const [doctorsReloadKey, setDoctorsReloadKey] = useState(0);
   const [doctorsLoading, setDoctorsLoading] = useState(false);
-  const [migrateDoctorId, setMigrateDoctorId] = useState('');
-  const [migrateClinicId, setMigrateClinicId] = useState('');
+  const [migrateDoctor, setMigrateDoctor] = useState<AdminUnlinkedDoctorListRow | null>(null);
+  const [migrateClinic, setMigrateClinic] = useState<AdminClinicListRow | null>(null);
   const [migrateReason, setMigrateReason] = useState('');
   const [migrateError, setMigrateError] = useState<string | null>(null);
   const [statusTarget, setStatusTarget] = useState<AdminClinicRecord | null>(null);
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return clinics;
-    return clinics.filter(
-      (clinic) =>
-        clinic.name.toLowerCase().includes(q) ||
-        (clinic.name_en ?? '').toLowerCase().includes(q) ||
-        (clinic.city ?? '').toLowerCase().includes(q) ||
-        (clinic.organization_name ?? '').toLowerCase().includes(q),
-    );
-  }, [clinics, search]);
 
   useEffect(() => {
     if (!selectedClinicId) {
@@ -96,6 +100,10 @@ export const ClinicsView = () => {
   }, [selectedClinicId, doctorsReloadKey]);
 
   const selectedClinic = clinics.find((c) => c.facility_id === selectedClinicId) ?? null;
+  const selectClinic = (id: string, name: string) => {
+    setSelectedClinicId(id);
+    setSelectedClinicName(name);
+  };
 
   const handleOnboard = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -110,8 +118,8 @@ export const ClinicsView = () => {
       );
       setShowOnboard(false);
       setForm(emptyForm);
-      await refetch();
-      setSelectedClinicId(result.facility_id);
+      refetch();
+      selectClinic(result.facility_id, form.name_en);
     } catch (err) {
       // QA-493: plain messages (e.g. the admin email belongs to a non-clinic account).
       setMessage(adminActionErrorMessage(err, t));
@@ -124,22 +132,23 @@ export const ClinicsView = () => {
   const confirmStatus = async (clinic: AdminClinicRecord, reason: string) => {
     await setClinicStatus(clinic.facility_id, !clinic.is_active, reason);
     setMessage(clinic.is_active ? t('admin.clinics.suspendedSuccess') : t('admin.clinics.reactivatedSuccess'));
-    await refetch();
+    refetch();
   };
 
   const handleMigrate = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!migrateClinicId || !migrateDoctorId || !migrateReason.trim()) return;
+    if (!migrateClinic || !migrateDoctor || !migrateReason.trim()) return;
+    const migrateClinicId = migrateClinic.facility_id;
     setSubmitting(true);
     setMessage(null);
     setMigrateError(null);
     try {
-      await linkDoctorToClinic(migrateClinicId, migrateDoctorId, migrateReason);
+      await linkDoctorToClinic(migrateClinicId, migrateDoctor.doctor_user_id, migrateReason);
       setMessage(t('admin.clinics.migrateSuccess'));
       setShowMigrate(false);
-      setMigrateDoctorId('');
+      setMigrateDoctor(null);
       setMigrateReason('');
-      await Promise.all([refetch(), unlinked.refetch()]);
+      refetch();
       if (selectedClinicId === migrateClinicId) {
         setDoctorsReloadKey((key) => key + 1);
       }
@@ -166,7 +175,7 @@ export const ClinicsView = () => {
           className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"
         >
           {t('admin.clinics.loadFailed')}
-          <button type="button" onClick={() => void refetch()} className="ms-2 font-semibold underline">
+          <button type="button" onClick={refetch} className="ms-2 font-semibold underline">
             {t('clinic.actions.retry')}
           </button>
         </div>
@@ -180,14 +189,20 @@ export const ClinicsView = () => {
 
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <input
+          type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
+          aria-label={t('admin.portal.clinics.list.searchLabel')}
           placeholder={t('admin.clinics.search')}
           className="w-full max-w-md rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
         />
         <button
           type="button"
-          onClick={() => setShowMigrate(true)}
+          onClick={() => {
+            // QA-497: start from the clinic that is open in the doctors panel, if any.
+            if (selectedClinic) setMigrateClinic(selectedClinic);
+            setShowMigrate(true);
+          }}
           className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700"
         >
           <Link2 className="h-4 w-4" />
@@ -203,7 +218,7 @@ export const ClinicsView = () => {
         </button>
         <button
           type="button"
-          onClick={() => void refetch()}
+          onClick={refetch}
           className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600"
         >
           <RefreshCcw className="h-4 w-4" />
@@ -213,14 +228,14 @@ export const ClinicsView = () => {
 
       <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
         <section className="space-y-4">
-          {loading ? (
+          {loading && clinics.length === 0 ? (
             <p className="text-sm text-slate-500">{t('admin.clinics.loading')}</p>
-          ) : filtered.length === 0 ? (
+          ) : error ? null : clinics.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-sm text-slate-500">
-              {t('admin.clinics.empty')}
+              {debouncedSearch.trim() ? t('admin.portal.clinics.list.noMatch') : t('admin.clinics.empty')}
             </div>
           ) : (
-            filtered.map((clinic) => (
+            clinics.map((clinic) => (
               <article
                 key={clinic.facility_id}
                 className={`rounded-2xl border bg-white p-5 shadow-sm transition ${
@@ -253,26 +268,28 @@ export const ClinicsView = () => {
                 <dl className="mt-4 grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
                   <div>
                     <dt className="text-xs uppercase text-slate-400">{t('admin.clinics.doctors')}</dt>
-                    <dd className="font-mono font-semibold text-slate-900">{clinic.doctor_count}</dd>
+                    <dd className="font-mono font-semibold text-slate-900">{digits(clinic.doctor_count)}</dd>
                   </div>
                   <div>
                     <dt className="text-xs uppercase text-slate-400">{t('admin.clinics.admins')}</dt>
-                    <dd className="font-mono font-semibold text-slate-900">{clinic.admin_count}</dd>
+                    <dd className="font-mono font-semibold text-slate-900">{digits(clinic.admin_count)}</dd>
                   </div>
                   <div>
                     <dt className="text-xs uppercase text-slate-400">{t('admin.clinics.pendingInvites')}</dt>
-                    <dd className="font-mono font-semibold text-slate-900">{clinic.pending_invitations}</dd>
+                    <dd className="font-mono font-semibold text-slate-900">{digits(clinic.pending_invitations)}</dd>
                   </div>
                   <div>
                     <dt className="text-xs uppercase text-slate-400">{t('admin.clinics.license')}</dt>
-                    <dd className="truncate font-mono text-slate-700">{clinic.license_number ?? '—'}</dd>
+                    <dd dir="ltr" className="truncate text-start font-mono text-slate-700">
+                      {clinic.license_number ?? '—'}
+                    </dd>
                   </div>
                 </dl>
 
                 <div className="mt-4 flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => setSelectedClinicId(clinic.facility_id)}
+                    onClick={() => selectClinic(clinic.facility_id, displayName(clinic))}
                     className="rounded-xl border border-slate-200 px-3 py-1.5 text-sm font-semibold text-slate-700"
                   >
                     {t('admin.clinics.viewDoctors')}
@@ -291,13 +308,30 @@ export const ClinicsView = () => {
               </article>
             ))
           )}
+          {clinics.length > 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
+              <span>{t('admin.portal.clinics.list.showing', { shown: clinics.length, count: list.total })}</span>
+              {left > 0 ? (
+                <button
+                  type="button"
+                  onClick={list.loadMore}
+                  disabled={list.loadingMore}
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                >
+                  {list.loadingMore
+                    ? t('admin.portal.doctors.list.loadingMore')
+                    : t('admin.portal.doctors.list.showMore', { count: left })}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
         </section>
 
         <aside className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center gap-2">
             <Stethoscope className="h-5 w-5 text-teal-600" />
             <h2 className="font-bold text-slate-900">
-              {selectedClinic ? displayName(selectedClinic) : t('admin.clinics.doctorsPanel')}
+              {selectedClinic ? displayName(selectedClinic) : selectedClinicName ?? t('admin.clinics.doctorsPanel')}
             </h2>
           </div>
           {!selectedClinic ? (
@@ -322,7 +356,9 @@ export const ClinicsView = () => {
               {clinicDoctors.map((doctor) => (
                 <li key={doctor.staff_id} className="py-3 text-sm">
                   <p className="font-semibold text-slate-900">{doctor.full_name}</p>
-                  <p className="text-slate-500">{doctor.specialization ?? doctor.email ?? '—'}</p>
+                  <p className="text-slate-500">
+                    {doctor.specialization ?? (doctor.email ? <span dir="ltr">{doctor.email}</span> : '—')}
+                  </p>
                   <p className="mt-1 text-xs text-slate-400">
                     {t(`admin.portal.clinics.linkStatus.${doctor.invitation_status}`, {
                       defaultValue: t('admin.portal.clinics.linkStatus.other'),
@@ -370,6 +406,8 @@ export const ClinicsView = () => {
                   <span className="font-medium text-slate-700">{label}</span>
                   <input
                     required={required}
+                    dir={LTR_FIELDS.has(key) ? 'ltr' : undefined}
+                    type={key === 'email' || key === 'admin_email' ? 'email' : key === 'phone' ? 'tel' : 'text'}
                     value={form[key]}
                     onChange={(e) => setForm((current) => ({ ...current, [key]: e.target.value }))}
                     className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2"
@@ -401,38 +439,32 @@ export const ClinicsView = () => {
           >
             <h3 className="text-lg font-bold text-slate-900">{t('admin.clinics.migrateDoctor')}</h3>
             <p className="mt-2 text-sm text-slate-500">{t('admin.clinics.migrateHint')}</p>
-            <label className="mt-4 block text-sm">
-              <span className="font-medium text-slate-700">{t('admin.clinics.selectClinic')}</span>
-              <select
-                required
-                value={migrateClinicId}
-                onChange={(e) => setMigrateClinicId(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2"
-              >
-                <option value="">{t('admin.clinics.chooseClinic')}</option>
-                {clinics.map((clinic) => (
-                  <option key={clinic.facility_id} value={clinic.facility_id}>
-                    {displayName(clinic)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="mt-3 block text-sm">
-              <span className="font-medium text-slate-700">{t('admin.clinics.unlinkedDoctor')}</span>
-              <select
-                required
-                value={migrateDoctorId}
-                onChange={(e) => setMigrateDoctorId(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2"
-              >
-                <option value="">{t('admin.clinics.chooseDoctor')}</option>
-                {(unlinked.data ?? []).map((doctor) => (
-                  <option key={doctor.doctor_user_id} value={doctor.doctor_user_id}>
-                    {doctor.full_name} {doctor.email ? `(${doctor.email})` : ''}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="mt-4">
+              <AdminSearchPicker<AdminClinicListRow>
+                label={t('admin.portal.clinics.picker.clinicLabel')}
+                searchLabel={t('admin.portal.clinics.picker.searchClinics')}
+                searchPlaceholder={t('admin.portal.clinics.picker.searchClinicsPlaceholder')}
+                chooseLabel={t('admin.clinics.chooseClinic')}
+                useList={useAdminClinicList}
+                rowKey="facility_id"
+                optionLabel={displayName}
+                value={migrateClinic}
+                onChange={setMigrateClinic}
+              />
+            </div>
+            <div className="mt-3">
+              <AdminSearchPicker<AdminUnlinkedDoctorListRow>
+                label={t('admin.clinics.unlinkedDoctor')}
+                searchLabel={t('admin.portal.clinics.picker.searchDoctors')}
+                searchPlaceholder={t('admin.portal.clinics.picker.searchDoctorsPlaceholder')}
+                chooseLabel={t('admin.clinics.chooseDoctor')}
+                useList={useAdminUnlinkedDoctorList}
+                rowKey="doctor_user_id"
+                optionLabel={(doctor) => (doctor.email ? `${doctor.full_name} (${ltr(doctor.email)})` : doctor.full_name)}
+                value={migrateDoctor}
+                onChange={setMigrateDoctor}
+              />
+            </div>
             <label className="mt-3 block text-sm">
               <span className="font-medium text-slate-700">{t('admin.portal.users.change.reason')}</span>
               <textarea

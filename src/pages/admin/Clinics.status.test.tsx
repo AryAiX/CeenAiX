@@ -9,8 +9,9 @@ vi.mock('../../hooks', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../hooks')>();
   return {
     ...actual,
-    useAdminClinics: vi.fn(() => ({
-      data: [
+    // QA-497: the page reads clinics 50 at a time.
+    useAdminClinicList: vi.fn(() => ({
+      rows: [
         {
           facility_id: 'clinic-1',
           name: 'Test Clinic',
@@ -33,12 +34,20 @@ vi.mock('../../hooks', async (importOriginal) => {
       ],
       loading: false,
       error: null,
+      total: 1,
+      extra: {},
+      loadingMore: false,
+      loadMore: vi.fn(),
       refetch: clinicsRefetch,
     })),
-    useAdminUnlinkedDoctors: vi.fn(() => ({
-      data: [{ doctor_user_id: 'doc-1', full_name: 'Test Doctor', email: 'doctor@test.local' }],
+    useAdminUnlinkedDoctorList: vi.fn(() => ({
+      rows: [{ doctor_user_id: 'doc-1', full_name: 'Test Doctor', email: 'doctor@test.local' }],
       loading: false,
       error: null,
+      total: 1,
+      extra: {},
+      loadingMore: false,
+      loadMore: vi.fn(),
       refetch: unlinkedRefetch,
     })),
   };

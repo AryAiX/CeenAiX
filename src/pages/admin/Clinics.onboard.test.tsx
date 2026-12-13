@@ -7,8 +7,8 @@ vi.mock('../../hooks', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../hooks')>();
   return {
     ...actual,
-    useAdminClinics: vi.fn(() => ({ data: [], loading: false, error: null, refetch: vi.fn() })),
-    useAdminUnlinkedDoctors: vi.fn(() => ({ data: [], loading: false, error: null, refetch: vi.fn() })),
+    useAdminClinicList: vi.fn(() => ({ rows: [], total: 0, extra: {}, loading: false, loadingMore: false, error: null, loadMore: vi.fn(), refetch: vi.fn() })),
+    useAdminUnlinkedDoctorList: vi.fn(() => ({ rows: [], total: 0, extra: {}, loading: false, loadingMore: false, error: null, loadMore: vi.fn(), refetch: vi.fn() })),
   };
 });
 
