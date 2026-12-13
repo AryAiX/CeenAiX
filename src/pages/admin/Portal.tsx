@@ -100,7 +100,7 @@ import { InsurersSection } from './InsurersSection';
 import { adminActionErrorMessage } from './admin-errors';
 import { useIsPhone } from '../../hooks/use-is-phone';
 import { formatClinicDate, formatClinicTime } from '../../lib/clinic-booking-time';
-import { formatLocaleDigits } from '../../lib/i18n-ui';
+import { formatLocaleCurrency, formatLocaleDigits } from '../../lib/i18n-ui';
 
 // ---------------------------------------------------------------------------
 // Types & helpers
@@ -141,6 +141,7 @@ interface AdminContext {
   refreshCompliance: () => void;
   complianceError: string | null;
   refreshInsurancePlans: () => void;
+  insurancePlansError: string | null;
   refetchAll: () => void;
 }
 
@@ -401,6 +402,7 @@ const useAdminContextValue = (): AdminContext => {
     refreshCompliance: compliance.refetch,
     complianceError: compliance.error ?? null,
     refreshInsurancePlans: insurancePlans.refetch,
+    insurancePlansError: insurancePlans.error ?? null,
     refetchAll: () => {
       void metrics.refetch();
       void organizations.refetch();
@@ -2465,7 +2467,11 @@ const emptyInsurancePlanForm = {
 };
 
 const InsuranceView = ({ context }: { context: AdminContext }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isPhone = useIsPhone();
+  // QA-512: amounts and numbers in the page language.
+  const aed = (value: number | null | undefined) => (value == null ? '—' : formatLocaleCurrency(Number(value), i18n.language));
+  const digits = (value: number) => formatLocaleDigits(value, i18n.language);
   const navigate = useNavigate();
   const plans = context.insurancePlans;
   const [planForm, setPlanForm] = useState(emptyInsurancePlanForm);
@@ -2549,19 +2555,44 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
     await context.refreshInsurancePlans();
   };
 
+
+  const coPay = (plan: InsurancePlan) =>
+    plan.co_pay_percentage == null ? '—' : `${formatLocaleDigits(Number(plan.co_pay_percentage), i18n.language)}%`;
+  const planStatusPill = (plan: InsurancePlan) => (
+    <Pill tone={plan.is_active ? 'emerald' : 'slate'}>
+      {t(plan.is_active ? 'admin.portal.plans.active' : 'admin.portal.plans.inactive')}
+    </Pill>
+  );
+  const planActions = (plan: InsurancePlan) => (
+    <>
+      <button
+        type="button"
+        onClick={() => editPlan(plan)}
+        aria-label={t('admin.portal.plans.editFor', { name: `${plan.provider_company} · ${plan.name}` })}
+        className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"
+      >
+        {t('admin.portal.plans.edit')}
+      </button>
+      <button
+        type="button"
+        disabled={planBusy}
+        onClick={() => void openStatusChange(plan)}
+        className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 disabled:opacity-60"
+      >
+        {t(plan.is_active ? 'admin.portal.plans.status.deactivate' : 'admin.portal.plans.status.activate')}
+      </button>
+    </>
+  );
   return (
     <div className="space-y-5">
-      <PageHeader
-        title="Insurance Partners"
-        subtitle="Manage insurer integrations, claims processing, fraud monitoring, and API health"
-      >
+      <PageHeader title={t('admin.portal.insurance.title')} subtitle={t('admin.portal.insurance.subtitle')}>
         {/* QA-511: "Analytics" opened AI Analytics, which is not about insurance; removed. */}
         <button
           type="button"
           onClick={() => navigate('/admin/organizations')}
           className="rounded-xl bg-teal-600 px-3 py-2 text-sm font-semibold text-white hover:bg-teal-700"
         >
-          Onboard Insurer Org
+          {t('admin.portal.insurance.onboard')}
         </button>
       </PageHeader>
 
@@ -2573,13 +2604,19 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
       <Card>
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="font-['Plus_Jakarta_Sans'] text-lg font-bold text-slate-900">Insurance Plan Catalog</h2>
-            <p className="mt-1 text-sm text-slate-500">
-              These canonical plans are used by patient insurance and public insurance surfaces.
-            </p>
+            <h2 className="font-['Plus_Jakarta_Sans'] text-lg font-bold text-slate-900">{t('admin.portal.plans.title')}</h2>
+            <p className="mt-1 text-sm text-slate-500">{t('admin.portal.plans.subtitle')}</p>
           </div>
-          <Pill tone="blue">{plans.length} plans</Pill>
+          <Pill tone="blue">{t('admin.portal.plans.count', { count: plans.length, formatted: digits(plans.length) })}</Pill>
         </div>
+        {context.insurancePlansError && plans.length === 0 ? (
+          <div role="alert" className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+            {t('admin.portal.plans.loadFailed')}
+            <button type="button" onClick={() => void context.refreshInsurancePlans()} className="font-semibold underline">
+              {t('admin.portal.doctors.list.retry')}
+            </button>
+          </div>
+        ) : null}
         {planMessage ? (
           <div role="status" className="mb-4 rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-sm text-teal-800">
             {planMessage}
@@ -2665,61 +2702,58 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
             ) : null}
           </div>
         </form>
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-sm">
-            <thead className="text-left text-[11px] uppercase tracking-wider text-slate-500">
-              <tr>
-                <th className="px-3 py-2">Provider</th>
-                <th className="px-3 py-2">Plan</th>
-                <th className="px-3 py-2">Coverage</th>
-                <th className="px-3 py-2">Limit</th>
-                <th className="px-3 py-2">Co-pay</th>
-                <th className="px-3 py-2">Status</th>
-                <th className="px-3 py-2 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {plans.map((plan) => (
-                <tr key={plan.id}>
-                  <td className="px-3 py-2 font-semibold text-slate-900">{plan.provider_company}</td>
-                  <td className="px-3 py-2 text-slate-700">{plan.name}</td>
-                  <td className="px-3 py-2 text-slate-500">{plan.coverage_type ?? '—'}</td>
-                  <td className="px-3 py-2 text-slate-500">{formatAed(plan.annual_limit)}</td>
-                  <td className="px-3 py-2 text-slate-500">{plan.co_pay_percentage ?? 0}%</td>
-                  <td className="px-3 py-2">
-                    <Pill tone={plan.is_active ? 'emerald' : 'slate'}>{plan.is_active ? 'Active' : 'Inactive'}</Pill>
-                  </td>
-                  <td className="px-3 py-2 text-right">
-                    <div className="flex justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => editPlan(plan)}
-                        className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        disabled={planBusy}
-                        onClick={() => void openStatusChange(plan)}
-                        className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 disabled:opacity-60"
-                      >
-                        {plan.is_active ? 'Deactivate' : 'Activate'}
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {plans.length === 0 ? (
+        {isPhone ? (
+          // QA-512: cards on a phone.
+          <ul className="divide-y divide-slate-100">
+            {plans.map((plan) => (
+              <li key={plan.id} className="space-y-1 py-3 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-slate-900">{plan.provider_company}</span>
+                  {planStatusPill(plan)}
+                </div>
+                <div className="text-slate-700">{plan.name}</div>
+                <div className="text-xs text-slate-500">
+                  {[plan.coverage_type, aed(plan.annual_limit), coPay(plan)].filter(Boolean).join(' · ')}
+                </div>
+                <div className="flex gap-2 pt-1">{planActions(plan)}</div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-sm">
+              <thead className="text-start text-[11px] uppercase tracking-wider text-slate-500">
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-sm text-slate-500">
-                    No insurance plans found.
-                  </td>
+                  <th className="px-3 py-2 text-start">{t('admin.portal.plans.columns.provider')}</th>
+                  <th className="px-3 py-2 text-start">{t('admin.portal.plans.columns.plan')}</th>
+                  <th className="px-3 py-2 text-start">{t('admin.portal.plans.columns.coverage')}</th>
+                  <th className="px-3 py-2 text-start">{t('admin.portal.plans.columns.limit')}</th>
+                  <th className="px-3 py-2 text-start">{t('admin.portal.plans.columns.coPay')}</th>
+                  <th className="px-3 py-2 text-start">{t('admin.portal.plans.columns.status')}</th>
+                  <th className="px-3 py-2 text-end">{t('admin.portal.plans.columns.actions')}</th>
                 </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {plans.map((plan) => (
+                  <tr key={plan.id}>
+                    <td className="px-3 py-2 font-semibold text-slate-900">{plan.provider_company}</td>
+                    <td className="px-3 py-2 text-slate-700">{plan.name}</td>
+                    <td className="px-3 py-2 text-slate-500">{plan.coverage_type ?? '—'}</td>
+                    <td className="px-3 py-2 text-slate-500">{aed(plan.annual_limit)}</td>
+                    <td className="px-3 py-2 text-slate-500">{coPay(plan)}</td>
+                    <td className="px-3 py-2">{planStatusPill(plan)}</td>
+                    <td className="px-3 py-2 text-end">
+                      <div className="flex justify-end gap-2">{planActions(plan)}</div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {plans.length === 0 && !context.insurancePlansError ? (
+          <p className="py-8 text-center text-sm text-slate-500">{t('admin.portal.plans.empty')}</p>
+        ) : null}
       </Card>
 
       {statusTarget ? (

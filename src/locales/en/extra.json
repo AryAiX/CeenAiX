@@ -3933,7 +3933,31 @@
           "updated": "Insurance plan updated.",
           "limitInvalid": "The annual limit must be 0 or more.",
           "coPayInvalid": "The co-pay must be between 0 and 100%."
+        },
+        "title": "Insurance plan catalog",
+        "subtitle": "Patients choose from these plans; only active plans are offered.",
+        "count_one": "{{formatted}} plan",
+        "count_other": "{{formatted}} plans",
+        "loadFailed": "Insurance plans couldn't be loaded.",
+        "empty": "No insurance plans yet.",
+        "active": "Active",
+        "inactive": "Inactive",
+        "edit": "Edit",
+        "editFor": "Edit {{name}}",
+        "columns": {
+          "provider": "Insurer",
+          "plan": "Plan",
+          "coverage": "Coverage",
+          "limit": "Annual limit",
+          "coPay": "Co-pay",
+          "status": "Status",
+          "actions": "Actions"
         }
+      },
+      "insurance": {
+        "title": "Insurance",
+        "subtitle": "Insurers on the platform and the insurance plan catalog.",
+        "onboard": "Onboard Insurer Org"
       }
     }
   },

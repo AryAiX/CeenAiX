@@ -181,7 +181,7 @@ describe('Insurance plan form (QA-510)', () => {
   it('Edit fills the form, including the network, and saves the same plan', async () => {
     await renderInsurance();
     const row = screen.getByText('Test Gold').closest('tr') as HTMLElement;
-    fireEvent.click(within(row).getByRole('button', { name: 'Edit' }));
+    fireEvent.click(within(row).getByRole('button', { name: 'Edit Test Insurer · Test Gold' }));
 
     expect(screen.getByLabelText('Network')).toHaveValue('UAE network');
     fill('Plan name', 'Test Gold Plus');
