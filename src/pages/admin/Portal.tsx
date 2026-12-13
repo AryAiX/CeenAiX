@@ -186,7 +186,6 @@ const compactBadge = (value: number | undefined) => {
 };
 
 const buildAdminSections = (context: AdminContext): AdminNavSection[] => {
-  const ctx = context.dashboard?.context;
   return [
     {
       label: 'OVERVIEW',
@@ -196,8 +195,7 @@ const buildAdminSections = (context: AdminContext): AdminNavSection[] => {
           href: '/admin/dashboard',
           label: 'Dashboard',
           icon: BarChart3,
-          badge: compactBadge(context.dashboard?.issues.length ?? ctx?.open_issues),
-          badgeTone: 'amber',
+          // QA-523: the badge counted seeded "issues".
         },
       ],
     },
@@ -216,16 +214,14 @@ const buildAdminSections = (context: AdminContext): AdminNavSection[] => {
           href: '/admin/doctors',
           label: 'Doctors',
           icon: Stethoscope,
-          badge: compactBadge(ctx?.pending_doctors),
-          badgeTone: 'amber',
+          // QA-523: the badge showed a seeded "pending doctors" count.
         },
         {
           page: 'organizations',
           href: '/admin/organizations',
           label: 'Organizations',
           icon: Building2,
-          badge: compactBadge(context.dashboard?.orgsSummary.total ?? context.organizations.length),
-          badgeTone: 'blue',
+          // QA-523: the badge showed the seeded organizations summary.
         },
         // QA-496: /admin/clinics opened in the old frame with its own menu; it is now part of this frame.
         {
@@ -257,7 +253,6 @@ const buildAdminSections = (context: AdminContext): AdminNavSection[] => {
           href: '/admin/ai',
           label: 'AI Analytics',
           icon: Brain,
-          badgeTone: 'teal',
         },
         {
           page: 'integrations',
@@ -494,9 +489,11 @@ const AdminShell = ({
   const navigate = useNavigate();
   const location = useLocation();
   const sections = useMemo(() => buildAdminSections(context), [context]);
-  const ctx = context.dashboard?.context;
-  const displayName = ctx?.super_admin_name || profile?.full_name || 'Dr. Parnia Yazdkhasti';
-  const roleLabel = ctx?.super_admin_role_label || 'CEO & Co-Founder · AryAiX LLC';
+  const { t } = useTranslation();
+  // QA-523: the signed-in admin's own name (it showed the seeded "Dr. Parnia Yazdkhasti · CEO &
+  // Co-Founder · AryAiX LLC" to every admin).
+  const displayName = profile?.full_name?.trim() || t('admin.portal.frame.superAdmin');
+  const roleLabel = t('admin.portal.frame.superAdmin');
   const initials = displayName
     .split(' ')
     .map((part) => part[0])
@@ -526,14 +523,7 @@ const AdminShell = ({
         </div>
 
         <div className="space-y-3 px-4 py-4">
-          <div className="flex items-center justify-between rounded-xl bg-white/5 px-3 py-2 text-[11px] font-bold uppercase tracking-wider">
-            <span className="inline-flex items-center gap-1.5 text-teal-300">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-teal-400" />
-              {ctx?.environment_label || 'PRODUCTION'}
-            </span>
-            <span className="text-slate-300">{ctx?.platform_version || 'v2.4.1'}</span>
-          </div>
-
+          {/* QA-523: the seeded "PRODUCTION · v2.4.1" label is removed. */}
           <div className="rounded-xl bg-black/20 p-3 ring-1 ring-white/5">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-purple-500 to-fuchsia-600 text-sm font-bold">
@@ -543,14 +533,6 @@ const AdminShell = ({
                 <div className="truncate text-sm font-bold">{displayName}</div>
                 <div className="truncate text-[11px] text-slate-300">{roleLabel}</div>
               </div>
-            </div>
-            <div className="mt-3 flex items-center justify-between text-[11px] font-bold">
-              <span className="rounded-full bg-teal-500/15 px-2 py-1 text-teal-300">
-                Super Admin · Full Access
-              </span>
-              <span className="inline-flex items-center gap-1 text-emerald-300">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Active
-              </span>
             </div>
           </div>
         </div>
@@ -573,12 +555,7 @@ const AdminShell = ({
         </nav>
 
         <div className="border-t border-white/10 px-4 py-3">
-          <div className="mb-3 flex items-center gap-2 text-[11px] font-bold text-emerald-300">
-            <span className="h-2 w-2 rounded-full bg-emerald-400" /> All Systems Operational
-          </div>
-          <div className="mb-3 text-[11px] text-slate-400">
-            CeenAiX {ctx?.platform_version || 'v2.4.1'} · {ctx?.environment_label || 'Production'}
-          </div>
+          {/* QA-523: "All Systems Operational" and the seeded version / environment are removed. */}
           <button
             type="button"
             onClick={() => void handleSignOut()}
@@ -603,14 +580,7 @@ const AdminShell = ({
             />
           </div>
           <div className="ml-auto flex items-center gap-3">
-            <span className="hidden rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-700 md:inline">
-              {formatNumber(ctx?.active_sessions ?? context.metrics?.totals.users ?? 0)} active sessions
-            </span>
-            {context.dashboard?.issues.length ? (
-              <span className="hidden rounded-full bg-amber-500/10 px-3 py-1 text-xs font-bold text-amber-700 md:inline">
-                {context.dashboard.issues.length} issues detected
-              </span>
-            ) : null}
+            {/* QA-523: "N active sessions" (the user count) and "N issues detected" (seeded) are removed. */}
             <button
               type="button"
               onClick={() => navigate('/admin/audit')}
@@ -619,11 +589,6 @@ const AdminShell = ({
               title="Open audit log"
             >
               <Bell className="h-4 w-4" />
-              {context.dashboard?.issues.length ? (
-                <span className="absolute -right-1 -top-1 rounded-full bg-amber-500 px-1.5 text-[10px] font-bold text-white">
-                  {context.dashboard.issues.length}
-                </span>
-              ) : null}
             </button>
             <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-purple-500 to-fuchsia-600 text-sm font-bold text-white">
               {initials}

@@ -4046,6 +4046,9 @@
         "title": "Platform Settings",
         "subtitle": "Settings the admin manages for the whole platform.",
         "empty": "No platform settings are managed here yet. The old feature flags were not used by the app, so they are not shown."
+      },
+      "frame": {
+        "superAdmin": "Super admin"
       }
     }
   },
