@@ -4036,6 +4036,11 @@
           "accepted": "Accepted",
           "lastFailed": "Last failure {{when}}"
         }
+      },
+      "revenue": {
+        "title": "Revenue",
+        "subtitle": "Payments taken on the platform.",
+        "empty": "No revenue is recorded on the platform yet. The platform has no payment or billing records, so there is nothing to show."
       }
     }
   },

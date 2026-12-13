@@ -3380,38 +3380,18 @@ const AuditLogsView = () => {
   );
 };
 
-const RevenueView = ({ context }: { context: AdminContext }) => {
-  const ctx = context.dashboard?.context;
-  const series = context.dashboard?.revenueDaily ?? [];
+/**
+ * QA-521: the platform has no payment, invoice or billing records, so the revenue figures
+ * (today, target, AI revenue, margin, the "April 2026" daily trend) all came from seeded tables
+ * (admin_portal_context, admin_revenue_daily). They are removed until real revenue exists.
+ */
+const RevenueView = () => {
+  const { t } = useTranslation();
   return (
     <div className="space-y-5">
-      <PageHeader title="Platform Revenue" subtitle="April 2026 · platform-wide revenue performance" />
-      <div className="grid gap-4 md:grid-cols-3">
-        <KpiTile
-          label="Today"
-          value={formatAed(ctx?.revenue_today_aed ?? 0)}
-          caption={`Target ${formatAed(ctx?.revenue_target_aed ?? 0)}`}
-          icon={CircleDollarSign}
-          iconTone="bg-emerald-50 text-emerald-600 ring-emerald-100"
-        />
-        <KpiTile
-          label="AI Revenue"
-          value={formatAed(ctx?.ai_revenue_today_aed ?? 0)}
-          caption={`Net margin ${formatAed(ctx?.ai_revenue_net_aed ?? 0)}`}
-          icon={Bot}
-          iconTone="bg-purple-50 text-purple-600 ring-purple-100"
-        />
-        <KpiTile
-          label="Margin %"
-          value={`${ctx?.ai_revenue_margin_pct?.toFixed(1) ?? '0.0'}%`}
-          caption="AI services margin"
-          icon={Activity}
-          iconTone="bg-blue-50 text-blue-600 ring-blue-100"
-        />
-      </div>
+      <PageHeader title={t('admin.portal.revenue.title')} subtitle={t('admin.portal.revenue.subtitle')} />
       <Card>
-        <h2 className="mb-4 font-['Plus_Jakarta_Sans'] text-lg font-bold">Daily Revenue Trend</h2>
-        <RevenueBars revenueDaily={series} />
+        <div className="py-12 text-center text-slate-500">{t('admin.portal.revenue.empty')}</div>
       </Card>
     </div>
   );
@@ -3784,7 +3764,7 @@ const AdminBody = ({ page, context }: { page: AdminPage; context: AdminContext }
   if (page === 'nabidh') return <NabidhView />;
   if (page === 'security') return <SecurityView />;
   if (page === 'compliance' || page === 'audit') return <ComplianceView context={context} mode={page} />;
-  if (page === 'revenue') return <RevenueView context={context} />;
+  if (page === 'revenue') return <RevenueView />;
   if (page === 'diagnostics') return <DiagnosticsView context={context} />;
   if (page === 'users') return <UsersView />;
   if (page === 'clinics') return <ClinicsView />;
