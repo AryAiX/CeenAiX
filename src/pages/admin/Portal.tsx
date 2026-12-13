@@ -3600,14 +3600,15 @@ const ComplianceView = ({
 }) => {
   if (mode === 'audit') return <AuditTable events={context.compliance?.recentAuditEvents ?? []} />;
   const incidents = context.compliance?.incidents ?? [];
-  const checklist = context.dashboard?.complianceChecklist ?? [];
+  // QA-498: the compliance checklist (licence, NABIDH, ISO, encryption, retention claims, always
+  // ticked) and the DHA score (97.4% when missing) were made up; removed for now.
   return (
     <div className="space-y-5">
       <PageHeader
         title={mode === 'security' ? 'Security' : 'DHA Compliance'}
         subtitle={mode === 'security' ? 'Security incidents & access events' : 'DHA / NABIDH compliance register'}
       />
-      <div className="grid gap-4 md:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-3">
         <KpiTile
           label="Open Incidents"
           value={formatNumber(context.compliance?.openIncidentCount)}
@@ -3621,34 +3622,12 @@ const ComplianceView = ({
           iconTone="bg-teal-50 text-teal-600 ring-teal-100"
         />
         <KpiTile
-          label="DHA Score"
-          value={`${context.dashboard?.context?.dha_score?.toFixed(1) ?? '97.4'}%`}
-          icon={ShieldCheck}
-          iconTone="bg-blue-50 text-blue-600 ring-blue-100"
-        />
-        <KpiTile
           label="High-Severity Flags"
           value={formatNumber(incidents.filter((i) => i.severity === 'critical' || i.severity === 'high').length)}
           icon={LockKeyhole}
           iconTone="bg-amber-50 text-amber-600 ring-amber-100"
         />
       </div>
-      {mode === 'compliance' ? (
-        <Card>
-          <h2 className="mb-4 font-['Plus_Jakarta_Sans'] text-lg font-bold">Compliance Checklist</h2>
-          <ul className="space-y-2 text-sm">
-            {checklist.map((item) => (
-              <li key={item.id} className="flex items-start gap-2 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-100">
-                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
-                <div>
-                  <div className="font-semibold text-slate-900">{item.label}</div>
-                  {item.detail ? <div className="text-xs text-slate-500">{item.detail}</div> : null}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      ) : null}
       <Card>
         <h2 className="mb-4 font-['Plus_Jakarta_Sans'] text-lg font-bold">
           {mode === 'security' ? 'Security Events' : 'Incidents Register'}
@@ -3681,44 +3660,49 @@ const ComplianceView = ({
   );
 };
 
-const AuditTable = ({ events }: { events: AdminAuditEventRow[] }) => (
-  <div className="space-y-5">
-    <PageHeader title="Audit Logs" subtitle="Append-only audit trail across the platform (7yr retention)" />
-    <Card>
-      <div className="overflow-x-auto">
-        <table className="min-w-full text-sm">
-          <thead className="text-left text-[11px] uppercase tracking-wider text-slate-500">
-            <tr>
-              <th className="px-3 py-2">Actor</th>
-              <th className="px-3 py-2">Action</th>
-              <th className="px-3 py-2">Table</th>
-              <th className="px-3 py-2">Record</th>
-              <th className="px-3 py-2">Timestamp</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {events.map((event) => (
-              <tr key={event.id}>
-                <td className="px-3 py-2 font-semibold text-slate-900">{event.actor_name ?? 'System'}</td>
-                <td className="px-3 py-2 text-slate-700">{titleCase(event.action)}</td>
-                <td className="px-3 py-2 text-slate-500">{event.table_name}</td>
-                <td className="px-3 py-2 font-['DM_Mono'] text-xs text-slate-500">{event.record_id ?? '—'}</td>
-                <td className="px-3 py-2 text-slate-500">{formatDate(event.created_at)}</td>
-              </tr>
-            ))}
-            {events.length === 0 ? (
+const AuditTable = ({ events }: { events: AdminAuditEventRow[] }) => {
+  const { t } = useTranslation();
+  return (
+    <div className="space-y-5">
+      {/* QA-498: "7yr retention" was not true (nothing keeps or removes rows by age). The database
+          has no rule that lets anyone edit or delete an audit row. */}
+      <PageHeader title="Audit Logs" subtitle={t('admin.portal.audit.subtitle')} />
+      <Card>
+        <div className="overflow-x-auto">
+          <table className="min-w-full text-sm">
+            <thead className="text-left text-[11px] uppercase tracking-wider text-slate-500">
               <tr>
-                <td colSpan={5} className="py-12 text-center text-sm text-slate-500">
-                  No audit events found.
-                </td>
+                <th className="px-3 py-2">Actor</th>
+                <th className="px-3 py-2">Action</th>
+                <th className="px-3 py-2">Table</th>
+                <th className="px-3 py-2">Record</th>
+                <th className="px-3 py-2">Timestamp</th>
               </tr>
-            ) : null}
-          </tbody>
-        </table>
-      </div>
-    </Card>
-  </div>
-);
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {events.map((event) => (
+                <tr key={event.id}>
+                  <td className="px-3 py-2 font-semibold text-slate-900">{event.actor_name ?? 'System'}</td>
+                  <td className="px-3 py-2 text-slate-700">{titleCase(event.action)}</td>
+                  <td className="px-3 py-2 text-slate-500">{event.table_name}</td>
+                  <td className="px-3 py-2 font-['DM_Mono'] text-xs text-slate-500">{event.record_id ?? '—'}</td>
+                  <td className="px-3 py-2 text-slate-500">{formatDate(event.created_at)}</td>
+                </tr>
+              ))}
+              {events.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="py-12 text-center text-sm text-slate-500">
+                    No audit events found.
+                  </td>
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </div>
+  );
+};
 
 const RevenueView = ({ context }: { context: AdminContext }) => {
   const ctx = context.dashboard?.context;

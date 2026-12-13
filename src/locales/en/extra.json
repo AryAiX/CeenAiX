@@ -3692,6 +3692,9 @@
           "narrow_other": "Showing the first {{shown}} of {{count}} matches. Type to narrow the list.",
           "clinicLabel": "Clinic"
         }
+      },
+      "audit": {
+        "subtitle": "Changes recorded by the platform. They can't be edited or deleted."
       }
     }
   },
