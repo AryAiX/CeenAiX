@@ -3427,7 +3427,16 @@
         "alreadyLinked": "This doctor is already linked to this clinic.",
         "doctorInactive": "This doctor's account is not active.",
         "clinicNotFound": "This clinic wasn't found. Reload the page and try again.",
-        "doctorNotFound": "This doctor wasn't found. Reload the page and try again."
+        "doctorNotFound": "This doctor wasn't found. Reload the page and try again.",
+        "incidentTitleRequired": "Enter a title for the incident.",
+        "incidentTitleTooLong": "The title is too long (200 characters at most).",
+        "incidentSummaryRequired": "Enter a summary of the incident.",
+        "incidentSummaryTooLong": "The summary is too long (2,000 characters at most).",
+        "incidentSeverity": "Choose a severity.",
+        "incidentStatus": "Choose a status.",
+        "incidentFuture": "The detection time can't be in the future.",
+        "incidentAffected": "Records affected can't be negative.",
+        "incidentNotFound": "This incident no longer exists. Reload the page."
       },
       "doctors": {
         "licence": {
@@ -3732,7 +3741,8 @@
           "facility_nabidh_settings": "Clinic NABIDH settings",
           "conversations": "Conversation",
           "medication_change_requests": "Medication change request",
-          "seed": "Example data (seed)"
+          "seed": "Example data (seed)",
+          "admin_incidents": "Incident"
         },
         "fields": {
           "role": "Role",
@@ -3754,7 +3764,11 @@
           "phone": "Phone",
           "email": "Email",
           "notes": "Notes",
-          "kind": "Type"
+          "kind": "Type",
+          "regulator_reported": "Reported to the regulator",
+          "severity": "Severity",
+          "title": "Title",
+          "affected_records": "Records affected"
         }
       },
       "security": {
@@ -3783,6 +3797,53 @@
         "empty": "No security events yet.",
         "showing_one": "Showing {{shown}} of {{count}} event",
         "showing_other": "Showing {{shown}} of {{count}} events"
+      },
+      "incidents": {
+        "title": "Incidents register",
+        "empty": "No incidents recorded.",
+        "detected": "Detected {{when}}",
+        "resolved": "Closed {{when}}",
+        "affected_one": "{{formatted}} record affected",
+        "affected_other": "{{formatted}} records affected",
+        "reported": "Reported to the regulator",
+        "fieldSeverity": "Severity",
+        "fieldAffected": "Records affected",
+        "fieldReported": "Reported to the regulator (DHA)",
+        "severity": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High",
+          "critical": "Critical"
+        },
+        "status": {
+          "open": "Open",
+          "investigating": "Investigating",
+          "mitigated": "Mitigated",
+          "closed": "Closed"
+        },
+        "record": {
+          "open": "Record incident",
+          "title": "Record an incident",
+          "hint": "Saved in the audit log with your name. The summary is not copied to the audit log.",
+          "fieldTitle": "Title",
+          "fieldSummary": "Summary",
+          "summaryHint": "Describe what happened. Don't include patient names or health details.",
+          "fieldDate": "Detected on (Dubai)",
+          "fieldTime": "At (Dubai time)",
+          "timeHint": "Leave both empty to use the current time.",
+          "timeBoth": "Fill in both the date and the time, or leave both empty.",
+          "save": "Record incident",
+          "saved": "Incident recorded."
+        },
+        "change": {
+          "open": "Change status",
+          "openFor": "Change the status of {{title}}",
+          "title": "Change status: {{title}}",
+          "body": "Now: {{status}}. Closing records the time it was closed; reopening clears it.",
+          "newStatus": "New status",
+          "confirm": "Save status",
+          "saved": "Incident updated."
+        }
       }
     }
   },

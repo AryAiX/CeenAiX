@@ -231,10 +231,13 @@ export {
   setClinicStatus,
   linkDoctorToClinic,
   fetchAdminClinicDoctors,
+  recordIncident,
+  updateIncident,
 } from './use-admin-dashboard';
 export type {
   AdminInsurancePlanInput,
   AdminOrganizationMember,
+  AdminRecordIncidentInput,
   AdminUserDirectory,
   OrganizationDetailsInput,
 } from './use-admin-dashboard';

@@ -95,6 +95,7 @@ import { OrgEditDialog } from './OrgEditDialog';
 import { OrgMembersDialog } from './OrgMembersDialog';
 import { OrgStatusDialog } from './OrgStatusDialog';
 import { useRoleLabel } from './admin-roles';
+import { IncidentsRegister } from './IncidentsRegister';
 import { adminActionErrorMessage } from './admin-errors';
 import { useIsPhone } from '../../hooks/use-is-phone';
 import { formatClinicDate, formatClinicTime } from '../../lib/clinic-booking-time';
@@ -138,6 +139,7 @@ interface AdminContext {
   loading: boolean;
   error: string | null;
   refreshOrganizations: () => void;
+  refreshCompliance: () => void;
   refreshInsurancePlans: () => void;
   refetchAll: () => void;
 }
@@ -405,6 +407,7 @@ const useAdminContextValue = (): AdminContext => {
       aiDashboard.loading,
     error,
     refreshOrganizations: organizations.refetch,
+    refreshCompliance: compliance.refetch,
     refreshInsurancePlans: insurancePlans.refetch,
     refetchAll: () => {
       void metrics.refetch();
@@ -3630,32 +3633,8 @@ const ComplianceView = ({
           iconTone="bg-amber-50 text-amber-600 ring-amber-100"
         />
       </div>
-      <Card>
-        <h2 className="mb-4 font-['Plus_Jakarta_Sans'] text-lg font-bold">Incidents Register</h2>
-        <div className="space-y-3">
-          {incidents.map((incident) => (
-            <div key={incident.id} className="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-100">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <h3 className="font-semibold text-slate-900">{incident.title}</h3>
-                  <p className="mt-1 text-sm text-slate-600">{incident.summary}</p>
-                </div>
-                <div className="flex gap-2">
-                  <Pill tone={incident.severity === 'critical' || incident.severity === 'high' ? 'rose' : 'amber'}>
-                    {incident.severity}
-                  </Pill>
-                  <Pill tone={incident.status === 'closed' ? 'emerald' : 'amber'}>{incident.status}</Pill>
-                </div>
-              </div>
-            </div>
-          ))}
-          {incidents.length === 0 ? (
-            <div className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">
-              No incidents recorded in the current window.
-            </div>
-          ) : null}
-        </div>
-      </Card>
+      {/* QA-502: record an incident and change its status with a reason (audited). */}
+      <IncidentsRegister incidents={incidents} onChanged={context.refreshCompliance} />
     </div>
   );
 };

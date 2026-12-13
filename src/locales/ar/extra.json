@@ -3577,7 +3577,16 @@
         "alreadyLinked": "هذا الطبيب مرتبط بهذه العيادة بالفعل.",
         "doctorInactive": "حساب هذا الطبيب غير نشط.",
         "clinicNotFound": "لم يتم العثور على هذه العيادة. أعد تحميل الصفحة وحاول مرة أخرى.",
-        "doctorNotFound": "لم يتم العثور على هذا الطبيب. أعد تحميل الصفحة وحاول مرة أخرى."
+        "doctorNotFound": "لم يتم العثور على هذا الطبيب. أعد تحميل الصفحة وحاول مرة أخرى.",
+        "incidentTitleRequired": "أدخل عنوانًا للحادثة.",
+        "incidentTitleTooLong": "العنوان طويل جدًا (٢٠٠ حرف كحد أقصى).",
+        "incidentSummaryRequired": "أدخل ملخصًا للحادثة.",
+        "incidentSummaryTooLong": "الملخص طويل جدًا (٢٠٠٠ حرف كحد أقصى).",
+        "incidentSeverity": "اختر درجة الخطورة.",
+        "incidentStatus": "اختر الحالة.",
+        "incidentFuture": "لا يمكن أن يكون وقت الاكتشاف في المستقبل.",
+        "incidentAffected": "لا يمكن أن يكون عدد السجلات المتأثرة سالبًا.",
+        "incidentNotFound": "هذه الحادثة لم تعد موجودة. أعد تحميل الصفحة."
       },
       "doctors": {
         "licence": {
@@ -3930,7 +3939,8 @@
           "facility_nabidh_settings": "إعدادات نابض للعيادة",
           "conversations": "محادثة",
           "medication_change_requests": "طلب تغيير دواء",
-          "seed": "بيانات تجريبية"
+          "seed": "بيانات تجريبية",
+          "admin_incidents": "حادثة"
         },
         "fields": {
           "role": "الدور",
@@ -3952,7 +3962,11 @@
           "phone": "الهاتف",
           "email": "البريد الإلكتروني",
           "notes": "ملاحظات",
-          "kind": "النوع"
+          "kind": "النوع",
+          "regulator_reported": "إبلاغ الجهة التنظيمية",
+          "severity": "الخطورة",
+          "title": "العنوان",
+          "affected_records": "السجلات المتأثرة"
         }
       },
       "security": {
@@ -3985,6 +3999,57 @@
         "showing_few": "عرض {{shown}} من {{count}} أحداث",
         "showing_many": "عرض {{shown}} من {{count}} حدثًا",
         "showing_other": "عرض {{shown}} من {{count}} حدث"
+      },
+      "incidents": {
+        "title": "سجل الحوادث",
+        "empty": "لا توجد حوادث مسجّلة.",
+        "detected": "اكتُشفت {{when}}",
+        "resolved": "أُغلقت {{when}}",
+        "affected_zero": "لم يتأثر أي سجل",
+        "affected_one": "تأثّر سجل واحد",
+        "affected_two": "تأثّر سجلان",
+        "affected_few": "تأثّرت {{formatted}} سجلات",
+        "affected_many": "تأثّر {{formatted}} سجلًا",
+        "affected_other": "تأثّر {{formatted}} سجل",
+        "reported": "أُبلغت الجهة التنظيمية",
+        "fieldSeverity": "الخطورة",
+        "fieldAffected": "السجلات المتأثرة",
+        "fieldReported": "أُبلغت الجهة التنظيمية (هيئة الصحة بدبي)",
+        "severity": {
+          "low": "منخفضة",
+          "medium": "متوسطة",
+          "high": "عالية",
+          "critical": "حرجة"
+        },
+        "status": {
+          "open": "مفتوحة",
+          "investigating": "قيد التحقيق",
+          "mitigated": "تم الحد منها",
+          "closed": "مغلقة"
+        },
+        "record": {
+          "open": "تسجيل حادثة",
+          "title": "تسجيل حادثة",
+          "hint": "تُحفظ في سجل التدقيق باسمك. لا يُنسخ الملخص إلى سجل التدقيق.",
+          "fieldTitle": "العنوان",
+          "fieldSummary": "الملخص",
+          "summaryHint": "صف ما حدث. لا تذكر أسماء المرضى أو تفاصيلهم الصحية.",
+          "fieldDate": "تاريخ الاكتشاف (دبي)",
+          "fieldTime": "الوقت (بتوقيت دبي)",
+          "timeHint": "اتركهما فارغين لاستخدام الوقت الحالي.",
+          "timeBoth": "أدخل التاريخ والوقت معًا، أو اتركهما فارغين.",
+          "save": "تسجيل الحادثة",
+          "saved": "تم تسجيل الحادثة."
+        },
+        "change": {
+          "open": "تغيير الحالة",
+          "openFor": "تغيير حالة {{title}}",
+          "title": "تغيير الحالة: {{title}}",
+          "body": "الحالة الآن: {{status}}. الإغلاق يسجّل وقت الإغلاق، وإعادة الفتح تمسحه.",
+          "newStatus": "الحالة الجديدة",
+          "confirm": "حفظ الحالة",
+          "saved": "تم تحديث الحادثة."
+        }
       }
     }
   },

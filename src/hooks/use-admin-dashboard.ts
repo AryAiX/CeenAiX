@@ -694,3 +694,50 @@ export async function linkDoctorToClinic(facilityId: string, doctorUserId: strin
   if (!saved?.success || !saved.staff_id) throw new AdminChangeNotSavedError();
   return saved as { success: boolean; staff_id: string };
 }
+
+export interface AdminRecordIncidentInput {
+  title: string;
+  summary: string;
+  severity: AdminIncident['severity'];
+  /** ISO time; null for now. */
+  detectedAt: string | null;
+  affectedRecords: number;
+  regulatorReported: boolean;
+}
+
+/** QA-502: record an incident (audited by the database). */
+export async function recordIncident(input: AdminRecordIncidentInput) {
+  const { data, error } = await supabase.rpc('admin_record_incident', {
+    p_title: input.title.trim(),
+    p_summary: input.summary.trim(),
+    p_severity: input.severity,
+    p_detected_at: input.detectedAt,
+    p_affected_records: input.affectedRecords,
+    p_regulator_reported: input.regulatorReported,
+  });
+  if (error) throw error;
+  const saved = data as AdminIncident | null;
+  if (!saved?.id || saved.title !== input.title.trim() || saved.status !== 'open') throw new AdminChangeNotSavedError();
+  return saved;
+}
+
+/** QA-502: change an incident's status (and whether it was reported to the regulator) with a reason. */
+export async function updateIncident(
+  incidentId: string,
+  status: AdminIncident['status'],
+  reason: string,
+  regulatorReported: boolean
+) {
+  const { data, error } = await supabase.rpc('admin_update_incident', {
+    p_incident_id: incidentId,
+    p_status: status,
+    p_reason: reason.trim(),
+    p_regulator_reported: regulatorReported,
+  });
+  if (error) throw error;
+  const saved = data as AdminIncident | null;
+  if (!saved || saved.id !== incidentId || saved.status !== status || saved.regulator_reported !== regulatorReported) {
+    throw new AdminChangeNotSavedError();
+  }
+  return saved;
+}

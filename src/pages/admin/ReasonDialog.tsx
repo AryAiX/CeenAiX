@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { ADMIN_CHANGE_REASON_MAX_LENGTH } from '../../hooks';
@@ -6,13 +7,16 @@ import { adminActionErrorMessage } from './admin-errors';
 
 /**
  * A confirmation that needs a reason (saved by the database in the audit log), with a
- * plain message when the database refuses. Used for clinic status changes (QA-494).
+ * plain message when the database refuses. Used for clinic status changes (QA-494) and
+ * incident status changes (QA-502, with extra fields in children).
  */
 export const ReasonDialog = ({
   title,
   body,
   confirmLabel,
   destructive = false,
+  ready = true,
+  children,
   onConfirm,
   onClose,
 }: {
@@ -20,6 +24,9 @@ export const ReasonDialog = ({
   body: string;
   confirmLabel: string;
   destructive?: boolean;
+  /** False while the extra fields (children) are not filled in. */
+  ready?: boolean;
+  children?: ReactNode;
   onConfirm: (reason: string) => Promise<void>;
   onClose: () => void;
 }) => {
@@ -45,7 +52,7 @@ export const ReasonDialog = ({
     return () => document.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const canConfirm = !busy && reason.trim().length > 0;
+  const canConfirm = !busy && ready && reason.trim().length > 0;
 
   const confirm = async () => {
     if (!canConfirm) return;
@@ -78,6 +85,7 @@ export const ReasonDialog = ({
         <p id={bodyId} className="mt-2 text-sm text-slate-600">
           {body}
         </p>
+        {children ? <div className="mt-4 space-y-3">{children}</div> : null}
         <div className="mt-4">
           <label htmlFor={reasonId} className="text-sm font-semibold text-slate-700">
             {t('admin.portal.users.change.reason')}

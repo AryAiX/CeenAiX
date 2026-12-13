@@ -9,6 +9,7 @@ import { AdminChangeNotSavedError } from '../../hooks';
  * QA-488: reasons from admin_update_organization_details.
  * QA-493: reasons from admin_onboard_clinic.
  * QA-494: reasons from admin_set_clinic_status / admin_link_doctor_to_clinic.
+ * QA-502: reasons from admin_record_incident / admin_update_incident.
  */
 const KNOWN_REASONS: Array<{ match: string; key: string }> = [
   { match: 'A reason is required', key: 'admin.portal.errors.reasonRequired' },
@@ -40,6 +41,15 @@ const KNOWN_REASONS: Array<{ match: string; key: string }> = [
   { match: "The doctor's account is not active", key: 'admin.portal.errors.doctorInactive' },
   { match: 'Clinic facility not found', key: 'admin.portal.errors.clinicNotFound' },
   { match: 'Doctor profile not found', key: 'admin.portal.errors.doctorNotFound' },
+  { match: 'An incident title is required', key: 'admin.portal.errors.incidentTitleRequired' },
+  { match: 'The incident title is too long', key: 'admin.portal.errors.incidentTitleTooLong' },
+  { match: 'An incident summary is required', key: 'admin.portal.errors.incidentSummaryRequired' },
+  { match: 'The incident summary is too long', key: 'admin.portal.errors.incidentSummaryTooLong' },
+  { match: 'Unknown incident severity', key: 'admin.portal.errors.incidentSeverity' },
+  { match: 'Unknown incident status', key: 'admin.portal.errors.incidentStatus' },
+  { match: 'The detection time is in the future', key: 'admin.portal.errors.incidentFuture' },
+  { match: 'Affected records cannot be negative', key: 'admin.portal.errors.incidentAffected' },
+  { match: 'Incident not found', key: 'admin.portal.errors.incidentNotFound' },
   { match: 'Only super_admin users', key: 'admin.portal.errors.noPermission' },
 ];
 
