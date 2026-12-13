@@ -814,3 +814,36 @@ export async function updateIncident(
   }
   return saved;
 }
+
+/** QA-513: real AI chat counts (sessions, questions, replies, ratings); no message text. */
+export interface AdminAiUsage {
+  sessions_today: number;
+  sessions_7d: number;
+  sessions_30d: number;
+  signed_in_30d: number;
+  guest_30d: number;
+  questions_30d: number;
+  replies_30d: number;
+  helpful_30d: number;
+  not_helpful_30d: number;
+}
+
+export function useAdminAiUsage() {
+  return useQuery<AdminAiUsage>(async () => {
+    const { data, error } = await supabase.rpc('admin_get_ai_usage');
+    if (error) throw error;
+    const raw = (data ?? {}) as Partial<Record<keyof AdminAiUsage, number>>;
+    const n = (key: keyof AdminAiUsage) => Number(raw[key] ?? 0);
+    return {
+      sessions_today: n('sessions_today'),
+      sessions_7d: n('sessions_7d'),
+      sessions_30d: n('sessions_30d'),
+      signed_in_30d: n('signed_in_30d'),
+      guest_30d: n('guest_30d'),
+      questions_30d: n('questions_30d'),
+      replies_30d: n('replies_30d'),
+      helpful_30d: n('helpful_30d'),
+      not_helpful_30d: n('not_helpful_30d'),
+    };
+  }, []);
+}

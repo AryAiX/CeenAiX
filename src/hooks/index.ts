@@ -234,10 +234,12 @@ export {
   linkDoctorToClinic,
   fetchAdminClinicDoctors,
   recordIncident,
+  useAdminAiUsage,
   updateIncident,
 } from './use-admin-dashboard';
 export type {
   AdminAccountStatus,
+  AdminAiUsage,
   AdminUserAccountCounts,
   AdminInsurancePlanInput,
   AdminOrganizationMember,

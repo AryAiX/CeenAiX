@@ -17,7 +17,6 @@ import {
   FileText,
   LockKeyhole,
   LogOut,
-  Phone,
   Plug,
   Search,
   Settings,
@@ -27,7 +26,6 @@ import {
   Terminal,
   UserCog,
   Users,
-  Zap,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -43,7 +41,6 @@ import {
   updateAdminUserRole,
   upsertAdminInsurancePlan,
   useAdminAiAnalytics,
-  useAdminAiDashboard,
   useAdminCompliance,
   useAdminDashboard,
   useAdminDiagnostics,
@@ -79,7 +76,6 @@ import { useAuth } from '../../lib/auth-context';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import type {
   AdminAiAnalyticsPayload,
-  AdminAiDashboardPayload,
   AdminDashboardPayload,
   AdminMetricsPayload,
   AdminSystemHealthPayload,
@@ -94,6 +90,7 @@ import { OrgEditDialog } from './OrgEditDialog';
 import { OrgMembersDialog } from './OrgMembersDialog';
 import { OrgStatusDialog } from './OrgStatusDialog';
 import { useRoleLabel } from './admin-roles';
+import { AiUsageSection } from './AiUsageSection';
 import { IncidentsRegister } from './IncidentsRegister';
 import { ReasonDialog } from './ReasonDialog';
 import { InsurersSection } from './InsurersSection';
@@ -134,7 +131,6 @@ interface AdminContext {
   diagnostics: AdminDiagnosticsData | null;
   dashboard: AdminDashboardPayload | null;
   insurancePlans: InsurancePlan[];
-  aiDashboard: AdminAiDashboardPayload | null;
   loading: boolean;
   error: string | null;
   refreshOrganizations: () => void;
@@ -171,15 +167,6 @@ const formatAed = (value: number | null | undefined) => {
   if (value >= 1_000) return `AED ${(value / 1_000).toFixed(0)}K`;
   return `AED ${value.toLocaleString()}`;
 };
-
-const formatDate = (value: string | null | undefined) =>
-  value
-    ? new Date(value).toLocaleDateString(undefined, {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-      })
-    : '—';
 
 const todayStamp = () =>
   new Date().toLocaleDateString(undefined, {
@@ -273,7 +260,6 @@ const buildAdminSections = (context: AdminContext): AdminNavSection[] => {
           href: '/admin/ai',
           label: 'AI Analytics',
           icon: Brain,
-          badge: compactBadge(ctx?.ai_sessions_today),
           badgeTone: 'teal',
         },
         {
@@ -362,7 +348,6 @@ const useAdminContextValue = (): AdminContext => {
   const diagnostics = useAdminDiagnostics();
   const dashboard = useAdminDashboard();
   const insurancePlans = useAdminInsurancePlans();
-  const aiDashboard = useAdminAiDashboard();
 
   const error =
     [
@@ -374,7 +359,6 @@ const useAdminContextValue = (): AdminContext => {
       diagnostics.error,
       dashboard.error,
       insurancePlans.error,
-      aiDashboard.error,
     ].find(Boolean) ?? null;
 
   return {
@@ -386,7 +370,6 @@ const useAdminContextValue = (): AdminContext => {
     diagnostics: diagnostics.data ?? null,
     dashboard: dashboard.data ?? null,
     insurancePlans: insurancePlans.data ?? [],
-    aiDashboard: aiDashboard.data ?? null,
     loading:
       metrics.loading ||
       organizations.loading ||
@@ -395,8 +378,7 @@ const useAdminContextValue = (): AdminContext => {
       aiAnalytics.loading ||
       diagnostics.loading ||
       dashboard.loading ||
-      insurancePlans.loading ||
-      aiDashboard.loading,
+      insurancePlans.loading,
     error,
     refreshOrganizations: organizations.refetch,
     refreshCompliance: compliance.refetch,
@@ -412,7 +394,6 @@ const useAdminContextValue = (): AdminContext => {
       void diagnostics.refetch();
       void dashboard.refetch();
       void insurancePlans.refetch();
-      void aiDashboard.refetch();
     },
   };
 };
@@ -2783,102 +2764,25 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
 // AI Analytics view
 // ---------------------------------------------------------------------------
 
-type AiTab = 'performance' | 'conversations' | 'population' | 'safety' | 'models';
+type AiTab = 'safety' | 'models';
 
 const AiView = ({ context }: { context: AdminContext }) => {
-  const ctx = context.aiDashboard?.context ?? context.dashboard?.context ?? null;
-  const langs = context.aiDashboard?.languages ?? [];
-  const topics = context.aiDashboard?.topics ?? [];
-  const portals = context.aiDashboard?.portals ?? [];
-  const [tab, setTab] = useState<AiTab>('performance');
+  const { t } = useTranslation();
+  // QA-513: the seeded AI tables (admin_ai_usage_breakdown) are no longer loaded.
+  const ctx = context.dashboard?.context ?? null;
+  const [tab, setTab] = useState<AiTab>('safety');
 
   const tabs: { key: AiTab; label: string }[] = [
-    { key: 'performance', label: 'AI Performance' },
-    { key: 'conversations', label: 'Conversations' },
-    { key: 'population', label: 'Population Health' },
     { key: 'safety', label: 'Safety Monitor' },
     { key: 'models', label: 'Model Management' },
   ];
 
   return (
     <div className="space-y-5">
-      <PageHeader title="AI Analytics" subtitle="Claude Sonnet · CeenAiX AI v2.4.1 · Production">
-        <Pill tone="emerald">
-          ✅ All AI systems operational · {ctx?.ai_avg_response_sec?.toFixed(1) ?? '—'}s avg ·{' '}
-          {ctx?.ai_uptime_pct?.toFixed(2) ?? '—'}% uptime
-        </Pill>
-        {/* The AI analytics RPC only returns a single window; the chips
-            below are intentionally view-state placeholders until the hook
-            supports a date filter. Once it does, the same buttons can set
-            local state and refetch — keeping callsites stable. */}
-        <button
-          type="button"
-          disabled
-          aria-disabled
-          title="Date-window filtering ships when the AI analytics RPC supports a window parameter."
-          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-400 cursor-not-allowed"
-        >
-          today
-        </button>
-        <button
-          type="button"
-          disabled
-          aria-disabled
-          title="Date-window filtering ships when the AI analytics RPC supports a window parameter."
-          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-400 cursor-not-allowed"
-        >
-          week
-        </button>
-        <button
-          type="button"
-          disabled
-          aria-disabled
-          title="Date-window filtering ships when the AI analytics RPC supports a window parameter."
-          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-400 cursor-not-allowed"
-        >
-          month
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            const lines = [
-              'CeenAiX AI Analytics export',
-              `Generated ${new Date().toISOString()}`,
-              '',
-              `Sessions today: ${ctx?.ai_sessions_today ?? '—'}`,
-              `Sessions this month: ${ctx?.ai_sessions_month ?? '—'}`,
-              `Sessions all-time: ${ctx?.ai_sessions_alltime ?? '—'}`,
-              `Active now: ${ctx?.ai_active_now ?? '—'}`,
-              `Avg response: ${ctx?.ai_avg_response_sec ?? '—'}s`,
-              `Uptime: ${ctx?.ai_uptime_pct ?? '—'}%`,
-              `Safety flags today: ${ctx?.ai_safety_flags_today ?? '—'}`,
-              '',
-              'Languages:',
-              ...langs.map((l) => `- ${l.label}: ${l.sessions} sessions (${l.percent ?? '—'}%)`),
-              '',
-              'Topics:',
-              ...topics.map((t) => `- ${t.label}: ${t.sessions ?? '—'} sessions`),
-              '',
-              'Portals:',
-              ...portals.map((p) => `- ${p.label}: ${p.sessions ?? '—'} sessions`),
-            ];
-            const blob = new Blob([lines.join('\n')], {
-              type: 'text/plain;charset=utf-8',
-            });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = `ai-analytics-${new Date().toISOString().slice(0, 10)}.txt`;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            URL.revokeObjectURL(url);
-          }}
-          className="rounded-xl bg-purple-600 px-3 py-2 text-sm font-semibold text-white hover:bg-purple-700"
-        >
-          Export AI Report
-        </button>
-      </PageHeader>
+      {/* QA-513 (and QA-516): the status pill (operational / response / uptime), the always-disabled
+          today / week / month buttons and "Export AI Report" (made-up figures) are removed. */}
+      <PageHeader title={t('admin.portal.ai.title')} subtitle={t('admin.portal.ai.subtitle')} />
+      <AiUsageSection />
 
       <Card className="bg-gradient-to-br from-purple-50 to-violet-50 ring-purple-200">
         <div className="text-xs font-bold uppercase tracking-[0.2em] text-purple-700">CeenAiX Clinical AI</div>
@@ -2889,81 +2793,7 @@ const AiView = ({ context }: { context: AdminContext }) => {
           <Pill tone="blue">UAE Region</Pill>
           <Pill tone="violet">FHIR R4</Pill>
         </div>
-        <div className="mt-3 text-xs text-slate-500">Last updated: {formatDate(ctx?.updated_at)}</div>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <KpiTile
-            label="Sessions Today"
-            value={formatNumber(ctx?.ai_sessions_today ?? 0)}
-            icon={Bot}
-            iconTone="bg-purple-100 text-purple-700 ring-purple-200"
-          />
-          <KpiTile
-            label="Active Now"
-            value={formatNumber(ctx?.ai_active_now ?? 0)}
-            icon={Activity}
-            iconTone="bg-emerald-100 text-emerald-700 ring-emerald-200"
-          />
-          <KpiTile
-            label="Avg Response"
-            value={`${ctx?.ai_avg_response_sec?.toFixed(1) ?? '—'}s`}
-            icon={Zap}
-            iconTone="bg-amber-100 text-amber-700 ring-amber-200"
-          />
-          <KpiTile
-            label="Uptime 30d"
-            value={`${ctx?.ai_uptime_pct?.toFixed(2) ?? '—'}%`}
-            icon={CheckCircle2}
-            iconTone="bg-blue-100 text-blue-700 ring-blue-200"
-          />
-        </div>
       </Card>
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <KpiTile
-          label="AI Sessions Today"
-          value={formatNumber(ctx?.ai_sessions_today ?? 0)}
-          caption={`Active: ${ctx?.ai_active_now ?? 0} sessions`}
-          trend="↑ +23.1% vs yesterday"
-          icon={Bot}
-          iconTone="bg-purple-50 text-purple-600 ring-purple-100"
-        />
-        <KpiTile
-          label="This Month"
-          value={formatNumber(ctx?.ai_sessions_month ?? 0)}
-          caption={`All-time: ${formatNumber(ctx?.ai_sessions_alltime ?? 0)}`}
-          trend="↑ +22.7% vs March"
-          icon={Activity}
-        />
-        <KpiTile
-          label="Patient Satisfaction"
-          value={`${ctx?.ai_satisfaction?.toFixed(1) ?? '—'} ★`}
-          caption={`From ${formatNumber(ctx?.ai_satisfaction_count ?? 0)} ratings`}
-          trend="↑ +0.2 vs last month"
-          icon={CheckCircle2}
-          iconTone="bg-blue-50 text-blue-600 ring-blue-100"
-        />
-        <KpiTile
-          label="AI → Appointment"
-          value={`${ctx?.ai_to_booking_pct?.toFixed(1) ?? '—'}%`}
-          caption={`${formatNumber(ctx?.ai_to_booking_count ?? 0)} bookings today`}
-          icon={Phone}
-          iconTone="bg-emerald-50 text-emerald-600 ring-emerald-100"
-        />
-        <KpiTile
-          label="Safety Flags Today"
-          value={ctx?.ai_safety_flags_today ?? 0}
-          caption={`${ctx?.ai_safety_escalated ?? 0} escalated · ${ctx?.ai_safety_resolved ?? 0} resolved ✅`}
-          icon={AlertTriangle}
-          iconTone="bg-amber-50 text-amber-600 ring-amber-100"
-        />
-        <KpiTile
-          label="AI-Driven Revenue"
-          value={formatAed(ctx?.ai_revenue_today_aed ?? 0)}
-          caption={`Net margin: ${formatAed(ctx?.ai_revenue_net_aed ?? 0)} · ${ctx?.ai_revenue_margin_pct?.toFixed(1) ?? '—'}% margin`}
-          icon={CircleDollarSign}
-          iconTone="bg-rose-50 text-rose-600 ring-rose-100"
-        />
-      </div>
 
       <div className="flex flex-wrap gap-2 border-b border-slate-200">
         {tabs.map((entry) => (
@@ -2981,91 +2811,8 @@ const AiView = ({ context }: { context: AdminContext }) => {
         ))}
       </div>
 
-      {tab === 'performance' ? (
-        <Card>
-          <h2 className="font-['Plus_Jakarta_Sans'] text-lg font-bold">AI Session Volume — April 2026</h2>
-          <div className="mt-4 grid gap-5 lg:grid-cols-3">
-            {portals.map((portal) => (
-              <Card key={portal.id} className="!p-4">
-                <h3 className="font-bold text-slate-900">{portal.label}</h3>
-                <p className="text-xs text-slate-500">{portal.sub_label}</p>
-                <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-                  {portal.metric_1_label ? (
-                    <div className="rounded-lg bg-slate-50 p-2">
-                      <div className="font-bold text-slate-500">{portal.metric_1_label}</div>
-                      <div className="font-['DM_Mono'] text-base font-bold text-slate-900">{portal.metric_1_value}</div>
-                    </div>
-                  ) : null}
-                  {portal.metric_2_label ? (
-                    <div className="rounded-lg bg-slate-50 p-2">
-                      <div className="font-bold text-slate-500">{portal.metric_2_label}</div>
-                      <div className="font-['DM_Mono'] text-base font-bold text-slate-900">{portal.metric_2_value}</div>
-                    </div>
-                  ) : null}
-                  {portal.metric_3_label ? (
-                    <div className="rounded-lg bg-slate-50 p-2">
-                      <div className="font-bold text-slate-500">{portal.metric_3_label}</div>
-                      <div className="font-['DM_Mono'] text-base font-bold text-slate-900">{portal.metric_3_value}</div>
-                    </div>
-                  ) : null}
-                  {portal.metric_4_label ? (
-                    <div className="rounded-lg bg-slate-50 p-2">
-                      <div className="font-bold text-slate-500">{portal.metric_4_label}</div>
-                      <div className="font-['DM_Mono'] text-base font-bold text-slate-900">{portal.metric_4_value}</div>
-                    </div>
-                  ) : null}
-                </div>
-              </Card>
-            ))}
-          </div>
-        </Card>
-      ) : null}
 
-      {tab === 'conversations' ? (
-        <Card>
-          <h2 className="mb-4 font-['Plus_Jakarta_Sans'] text-lg font-bold">Session Language — Today</h2>
-          <ul className="space-y-3">
-            {langs.map((lang) => (
-              <li key={lang.id} className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-100">
-                <div className="flex items-center justify-between">
-                  <div className="font-semibold text-slate-900">{lang.label}</div>
-                  <div className="font-['DM_Mono'] text-sm font-bold text-slate-700">
-                    {formatNumber(lang.sessions)} · {lang.percent.toFixed(0)}%
-                  </div>
-                </div>
-                <div className="mt-2 h-2 w-full rounded-full bg-slate-200">
-                  <div
-                    className="h-2 rounded-full bg-purple-500"
-                    style={{ width: `${Math.min(lang.percent, 100)}%` }}
-                  />
-                </div>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-3 text-xs text-slate-500">
-            62% Arabic reflects UAE population. AI fully bilingual AR/EN throughout all portals.
-          </p>
-        </Card>
-      ) : null}
 
-      {tab === 'population' ? (
-        <Card>
-          <h2 className="mb-4 font-['Plus_Jakarta_Sans'] text-lg font-bold">Top AI Topics Today</h2>
-          <ul className="space-y-3">
-            {topics.map((topic) => (
-              <li key={topic.id} className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-100">
-                <div className="flex items-center justify-between">
-                  <div className="font-semibold text-slate-900">{topic.label}</div>
-                  <div className="font-['DM_Mono'] text-sm font-bold text-slate-700">{topic.percent.toFixed(0)}%</div>
-                </div>
-                <div className="mt-2 h-2 w-full rounded-full bg-slate-200">
-                  <div className="h-2 rounded-full bg-blue-500" style={{ width: `${Math.min(topic.percent, 100)}%` }} />
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      ) : null}
 
       {tab === 'safety' ? (
         <Card>

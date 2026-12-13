@@ -3958,6 +3958,25 @@
         "title": "Insurance",
         "subtitle": "Insurers on the platform and the insurance plan catalog.",
         "onboard": "Onboard Insurer Org"
+      },
+      "ai": {
+        "title": "AI Analytics",
+        "subtitle": "How the AI health assistant is used, from its own records.",
+        "usage": {
+          "label": "AI chat use",
+          "loadFailed": "AI figures couldn't be loaded.",
+          "sessionsToday": "Chats today",
+          "dubaiDay": "Dubai day",
+          "sessions7d": "Chats, last 7 days",
+          "sessions30d": "Chats, last 30 days",
+          "signedInGuests": "{{signedIn}} signed in · {{guests}} guests",
+          "questions30d": "Questions, last 30 days",
+          "replies30d": "AI replies, last 30 days",
+          "ratings30d": "Ratings, last 30 days",
+          "helpfulValue": "{{helpful}} 👍 · {{notHelpful}} 👎",
+          "helpfulShare": "{{percent}}% rated helpful",
+          "noRatings": "No ratings yet"
+        }
       }
     }
   },
