@@ -12,6 +12,7 @@ import {
 } from '../../hooks';
 import { ADMIN_NAV_ITEMS } from './navItems';
 import { adminActionErrorMessage } from './admin-errors';
+import { ReasonDialog } from './ReasonDialog';
 import type { AdminClinicDoctorRecord, AdminClinicRecord } from '../../types';
 
 const emptyForm = {
@@ -44,6 +45,9 @@ export const AdminClinics = () => {
   const [doctorsLoading, setDoctorsLoading] = useState(false);
   const [migrateDoctorId, setMigrateDoctorId] = useState('');
   const [migrateClinicId, setMigrateClinicId] = useState('');
+  const [migrateReason, setMigrateReason] = useState('');
+  const [migrateError, setMigrateError] = useState<string | null>(null);
+  const [statusTarget, setStatusTarget] = useState<AdminClinicRecord | null>(null);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -93,35 +97,32 @@ export const AdminClinics = () => {
     }
   };
 
-  const handleToggleStatus = async (clinic: AdminClinicRecord) => {
-    setMessage(null);
-    try {
-      await setClinicStatus(clinic.facility_id, !clinic.is_active);
-      setMessage(
-        clinic.is_active ? t('admin.clinics.suspendedSuccess') : t('admin.clinics.reactivatedSuccess'),
-      );
-      await refetch();
-    } catch (err) {
-      setMessage(err instanceof Error ? err.message : t('admin.clinics.statusFailed'));
-    }
+  // QA-494: suspend / reactivate needs a confirmation and a reason (audited by the database).
+  const confirmStatus = async (clinic: AdminClinicRecord, reason: string) => {
+    await setClinicStatus(clinic.facility_id, !clinic.is_active, reason);
+    setMessage(clinic.is_active ? t('admin.clinics.suspendedSuccess') : t('admin.clinics.reactivatedSuccess'));
+    await refetch();
   };
 
   const handleMigrate = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!migrateClinicId || !migrateDoctorId) return;
+    if (!migrateClinicId || !migrateDoctorId || !migrateReason.trim()) return;
     setSubmitting(true);
     setMessage(null);
+    setMigrateError(null);
     try {
-      await linkDoctorToClinic(migrateClinicId, migrateDoctorId);
+      await linkDoctorToClinic(migrateClinicId, migrateDoctorId, migrateReason);
       setMessage(t('admin.clinics.migrateSuccess'));
       setShowMigrate(false);
       setMigrateDoctorId('');
+      setMigrateReason('');
       await Promise.all([refetch(), unlinked.refetch()]);
       if (selectedClinicId === migrateClinicId) {
         setClinicDoctors(await fetchAdminClinicDoctors(migrateClinicId));
       }
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : t('admin.clinics.migrateFailed'));
+      // QA-494: the message shows in the form, plain and translated.
+      setMigrateError(adminActionErrorMessage(err, t));
     } finally {
       setSubmitting(false);
     }
@@ -257,7 +258,10 @@ export const AdminClinics = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => void handleToggleStatus(clinic)}
+                    onClick={() => {
+                      setMessage(null);
+                      setStatusTarget(clinic);
+                    }}
                     className="rounded-xl border border-slate-200 px-3 py-1.5 text-sm font-semibold text-slate-700"
                   >
                     {clinic.is_active ? t('admin.clinics.suspend') : t('admin.clinics.reactivate')}
@@ -391,8 +395,32 @@ export const AdminClinics = () => {
                 ))}
               </select>
             </label>
+            <label className="mt-3 block text-sm">
+              <span className="font-medium text-slate-700">{t('admin.portal.users.change.reason')}</span>
+              <textarea
+                required
+                rows={2}
+                maxLength={500}
+                value={migrateReason}
+                onChange={(e) => setMigrateReason(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2"
+              />
+            </label>
+            <p className="mt-1 text-xs text-slate-400">{t('admin.portal.users.change.reasonHint')}</p>
+            {migrateError ? (
+              <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+                {migrateError}
+              </p>
+            ) : null}
             <div className="mt-6 flex justify-end gap-2">
-              <button type="button" onClick={() => setShowMigrate(false)} className="rounded-xl px-4 py-2 text-sm font-semibold text-slate-600">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMigrate(false);
+                  setMigrateError(null);
+                }}
+                className="rounded-xl px-4 py-2 text-sm font-semibold text-slate-600"
+              >
                 {t('clinic.actions.cancel')}
               </button>
               <button
@@ -405,6 +433,18 @@ export const AdminClinics = () => {
             </div>
           </form>
         </div>
+      ) : null}
+      {statusTarget ? (
+        <ReasonDialog
+          title={t(statusTarget.is_active ? 'admin.portal.clinics.suspendTitle' : 'admin.portal.clinics.reactivateTitle', {
+            name: displayName(statusTarget),
+          })}
+          body={t(statusTarget.is_active ? 'admin.portal.clinics.suspendBody' : 'admin.portal.clinics.reactivateBody')}
+          confirmLabel={statusTarget.is_active ? t('admin.clinics.suspend') : t('admin.clinics.reactivate')}
+          destructive={statusTarget.is_active}
+          onConfirm={(reason) => confirmStatus(statusTarget, reason)}
+          onClose={() => setStatusTarget(null)}
+        />
       ) : null}
     </OpsShell>
   );

@@ -665,24 +665,32 @@ export async function onboardClinic(input: AdminOnboardClinicInput): Promise<Adm
   return data as AdminOnboardClinicResult;
 }
 
-export async function setClinicStatus(facilityId: string, isActive: boolean) {
+/** QA-494: suspend or reactivate a clinic with a required reason, saved in the audit log. */
+export async function setClinicStatus(facilityId: string, isActive: boolean, reason: string) {
   const { data, error } = await supabase.rpc('admin_set_clinic_status', {
     p_facility_id: facilityId,
     p_is_active: isActive,
+    p_reason: reason.trim(),
   });
   if (error) {
     throw error;
   }
-  return data as { success: boolean; is_active: boolean };
+  const saved = data as { success?: boolean; is_active?: boolean } | null;
+  if (!saved?.success || saved.is_active !== isActive) throw new AdminChangeNotSavedError();
+  return saved as { success: boolean; is_active: boolean };
 }
 
-export async function linkDoctorToClinic(facilityId: string, doctorUserId: string) {
+/** QA-494: link a doctor to a clinic with a required reason, saved in the audit log. */
+export async function linkDoctorToClinic(facilityId: string, doctorUserId: string, reason: string) {
   const { data, error } = await supabase.rpc('admin_link_doctor_to_clinic', {
     p_facility_id: facilityId,
     p_doctor_user_id: doctorUserId,
+    p_reason: reason.trim(),
   });
   if (error) {
     throw error;
   }
-  return data as { success: boolean; staff_id: string };
+  const saved = data as { success?: boolean; staff_id?: string } | null;
+  if (!saved?.success || !saved.staff_id) throw new AdminChangeNotSavedError();
+  return saved as { success: boolean; staff_id: string };
 }

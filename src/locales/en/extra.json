@@ -3422,7 +3422,12 @@
         "contactEmailInvalid": "The contact email doesn't look right.",
         "nothingChanged": "Nothing was changed.",
         "clinicAdminNotClinic": "The clinic admin email belongs to an account that isn't a clinic account. Change its role on the Users page first (that change is recorded with a reason).",
-        "clinicAdminInactive": "The clinic admin account is suspended. Reactivate it on the Users page first."
+        "clinicAdminInactive": "The clinic admin account is suspended. Reactivate it on the Users page first.",
+        "sameClinicStatus": "The clinic already has this status.",
+        "alreadyLinked": "This doctor is already linked to this clinic.",
+        "doctorInactive": "This doctor's account is not active.",
+        "clinicNotFound": "This clinic wasn't found. Reload the page and try again.",
+        "doctorNotFound": "This doctor wasn't found. Reload the page and try again."
       },
       "doctors": {
         "licence": {
@@ -3651,7 +3656,11 @@
         }
       },
       "clinics": {
-        "adminEmailHint": "The clinic admin email must belong to an active clinic account. Onboarding never changes anyone's role."
+        "adminEmailHint": "The clinic admin email must belong to an active clinic account. Onboarding never changes anyone's role.",
+        "suspendTitle": "Suspend {{name}}",
+        "reactivateTitle": "Reactivate {{name}}",
+        "suspendBody": "Patients can no longer book this clinic's doctors, and its organization is suspended too.",
+        "reactivateBody": "Patients can book this clinic's doctors again, and its organization is active again."
       }
     }
   },

@@ -8,6 +8,7 @@ import { AdminChangeNotSavedError } from '../../hooks';
  * QA-485: reasons from admin_add_organization_member / admin_end_organization_member.
  * QA-488: reasons from admin_update_organization_details.
  * QA-493: reasons from admin_onboard_clinic.
+ * QA-494: reasons from admin_set_clinic_status / admin_link_doctor_to_clinic.
  */
 const KNOWN_REASONS: Array<{ match: string; key: string }> = [
   { match: 'A reason is required', key: 'admin.portal.errors.reasonRequired' },
@@ -34,6 +35,11 @@ const KNOWN_REASONS: Array<{ match: string; key: string }> = [
   { match: 'Nothing was changed', key: 'admin.portal.errors.nothingChanged' },
   { match: 'not a clinic account', key: 'admin.portal.errors.clinicAdminNotClinic' },
   { match: 'The clinic admin account is not active', key: 'admin.portal.errors.clinicAdminInactive' },
+  { match: 'The clinic already has this status', key: 'admin.portal.errors.sameClinicStatus' },
+  { match: 'already linked to this clinic', key: 'admin.portal.errors.alreadyLinked' },
+  { match: "The doctor's account is not active", key: 'admin.portal.errors.doctorInactive' },
+  { match: 'Clinic facility not found', key: 'admin.portal.errors.clinicNotFound' },
+  { match: 'Doctor profile not found', key: 'admin.portal.errors.doctorNotFound' },
   { match: 'Only super_admin users', key: 'admin.portal.errors.noPermission' },
 ];
 
