@@ -2764,7 +2764,7 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
 // AI Analytics view
 // ---------------------------------------------------------------------------
 
-type AiTab = 'safety' | 'models';
+type AiTab = 'safety';
 
 const AiView = ({ context }: { context: AdminContext }) => {
   const { t } = useTranslation();
@@ -2774,7 +2774,6 @@ const AiView = ({ context }: { context: AdminContext }) => {
 
   const tabs: { key: AiTab; label: string }[] = [
     { key: 'safety', label: 'Safety Monitor' },
-    { key: 'models', label: 'Model Management' },
   ];
 
   return (
@@ -2784,16 +2783,9 @@ const AiView = ({ context }: { context: AdminContext }) => {
       <PageHeader title={t('admin.portal.ai.title')} subtitle={t('admin.portal.ai.subtitle')} />
       <AiUsageSection />
 
-      <Card className="bg-gradient-to-br from-purple-50 to-violet-50 ring-purple-200">
-        <div className="text-xs font-bold uppercase tracking-[0.2em] text-purple-700">CeenAiX Clinical AI</div>
-        <div className="mt-1 text-sm text-slate-600">Powered by Claude Sonnet · Anthropic</div>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <Pill tone="purple">{ctx?.platform_version || 'v2.4.1'}</Pill>
-          <Pill tone="emerald">Production</Pill>
-          <Pill tone="blue">UAE Region</Pill>
-          <Pill tone="violet">FHIR R4</Pill>
-        </div>
-      </Card>
+      {/* QA-514: the card said "Powered by Claude Sonnet · Anthropic" with a version, "Production",
+          "UAE Region" and "FHIR R4", and the Model Management tab listed Claude Sonnet / Haiku in
+          the UAE region. The AI chat calls OpenAI gpt-4o (supabase/functions/ai-chat). Removed. */}
 
       <div className="flex flex-wrap gap-2 border-b border-slate-200">
         {tabs.map((entry) => (
@@ -2810,9 +2802,6 @@ const AiView = ({ context }: { context: AdminContext }) => {
           </button>
         ))}
       </div>
-
-
-
 
       {tab === 'safety' ? (
         <Card>
@@ -2847,29 +2836,6 @@ const AiView = ({ context }: { context: AdminContext }) => {
         </Card>
       ) : null}
 
-      {tab === 'models' ? (
-        <Card>
-          <h2 className="mb-4 font-['Plus_Jakarta_Sans'] text-lg font-bold">Model Management</h2>
-          <ul className="space-y-3">
-            <li className="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-100">
-              <div className="flex items-center justify-between">
-                <div className="font-semibold text-slate-900">Claude Sonnet (Anthropic)</div>
-                <Pill tone="emerald">Active</Pill>
-              </div>
-              <div className="text-xs text-slate-500">
-                Primary model · {ctx?.platform_version || 'v2.4.1'} · UAE region
-              </div>
-            </li>
-            <li className="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-100">
-              <div className="flex items-center justify-between">
-                <div className="font-semibold text-slate-900">Claude Haiku (Fallback)</div>
-                <Pill tone="slate">Standby</Pill>
-              </div>
-              <div className="text-xs text-slate-500">Triggers on Anthropic API timeout &gt; 10s</div>
-            </li>
-          </ul>
-        </Card>
-      ) : null}
     </div>
   );
 };
