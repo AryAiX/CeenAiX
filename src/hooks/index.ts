@@ -243,6 +243,8 @@ export type { AdminDoctorCounts, AdminDoctorLicenceGroup, AdminDoctorListRow } f
 export { ADMIN_LIST_PAGE_SIZE, normalizeAdminSearch, useAdminPagedList } from './use-admin-paged-list';
 export { useAdminClinicList, useAdminUnlinkedDoctorList } from './use-admin-clinic-lists';
 export { ADMIN_AUDIT_ACTIONS, useAdminAuditList } from './use-admin-audit';
+export { ADMIN_SECURITY_KINDS, useAdminSecurityList } from './use-admin-security';
+export type { AdminSecurityCounts, AdminSecurityEventRow, AdminSecurityKind } from './use-admin-security';
 export type { AdminAuditAction, AdminAuditFilters, AdminAuditListRow } from './use-admin-audit';
 export type { AdminClinicListRow, AdminUnlinkedDoctorListRow } from './use-admin-clinic-lists';
 export type {

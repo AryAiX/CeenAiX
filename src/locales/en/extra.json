@@ -3756,6 +3756,33 @@
           "notes": "Notes",
           "kind": "Type"
         }
+      },
+      "security": {
+        "title": "Security",
+        "subtitle": "Admin access, role changes and suspensions, from the audit log.",
+        "tilesLabel": "Security events in the last 30 days",
+        "last30Days": "Last 30 days",
+        "kinds": {
+          "admin_granted": "Admin access granted",
+          "admin_removed": "Admin access removed",
+          "role_changed": "Role changed",
+          "suspended": "Suspended",
+          "reactivated": "Reactivated"
+        },
+        "searchLabel": "Search security events",
+        "searchPlaceholder": "Search by the name or email of either person",
+        "kindLabel": "Filter by event",
+        "allKinds": "All events",
+        "change": "{{from}} → {{to}}",
+        "by": "By {{name}}",
+        "system": "the system",
+        "unknownAccount": "Account not found",
+        "loadFailed": "Security events couldn't be loaded.",
+        "loading": "Loading security events…",
+        "noMatch": "No security events match these filters.",
+        "empty": "No security events yet.",
+        "showing_one": "Showing {{shown}} of {{count}} event",
+        "showing_other": "Showing {{shown}} of {{count}} events"
       }
     }
   },

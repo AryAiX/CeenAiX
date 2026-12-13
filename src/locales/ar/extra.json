@@ -3954,6 +3954,37 @@
           "notes": "ملاحظات",
           "kind": "النوع"
         }
+      },
+      "security": {
+        "title": "الأمان",
+        "subtitle": "صلاحيات المسؤول وتغييرات الأدوار وإيقاف الحسابات، من سجل التدقيق.",
+        "tilesLabel": "أحداث الأمان في آخر ٣٠ يومًا",
+        "last30Days": "آخر ٣٠ يومًا",
+        "kinds": {
+          "admin_granted": "منح صلاحية المسؤول",
+          "admin_removed": "إزالة صلاحية المسؤول",
+          "role_changed": "تغيير الدور",
+          "suspended": "إيقاف الحساب",
+          "reactivated": "إعادة تفعيل الحساب"
+        },
+        "searchLabel": "البحث في أحداث الأمان",
+        "searchPlaceholder": "ابحث باسم أو بريد أيٍّ من الشخصين",
+        "kindLabel": "التصفية حسب الحدث",
+        "allKinds": "كل الأحداث",
+        "change": "{{from}} ← {{to}}",
+        "by": "بواسطة {{name}}",
+        "system": "النظام",
+        "unknownAccount": "الحساب غير موجود",
+        "loadFailed": "تعذّر تحميل أحداث الأمان.",
+        "loading": "جارٍ تحميل أحداث الأمان…",
+        "noMatch": "لا توجد أحداث أمان تطابق هذه التصفية.",
+        "empty": "لا توجد أحداث أمان بعد.",
+        "showing_zero": "لا توجد أحداث",
+        "showing_one": "عرض {{shown}} من حدث واحد",
+        "showing_two": "عرض {{shown}} من حدثين",
+        "showing_few": "عرض {{shown}} من {{count}} أحداث",
+        "showing_many": "عرض {{shown}} من {{count}} حدثًا",
+        "showing_other": "عرض {{shown}} من {{count}} حدث"
       }
     }
   },

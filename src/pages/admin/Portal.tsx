@@ -57,13 +57,17 @@ import {
   normalizeAdminUserSearch,
   normalizeAdminSearch,
   ADMIN_AUDIT_ACTIONS,
+  ADMIN_SECURITY_KINDS,
   useAdminAuditList,
+  useAdminSecurityList,
   useAdminDoctorList,
   useAdminDoctorSummary,
   useAdminOrganizationMemberCounts,
 } from '../../hooks';
 import type {
   AdminAuditAction,
+  AdminSecurityEventRow,
+  AdminSecurityKind,
   AdminDoctorLicenceGroup,
   AdminDoctorListRow,
   AdminComplianceData,
@@ -314,8 +318,7 @@ const buildAdminSections = (context: AdminContext): AdminNavSection[] => {
           href: '/admin/security',
           label: 'Security',
           icon: LockKeyhole,
-          badge: compactBadge(context.compliance?.openIncidentCount),
-          badgeTone: 'amber',
+          // QA-501: the Security page no longer lists incidents (they stay on DHA Compliance).
         },
       ],
     },
@@ -3598,7 +3601,7 @@ const ComplianceView = ({
   mode,
 }: {
   context: AdminContext;
-  mode: 'compliance' | 'audit' | 'security';
+  mode: 'compliance' | 'audit';
 }) => {
   if (mode === 'audit') return <AuditLogsView />;
   const incidents = context.compliance?.incidents ?? [];
@@ -3606,10 +3609,7 @@ const ComplianceView = ({
   // ticked) and the DHA score (97.4% when missing) were made up; removed for now.
   return (
     <div className="space-y-5">
-      <PageHeader
-        title={mode === 'security' ? 'Security' : 'DHA Compliance'}
-        subtitle={mode === 'security' ? 'Security incidents & access events' : 'DHA / NABIDH compliance register'}
-      />
+      <PageHeader title="DHA Compliance" subtitle="DHA / NABIDH compliance register" />
       <div className="grid gap-4 md:grid-cols-3">
         <KpiTile
           label="Open Incidents"
@@ -3631,9 +3631,7 @@ const ComplianceView = ({
         />
       </div>
       <Card>
-        <h2 className="mb-4 font-['Plus_Jakarta_Sans'] text-lg font-bold">
-          {mode === 'security' ? 'Security Events' : 'Incidents Register'}
-        </h2>
+        <h2 className="mb-4 font-['Plus_Jakarta_Sans'] text-lg font-bold">Incidents Register</h2>
         <div className="space-y-3">
           {incidents.map((incident) => (
             <div key={incident.id} className="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-100">
@@ -3655,6 +3653,193 @@ const ComplianceView = ({
             <div className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">
               No incidents recorded in the current window.
             </div>
+          ) : null}
+        </div>
+      </Card>
+    </div>
+  );
+};
+
+const SECURITY_KIND_TONE: Record<AdminSecurityKind, 'rose' | 'amber' | 'blue' | 'emerald' | 'slate'> = {
+  admin_granted: 'rose',
+  admin_removed: 'amber',
+  role_changed: 'blue',
+  suspended: 'amber',
+  reactivated: 'emerald',
+};
+
+/**
+ * QA-501: real account-security events from the audit log (admin access granted or removed,
+ * role changes, suspensions, reactivations) with who, whose account, the reason and when.
+ * The page showed the incidents register under the title "Security Events".
+ */
+const SecurityView = () => {
+  const { t, i18n } = useTranslation();
+  const roleLabel = useRoleLabel();
+  const [kind, setKind] = useState<AdminSecurityKind | ''>('');
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(search), 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+  const datesBackwards = from !== '' && to !== '' && to < from;
+  const list = useAdminSecurityList({
+    kind: kind || null,
+    search: debouncedSearch,
+    from: datesBackwards ? null : from || null,
+    to: datesBackwards ? null : to || null,
+  });
+  const left = list.total - list.rows.length;
+  const filtered = kind !== '' || normalizeAdminSearch(debouncedSearch) !== '' || from !== '' || to !== '';
+  const reset = () => {
+    setKind('');
+    setSearch('');
+    setDebouncedSearch('');
+    setFrom('');
+    setTo('');
+  };
+  const when = (value: string) => `${formatClinicDate(value, i18n.language)} · ${formatClinicTime(value, i18n.language)}`;
+  const valueLabel = (event: AdminSecurityEventRow, value: string | null) => {
+    if (!value) return '—';
+    return event.kind === 'suspended' || event.kind === 'reactivated'
+      ? t(`admin.portal.users.status.${value}`, { defaultValue: value })
+      : roleLabel(value);
+  };
+  const fieldClass = 'rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm';
+
+  return (
+    <div className="space-y-5">
+      <PageHeader title={t('admin.portal.security.title')} subtitle={t('admin.portal.security.subtitle')} />
+      <section aria-label={t('admin.portal.security.tilesLabel')} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        {ADMIN_SECURITY_KINDS.map((value) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={kind === value}
+            onClick={() => setKind(kind === value ? '' : value)}
+            className={`rounded-2xl border bg-white p-5 text-start shadow-sm transition hover:border-teal-300 ${
+              kind === value ? 'border-teal-400 ring-2 ring-teal-100' : 'border-slate-200'
+            }`}
+          >
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">
+              {t(`admin.portal.security.kinds.${value}`)}
+            </p>
+            <p className="mt-2 font-['DM_Mono'] text-3xl font-bold text-slate-900">
+              {formatLocaleDigits(list.counts[value], i18n.language)}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">{t('admin.portal.security.last30Days')}</p>
+          </button>
+        ))}
+      </section>
+      <Card>
+        <div className="mb-4 flex flex-wrap items-end gap-3">
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            aria-label={t('admin.portal.security.searchLabel')}
+            placeholder={t('admin.portal.security.searchPlaceholder')}
+            className={`${fieldClass} w-full max-w-sm`}
+          />
+          <select
+            value={kind}
+            onChange={(event) => setKind(event.target.value as AdminSecurityKind | '')}
+            aria-label={t('admin.portal.security.kindLabel')}
+            className={fieldClass}
+          >
+            <option value="">{t('admin.portal.security.allKinds')}</option>
+            {ADMIN_SECURITY_KINDS.map((value) => (
+              <option key={value} value={value}>
+                {t(`admin.portal.security.kinds.${value}`)}
+              </option>
+            ))}
+          </select>
+          <label className="text-xs text-slate-500">
+            {t('admin.portal.audit.list.from')}
+            <input type="date" value={from} onChange={(event) => setFrom(event.target.value)} className={`${fieldClass} mt-1 block`} />
+          </label>
+          <label className="text-xs text-slate-500">
+            {t('admin.portal.audit.list.to')}
+            <input type="date" value={to} onChange={(event) => setTo(event.target.value)} className={`${fieldClass} mt-1 block`} />
+          </label>
+          {filtered ? (
+            <button type="button" onClick={reset} className="px-2 py-2 text-sm font-semibold text-teal-700 underline">
+              {t('admin.portal.audit.list.reset')}
+            </button>
+          ) : null}
+        </div>
+        {datesBackwards ? (
+          <p role="alert" className="mb-3 text-sm text-rose-700">
+            {t('admin.portal.audit.list.datesBackwards')}
+          </p>
+        ) : null}
+        {list.error ? (
+          <div role="alert" className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">
+            {t('admin.portal.security.loadFailed')}
+            <button type="button" onClick={list.refetch} className="font-semibold underline">
+              {t('admin.portal.doctors.list.retry')}
+            </button>
+          </div>
+        ) : null}
+        <ul className="divide-y divide-slate-100">
+          {list.rows.map((event) => (
+            <li key={event.id} className="flex flex-wrap items-start justify-between gap-3 py-3 text-sm">
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Pill tone={SECURITY_KIND_TONE[event.kind]}>{t(`admin.portal.security.kinds.${event.kind}`)}</Pill>
+                  <span className="font-semibold text-slate-900">{event.target_name ?? t('admin.portal.security.unknownAccount')}</span>
+                  {event.target_email ? (
+                    <span dir="ltr" className="text-xs text-slate-500">
+                      {event.target_email}
+                    </span>
+                  ) : null}
+                </div>
+                <p className="text-slate-700">
+                  {t('admin.portal.security.change', {
+                    from: valueLabel(event, event.from_value),
+                    to: valueLabel(event, event.to_value),
+                  })}
+                </p>
+                {event.reason ? (
+                  <p className="text-slate-700">
+                    <span className="font-semibold">{t('admin.portal.audit.list.reason')}</span> {event.reason}
+                  </p>
+                ) : null}
+                <p className="text-xs text-slate-500">
+                  {t('admin.portal.security.by', { name: event.actor_name ?? t('admin.portal.security.system') })}
+                </p>
+              </div>
+              <span className="whitespace-nowrap text-xs text-slate-500">{when(event.created_at)}</span>
+            </li>
+          ))}
+        </ul>
+        {!list.loading && !list.error && list.rows.length === 0 ? (
+          <p className="py-10 text-center text-sm text-slate-500">
+            {filtered ? t('admin.portal.security.noMatch') : t('admin.portal.security.empty')}
+          </p>
+        ) : null}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
+          <span>
+            {list.loading && list.rows.length === 0
+              ? t('admin.portal.security.loading')
+              : list.error
+                ? null
+                : t('admin.portal.security.showing', { shown: list.rows.length, count: list.total })}
+          </span>
+          {left > 0 ? (
+            <button
+              type="button"
+              onClick={list.loadMore}
+              disabled={list.loadingMore}
+              className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            >
+              {list.loadingMore
+                ? t('admin.portal.doctors.list.loadingMore')
+                : t('admin.portal.doctors.list.showMore', { count: left })}
+            </button>
           ) : null}
         </div>
       </Card>
@@ -4239,8 +4424,8 @@ const AdminBody = ({ page, context }: { page: AdminPage; context: AdminContext }
   if (page === 'integrations') return <ServicesView context={context} mode="integrations" />;
   if (page === 'system') return <ServicesView context={context} mode="system" />;
   if (page === 'nabidh') return <ServicesView context={context} mode="nabidh" />;
-  if (page === 'compliance' || page === 'audit' || page === 'security')
-    return <ComplianceView context={context} mode={page} />;
+  if (page === 'security') return <SecurityView />;
+  if (page === 'compliance' || page === 'audit') return <ComplianceView context={context} mode={page} />;
   if (page === 'revenue') return <RevenueView context={context} />;
   if (page === 'diagnostics') return <DiagnosticsView context={context} />;
   if (page === 'users') return <UsersView />;
