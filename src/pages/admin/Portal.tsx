@@ -133,6 +133,8 @@ interface AdminContext {
   error: string | null;
   refreshOrganizations: () => void;
   refreshCompliance: () => void;
+  refreshSystemHealth: () => void;
+  systemHealthError: string | null;
   complianceError: string | null;
   refreshInsurancePlans: () => void;
   insurancePlansError: string | null;
@@ -152,9 +154,6 @@ interface AdminNavSection {
   label: string;
   items: AdminNavItem[];
 }
-
-const titleCase = (value: string) =>
-  value.replace(/_/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase());
 
 const formatNumber = (value: number | null | undefined) =>
   typeof value === 'number' ? value.toLocaleString() : '0';
@@ -400,6 +399,8 @@ const useAdminContextValue = (): AdminContext => {
     error,
     refreshOrganizations: organizations.refetch,
     refreshCompliance: compliance.refetch,
+    refreshSystemHealth: () => void systemHealth.refetch(),
+    systemHealthError: systemHealth.error ?? null,
     complianceError: compliance.error ?? null,
     refreshInsurancePlans: insurancePlans.refetch,
     insurancePlansError: insurancePlans.error ?? null,
@@ -2814,27 +2815,41 @@ const ServicesView = ({
   mode: 'system' | 'integrations';
 }) => {
   const { t } = useTranslation();
+  const failed = Boolean(context.systemHealthError) && !context.systemHealth;
+  useEffect(() => {
+    if (failed) console.error('[admin] system health failed to load:', context.systemHealthError);
+  }, [failed, context.systemHealthError]);
   const services =
     mode === 'integrations'
       ? context.systemHealth?.integrations ?? []
       : [...(context.systemHealth?.services ?? []), ...(context.systemHealth?.aiServices ?? [])];
 
+  // QA-520: translated, statuses and categories in words, Dubai times, a plain load error.
   return (
     <div className="space-y-5">
       <PageHeader
-        title={mode === 'integrations' ? 'Integrations' : 'System Health'}
-        subtitle="Latest service health snapshots"
+        title={t(mode === 'integrations' ? 'admin.portal.services.integrationsTitle' : 'admin.portal.services.systemTitle')}
+        subtitle={t('admin.portal.services.subtitle')}
       />
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {services.map((service) => (
-          <ServiceCard key={service.id} service={service} />
-        ))}
-        {services.length === 0 ? (
-          <Card className="md:col-span-2 xl:col-span-3">
-            <div className="py-12 text-center text-slate-500">{t('admin.portal.services.noLiveChecks')}</div>
-          </Card>
-        ) : null}
-      </div>
+      {failed ? (
+        <div role="alert" className="flex flex-wrap items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+          {t('admin.portal.services.loadFailed')}
+          <button type="button" onClick={context.refreshSystemHealth} className="font-semibold underline">
+            {t('admin.portal.doctors.list.retry')}
+          </button>
+        </div>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {services.map((service) => (
+            <ServiceCard key={service.id} service={service} />
+          ))}
+          {services.length === 0 ? (
+            <Card className="md:col-span-2 xl:col-span-3">
+              <div className="py-12 text-center text-slate-500">{t('admin.portal.services.noLiveChecks')}</div>
+            </Card>
+          ) : null}
+        </div>
+      )}
     </div>
   );
 };
@@ -2850,26 +2865,40 @@ const NabidhView = () => {
   );
 };
 
-const ServiceCard = ({ service }: { service: ServiceHealthSnapshot }) => (
-  <Card>
-    <div className="flex items-start justify-between gap-3">
-      <div>
-        <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">{service.service_name}</h3>
-        <p className="text-xs text-slate-500">
-          {service.region ?? 'UAE'} · {titleCase(service.category)}
-        </p>
+const ServiceCard = ({ service }: { service: ServiceHealthSnapshot }) => {
+  const { t, i18n } = useTranslation();
+  return (
+    <Card>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">{service.service_name}</h3>
+          <p className="text-xs text-slate-500">
+            {[service.region, t(`admin.portal.services.category.${service.category}`, { defaultValue: service.category })]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        </div>
+        <Pill tone={service.status === 'healthy' ? 'emerald' : service.status === 'degraded' ? 'amber' : 'rose'}>
+          {t(`admin.portal.services.status.${service.status}`, { defaultValue: service.status })}
+        </Pill>
       </div>
-      <Pill tone={service.status === 'healthy' ? 'emerald' : service.status === 'degraded' ? 'amber' : 'rose'}>
-        {service.status}
-      </Pill>
-    </div>
-    <div className="mt-3 rounded-xl bg-slate-50 p-3 text-sm">
-      <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Latency</div>
-      <div className="font-['DM_Mono'] text-2xl font-bold text-slate-900">{service.latency_ms ?? 0}ms</div>
-    </div>
-    <p className="mt-3 text-sm text-slate-500">{service.message ?? 'No current incidents reported.'}</p>
-  </Card>
-);
+      <div className="mt-3 rounded-xl bg-slate-50 p-3 text-sm">
+        <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{t('admin.portal.services.latency')}</div>
+        <div className="font-['DM_Mono'] text-2xl font-bold text-slate-900">
+          {service.latency_ms == null
+            ? '—'
+            : t('admin.portal.services.ms', { value: formatLocaleDigits(service.latency_ms, i18n.language) })}
+        </div>
+      </div>
+      {service.message ? <p className="mt-3 text-sm text-slate-500">{service.message}</p> : null}
+      <p className="mt-2 text-xs text-slate-400">
+        {t('admin.portal.services.checked', {
+          when: `${formatClinicDate(service.observed_at, i18n.language)} · ${formatClinicTime(service.observed_at, i18n.language)}`,
+        })}
+      </p>
+    </Card>
+  );
+};
 
 const ComplianceView = ({
   context,

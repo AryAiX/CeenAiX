@@ -3979,7 +3979,25 @@
         }
       },
       "services": {
-        "noLiveChecks": "No live health checks are recorded. A service shows here only when a health monitor has checked it in the last 15 minutes."
+        "noLiveChecks": "No live health checks are recorded. A service shows here only when a health monitor has checked it in the last 15 minutes.",
+        "integrationsTitle": "Integrations",
+        "systemTitle": "System Health",
+        "subtitle": "Health checks recorded in the last 15 minutes.",
+        "loadFailed": "Health checks couldn't be loaded.",
+        "latency": "Response time",
+        "ms": "{{value}} ms",
+        "checked": "Checked {{when}}",
+        "status": {
+          "healthy": "Healthy",
+          "degraded": "Slow",
+          "down": "Down",
+          "unknown": "Not known"
+        },
+        "category": {
+          "core": "Platform",
+          "integration": "Integration",
+          "ai": "AI"
+        }
       },
       "nabidh": {
         "title": "NABIDH",
