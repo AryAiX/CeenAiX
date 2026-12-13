@@ -2555,13 +2555,7 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
         title="Insurance Partners"
         subtitle="Manage insurer integrations, claims processing, fraud monitoring, and API health"
       >
-        <button
-          type="button"
-          onClick={() => navigate('/admin/ai-analytics')}
-          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-        >
-          Analytics
-        </button>
+        {/* QA-511: "Analytics" opened AI Analytics, which is not about insurance; removed. */}
         <button
           type="button"
           onClick={() => navigate('/admin/organizations')}
