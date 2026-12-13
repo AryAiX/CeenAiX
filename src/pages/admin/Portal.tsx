@@ -1458,7 +1458,9 @@ const DashboardView = ({ context }: { context: AdminContext }) => {
  */
 const PatientsView = () => {
   const { t, i18n } = useTranslation();
-  const navigate = useNavigate();
+  // QA-507: "Register Patient" opened the sign-up page while the admin was signed in (it sent the
+  // admin to onboarding) and "Analytics" opened AI Analytics, which is not about patients.
+  // Patients sign up themselves; both buttons are removed.
   // QA-505: real counts (the tiles and tabs were seeded example figures) and an account status
   // filter: an account is active or suspended ("Inactive" and "Flagged" did not exist).
   const counts = useAdminUserAccountCounts('patient');
@@ -1482,24 +1484,6 @@ const PatientsView = () => {
       onChanged={() => void counts.refetch()}
       title={t('admin.portal.patients.title')}
       showingKey="admin.portal.patients.showing"
-      actions={
-        <>
-          <button
-            type="button"
-            onClick={() => navigate('/admin/ai-analytics')}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-          >
-            Analytics
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate('/auth/register?role=patient')}
-            className="rounded-xl bg-teal-600 px-3 py-2 text-sm font-semibold text-white hover:bg-teal-700"
-          >
-            Register Patient
-          </button>
-        </>
-      }
     >
       {counts.error && !counts.data ? (
         <div role="alert" className="flex flex-wrap items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
