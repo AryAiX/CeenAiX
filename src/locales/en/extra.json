@@ -3769,6 +3769,16 @@
           "severity": "Severity",
           "title": "Title",
           "affected_records": "Records affected"
+        },
+        "title": "Audit Logs",
+        "system": "System",
+        "columns": {
+          "actor": "Who",
+          "action": "Action",
+          "area": "Area",
+          "details": "Details",
+          "record": "Record",
+          "when": "When (Dubai)"
         }
       },
       "security": {
@@ -3844,6 +3854,14 @@
           "confirm": "Save status",
           "saved": "Incident updated."
         }
+      },
+      "compliance": {
+        "title": "DHA Compliance",
+        "subtitle": "Incidents register and audit activity.",
+        "loadFailed": "Compliance data couldn't be loaded.",
+        "openIncidents": "Open incidents",
+        "auditEvents30d": "Audit events, last 30 days",
+        "openHighSeverity": "Open high or critical incidents"
       }
     }
   },

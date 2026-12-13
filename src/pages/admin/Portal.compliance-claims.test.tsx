@@ -90,8 +90,8 @@ describe('No made-up compliance claims (QA-498)', () => {
     expect(main).not.toHaveTextContent(/DHA Score/);
     expect(main).not.toHaveTextContent('97.4');
     // The real figures stay.
-    expect(screen.getByText('Open Incidents')).toBeInTheDocument();
-    expect(screen.getByText('Audit Events 30d')).toBeInTheDocument();
+    expect(screen.getByText('Open incidents')).toBeInTheDocument();
+    expect(screen.getByText('Audit events, last 30 days')).toBeInTheDocument();
   });
 
   it('the Security page has no DHA score either', () => {

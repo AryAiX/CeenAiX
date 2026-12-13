@@ -66,6 +66,7 @@ import {
 } from '../../hooks';
 import type {
   AdminAuditAction,
+  AdminAuditListRow,
   AdminSecurityEventRow,
   AdminSecurityKind,
   AdminDoctorLicenceGroup,
@@ -140,6 +141,7 @@ interface AdminContext {
   error: string | null;
   refreshOrganizations: () => void;
   refreshCompliance: () => void;
+  complianceError: string | null;
   refreshInsurancePlans: () => void;
   refetchAll: () => void;
 }
@@ -408,6 +410,7 @@ const useAdminContextValue = (): AdminContext => {
     error,
     refreshOrganizations: organizations.refetch,
     refreshCompliance: compliance.refetch,
+    complianceError: compliance.error ?? null,
     refreshInsurancePlans: insurancePlans.refetch,
     refetchAll: () => {
       void metrics.refetch();
@@ -3606,35 +3609,57 @@ const ComplianceView = ({
   context: AdminContext;
   mode: 'compliance' | 'audit';
 }) => {
+  const { t, i18n } = useTranslation();
+  const failed = Boolean(context.complianceError) && !context.compliance;
+  useEffect(() => {
+    if (failed) console.error('[admin] compliance failed to load:', context.complianceError);
+  }, [failed, context.complianceError]);
   if (mode === 'audit') return <AuditLogsView />;
   const incidents = context.compliance?.incidents ?? [];
+  const digits = (value: number | null | undefined) => formatLocaleDigits(value ?? 0, i18n.language);
+  // QA-503: only open incidents count as high-severity flags (closed ones were counted too).
+  const openHighSeverity = incidents.filter(
+    (i) => (i.severity === 'critical' || i.severity === 'high') && (i.status === 'open' || i.status === 'investigating')
+  ).length;
   // QA-498: the compliance checklist (licence, NABIDH, ISO, encryption, retention claims, always
   // ticked) and the DHA score (97.4% when missing) were made up; removed for now.
   return (
     <div className="space-y-5">
-      <PageHeader title="DHA Compliance" subtitle="DHA / NABIDH compliance register" />
-      <div className="grid gap-4 md:grid-cols-3">
-        <KpiTile
-          label="Open Incidents"
-          value={formatNumber(context.compliance?.openIncidentCount)}
-          icon={AlertTriangle}
-          iconTone="bg-rose-50 text-rose-600 ring-rose-100"
-        />
-        <KpiTile
-          label="Audit Events 30d"
-          value={formatNumber(context.compliance?.auditEventCount30d)}
-          icon={ClipboardList}
-          iconTone="bg-teal-50 text-teal-600 ring-teal-100"
-        />
-        <KpiTile
-          label="High-Severity Flags"
-          value={formatNumber(incidents.filter((i) => i.severity === 'critical' || i.severity === 'high').length)}
-          icon={LockKeyhole}
-          iconTone="bg-amber-50 text-amber-600 ring-amber-100"
-        />
-      </div>
-      {/* QA-502: record an incident and change its status with a reason (audited). */}
-      <IncidentsRegister incidents={incidents} onChanged={context.refreshCompliance} />
+      <PageHeader title={t('admin.portal.compliance.title')} subtitle={t('admin.portal.compliance.subtitle')} />
+      {failed ? (
+        // QA-503: a failed load showed zeros and "No incidents recorded", as if that were the answer.
+        <div role="alert" className="flex flex-wrap items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+          {t('admin.portal.compliance.loadFailed')}
+          <button type="button" onClick={context.refreshCompliance} className="font-semibold underline">
+            {t('admin.portal.doctors.list.retry')}
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="grid gap-4 md:grid-cols-3">
+            <KpiTile
+              label={t('admin.portal.compliance.openIncidents')}
+              value={digits(context.compliance?.openIncidentCount)}
+              icon={AlertTriangle}
+              iconTone="bg-rose-50 text-rose-600 ring-rose-100"
+            />
+            <KpiTile
+              label={t('admin.portal.compliance.auditEvents30d')}
+              value={digits(context.compliance?.auditEventCount30d)}
+              icon={ClipboardList}
+              iconTone="bg-teal-50 text-teal-600 ring-teal-100"
+            />
+            <KpiTile
+              label={t('admin.portal.compliance.openHighSeverity')}
+              value={digits(openHighSeverity)}
+              icon={LockKeyhole}
+              iconTone="bg-amber-50 text-amber-600 ring-amber-100"
+            />
+          </div>
+          {/* QA-502: record an incident and change its status with a reason (audited). */}
+          <IncidentsRegister incidents={incidents} onChanged={context.refreshCompliance} />
+        </>
+      )}
     </div>
   );
 };
@@ -3864,13 +3889,32 @@ const AuditLogsView = () => {
   // QA-500: areas and fields in words (unknown ones keep their database name).
   const area = (value: string) => t(`admin.portal.audit.areas.${value}`, { defaultValue: value });
   const field = (value: string) => t(`admin.portal.audit.fields.${value}`, { defaultValue: value });
+  const isPhone = useIsPhone();
+  const actorName = (event: AdminAuditListRow) => event.actor_name ?? t('admin.portal.audit.system');
+  const details = (event: AdminAuditListRow) =>
+    event.reason || event.changed_fields?.length ? (
+      <div>
+        {event.reason ? (
+          <div>
+            <span className="font-semibold">{t('admin.portal.audit.list.reason')}</span> {event.reason}
+          </div>
+        ) : null}
+        {event.changed_fields?.length ? (
+          <div className="text-xs text-slate-500">
+            {t('admin.portal.audit.list.changed', {
+              fields: event.changed_fields.map(field).join(i18n.language.startsWith('ar') ? '، ' : ', '),
+            })}
+          </div>
+        ) : null}
+      </div>
+    ) : null;
   const fieldClass = 'rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm';
 
   return (
     <div className="space-y-5">
       {/* QA-498: "7yr retention" was not true (nothing keeps or removes rows by age). The database
           has no rule that lets anyone edit or delete an audit row. */}
-      <PageHeader title="Audit Logs" subtitle={t('admin.portal.audit.subtitle')} />
+      <PageHeader title={t('admin.portal.audit.title')} subtitle={t('admin.portal.audit.subtitle')} />
       <Card>
         <div className="mb-4 flex flex-wrap items-end gap-3">
           <input
@@ -3944,60 +3988,74 @@ const AuditLogsView = () => {
             </button>
           </div>
         ) : null}
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-sm">
-            <thead className="text-start text-[11px] uppercase tracking-wider text-slate-500">
-              <tr>
-                <th className="px-3 py-2 text-start">Actor</th>
-                <th className="px-3 py-2 text-start">Action</th>
-                <th className="px-3 py-2 text-start">Area</th>
-                <th className="px-3 py-2 text-start">Details</th>
-                <th className="px-3 py-2 text-start">Record</th>
-                <th className="px-3 py-2 text-start">Timestamp</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {list.rows.map((event) => (
-                <tr key={event.id}>
-                  <td className="px-3 py-2">
-                    <div className="font-semibold text-slate-900">{event.actor_name ?? 'System'}</div>
-                    {event.actor_email ? (
-                      <div dir="ltr" className="text-start text-xs text-slate-500">
-                        {event.actor_email}
-                      </div>
-                    ) : null}
-                  </td>
-                  <td className="px-3 py-2 text-slate-700">{t(`admin.portal.audit.actions.${event.action}`)}</td>
-                  <td className="px-3 py-2 text-slate-500">{area(event.table_name)}</td>
-                  <td className="px-3 py-2 text-slate-700">
-                    {event.reason ? (
-                      <div>
-                        <span className="font-semibold">{t('admin.portal.audit.list.reason')}</span> {event.reason}
-                      </div>
-                    ) : null}
-                    {event.changed_fields?.length ? (
-                      <div className="text-xs text-slate-500">
-                        {t('admin.portal.audit.list.changed', { fields: event.changed_fields.map(field).join(i18n.language.startsWith('ar') ? '، ' : ', ') })}
-                      </div>
-                    ) : null}
-                    {!event.reason && !event.changed_fields?.length ? '—' : null}
-                  </td>
-                  <td dir="ltr" className="px-3 py-2 text-start font-['DM_Mono'] text-xs text-slate-500">
-                    {event.record_id ?? '—'}
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2 text-slate-500">{when(event.created_at)}</td>
-                </tr>
-              ))}
-              {!list.loading && !list.error && list.rows.length === 0 ? (
+        {isPhone ? (
+          // QA-503: cards on a phone (the five-column table did not fit).
+          <ul className="divide-y divide-slate-100">
+            {list.rows.map((event) => (
+              <li key={event.id} className="space-y-1 py-3 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-slate-900">{actorName(event)}</span>
+                  <span className="text-xs text-slate-500">{when(event.created_at)}</span>
+                </div>
+                {event.actor_email ? (
+                  <div dir="ltr" className="text-start text-xs text-slate-500">
+                    {event.actor_email}
+                  </div>
+                ) : null}
+                <div className="text-slate-700">
+                  {t(`admin.portal.audit.actions.${event.action}`)} · {area(event.table_name)}
+                </div>
+                {details(event)}
+                {event.record_id ? (
+                  <div dir="ltr" className="text-start font-['DM_Mono'] text-xs text-slate-400">
+                    {event.record_id}
+                  </div>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-sm">
+              <thead className="text-start text-[11px] uppercase tracking-wider text-slate-500">
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-sm text-slate-500">
-                    {filtered ? t('admin.portal.audit.list.noMatch') : t('admin.portal.audit.list.empty')}
-                  </td>
+                  <th className="px-3 py-2 text-start">{t('admin.portal.audit.columns.actor')}</th>
+                  <th className="px-3 py-2 text-start">{t('admin.portal.audit.columns.action')}</th>
+                  <th className="px-3 py-2 text-start">{t('admin.portal.audit.columns.area')}</th>
+                  <th className="px-3 py-2 text-start">{t('admin.portal.audit.columns.details')}</th>
+                  <th className="px-3 py-2 text-start">{t('admin.portal.audit.columns.record')}</th>
+                  <th className="px-3 py-2 text-start">{t('admin.portal.audit.columns.when')}</th>
                 </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {list.rows.map((event) => (
+                  <tr key={event.id}>
+                    <td className="px-3 py-2">
+                      <div className="font-semibold text-slate-900">{actorName(event)}</div>
+                      {event.actor_email ? (
+                        <div dir="ltr" className="text-start text-xs text-slate-500">
+                          {event.actor_email}
+                        </div>
+                      ) : null}
+                    </td>
+                    <td className="px-3 py-2 text-slate-700">{t(`admin.portal.audit.actions.${event.action}`)}</td>
+                    <td className="px-3 py-2 text-slate-500">{area(event.table_name)}</td>
+                    <td className="px-3 py-2 text-slate-700">{details(event) ?? '—'}</td>
+                    <td dir="ltr" className="px-3 py-2 text-start font-['DM_Mono'] text-xs text-slate-500">
+                      {event.record_id ?? '—'}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2 text-slate-500">{when(event.created_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {!list.loading && !list.error && list.rows.length === 0 ? (
+          <p className="py-12 text-center text-sm text-slate-500">
+            {filtered ? t('admin.portal.audit.list.noMatch') : t('admin.portal.audit.list.empty')}
+          </p>
+        ) : null}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
           <span>
             {list.loading && list.rows.length === 0

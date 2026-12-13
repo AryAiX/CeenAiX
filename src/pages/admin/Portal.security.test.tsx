@@ -129,7 +129,7 @@ describe('Security page shows real account-security events (QA-501)', () => {
     await renderSecurity();
 
     const main = screen.getByRole('main');
-    expect(main).not.toHaveTextContent(/Test Incident Title|Security Events|Incidents Register|Open Incidents/);
+    expect(main).not.toHaveTextContent(/Test Incident Title|Security Events|Incidents Register|Open Incidents/i);
   });
 
   it('the menu has no incident count on Security', async () => {
