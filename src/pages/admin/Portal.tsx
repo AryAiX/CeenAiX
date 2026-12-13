@@ -327,6 +327,30 @@ const buildAdminSections = (context: AdminContext): AdminNavSection[] => {
   ];
 };
 
+/**
+ * QA-518: a service health check counts only if it was observed in the last 15 minutes.
+ * Nothing in the platform writes service_health_snapshots; its rows are seeded examples
+ * (e.g. "NABIDH Gateway degraded", "Daman API 3,200 ms", "Sign-in success rate 99.9%") stamped
+ * with the time the seed ran, so the pages showed them as live. A real monitor that writes
+ * fresh checks will show up again.
+ */
+const SERVICE_CHECK_FRESH_MS = 15 * 60 * 1000;
+const freshChecks = (rows: ServiceHealthSnapshot[] | undefined, now: number) =>
+  (rows ?? []).filter((row) => {
+    const observed = Date.parse(row.observed_at);
+    return Number.isFinite(observed) && now - observed <= SERVICE_CHECK_FRESH_MS && observed - now <= 60_000;
+  });
+const onlyFreshChecks = (payload: AdminSystemHealthPayload | null): AdminSystemHealthPayload | null => {
+  if (!payload) return null;
+  const now = Date.now();
+  return {
+    ...payload,
+    services: freshChecks(payload.services, now),
+    integrations: freshChecks(payload.integrations, now),
+    aiServices: freshChecks(payload.aiServices, now),
+  };
+};
+
 const degradedServiceCount = (systemHealth: AdminSystemHealthPayload | null) => {
   const services = [
     ...(systemHealth?.services ?? []),
@@ -360,7 +384,7 @@ const useAdminContextValue = (): AdminContext => {
     metrics: metrics.data ?? null,
     organizations: organizations.data ?? [],
     compliance: compliance.data ?? null,
-    systemHealth: systemHealth.data ?? null,
+    systemHealth: onlyFreshChecks(systemHealth.data ?? null),
     diagnostics: diagnostics.data ?? null,
     dashboard: dashboard.data ?? null,
     insurancePlans: insurancePlans.data ?? [],
@@ -2788,6 +2812,7 @@ const ServicesView = ({
   context: AdminContext;
   mode: 'system' | 'integrations' | 'nabidh';
 }) => {
+  const { t } = useTranslation();
   const services =
     mode === 'integrations'
       ? context.systemHealth?.integrations ?? []
@@ -2811,7 +2836,7 @@ const ServicesView = ({
         ))}
         {services.length === 0 ? (
           <Card className="md:col-span-2 xl:col-span-3">
-            <div className="py-12 text-center text-slate-500">No service checks returned for this category.</div>
+            <div className="py-12 text-center text-slate-500">{t('admin.portal.services.noLiveChecks')}</div>
           </Card>
         ) : null}
       </div>

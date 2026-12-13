@@ -3977,6 +3977,9 @@
           "helpfulShare": "{{percent}}% rated helpful",
           "noRatings": "No ratings yet"
         }
+      },
+      "services": {
+        "noLiveChecks": "No live health checks are recorded. A service shows here only when a health monitor has checked it in the last 15 minutes."
       }
     }
   },
