@@ -3909,13 +3909,50 @@
           "showing_two": "عرض {{shown}} من حدثين",
           "showing_few": "عرض {{shown}} من {{count}} أحداث",
           "showing_many": "عرض {{shown}} من {{count}} حدثًا",
-          "showing_other": "عرض {{shown}} من {{count}} حدث"
+          "showing_other": "عرض {{shown}} من {{count}} حدث",
+          "reason": "السبب:",
+          "changed": "تغيّر: {{fields}}"
         },
         "actions": {
           "create": "إنشاء",
           "update": "تعديل",
           "delete": "حذف",
           "access": "اطلاع"
+        },
+        "areas": {
+          "user_profiles": "حساب مستخدم",
+          "organizations": "مؤسسة",
+          "organization_members": "عضو مؤسسة",
+          "facilities": "عيادة",
+          "facility_staff": "ربط طبيب بعيادة",
+          "doctor_profiles": "ترخيص طبيب",
+          "clinic_record_consents": "موافقة الاطلاع على السجل",
+          "facility_nabidh_settings": "إعدادات نابض للعيادة",
+          "conversations": "محادثة",
+          "medication_change_requests": "طلب تغيير دواء",
+          "seed": "بيانات تجريبية"
+        },
+        "fields": {
+          "role": "الدور",
+          "account_status": "حالة الحساب",
+          "status": "الحالة",
+          "is_active": "نشط",
+          "ends_at": "تاريخ الانتهاء",
+          "assigned_staff_id": "الموظف المكلّف",
+          "dha_status": "حالة ترخيص هيئة الصحة",
+          "license_number": "رقم الترخيص",
+          "license_expiry": "انتهاء الترخيص",
+          "dha_verification_evidence": "إثبات الترخيص",
+          "credentials": "بيانات الاعتماد",
+          "credentials_expiry": "انتهاء بيانات الاعتماد",
+          "name": "الاسم",
+          "name_en": "الاسم (بالإنجليزية)",
+          "name_ar": "الاسم (بالعربية)",
+          "city": "المدينة",
+          "phone": "الهاتف",
+          "email": "البريد الإلكتروني",
+          "notes": "ملاحظات",
+          "kind": "النوع"
         }
       }
     }

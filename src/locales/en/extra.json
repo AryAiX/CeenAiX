@@ -3711,13 +3711,50 @@
           "noMatch": "No audit events match these filters.",
           "empty": "No audit events yet.",
           "showing_one": "Showing {{shown}} of {{count}} event",
-          "showing_other": "Showing {{shown}} of {{count}} events"
+          "showing_other": "Showing {{shown}} of {{count}} events",
+          "reason": "Reason:",
+          "changed": "Changed: {{fields}}"
         },
         "actions": {
           "create": "Created",
           "update": "Changed",
           "delete": "Deleted",
           "access": "Viewed"
+        },
+        "areas": {
+          "user_profiles": "User account",
+          "organizations": "Organization",
+          "organization_members": "Organization member",
+          "facilities": "Clinic",
+          "facility_staff": "Clinic doctor link",
+          "doctor_profiles": "Doctor licence",
+          "clinic_record_consents": "Record access consent",
+          "facility_nabidh_settings": "Clinic NABIDH settings",
+          "conversations": "Conversation",
+          "medication_change_requests": "Medication change request",
+          "seed": "Example data (seed)"
+        },
+        "fields": {
+          "role": "Role",
+          "account_status": "Account status",
+          "status": "Status",
+          "is_active": "Active",
+          "ends_at": "End date",
+          "assigned_staff_id": "Assigned staff",
+          "dha_status": "DHA licence status",
+          "license_number": "Licence number",
+          "license_expiry": "Licence expiry",
+          "dha_verification_evidence": "Licence evidence",
+          "credentials": "Credentials",
+          "credentials_expiry": "Credentials expiry",
+          "name": "Name",
+          "name_en": "Name (English)",
+          "name_ar": "Name (Arabic)",
+          "city": "City",
+          "phone": "Phone",
+          "email": "Email",
+          "notes": "Notes",
+          "kind": "Type"
         }
       }
     }

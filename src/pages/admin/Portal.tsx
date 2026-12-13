@@ -3697,6 +3697,9 @@ const AuditLogsView = () => {
     setTo('');
   };
   const when = (value: string) => `${formatClinicDate(value, i18n.language)} · ${formatClinicTime(value, i18n.language)}`;
+  // QA-500: areas and fields in words (unknown ones keep their database name).
+  const area = (value: string) => t(`admin.portal.audit.areas.${value}`, { defaultValue: value });
+  const field = (value: string) => t(`admin.portal.audit.fields.${value}`, { defaultValue: value });
   const fieldClass = 'rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm';
 
   return (
@@ -3736,7 +3739,7 @@ const AuditLogsView = () => {
             <option value="">{t('admin.portal.audit.list.allAreas')}</option>
             {list.tables.map((value) => (
               <option key={value} value={value}>
-                {value}
+                {area(value)}
               </option>
             ))}
           </select>
@@ -3783,7 +3786,8 @@ const AuditLogsView = () => {
               <tr>
                 <th className="px-3 py-2 text-start">Actor</th>
                 <th className="px-3 py-2 text-start">Action</th>
-                <th className="px-3 py-2 text-start">Table</th>
+                <th className="px-3 py-2 text-start">Area</th>
+                <th className="px-3 py-2 text-start">Details</th>
                 <th className="px-3 py-2 text-start">Record</th>
                 <th className="px-3 py-2 text-start">Timestamp</th>
               </tr>
@@ -3800,7 +3804,20 @@ const AuditLogsView = () => {
                     ) : null}
                   </td>
                   <td className="px-3 py-2 text-slate-700">{t(`admin.portal.audit.actions.${event.action}`)}</td>
-                  <td className="px-3 py-2 text-slate-500">{event.table_name}</td>
+                  <td className="px-3 py-2 text-slate-500">{area(event.table_name)}</td>
+                  <td className="px-3 py-2 text-slate-700">
+                    {event.reason ? (
+                      <div>
+                        <span className="font-semibold">{t('admin.portal.audit.list.reason')}</span> {event.reason}
+                      </div>
+                    ) : null}
+                    {event.changed_fields?.length ? (
+                      <div className="text-xs text-slate-500">
+                        {t('admin.portal.audit.list.changed', { fields: event.changed_fields.map(field).join(i18n.language.startsWith('ar') ? '، ' : ', ') })}
+                      </div>
+                    ) : null}
+                    {!event.reason && !event.changed_fields?.length ? '—' : null}
+                  </td>
                   <td dir="ltr" className="px-3 py-2 text-start font-['DM_Mono'] text-xs text-slate-500">
                     {event.record_id ?? '—'}
                   </td>
@@ -3809,7 +3826,7 @@ const AuditLogsView = () => {
               ))}
               {!list.loading && !list.error && list.rows.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-12 text-center text-sm text-slate-500">
+                  <td colSpan={6} className="py-12 text-center text-sm text-slate-500">
                     {filtered ? t('admin.portal.audit.list.noMatch') : t('admin.portal.audit.list.empty')}
                   </td>
                 </tr>

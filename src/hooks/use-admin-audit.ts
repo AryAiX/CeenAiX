@@ -3,7 +3,7 @@ import { normalizeAdminSearch, useAdminPagedList } from './use-admin-paged-list'
 export const ADMIN_AUDIT_ACTIONS = ['create', 'update', 'delete', 'access'] as const;
 export type AdminAuditAction = (typeof ADMIN_AUDIT_ACTIONS)[number];
 
-/** One audit event as admin_list_audit_events_page returns it (no changed values). */
+/** One audit event as admin_list_audit_events_page returns it (field names only, never values). */
 export interface AdminAuditListRow extends Record<string, unknown> {
   id: string;
   user_id: string | null;
@@ -13,6 +13,10 @@ export interface AdminAuditListRow extends Record<string, unknown> {
   table_name: string;
   record_id: string | null;
   created_at: string;
+  /** QA-500: the reason saved with an admin change, if any. */
+  reason: string | null;
+  /** QA-500: names of the fields a change ('update') changed; never their values. */
+  changed_fields: string[];
 }
 
 export interface AdminAuditFilters {
