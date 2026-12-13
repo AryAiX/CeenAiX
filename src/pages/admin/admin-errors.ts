@@ -10,6 +10,7 @@ import { AdminChangeNotSavedError } from '../../hooks';
  * QA-493: reasons from admin_onboard_clinic.
  * QA-494: reasons from admin_set_clinic_status / admin_link_doctor_to_clinic.
  * QA-502: reasons from admin_record_incident / admin_update_incident.
+ * QA-509: reasons from admin_set_insurance_plan_active / admin_upsert_insurance_plan.
  */
 const KNOWN_REASONS: Array<{ match: string; key: string }> = [
   { match: 'A reason is required', key: 'admin.portal.errors.reasonRequired' },
@@ -50,6 +51,9 @@ const KNOWN_REASONS: Array<{ match: string; key: string }> = [
   { match: 'The detection time is in the future', key: 'admin.portal.errors.incidentFuture' },
   { match: 'Affected records cannot be negative', key: 'admin.portal.errors.incidentAffected' },
   { match: 'Incident not found', key: 'admin.portal.errors.incidentNotFound' },
+  { match: 'The plan already has this status', key: 'admin.portal.errors.samePlanStatus' },
+  { match: 'Use Activate or Deactivate', key: 'admin.portal.errors.planStatusByButton' },
+  { match: 'Insurance plan not found', key: 'admin.portal.errors.planNotFound' },
   { match: 'Only super_admin users', key: 'admin.portal.errors.noPermission' },
 ];
 

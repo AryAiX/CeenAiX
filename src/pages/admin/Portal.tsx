@@ -38,6 +38,7 @@ import { ClinicsView } from './Clinics';
 import {
   createOrganization,
   setAdminInsurancePlanActive,
+  fetchInsurancePlanPatientCount,
   updateAdminUserAccountStatus,
   updateAdminUserRole,
   upsertAdminInsurancePlan,
@@ -94,6 +95,7 @@ import { OrgMembersDialog } from './OrgMembersDialog';
 import { OrgStatusDialog } from './OrgStatusDialog';
 import { useRoleLabel } from './admin-roles';
 import { IncidentsRegister } from './IncidentsRegister';
+import { ReasonDialog } from './ReasonDialog';
 import { InsurersSection } from './InsurersSection';
 import { adminActionErrorMessage } from './admin-errors';
 import { useIsPhone } from '../../hooks/use-is-phone';
@@ -2463,6 +2465,7 @@ const emptyInsurancePlanForm = {
 };
 
 const InsuranceView = ({ context }: { context: AdminContext }) => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const plans = context.insurancePlans;
   const [planForm, setPlanForm] = useState(emptyInsurancePlanForm);
@@ -2514,19 +2517,23 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
     }
   };
 
-  const togglePlanActive = async (plan: InsurancePlan) => {
-    setPlanBusy(true);
+  // QA-509: activate / deactivate needs a confirmation and a reason (audited); the dialog says
+  // how many patients have the plan. It changed in one click before.
+  const [statusTarget, setStatusTarget] = useState<{ plan: InsurancePlan; patients: number | null } | null>(null);
+  const openStatusChange = async (plan: InsurancePlan) => {
     setPlanMessage(null);
+    let patients: number | null = null;
     try {
-      await setAdminInsurancePlanActive(plan.id, !plan.is_active);
-      setPlanMessage(plan.is_active ? 'Insurance plan deactivated.' : 'Insurance plan activated.');
-      await context.refreshInsurancePlans();
-      context.refetchAll();
-    } catch (err) {
-      setPlanMessage(err instanceof Error ? err.message : 'Unable to update insurance plan.');
-    } finally {
-      setPlanBusy(false);
+      patients = await fetchInsurancePlanPatientCount(plan.id);
+    } catch (caught) {
+      console.error('[admin] plan patient count failed:', caught);
     }
+    setStatusTarget({ plan, patients });
+  };
+  const confirmStatusChange = async (plan: InsurancePlan, reason: string) => {
+    await setAdminInsurancePlanActive(plan.id, !plan.is_active, reason);
+    setPlanMessage(t(plan.is_active ? 'admin.portal.plans.status.deactivated' : 'admin.portal.plans.status.activated'));
+    await context.refreshInsurancePlans();
   };
 
   return (
@@ -2668,7 +2675,7 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
                       <button
                         type="button"
                         disabled={planBusy}
-                        onClick={() => void togglePlanActive(plan)}
+                        onClick={() => void openStatusChange(plan)}
                         className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 disabled:opacity-60"
                       >
                         {plan.is_active ? 'Deactivate' : 'Activate'}
@@ -2689,6 +2696,24 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
         </div>
       </Card>
 
+      {statusTarget ? (
+        <ReasonDialog
+          title={t(statusTarget.plan.is_active ? 'admin.portal.plans.status.deactivateTitle' : 'admin.portal.plans.status.activateTitle', {
+            name: `${statusTarget.plan.provider_company} · ${statusTarget.plan.name}`,
+          })}
+          body={
+            statusTarget.patients === null
+              ? t('admin.portal.plans.status.patientsUnknown')
+              : t(statusTarget.plan.is_active ? 'admin.portal.plans.status.deactivateBody' : 'admin.portal.plans.status.activateBody', {
+                  count: statusTarget.patients,
+                })
+          }
+          confirmLabel={t(statusTarget.plan.is_active ? 'admin.portal.plans.status.deactivate' : 'admin.portal.plans.status.activate')}
+          destructive={statusTarget.plan.is_active}
+          onConfirm={(reason) => confirmStatusChange(statusTarget.plan, reason)}
+          onClose={() => setStatusTarget(null)}
+        />
+      ) : null}
     </div>
   );
 };

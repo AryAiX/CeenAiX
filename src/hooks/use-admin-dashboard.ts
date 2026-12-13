@@ -486,14 +486,26 @@ export async function upsertAdminInsurancePlan(input: AdminInsurancePlanInput): 
   return data as InsurancePlan;
 }
 
-export async function setAdminInsurancePlanActive(planId: string, isActive: boolean): Promise<void> {
-  const { error } = await supabase.rpc('admin_set_insurance_plan_active', {
+/** QA-509: activate or deactivate a plan with a required reason (audited by the database). */
+export async function setAdminInsurancePlanActive(planId: string, isActive: boolean, reason: string): Promise<InsurancePlan> {
+  const { data, error } = await supabase.rpc('admin_set_insurance_plan_active', {
     p_plan_id: planId,
     p_is_active: isActive,
+    p_reason: reason.trim(),
   });
   if (error) {
     throw error;
   }
+  const saved = data as InsurancePlan | null;
+  if (!saved || saved.id !== planId || saved.is_active !== isActive) throw new AdminChangeNotSavedError();
+  return saved;
+}
+
+/** QA-509: how many patient insurance records use a plan (shown before deactivating it). */
+export async function fetchInsurancePlanPatientCount(planId: string): Promise<number> {
+  const { data, error } = await supabase.rpc('admin_insurance_plan_patient_count', { p_plan_id: planId });
+  if (error) throw error;
+  return Number(data ?? 0);
 }
 
 export interface AdminComplianceData {

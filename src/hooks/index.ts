@@ -213,6 +213,7 @@ export {
   useAdminAiDashboard,
   createOrganization,
   setAdminInsurancePlanActive,
+  fetchInsurancePlanPatientCount,
   updateAdminUserAccountStatus,
   updateAdminUserRole,
   ADMIN_CHANGE_REASON_MAX_LENGTH,

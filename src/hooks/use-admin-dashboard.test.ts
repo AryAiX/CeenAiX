@@ -67,7 +67,15 @@ describe('admin mutation RPC helpers', () => {
       networkType: 'UAE',
       isActive: true,
     });
-    await setAdminInsurancePlanActive('plan-1', false);
+    // QA-509: a reason is required, and the saved row is checked.
+    rpcMock.mockResolvedValueOnce({
+      data: { id: 'plan-1', is_active: false },
+      error: null,
+      count: null,
+      status: 200,
+      statusText: 'OK',
+    } as never);
+    await setAdminInsurancePlanActive('plan-1', false, ' Plan closed by the insurer ');
 
     expect(rpcMock).toHaveBeenCalledWith('admin_upsert_insurance_plan', {
       p_plan_id: 'plan-1',
@@ -82,6 +90,18 @@ describe('admin mutation RPC helpers', () => {
     expect(rpcMock).toHaveBeenCalledWith('admin_set_insurance_plan_active', {
       p_plan_id: 'plan-1',
       p_is_active: false,
+      p_reason: 'Plan closed by the insurer',
     });
+  });
+
+  it('a plan status change that does not come back saved is an error (QA-509)', async () => {
+    rpcMock.mockResolvedValueOnce({
+      data: { id: 'plan-1', is_active: true },
+      error: null,
+      count: null,
+      status: 200,
+      statusText: 'OK',
+    } as never);
+    await expect(setAdminInsurancePlanActive('plan-1', false, 'x')).rejects.toThrow(/not saved/i);
   });
 });
