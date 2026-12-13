@@ -254,6 +254,8 @@ export { useAdminClinicList, useAdminUnlinkedDoctorList } from './use-admin-clin
 export { ADMIN_AUDIT_ACTIONS, useAdminAuditList } from './use-admin-audit';
 export { ADMIN_SECURITY_KINDS, useAdminSecurityList } from './use-admin-security';
 export { useAdminInsurerList } from './use-admin-insurers';
+export { useAdminNabidhList } from './use-admin-nabidh';
+export type { AdminNabidhRow, AdminNabidhTotals } from './use-admin-nabidh';
 export type { AdminInsurerRow, AdminInsurerTotals } from './use-admin-insurers';
 export type { AdminSecurityCounts, AdminSecurityEventRow, AdminSecurityKind } from './use-admin-security';
 export type { AdminAuditAction, AdminAuditFilters, AdminAuditListRow } from './use-admin-audit';

@@ -3980,6 +3980,44 @@
       },
       "services": {
         "noLiveChecks": "No live health checks are recorded. A service shows here only when a health monitor has checked it in the last 15 minutes."
+      },
+      "nabidh": {
+        "title": "NABIDH",
+        "subtitle": "What clinics and labs have sent to NABIDH, from their own records.",
+        "listTitle": "Clinics and labs",
+        "loadFailed": "NABIDH records couldn't be loaded.",
+        "loading": "Loading NABIDH records…",
+        "noMatch": "No clinics or labs match this search.",
+        "empty": "No clinics or labs yet.",
+        "searchLabel": "Search clinics and labs",
+        "searchPlaceholder": "Search by name",
+        "showing_one": "Showing {{shown}} of {{count}} clinic or lab",
+        "showing_other": "Showing {{shown}} of {{count}} clinics and labs",
+        "tiles": {
+          "clinicsSending": "Clinics sending",
+          "ofClinics": "{{enabled}} of {{clinics}}",
+          "waiting": "Waiting to send",
+          "blocked": "Blocked",
+          "failed": "Failed",
+          "sentToday": "Sent today (Dubai)"
+        },
+        "kind": {
+          "clinic": "Clinic",
+          "lab": "Lab"
+        },
+        "card": {
+          "sendingOn": "Sending to NABIDH",
+          "sendingOff": "Not sending",
+          "expires": "NABIDH credentials expire {{date}}",
+          "expiresSoon": "NABIDH credentials expire soon: {{date}}",
+          "expired": "NABIDH credentials expired {{date}}",
+          "waiting": "Waiting",
+          "blocked": "Blocked",
+          "failed": "Failed",
+          "sentToday": "Sent today",
+          "accepted": "Accepted",
+          "lastFailed": "Last failure {{when}}"
+        }
       }
     }
   },

@@ -90,6 +90,7 @@ import { OrgStatusDialog } from './OrgStatusDialog';
 import { useRoleLabel } from './admin-roles';
 import { AiUsageSection } from './AiUsageSection';
 import { IncidentsRegister } from './IncidentsRegister';
+import { NabidhSection } from './NabidhSection';
 import { ReasonDialog } from './ReasonDialog';
 import { InsurersSection } from './InsurersSection';
 import { adminActionErrorMessage } from './admin-errors';
@@ -2810,24 +2811,18 @@ const ServicesView = ({
   mode,
 }: {
   context: AdminContext;
-  mode: 'system' | 'integrations' | 'nabidh';
+  mode: 'system' | 'integrations';
 }) => {
   const { t } = useTranslation();
   const services =
     mode === 'integrations'
       ? context.systemHealth?.integrations ?? []
-      : mode === 'nabidh'
-        ? (context.systemHealth?.integrations ?? []).filter(
-            (service) =>
-              service.service_name.toLowerCase().includes('nabidh') ||
-              service.message?.toLowerCase().includes('nabidh'),
-          )
-        : [...(context.systemHealth?.services ?? []), ...(context.systemHealth?.aiServices ?? [])];
+      : [...(context.systemHealth?.services ?? []), ...(context.systemHealth?.aiServices ?? [])];
 
   return (
     <div className="space-y-5">
       <PageHeader
-        title={mode === 'integrations' ? 'Integrations' : mode === 'nabidh' ? 'NABIDH' : 'System Health'}
+        title={mode === 'integrations' ? 'Integrations' : 'System Health'}
         subtitle="Latest service health snapshots"
       />
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -2840,6 +2835,17 @@ const ServicesView = ({
           </Card>
         ) : null}
       </div>
+    </div>
+  );
+};
+
+/** QA-519: real NABIDH records per clinic and lab (the page filtered seeded service checks). */
+const NabidhView = () => {
+  const { t } = useTranslation();
+  return (
+    <div className="space-y-5">
+      <PageHeader title={t('admin.portal.nabidh.title')} subtitle={t('admin.portal.nabidh.subtitle')} />
+      <NabidhSection />
     </div>
   );
 };
@@ -3746,7 +3752,7 @@ const AdminBody = ({ page, context }: { page: AdminPage; context: AdminContext }
   if (page === 'ai') return <AiView />;
   if (page === 'integrations') return <ServicesView context={context} mode="integrations" />;
   if (page === 'system') return <ServicesView context={context} mode="system" />;
-  if (page === 'nabidh') return <ServicesView context={context} mode="nabidh" />;
+  if (page === 'nabidh') return <NabidhView />;
   if (page === 'security') return <SecurityView />;
   if (page === 'compliance' || page === 'audit') return <ComplianceView context={context} mode={page} />;
   if (page === 'revenue') return <RevenueView context={context} />;
