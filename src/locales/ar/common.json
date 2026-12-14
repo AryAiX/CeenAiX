@@ -2339,6 +2339,8 @@
       "healthOverview": "نظرة على صحتك",
       "labsEmpty": "ستظهر أحدث نتائج فحوصاتك هنا عندما يرسلها المختبر.",
       "noApptTitle": "لا توجد مواعيد بعد",
+      "noMedsYet": "لا توجد أدوية بعد",
+      "addInsurance": "أضف تأمينك",
       "noConversations": "لا توجد محادثات بعد",
       "noConversationsBody": "ابدأ محادثة آمنة مع طبيب من فريق رعايتك.",
       "noResults": "لا نتائج",

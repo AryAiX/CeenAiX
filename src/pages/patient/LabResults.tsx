@@ -46,6 +46,7 @@ import { savePdf, saveTextFile } from '../../lib/save-file';
 import type { LabOrderItem } from '../../types';
 import { selectLabResultCitations } from '../../lib/medical-citations';
 import { MedicalSources } from '../../components/ai/MedicalSources';
+import { useAppLook } from '../../lib/app-look';
 
 type LabTab = 'recent' | 'trends' | 'history' | 'upcoming' | 'reports';
 
@@ -436,6 +437,8 @@ const TrendChart = ({
 
 export const PatientLabResults: React.FC = () => {
   const { t, i18n } = useTranslation('common');
+  // Phone app: shorter page names in the top row (Parnia's review #26); the website keeps its own.
+  const appMode = useAppLook().app;
   const navigate = useNavigate();
   const { user } = useAuth();
   const { data, loading, error, refetch } = usePatientLabResults(user?.id);
@@ -506,7 +509,7 @@ export const PatientLabResults: React.FC = () => {
   if (loading) {
     return (
       <div className="mx-auto w-full max-w-6xl animate-fadeIn pb-6">
-        <h1 className={ui.pageTitle}>{t('patient.labResults.title')}</h1>
+        <h1 className={ui.pageTitle}>{t(appMode ? 'patient.labResults.titleApp' : 'patient.labResults.title')}</h1>
         <p className={ui.pageSubtitle}>{t('patient.labResults.subtitleFallback')}</p>
         <Skeleton className="mt-4 h-28 w-full rounded-[20px]" />
         <Skeleton className="mt-3 h-12 w-full rounded-[14px]" />
@@ -1594,7 +1597,7 @@ export const PatientLabResults: React.FC = () => {
       ) : null}
 
       <div className={ui.pageHeaderGap}>
-        <h1 className={ui.pageTitle}>{t('patient.labResults.title')}</h1>
+        <h1 className={ui.pageTitle}>{t(appMode ? 'patient.labResults.titleApp' : 'patient.labResults.title')}</h1>
         <p className={ui.pageSubtitle}>{getVisitSubtitle()}</p>
       </div>
 

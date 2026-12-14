@@ -14,6 +14,7 @@ import { PATIENT_RECORD_FIELD_LIMITS } from '../../lib/patient-records';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import { supabase } from '../../lib/supabase';
 import type { AllergySeverity, ConditionStatus } from '../../types';
+import { useAppLook } from '../../lib/app-look';
 
 type RecordCategoryFilter = 'all' | 'condition' | 'allergy' | 'vaccination';
 type RecordCategory = Exclude<RecordCategoryFilter, 'all'>;
@@ -142,6 +143,8 @@ const GLANCE_LABEL = 'text-sm font-semibold text-slate-900';
 
 export const PatientRecords: React.FC = () => {
   const { t, i18n } = useTranslation();
+  // Phone app only (Parnia's review fixes); the website keeps design-principles' look.
+  const appMode = useAppLook().app;
   /** Phones get a short search hint so it is not cut off; desktop keeps the full one (rezhina 12-08). */
   const isPhone = useIsPhone();
   const recordCategoryLabel = (c: RecordCategory) =>
@@ -962,6 +965,10 @@ export const PatientRecords: React.FC = () => {
 
       {/* !mt-0: the page frame spaces its children 24px apart; the title block's own 16/18px gap is the rule on every page. */}
       <div className="!mt-0 space-y-3 md:space-y-4">
+        {/* Parnia's review #30 (phone app): with no records at all, only the empty state with the three Add buttons shows;
+            the summary, search and filters appear once there is something to find. */}
+        {!appMode || loading || totalRecords > 0 ? (
+        <>
         {/* "At a glance" (layout B): Total entries on the right of the title, then one column per type with its first names. Every tap filters, as the four number cards did. */}
         <section
           data-testid="records-glance"
@@ -1109,6 +1116,8 @@ export const PatientRecords: React.FC = () => {
             </div>
           </div>
         </div>
+        </>
+        ) : null}
 
         {feedback ? (
           <div
@@ -1148,10 +1157,26 @@ export const PatientRecords: React.FC = () => {
             title={t('patient.records.emptyStateTitle')}
             body={t('patient.records.emptyStateBody')}
             action={
-              <button type="button" onClick={() => handleSwitchForm('condition')} className={ui.btnPrimary}>
-                <Plus aria-hidden="true" className="h-4 w-4" />
-                {t('patient.records.emptyStateCta')}
-              </button>
+              appMode ? (
+              <div className="grid w-full max-w-[320px] gap-2 sm:flex sm:w-auto sm:max-w-none sm:flex-wrap sm:justify-center">
+                {addButtons.map((button) => (
+                  <button
+                    key={button.id}
+                    type="button"
+                    onClick={() => handleSwitchForm(button.id)}
+                    className={`${ui.btnSmallSecondary} w-full sm:w-auto`}
+                  >
+                    <Plus aria-hidden="true" className="h-4 w-4 text-[#0A6A96]" />
+                    {button.full}
+                  </button>
+                ))}
+              </div>
+              ) : (
+                <button type="button" onClick={() => handleSwitchForm('condition')} className={ui.btnPrimary}>
+                  <Plus aria-hidden="true" className="h-4 w-4" />
+                  {t('patient.records.emptyStateCta')}
+                </button>
+              )
             }
           />
         ) : (

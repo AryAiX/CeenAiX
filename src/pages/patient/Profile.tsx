@@ -41,6 +41,7 @@ import { useAuth } from '../../lib/auth-context';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import { dateTimeFormatWithNumerals, formatLocaleDigits, planWordLabel, resolveLocale } from '../../lib/i18n-ui';
 import { supabase } from '../../lib/supabase';
+import { useAppLook } from '../../lib/app-look';
 
 interface FamilyMember {
   id: string;
@@ -332,6 +333,8 @@ const UploadTile = ({
 
 export const Profile: React.FC = () => {
   const { t, i18n } = useTranslation();
+  // Phone app: shorter page names in the top row (Parnia's review #26); the website keeps its own.
+  const appMode = useAppLook().app;
   const formatDateOfBirth = (value: string) => {
     const date = new Date(`${value}T00:00:00Z`);
     if (Number.isNaN(date.getTime())) return value;
@@ -982,7 +985,7 @@ export const Profile: React.FC = () => {
   return (
     <>
       <div className="mx-auto w-full max-w-6xl pb-6 lg:pb-24">
-        <h1 className={ui.pageTitle}>{t('patient.profile.title')}</h1>
+        <h1 className={ui.pageTitle}>{t(appMode ? 'patient.profile.titleApp' : 'patient.profile.title')}</h1>
         <p className={`${ui.pageSubtitle} ${ui.pageHeaderGap}`}>{t('patient.profile.subtitle')}</p>
 
         {saveError ? (

@@ -214,6 +214,7 @@
       "location": "Location",
       "reason": "Reason for visit",
       "statusInProgress": "In progress",
+      "statusMissed": "Missed",
       "preVisitPrefix": "Pre-visit form:",
       "reviewIntake": "Review form",
       "continueIntake": "Continue form",
@@ -378,6 +379,7 @@
     "prescriptions": {
       "title": "My Prescriptions",
       "titleMedications": "My Medications",
+      "titleMedicationsApp": "Medications",
       "subtitleTrack": "Track your medications, doses, and refills",
       "subtitleLive": "Live medication data from canonical prescriptions and prescription items",
       "subtitleLoading": "Track active medications and review historical prescriptions",
@@ -781,6 +783,8 @@
       "heroStatus": "Online · personalized for you",
       "greeting": "Hi {{name}}!",
       "howCanHelp": "How can I help you today?",
+      "safetyShort": "Not medical advice. Emergency: 998.",
+      "safetyLearnMore": "Learn more",
       "safety": "I provide general health information based on your health profile. I am NOT a substitute for your doctors. For emergencies, call 998 (UAE ambulance). You should always verify with your medical team before acting on any advice.",
       "healthSummary": "Your health summary",
       "labelHba1c": "HbA1c",
@@ -844,6 +848,7 @@
     },
     "profile": {
       "title": "My Profile",
+      "titleApp": "Profile",
       "subtitle": "Manage your personal information and health records",
       "scanAlert": "Emirates ID scanning will be integrated with the device camera. This feature extracts information automatically from the ID card.",
       "altProfile": "Profile",
@@ -1032,6 +1037,7 @@
     },
     "labResults": {
       "title": "My Lab Results",
+      "titleApp": "Lab Results",
       "subtitle": "Test results from {{primaryLab}} and {{partnerLab}}",
       "subtitleOne": "Test results from {{primaryLab}}",
       "subtitleFallback": "Test results and investigations from your connected laboratories.",
@@ -1441,6 +1447,7 @@
     },
     "insurance": {
       "title": "My Insurance",
+      "titleApp": "Insurance",
       "subtitle": "Coverage · claims · benefits",
       "featureCoverageTitle": "Coverage at a glance",
       "featureCoverageBody": "See policy, network, deductibles, and what is covered this year.",

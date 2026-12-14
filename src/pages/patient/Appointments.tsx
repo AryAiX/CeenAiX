@@ -44,6 +44,7 @@ import { useAuth } from '../../lib/auth-context';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import {
   patientAppointmentStatusLabel,
+  patientVisitStatusLabel,
   dateTimeFormatWithNumerals,
   formatLocaleDigits,
   patientPreVisitStatusLabel,
@@ -52,6 +53,8 @@ import {
 import { supabase } from '../../lib/supabase';
 import type { Appointment, AppointmentStatus } from '../../types';
 import { patientVisitReasonLabel, patientVisitReasonLine } from '../../lib/patient-visit-reason';
+import { patientVisitBucket } from '../../lib/patient-visit-state';
+import { useAppLook } from '../../lib/app-look';
 
 interface DoctorAppointmentProfile {
   userId: string;
@@ -64,6 +67,7 @@ interface DoctorAppointmentProfile {
 type StatusFilter = 'all' | 'upcoming' | 'completed' | 'cancelled';
 type TypeFilter = 'all' | 'in_person' | 'virtual';
 
+// Website (design-principles): visits are sorted by their saved status only.
 const UPCOMING_STATUSES = new Set<AppointmentStatus>(['scheduled', 'confirmed', 'in_progress']);
 const COMPLETED_STATUSES = new Set<AppointmentStatus>(['completed']);
 const CANCELLED_STATUSES = new Set<AppointmentStatus>(['cancelled', 'no_show']);
@@ -93,6 +97,8 @@ export const PatientAppointments: React.FC = () => {
   const { startBooking, bookingSheet } = useStartBooking();
   const [searchParams] = useSearchParams();
   const { t, i18n } = useTranslation('common');
+  // Phone app only (Parnia's review #17, #19); the website keeps design-principles' behaviour.
+  const appMode = useAppLook().app;
   const locale = resolveLocale(i18n.language);
   const dtOpts = (options: Intl.DateTimeFormatOptions) => dateTimeFormatWithNumerals(i18n.language, options);
   // Arabic dates in the windows read "٨ ديسمبر" like every other page; English keeps "Dec 08".
@@ -208,11 +214,32 @@ export const PatientAppointments: React.FC = () => {
     return () => window.clearInterval(id);
   }, []);
 
+  // Phone app (Parnia's review #17): every visit is in exactly one bucket (upcoming, completed, missed, cancelled),
+  // so a past visit nobody checked in reads "Missed" instead of "Scheduled", and the tab counts add up to All.
+  // The website keeps design-principles' rules (saved status only).
+  const bucketOf = useCallback((appointment: Appointment) => patientVisitBucket(appointment, nowTick), [nowTick]);
   const isUpcoming = useCallback(
     (appointment: Appointment) =>
-      UPCOMING_STATUSES.has(appointment.status) &&
-      new Date(appointment.scheduled_at).getTime() >= nowTick,
-    [nowTick]
+      appMode
+        ? bucketOf(appointment) === 'upcoming'
+        : UPCOMING_STATUSES.has(appointment.status) && new Date(appointment.scheduled_at).getTime() >= nowTick,
+    [appMode, bucketOf, nowTick]
+  );
+  /** Cancelled visits (the website also counts no-shows here, as before). */
+  const isClosedVisit = useCallback(
+    (appointment: Appointment) => {
+      // App: missed visits sit with past activity (rezhina 12-11), not cancelled.
+      return appMode ? bucketOf(appointment) === 'cancelled' : CANCELLED_STATUSES.has(appointment.status);
+    },
+    [appMode, bucketOf]
+  );
+  const isCompletedVisit = useCallback(
+    (appointment: Appointment) => {
+      if (!appMode) return COMPLETED_STATUSES.has(appointment.status);
+      const bucket = bucketOf(appointment);
+      return bucket === 'completed' || bucket === 'missed';
+    },
+    [appMode, bucketOf]
   );
 
   const filteredAppointments = useMemo(() => {
@@ -236,8 +263,8 @@ export const PatientAppointments: React.FC = () => {
 
       if (statusFilter !== 'all') {
         if (statusFilter === 'upcoming' && !isUpcoming(appointment)) return false;
-        if (statusFilter === 'completed' && !COMPLETED_STATUSES.has(appointment.status)) return false;
-        if (statusFilter === 'cancelled' && !CANCELLED_STATUSES.has(appointment.status)) return false;
+        if (statusFilter === 'completed' && !isCompletedVisit(appointment)) return false;
+        if (statusFilter === 'cancelled' && !isClosedVisit(appointment)) return false;
       }
 
       if (typeFilter !== 'all' && appointment.type !== typeFilter) return false;
@@ -262,7 +289,7 @@ export const PatientAppointments: React.FC = () => {
 
       return true;
     });
-  }, [appointments, statusFilter, typeFilter, specialtyQuery, providerQuery, quickSearch, dateFrom, dateTo, doctorProfileById, isUpcoming]);
+  }, [appointments, statusFilter, typeFilter, specialtyQuery, providerQuery, quickSearch, dateFrom, dateTo, doctorProfileById, isUpcoming, isCompletedVisit, isClosedVisit]);
 
   const upcomingAppointments = useMemo(
     () => filteredAppointments.filter(isUpcoming),
@@ -274,19 +301,21 @@ export const PatientAppointments: React.FC = () => {
   // check, a future cancelled appointment would otherwise be misfiled as
   // past instead of cancelled-and-upcoming.
   const cancelledAppointments = useMemo(
-    () => filteredAppointments.filter((appointment) => CANCELLED_STATUSES.has(appointment.status)),
-    [filteredAppointments]
+    () => filteredAppointments.filter(isClosedVisit),
+    [filteredAppointments, isClosedVisit]
   );
 
   const pastAppointments = useMemo(
     () =>
-      filteredAppointments.filter(
-        (appointment) =>
-          !CANCELLED_STATUSES.has(appointment.status) &&
-          !isUpcoming(appointment) &&
-          new Date(appointment.scheduled_at).getTime() < nowTick
-      ),
-    [filteredAppointments, isUpcoming, nowTick]
+      appMode
+        ? filteredAppointments.filter(isCompletedVisit)
+        : filteredAppointments.filter(
+            (appointment) =>
+              !CANCELLED_STATUSES.has(appointment.status) &&
+              !isUpcoming(appointment) &&
+              new Date(appointment.scheduled_at).getTime() < nowTick
+          ),
+    [appMode, filteredAppointments, isCompletedVisit, isUpcoming, nowTick]
   );
 
   const appointmentDaysInMonth = useMemo(() => {
@@ -484,8 +513,15 @@ export const PatientAppointments: React.FC = () => {
   };
 
   const statusToneFor = (appointment: Appointment): StatusTone => {
-    if (CANCELLED_STATUSES.has(appointment.status)) return 'red';
-    if (appointment.status === 'completed') return 'green';
+    if (appMode) {
+      const bucket = bucketOf(appointment);
+      if (bucket === 'cancelled') return 'red';
+      if (bucket === 'missed') return 'grey';
+      if (bucket === 'completed') return 'green';
+    } else {
+      if (CANCELLED_STATUSES.has(appointment.status)) return 'red';
+      if (appointment.status === 'completed') return 'green';
+    }
     if (appointment.status === 'confirmed') return isUpcoming(appointment) ? 'green' : 'grey';
     if (appointment.status === 'in_progress') return 'teal';
     return isUpcoming(appointment) ? 'teal' : 'grey';
@@ -511,7 +547,8 @@ export const PatientAppointments: React.FC = () => {
     const clinicName = doctorProfile?.city ?? t('shared.clinicPending');
     const clinicAddress = doctorProfile?.address ?? '';
     const upcoming = isUpcoming(appointment);
-    const cancelled = CANCELLED_STATUSES.has(appointment.status);
+    // App: missed visits keep the cancelled actions (Book again), they just list under past activity.
+    const cancelled = isClosedVisit(appointment) || (appMode && bucketOf(appointment) === 'missed');
     const preVisitAssessment = upcoming ? preVisitAssessmentByAppointmentId.get(appointment.id) : undefined;
     const isTeleconsult = appointment.type === 'virtual';
     const canJoin = upcoming && isTeleconsult && isWithin10Min(appointment);
@@ -602,7 +639,9 @@ export const PatientAppointments: React.FC = () => {
               {/* Computers: the status sits in the card's top corner, like on the phone (rezhina 12-11). */}
               <span className="ms-auto shrink-0 xl:hidden">
                 <StatusPill tone={statusToneFor(appointment)}>
-                  {patientAppointmentStatusLabel(t, appointment.status)}
+                  {appMode
+                    ? patientVisitStatusLabel(t, bucketOf(appointment), appointment.status)
+                    : patientAppointmentStatusLabel(t, appointment.status)}
                 </StatusPill>
               </span>
             </div>
@@ -630,7 +669,9 @@ export const PatientAppointments: React.FC = () => {
               {' · '}
               {t('shared.minutesUnit', { count: appointment.duration_minutes })}
               </span>
-              {!isTeleconsult ? (
+              {/* Parnia's review #19 (phone app): the "Clinic details will be confirmed…" placeholder is not squeezed into this
+                  one line (it was always cut off); the visit's own page still says it in full. */}
+              {!isTeleconsult && (!appMode || doctorProfile?.city) ? (
                 <>
                   <span className="shrink-0 whitespace-pre">{' · '}</span>
                   <span dir="auto" className="min-w-0 truncate rtl:text-right">
@@ -684,7 +725,9 @@ export const PatientAppointments: React.FC = () => {
         {/* Phone and narrower desktop: under a thin divider, More on the left. Wide desktop: on the right of the same row. */}
         <span className="hidden xl:col-start-2 xl:row-start-1 xl:flex xl:justify-end xl:self-start">
           <StatusPill tone={statusToneFor(appointment)}>
-            {patientAppointmentStatusLabel(t, appointment.status)}
+            {appMode
+                    ? patientVisitStatusLabel(t, bucketOf(appointment), appointment.status)
+                    : patientAppointmentStatusLabel(t, appointment.status)}
           </StatusPill>
         </span>
         <div className="mt-2.5 flex items-center gap-2 border-t border-slate-100 pt-2.5 xl:col-start-2 xl:row-start-2 xl:mt-2 xl:justify-end xl:self-end xl:border-0 xl:pt-0">
@@ -766,12 +809,12 @@ export const PatientAppointments: React.FC = () => {
     {
       value: 'completed',
       labelKey: 'patient.appointments.filterCompleted',
-      count: appointments.filter((appointment) => COMPLETED_STATUSES.has(appointment.status)).length,
+      count: appointments.filter(isCompletedVisit).length,
     },
     {
       value: 'cancelled',
       labelKey: 'patient.appointments.filterCancelled',
-      count: appointments.filter((appointment) => CANCELLED_STATUSES.has(appointment.status)).length,
+      count: appointments.filter(isClosedVisit).length,
     },
   ];
 

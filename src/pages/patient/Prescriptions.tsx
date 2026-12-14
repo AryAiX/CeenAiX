@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { specialtyLabel } from '../../lib/specialty-label';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   Check,
@@ -72,6 +72,7 @@ import {
 } from '../../lib/i18n-ui';
 import { formatMedicationDetailLine, localizeMedicationDuration } from '../../lib/medication-display';
 import type { PrescriptionItem } from '../../types/database';
+import { useAppLook } from '../../lib/app-look';
 
 type MedicationTab = 'active' | 'schedule' | 'reminders' | 'past' | 'costs';
 type DoseSlotKey = 'morning' | 'afternoon' | 'evening' | 'bedtime';
@@ -168,6 +169,8 @@ function inferDoseSlots(item: PrescriptionItem): DoseSlotKey[] {
 
 export const PatientPrescriptions: React.FC = () => {
   const { t, i18n } = useTranslation('common');
+  // Phone app only (Parnia's review): shorter page name in the top row, Request refill only with a prescription.
+  const appMode = useAppLook().app;
   const navigate = useNavigate();
   const uiLang = i18n.language ?? 'en';
   const locale = resolveLocale(uiLang);
@@ -212,7 +215,15 @@ export const PatientPrescriptions: React.FC = () => {
     review_status: string;
   }>>([]);
   const [loadingReportedMeds, setLoadingReportedMeds] = useState(true);
-  const [showAddModal, setShowAddModal] = useState(false);
+  // Home's empty medications row opens this page with ?add=1 so "Add a medication" opens the form straight away.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [showAddModal, setShowAddModal] = useState(() => searchParams.get('add') === '1');
+  useEffect(() => {
+    if (searchParams.get('add') !== '1') return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('add');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
   const [savingMed, setSavingMed] = useState(false);
   const [deletingMedId, setDeletingMedId] = useState<string | null>(null);
   const [newMed, setNewMed] = useState({
@@ -732,15 +743,18 @@ export const PatientPrescriptions: React.FC = () => {
         {/* Same title row as the loaded page, so nothing changes or pops in when the medicines arrive (review item 13). */}
         <div className={`${ui.pageHeaderGap} flex items-start justify-between gap-3 md:items-end md:gap-4`}>
           <div className="min-w-0">
-            <h1 className={ui.pageTitle}>{t('patient.prescriptions.titleMedications')}</h1>
+            <h1 className={ui.pageTitle}>{t(appMode ? 'patient.prescriptions.titleMedicationsApp' : 'patient.prescriptions.titleMedications')}</h1>
             <p className={ui.pageSubtitle}>{t('patient.prescriptions.subtitleTrack')}</p>
           </div>
-          <div className="flex shrink-0 items-center gap-2.5">
-            <button type="button" onClick={handleRefillCta} className={ui.btnSmallSecondary}>
-              <RefreshCw className="h-4 w-4" />
-              {t('patientUi.meds.requestRefill')}
-            </button>
-          </div>
+          {/* Phone app (Parnia's review #31): no Request refill while loading; the website keeps it. */}
+          {appMode ? null : (
+            <div className="flex shrink-0 items-center gap-2.5">
+              <button type="button" onClick={handleRefillCta} className={ui.btnSmallSecondary}>
+                <RefreshCw className="h-4 w-4" />
+                {t('patientUi.meds.requestRefill')}
+              </button>
+            </div>
+          )}
         </div>
         <div className="space-y-3">
           <Skeleton className="h-28 w-full rounded-[20px]" />
@@ -1699,7 +1713,7 @@ export const PatientPrescriptions: React.FC = () => {
       {/* Title row: on a phone Request Refill sits next to the title and the taken-today pill is hidden (the Taken Today box shows the same numbers). */}
       <div className={`${ui.pageHeaderGap} flex items-start justify-between gap-3 md:items-end md:gap-4`}>
         <div className="min-w-0">
-          <h1 className={ui.pageTitle}>{t('patient.prescriptions.titleMedications')}</h1>
+          <h1 className={ui.pageTitle}>{t(appMode ? 'patient.prescriptions.titleMedicationsApp' : 'patient.prescriptions.titleMedications')}</h1>
           <p className={ui.pageSubtitle}>{t('patient.prescriptions.subtitleTrack')}</p>
         </div>
         <div className="flex shrink-0 items-center gap-2.5">
@@ -1726,14 +1740,17 @@ export const PatientPrescriptions: React.FC = () => {
               {t('patient.prescriptions.medsTakenPill', { taken: digits(takenMedsToday), total: digits(totalMedsToday) })}
             </span>
           </button>
-          <button
-            type="button"
-            onClick={handleRefillCta}
-            className={ui.btnSmallSecondary}
-          >
-            <RefreshCw className="h-4 w-4" />
-            {t('patientUi.meds.requestRefill')}
-          </button>
+          {/* Parnia's review #31 (phone app): Request refill shows once there is a prescription to refill */}
+          {!appMode || prescriptions.length > 0 ? (
+            <button
+              type="button"
+              onClick={handleRefillCta}
+              className={ui.btnSmallSecondary}
+            >
+              <RefreshCw className="h-4 w-4" />
+              {t('patientUi.meds.requestRefill')}
+            </button>
+          ) : null}
         </div>
       </div>
 

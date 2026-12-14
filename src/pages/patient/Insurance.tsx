@@ -10,6 +10,7 @@ import { useAuth } from '../../lib/auth-context';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import { dateTimeFormatWithNumerals, formatLocaleDigits, localePercentSign, planWordLabel, resolveLocale } from '../../lib/i18n-ui';
 import { saveTextFile } from '../../lib/save-file';
+import { useAppLook } from '../../lib/app-look';
 
 type InsuranceTab = 'claims' | 'preauth' | 'benefits' | 'documents';
 type StatusFilter = 'all' | PatientInsuranceActivity['status'];
@@ -45,6 +46,8 @@ const NavyTile = ({ name }: { name: PathIconName }) => (
 
 export const PatientInsurance = () => {
   const { t, i18n } = useTranslation('common');
+  // Phone app: shorter page names in the top row (Parnia's review #26); the website keeps its own.
+  const appMode = useAppLook().app;
   const navigate = useNavigate();
   const { user } = useAuth();
   const { data, loading, error, refetch } = usePatientInsurance(user?.id);
@@ -231,7 +234,7 @@ export const PatientInsurance = () => {
   const pageHeader = (
     <div className={`${ui.pageHeaderGap} flex items-start justify-between gap-4`}>
       <div className="min-w-0">
-        <h1 className={ui.pageTitle}>{t('patient.insurance.title')}</h1>
+        <h1 className={ui.pageTitle}>{t(appMode ? 'patient.insurance.titleApp' : 'patient.insurance.title')}</h1>
         <p className={ui.pageSubtitle}>{t('patient.insurance.subtitle')}</p>
       </div>
       {loading ? null : <div className="hidden shrink-0 gap-2.5 md:flex">{renderActions('desktop')}</div>}

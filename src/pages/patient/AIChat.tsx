@@ -66,6 +66,8 @@ import {
 } from '../../lib/canonical-record-updates';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 
+const AI_SAFETY_SEEN_KEY = 'ceenaix.ai.safetySeen';
+
 interface ChatMessage {
   id: string;
   role: 'user' | 'assistant' | 'system';
@@ -204,6 +206,8 @@ export const PatientAIChat: React.FC = () => {
   // App look (phone app): this page follows the app's own Dark mode setting (light by default), so the page's
   // sun / moon button is not shown there. On the website nothing changes.
   const appLook = useAppLook();
+  // Phone app only (Parnia's review #20, #21, #23, #24, #32); the website keeps design-principles' look.
+  const appMode = appLook.app;
   const isDarkTheme = appLook.look ? appLook.dark : aiTheme === 'dark';
   const toggleTheme = () => {
     const next = isDarkTheme ? 'light' : 'dark';
@@ -378,12 +382,44 @@ export const PatientAIChat: React.FC = () => {
     setMessages(data.messages.length > 0 ? data.messages : []);
   }, [data, isSending, loading, selectedSessionId, starterMessage]);
 
+  // Phone app (Parnia's review #20): the safety note shows once per session (read once here, remembered below).
+  // The website always shows the full note.
+  const [showSafetyNote] = useState(() => {
+    if (!appMode) return true;
+    try {
+      return window.sessionStorage.getItem(AI_SAFETY_SEEN_KEY) !== '1';
+    } catch {
+      return true;
+    }
+  });
+  const [safetyExpanded, setSafetyExpanded] = useState(false);
+  useEffect(() => {
+    if (!appMode) return;
+    try {
+      window.sessionStorage.setItem(AI_SAFETY_SEEN_KEY, '1');
+    } catch {
+      /* the note simply shows again next time */
+    }
+  }, [appMode]);
+
   // A small round arrow button shows when the chat is scrolled up, and jumps to the newest message (like other chat apps).
+  // Phone app (Parnia's review #21): only after the person has scrolled UP themselves, never just because the start
+  // screen is longer than the phone (the arrow then sat on the suggested questions).
   const [showJumpToEnd, setShowJumpToEnd] = useState(false);
+  const lastScrollTopRef = useRef(0);
+  const scrolledUpRef = useRef(false);
   const updateJumpToEnd = () => {
     const area = scrollAreaRef.current;
     if (!area) return;
-    setShowJumpToEnd(area.scrollHeight - area.scrollTop - area.clientHeight > 40);
+    const fromEnd = area.scrollHeight - area.scrollTop - area.clientHeight;
+    if (!appMode) {
+      setShowJumpToEnd(fromEnd > 40);
+      return;
+    }
+    if (fromEnd <= 40) scrolledUpRef.current = false;
+    else if (area.scrollTop < lastScrollTopRef.current - 4) scrolledUpRef.current = true;
+    lastScrollTopRef.current = area.scrollTop;
+    setShowJumpToEnd(scrolledUpRef.current && fromEnd > 40);
   };
   const jumpToEnd = () => {
     const area = scrollAreaRef.current;
@@ -893,7 +929,21 @@ export const PatientAIChat: React.FC = () => {
             <div className="relative flex min-h-0 flex-1 flex-col">
             <div ref={scrollAreaRef} onScroll={updateJumpToEnd} className="min-h-0 flex-1 overflow-y-auto">
               <div className="mx-auto max-w-[776px] px-3 py-3.5 sm:px-7 sm:py-6">
-                {loading ? (
+                {/* Phone app (Parnia's review #32): one loading style: grey shapes in the page's own layout (greeting,
+                    summary card, suggested questions), not a spinner */}
+                {loading && appMode ? (
+                  <div aria-hidden="true" data-testid="ai-loading" className="animate-pulse space-y-3">
+                    <div className="mx-auto h-5 w-32 rounded-md bg-white/10 ailt:bg-slate-200" />
+                    <div className="mx-auto h-4 w-48 rounded-md bg-white/10 ailt:bg-slate-200" />
+                    <div className="h-9 w-full rounded-[14px] bg-white/10 ailt:bg-slate-200" />
+                    <div className="h-48 w-full rounded-[20px] bg-white/10 ailt:bg-slate-200" />
+                    <div className="grid grid-cols-2 gap-2">
+                      {[0, 1, 2, 3].map((index) => (
+                        <div key={index} className="h-[52px] rounded-[14px] bg-white/10 ailt:bg-slate-200" />
+                      ))}
+                    </div>
+                  </div>
+                ) : loading ? (
                   <div className="flex h-full items-center justify-center py-16">
                     <Loader2 className="h-6 w-6 animate-spin text-teal-400 ailt:text-teal-600" />
                   </div>
@@ -995,10 +1045,35 @@ export const PatientAIChat: React.FC = () => {
                       <p className="mt-0.5 text-sm text-white/70 sm:mt-1 ailt:text-slate-500">{t('patient.aiChat.howCanHelp')}</p>
                     </div>
 
+                    {/* Phone app (Parnia's review #20): a one-line note with Learn more (the full text), shown once per
+                        session. Every answer still ends with its own disclaimer line. The website keeps the full note. */}
+                    {appMode ? (
+                      showSafetyNote ? (
+                        <div
+                          data-testid="ai-safety-note"
+                          className="mb-3 flex items-start gap-2 rounded-[14px] border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[13px] leading-normal text-[#FDE68A] sm:mb-3.5 sm:px-3.5 ailt:border-[#FDE68A] ailt:bg-[#FFFBEB] ailt:text-[#92400E]"
+                        >
+                          <AlertTriangle className="mt-[3px] h-3.5 w-3.5 shrink-0" aria-hidden />
+                          <p className="min-w-0">
+                            {safetyExpanded ? t('patient.aiChat.safety') : t('patient.aiChat.safetyShort')}{' '}
+                            {safetyExpanded ? null : (
+                              <button
+                                type="button"
+                                onClick={() => setSafetyExpanded(true)}
+                                className="font-semibold underline underline-offset-2"
+                              >
+                                {t('patient.aiChat.safetyLearnMore')}
+                              </button>
+                            )}
+                          </p>
+                        </div>
+                      ) : null
+                    ) : (
                     <div className="mb-3 flex items-start gap-2.5 rounded-[14px] border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-[13px] leading-normal text-[#FDE68A] sm:mb-3.5 sm:px-3.5 sm:py-3 ailt:border-[#FDE68A] ailt:bg-[#FFFBEB] ailt:text-[#92400E]">
                       <AlertTriangle className="mt-px h-4 w-4 shrink-0" aria-hidden />
                       <p>{t('patient.aiChat.safety')}</p>
                     </div>
+                    )}
 
                     <div className="mb-3 rounded-[20px] border border-white/10 bg-white/5 p-4 sm:mb-3.5 sm:p-5 ailt:border-slate-200 ailt:bg-white ailt:shadow-[0_1px_2px_rgba(15,23,42,0.04),0_6px_16px_-8px_rgba(15,23,42,0.08)]">
                       <h2 className="text-base font-bold text-[#2DD4BF] ailt:text-[#0F766E]">{t('patient.aiChat.healthSummary')}</h2>
@@ -1455,6 +1530,8 @@ export const PatientAIChat: React.FC = () => {
                 <p className="col-span-2 text-[13px] leading-snug text-white/60 ailt:text-slate-500">{t('patient.aiChat.chatsSub')}</p>
               </div>
               <div className="grid flex-1 content-start gap-1.5 overflow-y-auto p-2.5">
+                {/* Phone app (Parnia's review #23): one New chat action (the + New button above); the website keeps this row */}
+                {appMode ? null : (
                 <button
                   type="button"
                   onClick={startNewSession}
@@ -1467,6 +1544,7 @@ export const PatientAIChat: React.FC = () => {
                   <p className="text-sm font-bold">{t('patient.aiChat.newChat')}</p>
                   <p className="mt-0.5 text-[13px] text-white/60 ailt:text-slate-500">{t('patient.aiChat.newChatSub')}</p>
                 </button>
+                )}
                 {sessions.map((session) => {
                   const row = (
                     <button
@@ -1498,7 +1576,8 @@ export const PatientAIChat: React.FC = () => {
                   <p className="px-3 py-3.5 text-center text-sm text-white/60 ailt:text-slate-500">{t('patient.aiChat.noChats')}</p>
                 ) : null}
               </div>
-              {appToolsSlot ? (
+              {/* Parnia's review #24: the actions for the open chat show only when it has something to export or clear */}
+              {appToolsSlot && exportableMessages.length > 0 ? (
                 // App look: the two actions for the open chat, with their names written out.
                 <div className="grid gap-0.5 border-t border-white/10 p-2.5 ailt:border-slate-200">
                   <button
@@ -1507,7 +1586,6 @@ export const PatientAIChat: React.FC = () => {
                       setIsHistoryOpen(false);
                       void handleExportChat();
                     }}
-                    disabled={exportableMessages.length === 0}
                     data-testid="ai-export-chat"
                     className="flex min-h-[44px] w-full items-center gap-3 rounded-[12px] px-3 text-start text-sm font-semibold text-white/85 transition active:bg-slate-400/15 disabled:cursor-not-allowed disabled:opacity-40 ailt:text-slate-800"
                   >

@@ -70,6 +70,8 @@ const BoxHeader = ({ title, meta }: { title: string; meta: string }) => (
 
 export const PatientNotifications: React.FC = () => {
   const appLook = useAppLook();
+  // Phone app only (Parnia's review #12, #13); the website keeps design-principles' look.
+  const appMode = appLook.app;
   const { t, i18n } = useTranslation('common');
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -318,7 +320,7 @@ export const PatientNotifications: React.FC = () => {
     );
   });
 
-  const attentionBox = (
+  const siteAttentionBox = (
     <section className={BOX}>
       <BoxHeader
         title={t('patient.notifications.liveAttention')}
@@ -339,6 +341,56 @@ export const PatientNotifications: React.FC = () => {
       )}
     </section>
   );
+
+  // Phone app (Parnia's review #12): the box never says "all caught up" while unread items wait. With nothing coming
+  // up in the next 2 days it lists the unread notifications instead (newest first, up to 3); with neither, it is not shown.
+  const unreadForAttention = appMode ? storedNotifications.filter((notification) => !notification.is_read).slice(0, 3) : [];
+  const unreadAttentionRows = unreadForAttention.map((notification, index) => {
+    const style = styleFor(notification, appLook.look);
+    return (
+      <button
+        key={notification.id}
+        type="button"
+        onClick={() => {
+          void markRead(notification.id);
+          if (notification.action_url) navigate(notification.action_url);
+        }}
+        className={`flex w-full items-start gap-3 p-3.5 text-start outline-none transition hover:bg-slate-50 focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] ${
+          index > 0 ? 'border-t border-[#EEF2F6]' : ''
+        }`}
+      >
+        <ToneIcon name={style.icon} hue={style.hue} size={40} flat plain={appLook.look} />
+        <span className="min-w-0 flex-1">
+          <b className="block text-base font-bold leading-[1.3] text-slate-900">{stripEmoji(notification.title)}</b>
+          {notification.body ? (
+            <span className="mt-0.5 block text-sm leading-[1.45] text-slate-600">
+              <bdi>{notification.body}</bdi>
+            </span>
+          ) : null}
+          <em className="mt-1.5 inline-flex items-center gap-[5px] text-[13px] font-semibold not-italic text-slate-500">
+            <Clock className="h-[13px] w-[13px]" />
+            {formatRelativeTime(t, notification.created_at)}
+          </em>
+        </span>
+        <ChevronRight className="h-5 w-5 shrink-0 self-center text-slate-400 rtl:rotate-180" />
+      </button>
+    );
+  });
+  const appAttentionBox =
+    liveAttentionItems.length === 0 && unreadForAttention.length === 0 ? null : (
+      <section className={BOX}>
+        <BoxHeader
+          title={t('patient.notifications.liveAttention')}
+          meta={
+            liveAttentionItems.length > 0
+              ? t('patientUi.notifications.attentionHintShort', { defaultValue: 'Next 2 days' })
+              : t('patient.notifications.filterUnread', { defaultValue: 'Unread' })
+          }
+        />
+        <div>{liveAttentionItems.length > 0 ? attentionRows : unreadAttentionRows}</div>
+      </section>
+    );
+  const attentionBox = appMode ? appAttentionBox : siteAttentionBox;
 
   // ---------- Notification log ----------
   const segButton = (option: { value: NotificationFilter; label: string }) => {
@@ -409,7 +461,14 @@ export const PatientNotifications: React.FC = () => {
           withDivider ? 'border-t border-[#EEF2F6]' : ''
         } ${leavingIds.has(notification.id) ? 'pointer-events-none opacity-0' : ''}`}
       >
-        {unread ? (
+        {/* Phone app (Parnia's review #13): one dot marks an unread item (no "Unread" tag, no count in the header) */}
+        {unread && appMode ? (
+          <span
+            role="img"
+            aria-label={t('patient.notifications.unreadBadge')}
+            className="absolute start-0 top-[30px] h-2 w-2 rounded-full bg-[#0A6A96]"
+          />
+        ) : unread ? (
           <span
             aria-hidden="true"
             className="absolute bottom-3.5 start-0 top-3.5 w-[3px] rounded-[3px] bg-gradient-to-b from-blue-600 to-cyan-500"
@@ -419,7 +478,7 @@ export const PatientNotifications: React.FC = () => {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <p className="text-base font-bold text-slate-900">{stripEmoji(notification.title)}</p>
-            {unread ? (
+            {unread && !appMode ? (
               <span className="inline-flex items-center rounded-full bg-gradient-to-r from-blue-50 to-cyan-50 px-2.5 py-[3px] text-[13px] font-semibold text-cyan-700">
                 {t('patient.notifications.unreadBadge')}
               </span>
@@ -546,13 +605,13 @@ export const PatientNotifications: React.FC = () => {
       <div className="lg:mb-[18px] lg:flex lg:items-end lg:justify-between lg:gap-4">
         {titleBlock}
         <div className="hidden shrink-0 items-center gap-2 lg:flex">
-          {unreadLabel}
+          {appMode ? null : unreadLabel}
           {summaryButtons}
         </div>
       </div>
       {/* Phone: one slim line under the title, with no box around it (approved option B, 2026-12-07). */}
       <div className="mb-3.5 mt-3 flex items-center gap-2 max-[374px]:gap-1.5 lg:hidden">
-        {unreadLabel}
+        {appMode ? null : unreadLabel}
         <span className="flex-1" />
         {summaryButtons}
       </div>
@@ -575,8 +634,12 @@ export const PatientNotifications: React.FC = () => {
         </div>
       ) : null}
 
-      <div className="space-y-3.5 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-7 lg:space-y-0">
-        <div className="lg:order-2">{attentionBox}</div>
+      <div
+        className={`space-y-3.5 lg:grid lg:items-start lg:gap-7 lg:space-y-0 ${
+          attentionBox ? 'lg:grid-cols-[minmax(0,1fr)_360px]' : 'lg:grid-cols-1'
+        }`}
+      >
+        {attentionBox ? <div className="lg:order-2">{attentionBox}</div> : null}
         <div className="lg:order-1">{logBox}</div>
       </div>
     </div>

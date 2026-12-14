@@ -793,15 +793,8 @@ export const PortalShell = ({
                   <span aria-hidden="true" className="shrink-0 max-[389px]:hidden [&>svg]:block [&>svg]:h-8 [&>svg]:w-8" dangerouslySetInnerHTML={{ __html: APP_DIAL_SMALL }} />
                 ) : null}
                 {appIsAi ? (
-                  // Ask CeenAI: its short line sits right under the name, as on the page itself.
-                  <span className="min-w-0">
-                    <span className="block truncate leading-[26px]">{appTopTitle}</span>
-                    <span className="cx-app-ai-sub -mt-0.5 flex items-center gap-1.5 text-[13px] font-normal leading-4 tracking-normal text-[#0F766E]">
-                      {/* One mark only: the dial on most phones, this dot on narrow ones where the dial has no room. */}
-                      <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-[#06B6D4] min-[390px]:hidden" aria-hidden="true" />
-                      <span className="truncate">{t('patient.aiChat.heroSubtitle')}</span>
-                    </span>
-                  </span>
+                  // Parnia's review #22: the app header keeps the dial and the name only (no subtitle line)
+                  <span className="block min-w-0 truncate">{appTopTitle}</span>
                 ) : (
                   <span className="truncate">{appTopTitle}</span>
                 )}
@@ -834,25 +827,28 @@ export const PortalShell = ({
           {/* App look, Ask CeenAI: the page's own Chats button is shown here beside the bell (AIChat.tsx fills this). */}
           {appMode ? <span id="cx-app-top-tools" data-testid="app-top-tools" className="cx-app-top-tools flex shrink-0 items-center empty:hidden" /> : null}
           {siteThemeButton}
-          <button
-            type="button"
-            onClick={() => {
-              navigate('/patient/notifications');
-              setUnreadNotificationsCount(0);
-            }}
-            aria-label={t('nav.notifications')}
-            title={t('nav.notifications')}
-            className="cx-app-bell group relative rounded-lg p-2 transition-all duration-300 hover:bg-gradient-to-r hover:from-cyan-50 hover:to-blue-50"
-          >
-            <Bell className="h-5 w-5 text-slate-600 transition-colors duration-300 group-hover:text-cyan-600" />
-            {unreadNotificationsCount > 0 ? (
-              <span className="absolute -end-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
-                {unreadNotificationsCount > 9
-                  ? `${formatLocaleDigits(9, i18n.language)}+`
-                  : formatLocaleDigits(unreadNotificationsCount, i18n.language)}
-              </span>
-            ) : null}
-          </button>
+          {/* Parnia's review #14 (phone app only): no bell on the Notifications page itself */}
+          {appMode && onNotificationsPage ? null : (
+            <button
+              type="button"
+              onClick={() => {
+                navigate('/patient/notifications');
+                setUnreadNotificationsCount(0);
+              }}
+              aria-label={t('nav.notifications')}
+              title={t('nav.notifications')}
+              className="cx-app-bell group relative rounded-lg p-2 transition-all duration-300 hover:bg-gradient-to-r hover:from-cyan-50 hover:to-blue-50"
+            >
+              <Bell className="h-5 w-5 text-slate-600 transition-colors duration-300 group-hover:text-cyan-600" />
+              {unreadNotificationsCount > 0 ? (
+                <span className="absolute -end-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
+                  {unreadNotificationsCount > 9
+                    ? `${formatLocaleDigits(9, i18n.language)}+`
+                    : formatLocaleDigits(unreadNotificationsCount, i18n.language)}
+                </span>
+              ) : null}
+            </button>
+          )}
         </div>
 
         {patientMenuOpen ? (

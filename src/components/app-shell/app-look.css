@@ -9,7 +9,16 @@
 html.cx-app {
   --cx-inset: var(--cx-demo-inset, env(safe-area-inset-bottom, 0px));
   --cx-bar-bottom: max(10px, calc(var(--cx-inset) - 8px));
-  --safe-bottom: calc(var(--cx-bar-bottom) + 64px + 14px);
+  /* page ends clear the bar by 16px (Parnia's review #3) */
+  --safe-bottom: calc(var(--cx-bar-bottom) + 64px + 16px);
+  /* the colour of the floor under the bar: the colour at the bottom of the page */
+  --cx-floor: #eff4f8;
+}
+html.cx-app.cx-dark {
+  --cx-floor: #203247;
+}
+html.cx-app:not(.cx-dark):has(.cx-app-page-ai) {
+  --cx-floor: #fff;
 }
 html.cx-app.keyboard-open {
   --safe-bottom: 0px;
@@ -43,16 +52,26 @@ html.cx-app body:has(.sheet-backdrop, [data-dim-status-bar]) .cxb-wrap {
   -webkit-touch-callout: none;
   transition: opacity 0.15s;
 }
+/* Parnia's review #3: a solid floor under the bar, from a little above it down to the screen's bottom edge, so no
+   card shows below or beside the bar. Its top edge fades so pages do not end on a hard line. */
+.cxb-wrap::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: -14px;
+  right: -14px;
+  top: -18px;
+  bottom: calc(-1 * var(--cx-bar-bottom, 10px));
+  background: linear-gradient(180deg, transparent 0, var(--cx-floor, #eff4f8) 22px);
+  pointer-events: none;
+}
 .cxb-nav {
   position: relative;
   flex: 1;
   min-width: 0;
   height: 64px;
   border-radius: 32px;
-  border-start-end-radius: 14px;
-  border-end-end-radius: 14px;
-  padding: 0 6px;
-  padding-inline-end: 22px;
+  padding: 0 8px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -146,44 +165,6 @@ html.cx-app body:has(.sheet-backdrop, [data-dim-status-bar]) .cxb-wrap {
     background 0.18s;
   transform: scale(1.03, 1.06);
 }
-.cxb-solo {
-  flex: none;
-  position: relative;
-  width: 62px;
-  height: 62px;
-  margin-inline-start: -3px;
-  border: 0;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  padding: 0;
-  overflow: visible;
-  -webkit-backdrop-filter: blur(18px) saturate(1.6);
-  backdrop-filter: blur(18px) saturate(1.6);
-  -webkit-tap-highlight-color: transparent;
-  transition:
-    transform 0.28s cubic-bezier(0.3, 1.25, 0.5, 1),
-    color 0.15s,
-    box-shadow 0.2s,
-    background 0.2s;
-}
-.cxb-solo.hot {
-  transform: scale(1.05);
-}
-.cxb-orbit {
-  position: absolute;
-  left: -9px;
-  top: -9px;
-  width: 80px;
-  height: 80px;
-  pointer-events: none;
-}
-[dir='rtl'] .cxb-orbit {
-  left: auto;
-  right: -9px;
-  transform: scaleX(-1);
-}
 /* light bar (light mode) */
 .cxb-skin.B .cxb-fill-a {
   stop-color: rgba(255, 255, 255, 0.9);
@@ -205,17 +186,6 @@ html.cx-app body:has(.sheet-backdrop, [data-dim-status-bar]) .cxb-wrap {
 }
 .cxb-skin.B .cxb-shade-far {
   fill: rgba(10, 40, 70, 0.26);
-}
-.cxb-solo.B {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(229, 238, 246, 0.82));
-  border: 1px solid #fff;
-  outline: 1px solid rgba(10, 53, 88, 0.17);
-  color: #334155;
-  box-shadow:
-    inset 0 1px 0 #fff,
-    inset 0 -2px 3px rgba(10, 53, 88, 0.06),
-    0 1.5px 3px rgba(10, 40, 70, 0.16),
-    0 12px 20px -8px rgba(10, 40, 70, 0.34);
 }
 .cxb-nav.B .cxb-tab {
   color: #3f4d5f;
@@ -244,12 +214,6 @@ html.cx-app body:has(.sheet-backdrop, [data-dim-status-bar]) .cxb-wrap {
     0 0 0 1px rgba(10, 106, 150, 0.14),
     0 5px 10px -6px rgba(10, 83, 120, 0.4);
 }
-.cxb-solo.B.on,
-.cxb-solo.B.hot {
-  color: #0a5f87;
-  background: linear-gradient(180deg, #e8f5fc, #c6e3f3);
-  border-color: #b3d6e8;
-}
 
 /* navy bar (dark mode) */
 .cxb-skin.A .cxb-fill-a {
@@ -273,47 +237,39 @@ html.cx-app body:has(.sheet-backdrop, [data-dim-status-bar]) .cxb-wrap {
 .cxb-skin.A .cxb-shade-far {
   fill: rgba(2, 16, 30, 0.5);
 }
-.cxb-solo.A {
-  background: linear-gradient(180deg, rgba(24, 90, 130, 0.78), rgba(10, 53, 88, 0.86));
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: #e2eef5;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.2),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.25),
-    0 1px 2px rgba(0, 0, 0, 0.2),
-    0 14px 28px -12px rgba(2, 16, 30, 0.7);
-}
 .cxb-nav.A .cxb-tab {
   color: #c7dfec;
 }
 .cxb-nav.A .cxb-tab.on,
 .cxb-nav.A .cxb-tab.hot {
-  color: #0a3558;
+  color: #ffffff;
 }
+/* Parnia's review #27: in dark mode the highlight is a dark-mode colour (a soft glass blue), not a bright white
+   shape that outshines the page */
 .cxb-nav.A .cxb-lens {
-  background: linear-gradient(180deg, #ffffff, #e6f0f6);
+  background: linear-gradient(180deg, rgba(120, 190, 230, 0.34), rgba(70, 150, 200, 0.26));
   box-shadow:
-    inset 0 1px 0 #fff,
-    inset 0 -1px 0 rgba(10, 53, 88, 0.12),
-    0 2px 6px rgba(0, 0, 0, 0.25);
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.12),
+    0 0 0 1px rgba(160, 215, 240, 0.22),
+    0 2px 6px rgba(0, 0, 0, 0.22);
 }
 .cxb-nav.A.moving .cxb-lens,
 .cxb-nav.A.drag .cxb-lens {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(230, 240, 246, 0.9));
+  background: linear-gradient(180deg, rgba(140, 205, 240, 0.4), rgba(80, 160, 210, 0.3));
   box-shadow:
-    inset 0 1.5px 0 #fff,
-    inset 0 -1px 0 rgba(10, 53, 88, 0.12),
-    0 0 0 1px rgba(255, 255, 255, 0.3),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.35),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.12),
+    0 0 0 1px rgba(170, 220, 245, 0.3),
     0 5px 10px -6px rgba(0, 0, 0, 0.5);
 }
-.cxb-solo.A.on,
-.cxb-solo.A.hot {
-  color: #0a3558;
-  background: linear-gradient(180deg, #ffffff, #e6f0f6);
+/* Parnia's review #28: the Ask CeenAI dial is navy, so on the navy bar it gets a light ring (well over 3:1) */
+.cxb-nav.A .cxb-dial {
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px #c7dfec;
 }
 @media (prefers-reduced-motion: reduce) {
-  .cxb-lens,
-  .cxb-solo {
+  .cxb-lens {
     transition: none !important;
   }
   .cxb-tab.on .cxb-label {

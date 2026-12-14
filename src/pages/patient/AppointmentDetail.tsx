@@ -15,6 +15,7 @@ import { usePatientAppointmentDetail } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
 import {
   patientAppointmentStatusLabel,
+  patientVisitStatusLabel,
   dateTimeFormatWithNumerals,
   formatLocaleDigits,
   labOrderStatusLabel,
@@ -25,6 +26,8 @@ import {
 import { supabase } from '../../lib/supabase';
 import type { AppointmentStatus } from '../../types';
 import { patientVisitReasonLabel } from '../../lib/patient-visit-reason';
+import { patientVisitBucket } from '../../lib/patient-visit-state';
+import { useAppLook } from '../../lib/app-look';
 
 const ACTIVE_STATUSES = new Set<AppointmentStatus>(['scheduled', 'confirmed', 'in_progress']);
 const CANCELLABLE_STATUSES = new Set<AppointmentStatus>(['scheduled', 'confirmed']);
@@ -97,6 +100,8 @@ export const PatientAppointmentDetail = () => {
   const justBooked = searchParams.get('booked') === '1';
   const justRescheduled = searchParams.get('rescheduled') === '1';
   const { t, i18n } = useTranslation('common');
+  // Phone app only (Parnia's review #17); the website keeps design-principles' behaviour.
+  const appMode = useAppLook().app;
   const { user } = useAuth();
   const { data, loading, error, refetch } = usePatientAppointmentDetail(user?.id, appointmentId);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -198,9 +203,13 @@ export const PatientAppointmentDetail = () => {
   const facilityLabel =
     [doctor?.city, doctor?.address].filter(Boolean).join(', ') || t('shared.clinicPending', { defaultValue: 'Clinic pending' });
   const isClosed = ['cancelled', 'no_show'].includes(appointment.status);
-  const statusTone: StatusTone = isClosed
+  // Phone app (Parnia's review #17): a past visit nobody checked in reads "Missed" (grey), never "Scheduled".
+  const visitBucket = patientVisitBucket(appointment);
+  const statusTone: StatusTone = (appMode ? visitBucket === 'cancelled' : isClosed)
     ? 'red'
-    : appointment.status === 'completed' || (appointment.status === 'confirmed' && isUpcoming)
+    : appMode && visitBucket === 'missed'
+      ? 'grey'
+    : (appMode ? visitBucket === 'completed' : appointment.status === 'completed') || (appointment.status === 'confirmed' && isUpcoming)
       ? 'green'
       : isUpcoming
         ? 'teal'
@@ -301,7 +310,7 @@ export const PatientAppointmentDetail = () => {
                 <p className="text-[22px] font-bold leading-tight tracking-tight text-slate-900">
                   {scheduledAt?.toLocaleTimeString(locale, dtOpts({ hour: 'numeric', minute: '2-digit' })) ?? ''}
                 </p>
-                <StatusPill tone={statusTone}>{patientAppointmentStatusLabel(t, appointment.status)}</StatusPill>
+                <StatusPill tone={statusTone}>{appMode ? patientVisitStatusLabel(t, visitBucket, appointment.status) : patientAppointmentStatusLabel(t, appointment.status)}</StatusPill>
               </div>
               <p className="text-sm text-slate-600">
                 {scheduledAt?.toLocaleDateString(locale, dtOpts({ weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })) ?? ''}

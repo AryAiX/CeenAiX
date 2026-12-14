@@ -1,9 +1,14 @@
 import { useSyncExternalStore } from 'react';
+import { isInsideMobileApp } from './save-file';
 
 /**
- * App look (rezhina, Dec 2026): the dedicated iPhone app design (bottom navigation bar, Menu page, page name on
- * top) lives on the app-design branch. On this branch the patient website wears the same styles (colours, depth,
- * outline icons, dark mode, colour-blind safe colours) on its own layout: top bar and side menu stay.
+ * Two looks on one branch (rezhina, 14 Dec 2026):
+ * - Inside the phone app (the Expo shell): the dedicated app design (bottom navigation bar, Menu page, page name on
+ *   top), from the app-design branch.
+ * - The website, on computers AND in a phone's browser: the design-principles look. The patient website wears the
+ *   app's styles (colours, depth, outline icons, dark mode, colour-blind safe colours) on its own layout: top bar
+ *   and side menu stay, no bottom bar.
+ * Code that differs between the two checks `useAppLook().app` (true only inside the phone app).
  */
 const FORCE_KEY = 'ceenaix.appLook';
 /** Website look: the app's styles (colours, depth, outline icons, dark mode, colour-blind safe colours) on the
@@ -21,13 +26,12 @@ const read = (key: string): boolean => {
 };
 
 /**
- * True when the dedicated app layout shows. On this branch (design-principles, the website) it stays off, also
- * inside the phone app, which keeps showing the website's own phone layout; the app layout lives on the app-design
- * branch. The preview build can still switch it on to show the app look in a browser.
+ * True when the dedicated app layout shows: only inside the phone app. A phone's browser gets the website.
+ * (The preview build can also switch it on with ceenaix.appLook = 1 to show the app look in a browser.)
  */
 export function isAppLook(): boolean {
   if (typeof window === 'undefined') return false;
-  return read(FORCE_KEY);
+  return isInsideMobileApp() || read(FORCE_KEY);
 }
 
 /**
