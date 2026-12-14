@@ -4153,7 +4153,9 @@
           "compliance": "Compliance",
           "audit": "Audit log",
           "systemHealth": "System health"
-        }
+        },
+        "title": "Platform Dashboard",
+        "subtitle": "{{date}} · {{time}} Dubai time"
       }
     }
   },

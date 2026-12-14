@@ -39,10 +39,8 @@ import {
   updateAdminUserRole,
   upsertAdminInsurancePlan,
   useAdminCompliance,
-  useAdminDashboard,
   useAdminDiagnostics,
   useAdminInsurancePlans,
-  useAdminMetrics,
   useAdminOrganizations,
   useAdminSystemHealth,
   useAdminUserAccountCounts,
@@ -72,8 +70,6 @@ import type {
 import { useAuth } from '../../lib/auth-context';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import type {
-  AdminDashboardPayload,
-  AdminMetricsPayload,
   AdminSystemHealthPayload,
   AdminUserRow,
   InsurancePlan,
@@ -123,12 +119,10 @@ type AdminPage =
   | 'clinics';
 
 interface AdminContext {
-  metrics: AdminMetricsPayload | null;
   organizations: Organization[];
   compliance: AdminComplianceData | null;
   systemHealth: AdminSystemHealthPayload | null;
   diagnostics: AdminDiagnosticsData | null;
-  dashboard: AdminDashboardPayload | null;
   insurancePlans: InsurancePlan[];
   loading: boolean;
   error: string | null;
@@ -158,20 +152,6 @@ interface AdminNavSection {
 
 const formatNumber = (value: number | null | undefined) =>
   typeof value === 'number' ? value.toLocaleString() : '0';
-
-const todayStamp = () =>
-  new Date().toLocaleDateString(undefined, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
-
-const todayTime = () =>
-  `${new Date().toLocaleTimeString(undefined, {
-    hour: 'numeric',
-    minute: '2-digit',
-  })} GST`;
 
 const compactBadge = (value: number | undefined) => {
   if (typeof value !== 'number' || value <= 0) return undefined;
@@ -351,40 +331,32 @@ const degradedServiceCount = (systemHealth: AdminSystemHealthPayload | null) => 
 };
 
 const useAdminContextValue = (): AdminContext => {
-  const metrics = useAdminMetrics();
   const organizations = useAdminOrganizations();
   const compliance = useAdminCompliance();
   const systemHealth = useAdminSystemHealth();
   const diagnostics = useAdminDiagnostics();
-  const dashboard = useAdminDashboard();
   const insurancePlans = useAdminInsurancePlans();
 
   const error =
     [
-      metrics.error,
       organizations.error,
       compliance.error,
       systemHealth.error,
       diagnostics.error,
-      dashboard.error,
       insurancePlans.error,
     ].find(Boolean) ?? null;
 
   return {
-    metrics: metrics.data ?? null,
     organizations: organizations.data ?? [],
     compliance: compliance.data ?? null,
     systemHealth: onlyFreshChecks(systemHealth.data ?? null),
     diagnostics: diagnostics.data ?? null,
-    dashboard: dashboard.data ?? null,
     insurancePlans: insurancePlans.data ?? [],
     loading:
-      metrics.loading ||
       organizations.loading ||
       compliance.loading ||
       systemHealth.loading ||
       diagnostics.loading ||
-      dashboard.loading ||
       insurancePlans.loading,
     error,
     refreshOrganizations: organizations.refetch,
@@ -395,12 +367,10 @@ const useAdminContextValue = (): AdminContext => {
     refreshInsurancePlans: insurancePlans.refetch,
     insurancePlansError: insurancePlans.error ?? null,
     refetchAll: () => {
-      void metrics.refetch();
       void organizations.refetch();
       void compliance.refetch();
       void systemHealth.refetch();
       void diagnostics.refetch();
-      void dashboard.refetch();
       void insurancePlans.refetch();
     },
   };
@@ -717,30 +687,45 @@ const KpiTile = ({
 // Dashboard view
 // ---------------------------------------------------------------------------
 
-const DashboardView = ({ context }: { context: AdminContext }) => (
-  <div className="space-y-5">
-    {/* QA-527: "N active sessions · N issues detected" and the seeded issues banner are replaced by
-        real items that need attention. */}
-    <PageHeader title="Platform Dashboard" subtitle={`${todayStamp()} · ${todayTime()}`} />
-    <DashboardAttention
-      incidents={context.compliance?.incidents ?? []}
-      incidentsLoaded={Boolean(context.compliance) || Boolean(context.complianceError)}
-      organizations={context.organizations}
-    />
+const DashboardView = ({ context }: { context: AdminContext }) => {
+  const { t, i18n } = useTranslation();
+  // QA-531: one doctor-count request for "Needs attention" and the tiles (each loaded its own).
+  const doctors = useAdminDoctorSummary();
+  // QA-531: today in Dubai time and the page language (it used the browser's time zone and
+  // language, with "GST" added).
+  const now = new Date().toISOString();
+  return (
+    <div className="space-y-5">
+      {/* QA-527: "N active sessions · N issues detected" and the seeded issues banner are replaced by
+          real items that need attention. */}
+      <PageHeader
+        title={t('admin.portal.dashboard.title')}
+        subtitle={t('admin.portal.dashboard.subtitle', {
+          date: formatClinicDate(now, i18n.language),
+          time: formatClinicTime(now, i18n.language),
+        })}
+      />
+      <DashboardAttention
+        incidents={context.compliance?.incidents ?? []}
+        incidentsLoaded={Boolean(context.compliance) || Boolean(context.complianceError)}
+        organizations={context.organizations}
+        doctors={doctors}
+      />
 
-    {/* QA-528: real tiles (the six tiles were seeded, with made-up growth, revenue and uptime). */}
-    <DashboardTiles organizations={context.organizations} organizationsLoaded={!context.loading || context.organizations.length > 0} />
+      {/* QA-528: real tiles (the six tiles were seeded, with made-up growth, revenue and uptime). */}
+      <DashboardTiles doctors={doctors} organizations={context.organizations} organizationsLoaded={!context.loading || context.organizations.length > 0} />
 
-    {/* QA-529: the DHA Compliance and AI Platform Analytics cards (made-up claims) were removed.
-        QA-530: also removed, with nothing real behind them: the "Connected Organizations — UAE" map
-        (organizations at fixed made-up spots, dead map / satellite buttons), "Live Activity · REAL-TIME"
-        (seeded events, dead Pause button), "Portal Status" (seeded users and latency, nothing checks the
-        portals), "Platform Revenue" (no payment records, dead Daily / Weekly / Monthly buttons) and the
-        "System Health" card ("All Healthy" even with no recent checks; the System Health page shows the
-        real checks). */}
-    <DashboardShortcuts />
-  </div>
-);
+      {/* QA-529: the DHA Compliance and AI Platform Analytics cards (made-up claims) were removed.
+          QA-530: also removed, with nothing real behind them: the "Connected Organizations — UAE" map
+          (organizations at fixed made-up spots, dead map / satellite buttons), "Live Activity · REAL-TIME"
+          (seeded events, dead Pause button), "Portal Status" (seeded users and latency, nothing checks the
+          portals), "Platform Revenue" (no payment records, dead Daily / Weekly / Monthly buttons) and the
+          "System Health" card ("All Healthy" even with no recent checks; the System Health page shows the
+          real checks). */}
+      <DashboardShortcuts />
+    </div>
+  );
+};
 
 // ---------------------------------------------------------------------------
 // Patients view
@@ -3066,7 +3051,8 @@ const UsersView = ({
 
 const AdminBody = ({ page, context }: { page: AdminPage; context: AdminContext }) => {
   const { t } = useTranslation();
-  if (context.loading && !context.metrics && !context.dashboard) {
+  // QA-531: the frame no longer loads the seeded dashboard and the unused metrics.
+  if (context.loading && !context.organizations.length && !context.compliance) {
     return (
       <Card>
         <div className="py-12 text-center text-slate-500">{t('admin.portal.frame.loading')}</div>

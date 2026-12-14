@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import { useAdminAiUsage, useAdminDoctorSummary, useAdminUserAccountCounts } from '../../hooks';
+import { useAdminAiUsage, useAdminUserAccountCounts } from '../../hooks';
+import type { useAdminDoctorSummary } from '../../hooks';
 import { formatLocaleDigits } from '../../lib/i18n-ui';
 import type { Organization } from '../../types';
 
@@ -10,10 +11,18 @@ const ORG_KINDS = ['clinic', 'hospital', 'pharmacy', 'lab', 'insurance'] as cons
  * by type, AI chats). The tiles were seeded figures with made-up growth ("+23.1%"), a revenue
  * tile (no payment records exist) and "Platform Uptime · All systems operational" (no monitor).
  */
-export const DashboardTiles = ({ organizations, organizationsLoaded }: { organizations: Organization[]; organizationsLoaded: boolean }) => {
+export const DashboardTiles = ({
+  doctors,
+  organizations,
+  organizationsLoaded,
+}: {
+  /** QA-531: loaded once by the dashboard ("Needs attention" uses it too). */
+  doctors: ReturnType<typeof useAdminDoctorSummary>;
+  organizations: Organization[];
+  organizationsLoaded: boolean;
+}) => {
   const { t, i18n } = useTranslation();
   const patients = useAdminUserAccountCounts('patient');
-  const doctors = useAdminDoctorSummary();
   const ai = useAdminAiUsage();
   const digits = (value: number) => formatLocaleDigits(value, i18n.language);
 

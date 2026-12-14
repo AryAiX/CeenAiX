@@ -33,7 +33,8 @@ import i18n from '../../i18n';
 import { AdminUsers } from './Portal';
 import { ADMIN_CONTEXT_HOOKS, emptyAdminHooks, queryResult } from './test-fixtures';
 
-const metricsRefetch = vi.fn();
+// QA-531: the frame no longer loads admin_get_metrics; a frame query that is still loaded.
+const organizationsRefetch = vi.fn();
 
 const renderFrame = ({ failing = false, loading = false } = {}) => {
   const results = emptyAdminHooks();
@@ -41,11 +42,11 @@ const renderFrame = ({ failing = false, loading = false } = {}) => {
     vi.mocked(hooks[name] as unknown as () => unknown).mockReturnValue(results[name]);
   }
   vi.mocked(hooks.useAdminUsers).mockReturnValue(queryResult([]) as never);
-  vi.mocked(hooks.useAdminMetrics).mockReturnValue({
-    data: null,
+  vi.mocked(hooks.useAdminOrganizations).mockReturnValue({
+    data: [],
     loading,
-    error: failing ? 'permission denied for function admin_get_metrics' : null,
-    refetch: metricsRefetch,
+    error: failing ? 'permission denied for function admin_list_organizations' : null,
+    refetch: organizationsRefetch,
   } as never);
   render(
     <MemoryRouter initialEntries={['/admin/users']}>
@@ -70,10 +71,10 @@ describe('Admin frame load error and loading (QA-525)', () => {
     const alert = screen.getAllByRole('alert').find((el) => el.textContent?.includes("Some admin figures couldn't be loaded.")) as HTMLElement;
     expect(alert).toBeDefined();
     expect(document.body).not.toHaveTextContent(/permission denied|Failed to load admin data/);
-    expect(consoleError).toHaveBeenCalledWith('[admin] frame data failed to load:', 'permission denied for function admin_get_metrics');
+    expect(consoleError).toHaveBeenCalledWith('[admin] frame data failed to load:', 'permission denied for function admin_list_organizations');
 
     fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
-    expect(metricsRefetch).toHaveBeenCalled();
+    expect(organizationsRefetch).toHaveBeenCalled();
   });
 
   it('in Arabic, start/end classes only', async () => {

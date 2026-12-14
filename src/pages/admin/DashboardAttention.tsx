@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, Building2, CheckCircle2, FileWarning, Send, Stethoscope } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { useAdminDoctorSummary, useAdminNabidhTotals } from '../../hooks';
+import { useAdminNabidhTotals } from '../../hooks';
+import type { useAdminDoctorSummary } from '../../hooks';
 import { formatLocaleDigits } from '../../lib/i18n-ui';
 import type { AdminIncident, Organization } from '../../types';
 
@@ -15,14 +16,16 @@ export const DashboardAttention = ({
   incidents,
   incidentsLoaded,
   organizations,
+  doctors,
 }: {
   incidents: AdminIncident[];
   incidentsLoaded: boolean;
   organizations: Organization[];
+  /** QA-531: loaded once by the dashboard (the tiles use it too). */
+  doctors: ReturnType<typeof useAdminDoctorSummary>;
 }) => {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const doctors = useAdminDoctorSummary();
   const nabidh = useAdminNabidhTotals();
 
   useEffect(() => {
