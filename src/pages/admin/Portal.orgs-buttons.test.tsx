@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -122,7 +122,7 @@ describe('Organization card buttons (QA-488)', () => {
       p_contact_email: 'lead@test.local',
       p_notes: 'Test note',
     });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.getByRole('status')).toHaveTextContent('Test Pharmacy JLT was updated.');
     expect(orgResult.refetch).toHaveBeenCalled();
   });
@@ -146,13 +146,13 @@ describe('Organization card buttons (QA-488)', () => {
     await act(async () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
     });
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('Nothing was changed.');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Nothing was changed.');
 
     editAnswer = { data: null, error: { message: 'The contact email is not valid.', code: '22023' } };
     await act(async () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
     });
-    expect(within(dialog).getByRole('alert')).toHaveTextContent("The contact email doesn't look right.");
+    await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent("The contact email doesn't look right."));
   });
 
   it('the edit dialog is in Arabic', async () => {

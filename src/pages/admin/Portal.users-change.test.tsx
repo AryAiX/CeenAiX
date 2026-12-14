@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -106,7 +106,7 @@ describe('Changing a user role needs a confirmation and a reason (QA-472)', () =
       p_role: 'facility_admin',
       p_reason: 'Runs the JLT clinic',
     });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.getByRole('status')).toHaveTextContent('Role changed for Test Doctor One.');
     // the list is loaded again after the change
     expect(rpcMock.mock.calls.filter(([name]) => name === 'admin_list_users_page').length).toBeGreaterThan(1);
@@ -153,7 +153,7 @@ describe('Changing a user role needs a confirmation and a reason (QA-472)', () =
       fireEvent.click(within(dialog).getByRole('button', { name: 'Change role' }));
     });
 
-    expect(within(dialog).getByRole('alert')).toHaveTextContent("You can't change your own role.");
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent("You can't change your own role.");
     expect(screen.queryByText(/own admin role/)).not.toBeInTheDocument();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
@@ -179,7 +179,7 @@ describe('Suspending and reactivating need a confirmation and a reason (QA-472)'
       p_account_status: 'suspended',
       p_reason: 'Licence under review',
     });
-    expect(screen.getByRole('status')).toHaveTextContent('Test Doctor One is suspended and signed out.');
+    expect(await screen.findByRole('status')).toHaveTextContent('Test Doctor One is suspended and signed out.');
   });
 
   it('Reactivate opens its own dialog', async () => {
@@ -202,7 +202,7 @@ describe('Suspending and reactivating need a confirmation and a reason (QA-472)'
       fireEvent.click(within(dialog).getByRole('button', { name: 'Suspend' }));
     });
 
-    expect(within(dialog).getByRole('alert')).toHaveTextContent("The change wasn't saved. Try again.");
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent("The change wasn't saved. Try again.");
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 });

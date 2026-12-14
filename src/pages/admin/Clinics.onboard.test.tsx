@@ -65,7 +65,7 @@ describe('Clinic onboarding never changes a role (QA-493)', () => {
 
     await onboard('doctor@test.local');
 
-    expect(screen.getByText(/Change its role on the Users page first/)).toBeInTheDocument();
+    expect(await screen.findByText(/Change its role on the Users page first/)).toBeInTheDocument();
     expect(console.error).toHaveBeenCalledWith(
       '[admin] save failed:',
       'The clinic admin email belongs to an account that is not a clinic account.'
@@ -78,7 +78,7 @@ describe('Clinic onboarding never changes a role (QA-493)', () => {
 
     await onboard('clinic@test.local');
 
-    expect(screen.getByText(/Reactivate it on the Users page first/)).toBeInTheDocument();
+    expect(await screen.findByText(/Reactivate it on the Users page first/)).toBeInTheDocument();
   });
 
   it('an unknown error says "Try again", not the raw text', async () => {
@@ -87,7 +87,7 @@ describe('Clinic onboarding never changes a role (QA-493)', () => {
 
     await onboard('clinic@test.local');
 
-    expect(screen.getByText("The change couldn't be saved. Try again.")).toBeInTheDocument();
+    expect(await screen.findByText("The change couldn't be saved. Try again.")).toBeInTheDocument();
     expect(screen.queryByText(/duplicate key/)).not.toBeInTheDocument();
   });
 
@@ -101,6 +101,6 @@ describe('Clinic onboarding never changes a role (QA-493)', () => {
 
     await onboard('doctor@test.local');
 
-    expect(screen.getByText(/ليس حساب عيادة/)).toBeInTheDocument();
+    expect(await screen.findByText(/ليس حساب عيادة/)).toBeInTheDocument();
   });
 });

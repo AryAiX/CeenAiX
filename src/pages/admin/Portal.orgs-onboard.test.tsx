@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -96,7 +96,7 @@ describe('Onboard an organization: plain messages (QA-490)', () => {
     const dialog = openOnboard();
     await submit(dialog);
 
-    const alert = within(dialog).getByRole('alert');
+    const alert = await within(dialog).findByRole('alert');
     expect(alert).toHaveTextContent('Only an active super admin can do this.');
     expect(alert).not.toHaveTextContent('super_admin');
     expect(console.error).toHaveBeenCalledWith('[admin] save failed:', 'Only super_admin users can create organizations.');
@@ -109,7 +109,7 @@ describe('Onboard an organization: plain messages (QA-490)', () => {
     const dialog = openOnboard();
     await submit(dialog);
 
-    expect(within(dialog).getByRole('alert')).toHaveTextContent("The change couldn't be saved. Try again.");
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent("The change couldn't be saved. Try again.");
     expect(within(dialog).getByRole('alert')).not.toHaveTextContent(/duplicate key/);
   });
 
@@ -120,7 +120,7 @@ describe('Onboard an organization: plain messages (QA-490)', () => {
     const dialog = openOnboard();
     await submit(dialog);
 
-    expect(within(dialog).getByRole('alert')).toHaveTextContent("The change wasn't saved. Try again.");
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent("The change wasn't saved. Try again.");
     expect(screen.queryByText(/was created/)).not.toBeInTheDocument();
   });
 
@@ -131,7 +131,7 @@ describe('Onboard an organization: plain messages (QA-490)', () => {
     const dialog = openOnboard();
     await submit(dialog);
 
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.getByRole('status')).toHaveTextContent('Test Lab (Laboratory) was created as Pending.');
     expect(orgResult.refetch).toHaveBeenCalled();
   });

@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -99,7 +99,7 @@ describe('Change an organization status (QA-484)', () => {
       p_status: 'active',
       p_reason: 'BAA signed',
     });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.getByRole('status')).toHaveTextContent('Test Pharmacy is now Active.');
     expect(orgResult.refetch).toHaveBeenCalled();
   });
@@ -128,13 +128,13 @@ describe('Change an organization status (QA-484)', () => {
     await act(async () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Change status' }));
     });
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('The organization already has this status.');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('The organization already has this status.');
 
     rpcMock.mockResolvedValue({ data: null, error: { message: 'permission denied for table organizations' } } as never);
     await act(async () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Change status' }));
     });
-    expect(within(dialog).getByRole('alert')).toHaveTextContent("The change couldn't be saved. Try again.");
+    await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent("The change couldn't be saved. Try again."));
     expect(within(dialog).getByRole('alert')).not.toHaveTextContent(/permission denied/);
   });
 
@@ -148,7 +148,7 @@ describe('Change an organization status (QA-484)', () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Change status' }));
     });
 
-    expect(within(dialog).getByRole('alert')).toHaveTextContent("The change wasn't saved. Try again.");
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent("The change wasn't saved. Try again.");
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 

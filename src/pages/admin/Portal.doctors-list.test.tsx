@@ -170,7 +170,7 @@ describe('Doctors page lists real doctors (QA-476)', () => {
       p_license_expiry: '2027-12-31',
       p_evidence: 'Checked on the DHA register',
     });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await waitFor(() => expect(listCalls().length).toBeGreaterThan(before));
   });
 

@@ -155,8 +155,10 @@ describe('Doctors page filters (QA-480)', () => {
     await act(async () => {
       fireEvent.change(screen.getByRole('combobox', { name: 'Filter by specialty' }), { target: { value: 'Cardiology' } });
     });
+    // Wait for the empty result (and its Reset) outside act, then click.
+    const reset = await screen.findByRole('button', { name: 'Reset' });
     await act(async () => {
-      fireEvent.click(await screen.findByRole('button', { name: 'Reset' }));
+      fireEvent.click(reset);
     });
 
     await waitFor(() => expect(lastListCall()).toMatchObject({ p_specialty: null }));

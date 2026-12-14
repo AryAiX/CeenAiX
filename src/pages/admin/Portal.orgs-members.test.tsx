@@ -150,7 +150,7 @@ describe('Organization members (QA-485)', () => {
       p_role_title: 'Pharmacist',
       p_reason: 'Joined the branch',
     });
-    expect(within(dialog).getByRole('status')).toHaveTextContent('new.pharmacist@test.local was added.');
+    expect(await within(dialog).findByRole('status')).toHaveTextContent('new.pharmacist@test.local was added.');
     expect(listCalls().length).toBeGreaterThan(before);
   });
 
@@ -169,7 +169,7 @@ describe('Organization members (QA-485)', () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Add member' }));
     });
 
-    expect(within(dialog).getByRole('alert')).toHaveTextContent("This account's role doesn't match the organization type.");
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent("This account's role doesn't match the organization type.");
   });
 
   it('ends a membership with a reason', async () => {
@@ -192,7 +192,7 @@ describe('Organization members (QA-485)', () => {
       p_user_id: 'u-1',
       p_reason: 'Left the pharmacy',
     });
-    expect(within(dialog).getByRole('status')).toHaveTextContent('The membership of Test Pharmacist has ended.');
+    expect(await within(dialog).findByRole('status')).toHaveTextContent('The membership of Test Pharmacist has ended.');
   });
 
   it('lab organizations have no add form and say why', async () => {

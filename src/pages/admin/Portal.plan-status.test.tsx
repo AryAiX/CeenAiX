@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -84,7 +84,8 @@ const openDeactivate = async () => {
   await act(async () => {
     fireEvent.click(within(row).getByRole('button', { name: 'Deactivate' }));
   });
-  return screen.getByRole('dialog', { name: 'Deactivate Test Insurer · Test Gold' });
+  // The dialog opens after the patient count comes back from the (mocked) database.
+  return screen.findByRole('dialog', { name: 'Deactivate Test Insurer · Test Gold' });
 };
 
 beforeEach(() => {
@@ -123,7 +124,7 @@ describe('Deactivating an insurance plan needs a confirmation and a reason (QA-5
       p_is_active: false,
       p_reason: 'Plan closed by the insurer',
     });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.getByText('Insurance plan deactivated.')).toBeInTheDocument();
     expect(plansRefetch).toHaveBeenCalled();
   });
@@ -145,7 +146,7 @@ describe('Deactivating an insurance plan needs a confirmation and a reason (QA-5
     await act(async () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Deactivate' }));
     });
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('The plan already has this status. Reload the page.');
+    await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent('The plan already has this status. Reload the page.'));
     expect(plansRefetch).not.toHaveBeenCalled();
   });
 

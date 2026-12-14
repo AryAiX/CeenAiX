@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -137,7 +137,7 @@ describe('Insurance plan form (QA-510)', () => {
       p_network_type: 'Dubai network',
       p_is_active: true,
     });
-    expect(screen.getByRole('status')).toHaveTextContent('Insurance plan created.');
+    expect(await screen.findByRole('status')).toHaveTextContent('Insurance plan created.');
     expect(plansRefetch).toHaveBeenCalled();
   });
 
@@ -147,11 +147,11 @@ describe('Insurance plan form (QA-510)', () => {
     fill('Insurer (provider)', 'X');
     fill('Plan name', 'Y');
     await submit();
-    expect(screen.getByRole('alert')).toHaveTextContent('Enter the insurer (provider).');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter the insurer (provider).');
 
     upsertAnswer = () => ({ data: null, error: { message: 'duplicate key value violates unique constraint "insurance_plans_pkey"' } });
     await submit();
-    expect(screen.getByRole('alert')).toHaveTextContent("The change couldn't be saved. Try again.");
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent("The change couldn't be saved. Try again."));
     expect(screen.getByRole('alert')).not.toHaveTextContent(/duplicate key/);
   });
 
@@ -178,7 +178,7 @@ describe('Insurance plan form (QA-510)', () => {
     fill('Plan name', 'Test Silver');
     await submit();
 
-    expect(screen.getByRole('alert')).toHaveTextContent("The change wasn't saved. Try again.");
+    expect(await screen.findByRole('alert')).toHaveTextContent("The change wasn't saved. Try again.");
     expect(plansRefetch).not.toHaveBeenCalled();
   });
 
@@ -191,6 +191,6 @@ describe('Insurance plan form (QA-510)', () => {
     fill('Plan name', 'Test Gold Plus');
     await submit('Save changes');
     expect(upsertCalls().slice(-1)[0][1]).toMatchObject({ p_plan_id: 'plan-1', p_name: 'Test Gold Plus', p_network_type: 'UAE network' });
-    expect(screen.getByRole('status')).toHaveTextContent('Insurance plan updated.');
+    expect(await screen.findByRole('status')).toHaveTextContent('Insurance plan updated.');
   });
 });

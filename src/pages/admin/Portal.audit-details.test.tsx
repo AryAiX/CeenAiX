@@ -81,7 +81,8 @@ const renderAudit = async () => {
       </Routes>
     </MemoryRouter>
   );
-  await screen.findAllByText('Test Admin');
+  // Wait for the audit rows (the admin's name in the frame shows before they load).
+  await waitFor(() => expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(events.length + 1));
 };
 
 const rowOf = (id: string) => {
@@ -131,7 +132,7 @@ describe('Audit Logs show the reason and what changed (QA-500)', () => {
     await renderAudit();
 
     const select = screen.getByRole('combobox', { name: 'Filter by area' });
-    expect(within(select).getByRole('option', { name: 'Clinic' })).toHaveValue('facilities');
+    expect(await within(select).findByRole('option', { name: 'Clinic' })).toHaveValue('facilities');
     fireEvent.change(select, { target: { value: 'facilities' } });
     await waitFor(() =>
       expect(rpcMock).toHaveBeenLastCalledWith('admin_list_audit_events_page', expect.objectContaining({ p_table: 'facilities' }))

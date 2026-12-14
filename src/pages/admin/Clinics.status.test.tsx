@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -105,7 +105,7 @@ describe('Suspending a clinic needs a confirmation and a reason (QA-494)', () =>
       p_is_active: false,
       p_reason: 'DHA inspection',
     });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.getByText('Clinic suspended.')).toBeInTheDocument();
     expect(clinicsRefetch).toHaveBeenCalled();
   });
@@ -126,7 +126,7 @@ describe('Suspending a clinic needs a confirmation and a reason (QA-494)', () =>
       fireEvent.click(within(dialog).getByRole('button', { name: 'Suspend clinic' }));
     });
 
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('The clinic already has this status.');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('The clinic already has this status.');
   });
 
   it('Escape closes without saving', () => {
@@ -180,7 +180,7 @@ describe('Linking a doctor to a clinic needs a reason (QA-494)', () => {
       p_doctor_user_id: 'doc-1',
       p_reason: 'Moved from the old app',
     });
-    expect(screen.getByText('Doctor linked to clinic.')).toBeInTheDocument();
+    expect(await screen.findByText('Doctor linked to clinic.')).toBeInTheDocument();
   });
 
   it('a refusal shows a plain message in the form, not the raw text', async () => {
@@ -198,6 +198,6 @@ describe('Linking a doctor to a clinic needs a reason (QA-494)', () => {
       fireEvent.submit(form);
     });
 
-    expect(within(form).getByRole('alert')).toHaveTextContent('This doctor is already linked to this clinic.');
+    expect(await within(form).findByRole('alert')).toHaveTextContent('This doctor is already linked to this clinic.');
   });
 });

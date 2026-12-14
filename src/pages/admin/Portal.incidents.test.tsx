@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -137,7 +137,7 @@ describe('Incidents register (QA-502)', () => {
       p_affected_records: 12,
       p_regulator_reported: true,
     });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.getByRole('status')).toHaveTextContent('Incident recorded.');
     expect(complianceRefetch).toHaveBeenCalled();
   });
@@ -156,7 +156,7 @@ describe('Incidents register (QA-502)', () => {
     await act(async () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Record incident' }));
     });
-    expect(within(dialog).getByRole('alert')).toHaveTextContent("The detection time can't be in the future.");
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent("The detection time can't be in the future.");
     expect(complianceRefetch).not.toHaveBeenCalled();
   });
 
@@ -185,7 +185,7 @@ describe('Incidents register (QA-502)', () => {
       p_reason: 'Laptop found',
       p_regulator_reported: true,
     });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.getByRole('status')).toHaveTextContent('Incident updated.');
     expect(complianceRefetch).toHaveBeenCalled();
   });
@@ -201,7 +201,7 @@ describe('Incidents register (QA-502)', () => {
     await act(async () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Save status' }));
     });
-    expect(within(dialog).getByRole('alert')).toHaveTextContent("The change wasn't saved. Try again.");
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent("The change wasn't saved. Try again.");
   });
 
   it('Escape closes the record form without saving', () => {
