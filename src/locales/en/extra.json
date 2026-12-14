@@ -4144,6 +4144,15 @@
             "insurance_one": "{{formatted}} insurer",
             "insurance_other": "{{formatted}} insurers"
           }
+        },
+        "shortcuts": {
+          "title": "Shortcuts",
+          "doctors": "Doctors",
+          "organizations": "Organizations",
+          "ai": "AI usage",
+          "compliance": "Compliance",
+          "audit": "Audit log",
+          "systemHealth": "System health"
         }
       }
     }

@@ -8,13 +8,11 @@ import {
   BarChart3,
   Bell,
   Building,
-  Bot,
   Brain,
   Building2,
   ChevronRight,
   CircleDollarSign,
   ClipboardList,
-  FileText,
   LockKeyhole,
   LogOut,
   Plug,
@@ -91,6 +89,7 @@ import { useRoleLabel } from './admin-roles';
 import { AiUsageSection } from './AiUsageSection';
 import { DashboardAttention } from './DashboardAttention';
 import { DashboardTiles } from './DashboardTiles';
+import { DashboardShortcuts } from './DashboardShortcuts';
 import { IncidentsRegister } from './IncidentsRegister';
 import { NabidhSection } from './NabidhSection';
 import { ReasonDialog } from './ReasonDialog';
@@ -159,13 +158,6 @@ interface AdminNavSection {
 
 const formatNumber = (value: number | null | undefined) =>
   typeof value === 'number' ? value.toLocaleString() : '0';
-
-const formatAed = (value: number | null | undefined) => {
-  if (typeof value !== 'number' || Number.isNaN(value)) return 'AED 0';
-  if (value >= 1_000_000) return `AED ${(value / 1_000_000).toFixed(2)}M`;
-  if (value >= 1_000) return `AED ${(value / 1_000).toFixed(0)}K`;
-  return `AED ${value.toLocaleString()}`;
-};
 
 const todayStamp = () =>
   new Date().toLocaleDateString(undefined, {
@@ -725,413 +717,30 @@ const KpiTile = ({
 // Dashboard view
 // ---------------------------------------------------------------------------
 
-const RevenueBars = ({
-  revenueDaily,
-}: {
-  revenueDaily: { day_label: string; total_aed: number; consults_aed: number; ai_aed: number; lab_aed: number; target_aed: number }[];
-}) => {
-  if (revenueDaily.length === 0) {
-    return (
-      <div className="rounded-xl bg-slate-50 p-5 text-center text-sm text-slate-500">
-        No revenue data available yet.
-      </div>
-    );
-  }
-  const max = Math.max(...revenueDaily.map((row) => Math.max(row.total_aed, row.target_aed)), 1);
-  return (
-    <div>
-      <div className="grid h-44 grid-cols-7 items-end gap-2">
-        {revenueDaily.map((row) => {
-          const totalH = (row.total_aed / max) * 100;
-          const consultsH = (row.consults_aed / max) * 100;
-          const aiH = (row.ai_aed / max) * 100;
-          return (
-            <div key={row.day_label} className="flex flex-col items-center justify-end gap-1">
-              <div className="flex h-full w-full items-end gap-1">
-                <div
-                  className="flex-1 rounded-t-md bg-emerald-500"
-                  style={{ height: `${totalH}%` }}
-                  title={`Total ${formatAed(row.total_aed)}`}
-                />
-                <div
-                  className="flex-1 rounded-t-md bg-blue-500"
-                  style={{ height: `${consultsH}%` }}
-                  title={`Consults ${formatAed(row.consults_aed)}`}
-                />
-                <div
-                  className="flex-1 rounded-t-md bg-purple-500"
-                  style={{ height: `${aiH}%` }}
-                  title={`AI ${formatAed(row.ai_aed)}`}
-                />
-              </div>
-              <span className="text-[10px] font-bold text-slate-500">{row.day_label}</span>
-            </div>
-          );
-        })}
-      </div>
-      <div className="mt-3 flex flex-wrap gap-3 text-xs">
-        <span className="inline-flex items-center gap-1.5 text-slate-600">
-          <span className="h-2 w-2 rounded-sm bg-emerald-500" /> Total
-        </span>
-        <span className="inline-flex items-center gap-1.5 text-slate-600">
-          <span className="h-2 w-2 rounded-sm bg-blue-500" /> Consultations
-        </span>
-        <span className="inline-flex items-center gap-1.5 text-slate-600">
-          <span className="h-2 w-2 rounded-sm bg-purple-500" /> AI Services
-        </span>
-        <span className="ml-auto text-slate-500">
-          Daily target {formatAed(revenueDaily[0]?.target_aed ?? 0)}
-        </span>
-      </div>
-    </div>
-  );
-};
+const DashboardView = ({ context }: { context: AdminContext }) => (
+  <div className="space-y-5">
+    {/* QA-527: "N active sessions · N issues detected" and the seeded issues banner are replaced by
+        real items that need attention. */}
+    <PageHeader title="Platform Dashboard" subtitle={`${todayStamp()} · ${todayTime()}`} />
+    <DashboardAttention
+      incidents={context.compliance?.incidents ?? []}
+      incidentsLoaded={Boolean(context.compliance) || Boolean(context.complianceError)}
+      organizations={context.organizations}
+    />
 
-const SystemHealthCard = ({ context }: { context: AdminContext }) => {
-  const services = [
-    ...(context.systemHealth?.services ?? []),
-    ...(context.systemHealth?.integrations ?? []),
-    ...(context.systemHealth?.aiServices ?? []),
-  ];
-  const degraded = degradedServiceCount(context.systemHealth);
-  return (
-    <Card>
-      <div className="mb-4 flex items-center justify-between">
-        <h2 className="font-['Plus_Jakarta_Sans'] text-lg font-bold">System Health</h2>
-        {degraded > 0 ? (
-          <Pill tone="amber">Degraded Service</Pill>
-        ) : (
-          <Pill tone="emerald">All Healthy</Pill>
-        )}
-      </div>
-      <ul className="space-y-2 text-sm">
-        {services.slice(0, 9).map((service) => (
-          <li
-            key={service.id}
-            className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 ring-1 ring-slate-100"
-          >
-            <div>
-              <div className="font-semibold text-slate-900">{service.service_name}</div>
-              <div className="text-xs text-slate-500">
-                {service.message ?? service.region ?? service.category}
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <Pill
-                tone={
-                  service.status === 'healthy'
-                    ? 'emerald'
-                    : service.status === 'degraded'
-                      ? 'amber'
-                      : 'rose'
-                }
-              >
-                {service.status}
-              </Pill>
-              <span className="font-['DM_Mono'] text-xs text-slate-500">
-                {service.latency_ms ? `${service.latency_ms}ms` : '—'}
-              </span>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </Card>
-  );
-};
+    {/* QA-528: real tiles (the six tiles were seeded, with made-up growth, revenue and uptime). */}
+    <DashboardTiles organizations={context.organizations} organizationsLoaded={!context.loading || context.organizations.length > 0} />
 
-const QuickActions = ({ context }: { context: AdminContext }) => {
-  const navigate = useNavigate();
-  const ctx = context.dashboard?.context;
-  const actions: Array<{ label: string; value: string; icon: LucideIcon; href: string }> = [
-    {
-      label: 'Verify Doctor',
-      value: `${formatNumber(ctx?.pending_doctors ?? 0)} pending`,
-      icon: Stethoscope,
-      href: '/admin/doctors',
-    },
-    {
-      label: 'Approve Org',
-      value: `${formatNumber(context.organizations.filter((org) => org.status === 'pending').length)} requests`,
-      icon: Building2,
-      href: '/admin/organizations',
-    },
-    {
-      label: 'Platform Revenue',
-      value: `${formatAed(ctx?.revenue_today_aed ?? 0)} today`,
-      icon: CircleDollarSign,
-      href: '/admin/revenue',
-    },
-    {
-      label: 'AI Dashboard',
-      value: `${formatNumber(ctx?.ai_sessions_today ?? 0)} sessions`,
-      icon: Bot,
-      href: '/admin/ai-analytics',
-    },
-    {
-      label: 'DHA Compliance',
-      // QA-529: the "Score" was the made-up DHA score; removed.
-      value: '',
-      icon: ShieldCheck,
-      href: '/admin/compliance',
-    },
-    {
-      label: 'Fraud Review',
-      // QA-508: the count came from the seeded example insurers (no longer loaded); the dashboard QA
-      // will show the real open fraud alerts.
-      value: '',
-      icon: AlertTriangle,
-      href: '/admin/insurance',
-    },
-    {
-      label: 'Generate Report',
-      value: 'April 2026',
-      icon: FileText,
-      href: '/admin/revenue',
-    },
-    {
-      label: 'System Logs',
-      value: `${formatNumber(degradedServiceCount(context.systemHealth))} degraded`,
-      icon: Terminal,
-      href: '/admin/diagnostics',
-    },
-  ];
-  return (
-    <Card>
-      <div className="mb-4">
-        <h2 className="font-['Plus_Jakarta_Sans'] text-lg font-bold">Quick Actions</h2>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {actions.map((action) => {
-          const Icon = action.icon;
-          return (
-            <button
-              type="button"
-              key={action.label}
-              onClick={() => navigate(action.href)}
-              className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left transition hover:border-teal-300 hover:bg-teal-50/30"
-            >
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
-                <Icon className="h-4 w-4" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-sm font-bold text-slate-900">{action.label}</div>
-                <div className="truncate text-xs text-slate-500">{action.value}</div>
-              </div>
-            </button>
-          );
-        })}
-      </div>
-    </Card>
-  );
-};
-
-const DashboardView = ({ context }: { context: AdminContext }) => {
-  const ctx = context.dashboard?.context;
-  const portals = context.dashboard?.portals ?? [];
-  const liveActivity = context.dashboard?.liveActivity ?? [];
-  const revenueDaily = context.dashboard?.revenueDaily ?? [];
-  const orgsSummary = context.dashboard?.orgsSummary;
-
-  return (
-    <div className="space-y-5">
-      {/* QA-527: "N active sessions · N issues detected" and the seeded issues banner are replaced by
-          real items that need attention. */}
-      <PageHeader title="Platform Dashboard" subtitle={`${todayStamp()} · ${todayTime()}`} />
-      <DashboardAttention
-        incidents={context.compliance?.incidents ?? []}
-        incidentsLoaded={Boolean(context.compliance) || Boolean(context.complianceError)}
-        organizations={context.organizations}
-      />
-
-      {/* QA-528: real tiles (the six tiles were seeded, with made-up growth, revenue and uptime). */}
-      <DashboardTiles organizations={context.organizations} organizationsLoaded={!context.loading || context.organizations.length > 0} />
-
-      <div className="grid gap-5 xl:grid-cols-3">
-        <Card className="xl:col-span-2">
-          <div className="mb-4 flex items-start justify-between gap-3">
-            <div>
-              <h2 className="font-['Plus_Jakarta_Sans'] text-lg font-bold">Connected Organizations — UAE</h2>
-              <p className="text-sm text-slate-500">
-                {orgsSummary?.total ?? context.organizations.length} organizations
-              </p>
-            </div>
-            <div className="flex gap-2">
-              <button className="rounded-lg bg-teal-600 px-3 py-1 text-xs font-bold text-white">map</button>
-              <button className="rounded-lg border border-slate-200 px-3 py-1 text-xs font-bold text-slate-600 hover:bg-slate-50">
-                satellite
-              </button>
-            </div>
-          </div>
-          <div className="relative aspect-[16/10] overflow-hidden rounded-xl bg-gradient-to-br from-slate-100 via-slate-50 to-slate-100 ring-1 ring-slate-200">
-            <div
-              aria-hidden
-              className="absolute inset-0 opacity-60"
-              style={{
-                backgroundImage:
-                  'radial-gradient(circle at 30% 60%, rgba(20,184,166,0.18) 0px, transparent 80px), radial-gradient(circle at 60% 40%, rgba(59,130,246,0.18) 0px, transparent 110px), radial-gradient(circle at 70% 70%, rgba(168,85,247,0.18) 0px, transparent 90px)',
-              }}
-            />
-            <div className="absolute inset-0 grid place-items-center text-sm text-slate-400">
-              <div className="rounded-full bg-white/80 px-3 py-1 ring-1 ring-slate-200 backdrop-blur">
-                UAE · Dubai, Abu Dhabi, Sharjah, RAK, Ajman, Fujairah
-              </div>
-            </div>
-            {context.organizations.slice(0, 6).map((org, idx) => {
-              const positions = [
-                { top: '24%', left: '32%' },
-                { top: '34%', left: '52%' },
-                { top: '46%', left: '40%' },
-                { top: '52%', left: '64%' },
-                { top: '64%', left: '46%' },
-                { top: '70%', left: '60%' },
-              ];
-              const pos = positions[idx % positions.length];
-              return (
-                <div
-                  key={org.id}
-                  className="absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 rounded-full bg-white px-2 py-1 text-[10px] font-bold text-slate-700 shadow ring-1 ring-slate-200"
-                  style={{ top: pos.top, left: pos.left }}
-                >
-                  <span className="h-1.5 w-1.5 rounded-full bg-teal-500" />
-                  {org.name}
-                </div>
-              );
-            })}
-          </div>
-          <div className="mt-3 grid grid-cols-3 gap-2 text-xs md:grid-cols-5">
-            <Pill tone="violet">Hospital</Pill>
-            <Pill tone="blue">Clinic</Pill>
-            <Pill tone="emerald">Pharmacy</Pill>
-            <Pill tone="amber">Lab / Imaging</Pill>
-            <Pill tone="rose">Insurance</Pill>
-          </div>
-        </Card>
-
-        <Card>
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h2 className="font-['Plus_Jakarta_Sans'] text-lg font-bold">Live Activity</h2>
-              <p className="text-xs font-bold text-emerald-600">REAL-TIME</p>
-            </div>
-            <button className="rounded-lg border border-slate-200 px-3 py-1 text-xs font-bold text-slate-600 hover:bg-slate-50">
-              Pause
-            </button>
-          </div>
-          <div className="space-y-2">
-            {liveActivity.map((event) => (
-              <div key={event.id} className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-100">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="text-sm font-semibold text-slate-900">{event.title}</div>
-                  <span className="text-[10px] uppercase tracking-wide text-slate-500">
-                    {event.ago_label || ''}
-                  </span>
-                </div>
-                {event.detail ? <div className="mt-0.5 text-xs text-slate-500">{event.detail}</div> : null}
-              </div>
-            ))}
-            {liveActivity.length === 0 ? (
-              <div className="rounded-xl bg-slate-50 p-6 text-center text-sm text-slate-500">
-                No live activity yet.
-              </div>
-            ) : null}
-          </div>
-          <div className="mt-3 text-xs text-slate-500">
-            Showing live activity across all CeenAiX portals · Today: {formatNumber(ctx?.ai_sessions_today)} AI sessions
-          </div>
-        </Card>
-      </div>
-
-      <div className="grid gap-5 xl:grid-cols-3">
-        <Card>
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="font-['Plus_Jakarta_Sans'] text-lg font-bold">Portal Status</h2>
-            <Pill tone="emerald">LIVE</Pill>
-          </div>
-          <ul className="space-y-2 text-sm">
-            {portals.map((portal) => (
-              <li
-                key={portal.id}
-                className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 ring-1 ring-slate-100"
-              >
-                <div>
-                  <div className="font-semibold text-slate-900">{portal.portal_name}</div>
-                  <div className="text-xs text-slate-500">{portal.active_users} active</div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Pill tone={portal.status === 'online' ? 'emerald' : 'amber'}>
-                    {portal.status === 'online' ? 'Online' : portal.status}
-                  </Pill>
-                  <span className="font-['DM_Mono'] text-xs text-slate-500">{portal.latency_ms}ms</span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Card>
-
-        <Card className="xl:col-span-2">
-          <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="font-['Plus_Jakarta_Sans'] text-lg font-bold">Platform Revenue</h2>
-              <p className="text-xs text-slate-500">
-                April 2026 · {formatAed(ctx?.revenue_target_aed ?? 0)} target
-              </p>
-            </div>
-            <div className="flex gap-2">
-              <button className="rounded-lg bg-emerald-600 px-3 py-1 text-xs font-bold text-white">Daily</button>
-              <button className="rounded-lg border border-slate-200 px-3 py-1 text-xs font-bold text-slate-600">
-                Weekly
-              </button>
-              <button className="rounded-lg border border-slate-200 px-3 py-1 text-xs font-bold text-slate-600">
-                Monthly
-              </button>
-            </div>
-          </div>
-          <div className="grid gap-4 md:grid-cols-3">
-            <div className="rounded-xl bg-emerald-50 p-3 ring-1 ring-emerald-100">
-              <div className="text-[10px] font-bold uppercase tracking-wide text-emerald-700">Total Revenue</div>
-              <div className="font-['DM_Mono'] text-2xl font-bold text-emerald-900">
-                {formatAed(ctx?.revenue_today_aed ?? 0)}
-              </div>
-              <div className="text-xs text-emerald-700">
-                +{ctx?.revenue_change_pct?.toFixed(1) ?? '0.0'}% vs last month
-              </div>
-            </div>
-            <div className="rounded-xl bg-purple-50 p-3 ring-1 ring-purple-100">
-              <div className="text-[10px] font-bold uppercase tracking-wide text-purple-700">AI Services</div>
-              <div className="font-['DM_Mono'] text-2xl font-bold text-purple-900">
-                {formatAed(ctx?.ai_revenue_today_aed ?? 0)}
-              </div>
-              <div className="text-xs text-purple-700">
-                {(((ctx?.ai_revenue_today_aed ?? 0) / Math.max(ctx?.revenue_today_aed ?? 1, 1)) * 100).toFixed(1)}% of total
-              </div>
-            </div>
-            <div className="rounded-xl bg-blue-50 p-3 ring-1 ring-blue-100">
-              <div className="text-[10px] font-bold uppercase tracking-wide text-blue-700">Consultations</div>
-              <div className="font-['DM_Mono'] text-2xl font-bold text-blue-900">
-                {formatAed((ctx?.revenue_today_aed ?? 0) - (ctx?.ai_revenue_today_aed ?? 0))}
-              </div>
-              <div className="text-xs text-blue-700">remaining mix</div>
-            </div>
-          </div>
-          <div className="mt-5">
-            <RevenueBars revenueDaily={revenueDaily} />
-          </div>
-        </Card>
-      </div>
-
-      <div className="grid gap-5 xl:grid-cols-3">
-        {/* QA-529: the "DHA Compliance" card ("NABIDH APPROVED", a DHA score, licence "DHA-PLAT-2025-XXXXXX",
-            a ticked checklist and seeded licence alerts with doctors' names) and the "AI Platform Analytics"
-            card ("Powered by Claude Sonnet", satisfaction, booking conversion, "0.03%" escalation, "All
-            reviewed ✅") were made up; removed. Real doctor licences are under "Needs attention" (QA-527)
-            and real AI chats in the tiles (QA-528). */}
-        <SystemHealthCard context={context} />
-      </div>
-
-      <QuickActions context={context} />
-    </div>
-  );
-};
+    {/* QA-529: the DHA Compliance and AI Platform Analytics cards (made-up claims) were removed.
+        QA-530: also removed, with nothing real behind them: the "Connected Organizations — UAE" map
+        (organizations at fixed made-up spots, dead map / satellite buttons), "Live Activity · REAL-TIME"
+        (seeded events, dead Pause button), "Portal Status" (seeded users and latency, nothing checks the
+        portals), "Platform Revenue" (no payment records, dead Daily / Weekly / Monthly buttons) and the
+        "System Health" card ("All Healthy" even with no recent checks; the System Health page shows the
+        real checks). */}
+    <DashboardShortcuts />
+  </div>
+);
 
 // ---------------------------------------------------------------------------
 // Patients view

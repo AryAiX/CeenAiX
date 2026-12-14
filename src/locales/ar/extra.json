@@ -4418,6 +4418,15 @@
             "insurance_many": "شركة تأمين: {{formatted}}",
             "insurance_other": "شركة تأمين: {{formatted}}"
           }
+        },
+        "shortcuts": {
+          "title": "اختصارات",
+          "doctors": "الأطباء",
+          "organizations": "المؤسسات",
+          "ai": "استخدام الذكاء الاصطناعي",
+          "compliance": "الامتثال",
+          "audit": "سجل التدقيق",
+          "systemHealth": "صحة النظام"
         }
       }
     }
