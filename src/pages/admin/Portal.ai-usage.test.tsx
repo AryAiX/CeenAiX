@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -148,7 +148,12 @@ describe('AI Analytics shows real AI chat figures (QA-513)', () => {
     usageFails = true;
     await renderAi();
 
-    const alert = screen.getAllByRole('alert').find((el) => el.textContent?.includes("AI figures couldn't be loaded.")) as HTMLElement;
+    // The message comes after the (mocked) database answer: wait for it (CI machines can be slower).
+    const alert = await waitFor(() => {
+      const found = screen.getAllByRole('alert').find((el) => el.textContent?.includes("AI figures couldn't be loaded."));
+      expect(found).toBeDefined();
+      return found as HTMLElement;
+    });
     expect(alert).not.toHaveTextContent(/permission denied/);
     usageFails = false;
     await act(async () => {

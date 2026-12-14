@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -152,7 +152,12 @@ describe('Insurance page in Arabic and on a phone (QA-512)', () => {
     plansFail = true;
     await renderInsurance();
 
-    const alert = screen.getAllByRole('alert').find((el) => el.textContent?.includes("Insurance plans couldn't be loaded.")) as HTMLElement;
+    // The message comes after the (mocked) database answer: wait for it (CI machines can be slower).
+    const alert = await waitFor(() => {
+      const found = screen.getAllByRole('alert').find((el) => el.textContent?.includes("Insurance plans couldn't be loaded."));
+      expect(found).toBeDefined();
+      return found as HTMLElement;
+    });
     expect(alert).not.toHaveTextContent(/permission denied/);
     expect(screen.queryByText('No insurance plans yet.')).not.toBeInTheDocument();
     fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));

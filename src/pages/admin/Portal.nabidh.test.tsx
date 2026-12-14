@@ -168,7 +168,12 @@ describe('NABIDH page shows real records per clinic and lab (QA-519)', () => {
     failLoad = true;
     await renderNabidh();
 
-    const alert = screen.getAllByRole('alert').find((el) => el.textContent?.includes("NABIDH records couldn't be loaded.")) as HTMLElement;
+    // The message comes after the (mocked) database answer: wait for it (CI machines can be slower).
+    const alert = await waitFor(() => {
+      const found = screen.getAllByRole('alert').find((el) => el.textContent?.includes("NABIDH records couldn't be loaded."));
+      expect(found).toBeDefined();
+      return found as HTMLElement;
+    });
     expect(alert).not.toHaveTextContent(/permission denied/);
     failLoad = false;
     await act(async () => {

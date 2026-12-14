@@ -166,7 +166,12 @@ describe('Insurance page shows real insurers (QA-508)', () => {
     failLoad = true;
     await renderInsurance();
 
-    const alert = screen.getAllByRole('alert').find((el) => el.textContent?.includes("Insurers couldn't be loaded.")) as HTMLElement;
+    // The message comes after the (mocked) database answer: wait for it (CI machines can be slower).
+    const alert = await waitFor(() => {
+      const found = screen.getAllByRole('alert').find((el) => el.textContent?.includes("Insurers couldn't be loaded."));
+      expect(found).toBeDefined();
+      return found as HTMLElement;
+    });
     expect(alert).not.toHaveTextContent(/permission denied/);
     failLoad = false;
     await act(async () => {
@@ -179,6 +184,8 @@ describe('Insurance page shows real insurers (QA-508)', () => {
     await i18n.changeLanguage('ar');
     await renderInsurance();
 
+    // Wait for the (mocked) database answer (CI machines can be slower).
+    await screen.findByText('Test Insurer Alpha');
     const alpha = card('Test Insurer Alpha');
     expect(alpha).toHaveTextContent('الأعضاء النشطون');
     expect(alpha).toHaveTextContent(formatLocaleDigits(4, 'ar'));
