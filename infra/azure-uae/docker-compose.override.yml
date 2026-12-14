@@ -1,60 +1,66 @@
-# ─────────────────────────────────────────────────────────────────────────────
-# CeenAiX — Azure UAE self-host overrides for the OFFICIAL supabase/docker stack.
-#
-# We do NOT fork or vendor the full Supabase compose file (it changes upstream
-# and is ~400 lines). Instead we run the official stack and layer these small,
-# auditable overrides on top. See infra/azure-uae/README.md for the exact flow.
-#
-# Usage (from the supabase/docker checkout, with this file copied alongside):
-#
-#   docker compose \
-#     -f docker-compose.yml \
-#     -f docker-compose.override.yml \
-#     up -d
-#
-# What these overrides do:
-#   1. Add a Caddy reverse proxy that terminates TLS (auto-HTTPS via Let's
-#      Encrypt) and forwards to Kong, so only 80/443 are exposed publicly.
-#   2. Bind Kong to localhost only (defense in depth — public traffic goes
-#      through Caddy, never straight to Kong).
-#   3. Pin restart policies and a named volume for Postgres data on the VM's
-#      managed data disk.
-# ─────────────────────────────────────────────────────────────────────────────
+# CeenAiX production overrides for the official supabase/docker stack
+# (Azure UAE North). Applied with:
+#   docker compose -f docker-compose.yml -f docker-compose.override.yml up -d
 
 services:
-  # TLS reverse proxy in front of Kong. Caddy handles ACME/Let's Encrypt
-  # automatically based on the domain set in the Caddyfile.
   caddy:
     image: caddy:2-alpine
     container_name: ceenaix-caddy
     restart: unless-stopped
     depends_on:
-      - kong
+      - api-gw
     ports:
       - "80:80"
       - "443:443"
+      - "443:443/udp"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - /var/www/ceenaix:/var/www/ceenaix:ro
+      - ./email-templates:/srv/email-templates:ro
       - caddy_data:/data
       - caddy_config:/config
-    networks:
-      - default
 
-  # Kong is the Supabase API gateway. Keep it off the public internet; Caddy is
-  # the only ingress. Bind published ports to loopback so the host firewall/NSG
-  # cannot accidentally expose Kong directly.
-  kong:
-    ports: !reset []
-    expose:
-      - "8000"
-      - "8443"
-    restart: unless-stopped
+  # Gateway and pooler are reachable only via Caddy / SSH tunnel.
+  api-gw:
+    ports: !override
+      - "127.0.0.1:8000:8000/tcp"
 
-  # Persist Postgres on the VM data disk (mounted at /opt/supabase/volumes/db
-  # in the runbook). Upstream already declares the service; we only harden it.
-  db:
-    restart: unless-stopped
+  supavisor:
+    ports: !override
+      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:6543:6543"
+
+  auth:
+    environment:
+      GOTRUE_MAILER_SECURE_EMAIL_CHANGE_ENABLED: "true"
+      GOTRUE_SMTP_MAX_FREQUENCY: "60s"
+      GOTRUE_PASSWORD_MIN_LENGTH: "6"
+      GOTRUE_SECURITY_REFRESH_TOKEN_ROTATION_ENABLED: "true"
+      GOTRUE_SECURITY_REFRESH_TOKEN_REUSE_INTERVAL: "10"
+      GOTRUE_MFA_TOTP_ENROLL_ENABLED: "true"
+      GOTRUE_MFA_TOTP_VERIFY_ENABLED: "true"
+      GOTRUE_MAILER_OTP_EXP: "3600"
+      GOTRUE_RATE_LIMIT_EMAIL_SENT: "30"
+      GOTRUE_MAILER_SUBJECTS_CONFIRMATION: "Confirm your CeenAiX account"
+      GOTRUE_MAILER_SUBJECTS_RECOVERY: "Reset your CeenAiX password"
+      GOTRUE_MAILER_SUBJECTS_INVITE: "You are invited to CeenAiX"
+      GOTRUE_MAILER_SUBJECTS_MAGIC_LINK: "Your CeenAiX sign-in link"
+      GOTRUE_MAILER_SUBJECTS_EMAIL_CHANGE: "Confirm your CeenAiX email change"
+      GOTRUE_MAILER_SUBJECTS_REAUTHENTICATION: "Your CeenAiX verification code"
+      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: "http://caddy:8088/confirmation.html"
+      GOTRUE_MAILER_TEMPLATES_RECOVERY: "http://caddy:8088/recovery.html"
+      GOTRUE_MAILER_TEMPLATES_INVITE: "http://caddy:8088/invite.html"
+      GOTRUE_MAILER_TEMPLATES_MAGIC_LINK: "http://caddy:8088/magic_link.html"
+      GOTRUE_MAILER_TEMPLATES_EMAIL_CHANGE: "http://caddy:8088/email_change.html"
+      GOTRUE_MAILER_TEMPLATES_REAUTHENTICATION: "http://caddy:8088/reauthentication.html"
+
+  functions:
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      LIVEKIT_URL: ${LIVEKIT_URL:-}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
+      LIVEKIT_TOKEN_TTL_SECONDS: ${LIVEKIT_TOKEN_TTL_SECONDS:-}
+      SITE_URL: ${SITE_URL}
 
 volumes:
   caddy_data:

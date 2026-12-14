@@ -9,7 +9,7 @@
 # It does NOT provision Azure resources (create the VM/NSG/DNS first) and is
 # designed to be COPIED ONTO THE VM and run there as a sudo-capable user:
 #
-#   scp -r infra/azure-uae scripts/azure-uae-bootstrap.sh azureuser@<vm-ip>:~/
+#   scp -r infra/azure-uae scripts/azure-uae-bootstrap.sh scripts/azure-uae-pg-backup.sh azureuser@<vm-ip>:~/
 #   ssh azureuser@<vm-ip>
 #   ./azure-uae-bootstrap.sh
 #
@@ -19,7 +19,8 @@
 # Steps:
 #   1. Install Docker Engine + compose plugin (idempotent).
 #   2. Clone/refresh the official supabase/docker compose into $STACK_DIR.
-#   3. Drop in CeenAiX overrides (docker-compose.override.yml, Caddyfile).
+#   3. Drop in CeenAiX overrides (docker-compose.override.yml, Caddyfile,
+#      email-templates/) and the pg_dump backup job (every 6 h).
 #   4. Generate secrets into .env on first run (JWT secret + signed ANON/
 #      SERVICE_ROLE JWTs, DB/dashboard passwords). Never overwrites.
 #   5. Bring the stack up.
@@ -28,9 +29,8 @@
 #   STACK_DIR             default /opt/supabase
 #   SUPABASE_REF          git ref/branch of supabase/supabase (default master)
 #   API_EXTERNAL_URL      public API URL (default https://api.uae.ceenaix.com)
-#   SITE_URL              web app origin (default https://uae.ceenaix.com)
+#   SITE_URL              web app origin (default https://www.ceenaix.com)
 #   INFRA_DIR             path to this repo's infra/azure-uae (default: alongside script)
-#   WEB_ROOT              static web root mounted into Caddy (default /var/www/ceenaix)
 #   START_STACK           "true" to run `docker compose up -d` (default true)
 # ─────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
@@ -38,8 +38,7 @@ set -euo pipefail
 STACK_DIR="${STACK_DIR:-/opt/supabase}"
 SUPABASE_REF="${SUPABASE_REF:-master}"
 API_EXTERNAL_URL="${API_EXTERNAL_URL:-https://api.uae.ceenaix.com}"
-SITE_URL="${SITE_URL:-https://uae.ceenaix.com}"
-WEB_ROOT="${WEB_ROOT:-/var/www/ceenaix}"
+SITE_URL="${SITE_URL:-https://www.ceenaix.com}"
 START_STACK="${START_STACK:-true}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -149,26 +148,27 @@ install_overrides() {
   log "Installing CeenAiX overrides from ${INFRA_DIR}…"
   cp "${INFRA_DIR}/docker-compose.override.yml" "${STACK_DIR}/docker-compose.override.yml"
   cp "${INFRA_DIR}/Caddyfile" "${STACK_DIR}/Caddyfile"
+  mkdir -p "${STACK_DIR}/email-templates"
+  cp "${INFRA_DIR}/email-templates/"*.html "${STACK_DIR}/email-templates/"
 }
 
-install_web_root() {
-  log "Preparing web root at ${WEB_ROOT}…"
-  sudo mkdir -p "${WEB_ROOT}"
-  if [[ ! -f "${WEB_ROOT}/index.html" ]]; then
-    sudo tee "${WEB_ROOT}/index.html" >/dev/null <<'HTMLEOF'
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>CeenAiX Azure UAE</title>
-  </head>
-  <body>
-    <h1>CeenAiX Azure UAE environment is online</h1>
-    <p>The production web bundle has not been deployed yet.</p>
-  </body>
-</html>
-HTMLEOF
+# Backups: /usr/local/bin/ceenaix-pg-backup every 6 h. It reads BACKUP_URL (blob
+# container URL) and BACKUP_SAS (write-only SAS) from /home/azureuser/.backup.env,
+# which is created by hand and never committed.
+install_backup_job() {
+  local backup_script="${SCRIPT_DIR}/azure-uae-pg-backup.sh"
+  [[ -f "${backup_script}" ]] || backup_script="${SCRIPT_DIR}/../scripts/azure-uae-pg-backup.sh"
+  if [[ ! -f "${backup_script}" ]]; then
+    warn "azure-uae-pg-backup.sh not found next to this script; skipping the backup job."
+    return
+  fi
+  log "Installing the pg_dump backup job (every 6 hours)…"
+  sudo install -m 0750 -o root -g root "${backup_script}" /usr/local/bin/ceenaix-pg-backup
+  printf '%s\n' '0 */6 * * * root /usr/local/bin/ceenaix-pg-backup >> /var/log/ceenaix-pg-backup.log 2>&1' \
+    | sudo tee /etc/cron.d/ceenaix-pg-backup >/dev/null
+  sudo chmod 0644 /etc/cron.d/ceenaix-pg-backup
+  if [[ ! -f "/home/${USER}/.backup.env" ]]; then
+    warn "Create /home/${USER}/.backup.env with BACKUP_URL and BACKUP_SAS, or backups will fail."
   fi
 }
 
@@ -330,7 +330,7 @@ main() {
   install_docker
   fetch_supabase
   install_overrides
-  install_web_root
+  install_backup_job
   generate_env
   ensure_env_defaults
   start_stack

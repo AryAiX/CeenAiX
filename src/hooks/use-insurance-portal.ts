@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { fetchAllPages } from '../lib/supabase-batches';
 import { useQuery } from './use-query';
 
 export interface InsuranceOrganization {
@@ -59,10 +60,12 @@ export interface InsurancePreAuthorization {
   coverageLabel: string | null;
   coveragePercent: number | null;
   isCeenaixEprescribed: boolean;
-  aiRecommendation: 'approve' | 'review' | 'deny' | null;
-  aiConfidencePercent: number | null;
   requestedAt: string;
   slaDueAt: string;
+  /** When the pre-auth was approved or denied (null while open). */
+  decisionAt: string | null;
+  /** The officer's approval note or denial reason (QA-334). */
+  decisionNote: string | null;
 }
 
 export interface InsuranceClaim {
@@ -76,6 +79,9 @@ export interface InsuranceClaim {
   amountAed: number;
   status: 'submitted' | 'under_review' | 'approved' | 'denied' | 'appealed';
   submittedAt: string;
+  /** When the claim was approved or denied, and the officer's note or denial reason (QA-344). */
+  adjudicatedAt?: string | null;
+  adjudicationNote?: string | null;
 }
 
 export interface InsuranceMember {
@@ -99,6 +105,9 @@ export interface InsuranceFraudAlert {
   exposureAmountAed: number;
   severity: 'high' | 'medium' | 'low';
   status: 'open' | 'investigating' | 'resolved';
+  /** QA-356: when and why the alert was resolved (null while open). */
+  resolvedAt?: string | null;
+  resolutionNote?: string | null;
 }
 
 export interface InsuranceNetworkProvider {
@@ -112,6 +121,8 @@ export interface InsuranceNetworkProvider {
   denialRatePercent: number | null;
   fraudScore: 'low' | 'medium' | 'high' | null;
   networkNote: string | null;
+  /** QA-364: when the provider figures were last changed (they are entered by hand, not worked out from claims). */
+  updatedAt?: string | null;
 }
 
 export interface InsuranceRiskSegment {
@@ -120,6 +131,8 @@ export interface InsuranceRiskSegment {
   utilizationPercent: number;
   lossRatioPercent: number;
   forecastNote: string;
+  /** QA-362: when the segment figures were last changed (they are entered by hand, not worked out from claims). */
+  updatedAt?: string | null;
 }
 
 export interface InsuranceReportRun {
@@ -128,6 +141,8 @@ export interface InsuranceReportRun {
   periodLabel: string;
   status: 'ready' | 'running' | 'failed';
   storageUrl: string | null;
+  /** QA-370: when the report run last changed. */
+  updatedAt?: string | null;
 }
 
 export interface InsuranceSetting {
@@ -136,33 +151,6 @@ export interface InsuranceSetting {
   title: string;
   description: string;
   enabled: boolean;
-}
-
-export interface InsuranceAiInsight {
-  id: string;
-  insightType: 'preventive' | 'cluster' | 'high_quality_provider' | string;
-  title: string;
-  description: string;
-  savingsLabel: string | null;
-  savingsAedMin: number | null;
-  savingsAedMax: number | null;
-  subjectRef: string | null;
-  primaryActionLabel: string | null;
-  primaryActionUrl: string | null;
-  secondaryActionLabel: string | null;
-  secondaryActionUrl: string | null;
-  displayOrder: number;
-}
-
-export interface InsuranceMonthlyClaimsVolumePoint {
-  id: string;
-  year: number;
-  month: number;
-  monthLabel: string;
-  claimsCount: number;
-  claimsValueAed: number;
-  growthPct: number | null;
-  isCurrentMonth: boolean;
 }
 
 export interface InsurancePortalData {
@@ -176,12 +164,11 @@ export interface InsurancePortalData {
   riskSegments: InsuranceRiskSegment[];
   reportRuns: InsuranceReportRun[];
   settings: InsuranceSetting[];
-  aiInsights: InsuranceAiInsight[];
-  monthlyClaimsVolume: InsuranceMonthlyClaimsVolumePoint[];
 }
 
 type PreAuthorizationDecision = 'approve' | 'review' | 'deny';
-type ClaimDecision = 'approve' | 'review' | 'deny' | 'appeal';
+/** QA-340: the insurer cannot appeal its own decision (an appeal comes from the patient or provider). */
+type ClaimDecision = 'approve' | 'review' | 'deny';
 type FraudAlertStatus = InsuranceFraudAlert['status'];
 
 interface OrganizationRow {
@@ -193,6 +180,8 @@ interface OrganizationRow {
 
 export interface InsuranceOrganizationMembershipRow {
   organization_id: string;
+  is_primary: boolean | null;
+  starts_at: string | null;
   ends_at: string | null;
 }
 
@@ -247,10 +236,10 @@ interface PreAuthRow {
   coverage_label: string | null;
   coverage_percent: number | null;
   is_ceenaix_eprescribed: boolean | null;
-  ai_recommendation: InsurancePreAuthorization['aiRecommendation'];
-  ai_confidence_percent: number | null;
   requested_at: string;
   sla_due_at: string;
+  decision_at: string | null;
+  decision_note: string | null;
 }
 
 interface ClaimRow {
@@ -264,6 +253,8 @@ interface ClaimRow {
   amount_aed: number | string | null;
   status: InsuranceClaim['status'];
   submitted_at: string;
+  adjudicated_at: string | null;
+  adjudication_note: string | null;
 }
 
 interface MemberRow {
@@ -287,6 +278,8 @@ interface FraudRow {
   exposure_amount_aed: number | string | null;
   severity: InsuranceFraudAlert['severity'];
   status: InsuranceFraudAlert['status'];
+  resolved_at: string | null;
+  resolution_note: string | null;
 }
 
 interface NetworkProviderRow {
@@ -300,6 +293,7 @@ interface NetworkProviderRow {
   denial_rate_percent: number | string | null;
   fraud_score: InsuranceNetworkProvider['fraudScore'];
   network_note: string | null;
+  updated_at: string | null;
 }
 
 interface RiskSegmentRow {
@@ -308,6 +302,7 @@ interface RiskSegmentRow {
   utilization_percent: number;
   loss_ratio_percent: number;
   forecast_note: string;
+  updated_at: string | null;
 }
 
 interface ReportRunRow {
@@ -316,6 +311,7 @@ interface ReportRunRow {
   period_label: string;
   status: InsuranceReportRun['status'];
   storage_url: string | null;
+  updated_at: string | null;
 }
 
 interface SettingRow {
@@ -324,33 +320,6 @@ interface SettingRow {
   title: string;
   description: string;
   enabled: boolean;
-}
-
-interface AiInsightRow {
-  id: string;
-  insight_type: string;
-  title: string;
-  description: string;
-  savings_label: string | null;
-  savings_aed_min: number | string | null;
-  savings_aed_max: number | string | null;
-  subject_ref: string | null;
-  primary_action_label: string | null;
-  primary_action_url: string | null;
-  secondary_action_label: string | null;
-  secondary_action_url: string | null;
-  display_order: number | null;
-}
-
-interface MonthlyVolumeRow {
-  id: string;
-  year: number;
-  month: number;
-  month_label: string;
-  claims_count: number;
-  claims_value_aed: number | string | null;
-  growth_pct: number | string | null;
-  is_current_month: boolean;
 }
 
 const toNumber = (value: number | string | null | undefined): number => {
@@ -383,38 +352,61 @@ export const INSURANCE_PORTAL_DECISION_RPC_NAMES = [
   'insurance_set_setting_enabled',
 ] as const;
 
-export const requireSingleActiveInsuranceMembership = (
-  memberships: InsuranceOrganizationMembershipRow[],
-  now: Date = new Date(),
-): string => {
+/** QA-329: memberships running now (started, not ended). */
+export const activeInsuranceMemberships = (
+  rows: ReadonlyArray<InsuranceOrganizationMembershipRow>,
+  now: Date = new Date()
+): InsuranceOrganizationMembershipRow[] => {
   const nowMs = now.getTime();
-  const activeOrganizationIds = [
-    ...new Set(
-      memberships
-        .filter((membership) => {
-          if (membership.ends_at === null) return true;
-          const endsAtMs = Date.parse(membership.ends_at);
-          return Number.isFinite(endsAtMs) && endsAtMs > nowMs;
-        })
-        .map((membership) => membership.organization_id),
-    ),
-  ];
-
-  if (activeOrganizationIds.length === 0) {
-    throw new Error('No active insurance organization membership found.');
-  }
-
-  if (activeOrganizationIds.length > 1) {
-    throw new Error('Select an insurance organization before opening the insurance portal.');
-  }
-
-  return activeOrganizationIds[0];
+  const started = (value: string | null) => {
+    if (!value) return true;
+    const time = Date.parse(value);
+    return Number.isFinite(time) && time <= nowMs;
+  };
+  const notEnded = (value: string | null) => {
+    if (!value) return true;
+    const time = Date.parse(value);
+    return Number.isFinite(time) && time > nowMs;
+  };
+  return rows.filter((row) => started(row.starts_at) && notEnded(row.ends_at));
 };
+
+/**
+ * QA-329: of the active insurers the person is a member of, the primary one, otherwise the
+ * oldest (same rule as the pharmacy portal, QA-313). It used to refuse to open ("Select an
+ * insurance organization…", with nothing to select) as soon as the person had a second
+ * membership of ANY kind (a clinic or pharmacy too), and ignored memberships not started yet.
+ * Organisations the person is not a member of are never chosen.
+ */
+export const pickMemberInsurer = <T extends { id: string; created_at?: string | null }>(
+  memberships: ReadonlyArray<InsuranceOrganizationMembershipRow>,
+  organizations: ReadonlyArray<T>
+): T | null => {
+  const memberIds = new Set(memberships.map((membership) => membership.organization_id));
+  const primaryIds = new Set(memberships.filter((membership) => membership.is_primary).map((m) => m.organization_id));
+  const candidates = organizations
+    .filter((organization) => memberIds.has(organization.id))
+    .sort(
+      (a, b) =>
+        Number(primaryIds.has(b.id)) - Number(primaryIds.has(a.id)) ||
+        (a.created_at ?? '').localeCompare(b.created_at ?? '')
+    );
+  return candidates[0] ?? null;
+};
+
+export const INSURANCE_NO_MEMBERSHIP_MESSAGE = 'No active insurance organization membership found.';
 
 const throwIfRpcError = (error: Error | null, fallbackMessage: string) => {
   if (!error) return;
   throw new Error(error.message || fallbackMessage);
 };
+
+/** Same limit as the database (QA-318). */
+export const INSURANCE_DECISION_NOTE_MAX_LENGTH = 1000;
+
+/** Approved and denied pre-authorizations are final (QA-318). */
+export const isPreAuthorizationDecided = (status: InsurancePreAuthorization['status']): boolean =>
+  status === 'approved' || status === 'denied';
 
 export async function decidePreAuthorization(
   preAuthId: string,
@@ -422,24 +414,33 @@ export async function decidePreAuthorization(
   approvedAmountAed: number | null = null,
   decisionNote: string | null = null
 ): Promise<void> {
-  const { error } = await supabase.rpc('insurance_decide_pre_authorization', {
+  const note = decisionNote?.trim() ? decisionNote.trim() : null;
+  if (note && note.length > INSURANCE_DECISION_NOTE_MAX_LENGTH) {
+    throw new Error('The decision note is too long (1,000 characters at most).');
+  }
+  if (decision === 'deny' && !note) {
+    throw new Error('A reason is required to deny a pre-authorization.');
+  }
+  if (
+    decision === 'approve' &&
+    approvedAmountAed != null &&
+    (!Number.isFinite(approvedAmountAed) || approvedAmountAed <= 0)
+  ) {
+    throw new Error('The approved amount must be above 0 and at most the requested amount.');
+  }
+
+  const { data, error } = await supabase.rpc('insurance_decide_pre_authorization', {
     p_pre_authorization_id: preAuthId,
     p_decision: decision,
     p_approved_amount_aed: approvedAmountAed,
-    p_decision_note: decisionNote,
+    p_decision_note: note,
   });
   throwIfRpcError(error, INSURANCE_PORTAL_DECISION_ACTION_UNAVAILABLE_MESSAGE);
-}
-
-export async function bulkApprovePreAuthorizations(
-  preAuthIds: ReadonlyArray<{ id: string; requestedAmountAed: number | null }>
-): Promise<void> {
-  if (preAuthIds.length === 0) return;
-  await Promise.all(
-    preAuthIds.map((row) =>
-      decidePreAuthorization(row.id, 'approve', row.requestedAmountAed, 'AI recommended approval')
-    )
-  );
+  // The function returns the updated row; no row means nothing was saved.
+  const saved = data as { id?: string } | null;
+  if (!saved || saved.id !== preAuthId) {
+    throw new Error(INSURANCE_PORTAL_DECISION_ACTION_UNAVAILABLE_MESSAGE);
+  }
 }
 
 export async function setInsuranceSettingEnabled(
@@ -453,48 +454,83 @@ export async function setInsuranceSettingEnabled(
   throwIfRpcError(error, INSURANCE_PORTAL_DECISION_ACTION_UNAVAILABLE_MESSAGE);
 }
 
+/** QA-326: no fixed notes; the officer's own words (or none, for an approval) are saved. */
 export async function approvePreAuthorization(
   preAuthId: string,
-  requestedAmountAed: number | null
-): Promise<void> {
-  await decidePreAuthorization(preAuthId, 'approve', requestedAmountAed, 'Approved by insurance officer');
-}
-
-export async function denyPreAuthorization(preAuthId: string, decisionNote: string | null = null): Promise<void> {
-  await decidePreAuthorization(preAuthId, 'deny', 0, decisionNote ?? 'Denied by insurance officer');
-}
-
-export async function markPreAuthorizationForReview(
-  preAuthId: string,
+  approvedAmountAed: number | null,
   decisionNote: string | null = null
 ): Promise<void> {
-  await decidePreAuthorization(preAuthId, 'review', null, decisionNote ?? 'Marked for human review');
+  await decidePreAuthorization(preAuthId, 'approve', approvedAmountAed, decisionNote);
 }
 
+/** A reason is required (QA-318 / QA-326). */
+export async function denyPreAuthorization(preAuthId: string, reason: string): Promise<void> {
+  await decidePreAuthorization(preAuthId, 'deny', 0, reason);
+}
+
+/** What needs reviewing is required (QA-326). */
+export async function markPreAuthorizationForReview(preAuthId: string, note: string): Promise<void> {
+  if (!note.trim()) throw new Error('Say what needs reviewing.');
+  await decidePreAuthorization(preAuthId, 'review', null, note);
+}
+
+/** Approved and denied claims are final (QA-340). */
+export const isClaimDecided = (status: InsuranceClaim['status']): boolean => status === 'approved' || status === 'denied';
+
+/**
+ * QA-340: same rules as the database — a denial needs a reason, notes are at most 1,000
+ * characters. The function returns the updated row; no row means nothing was saved.
+ */
 export async function adjudicateInsuranceClaim(
   claimId: string,
   decision: ClaimDecision,
   adjudicationNote: string | null = null
 ): Promise<void> {
-  const { error } = await supabase.rpc('insurance_adjudicate_claim', {
+  const note = adjudicationNote?.trim() ? adjudicationNote.trim() : null;
+  if (note && note.length > INSURANCE_DECISION_NOTE_MAX_LENGTH) {
+    throw new Error('The decision note is too long (1,000 characters at most).');
+  }
+  if (decision === 'deny' && !note) {
+    throw new Error('A reason is required to deny a claim.');
+  }
+  const { data, error } = await supabase.rpc('insurance_adjudicate_claim', {
     p_claim_id: claimId,
     p_decision: decision,
-    p_adjudication_note: adjudicationNote,
+    p_adjudication_note: note,
   });
   throwIfRpcError(error, INSURANCE_PORTAL_DECISION_ACTION_UNAVAILABLE_MESSAGE);
+  const saved = data as { id?: string } | null;
+  if (!saved || saved.id !== claimId) {
+    throw new Error(INSURANCE_PORTAL_DECISION_ACTION_UNAVAILABLE_MESSAGE);
+  }
 }
 
+/**
+ * QA-328: resolving needs the officer's note (same rule as the database); no fixed
+ * English notes. The function returns the updated row; no row means nothing was saved.
+ */
 export async function updateInsuranceFraudAlertStatus(
   alertId: string,
   status: FraudAlertStatus,
   resolutionNote: string | null = null
 ): Promise<void> {
-  const { error } = await supabase.rpc('insurance_update_fraud_alert_status', {
+  const note = resolutionNote?.trim() ? resolutionNote.trim() : null;
+  if (note && note.length > INSURANCE_DECISION_NOTE_MAX_LENGTH) {
+    throw new Error('The note is too long (1,000 characters at most).');
+  }
+  if (status === 'resolved' && !note) {
+    throw new Error('A note is required to resolve a fraud alert.');
+  }
+  const { data, error } = await supabase.rpc('insurance_update_fraud_alert_status', {
     p_alert_id: alertId,
     p_status: status,
-    p_resolution_note: resolutionNote,
+    p_resolution_note: status === 'resolved' ? note : null,
   });
   throwIfRpcError(error, INSURANCE_PORTAL_DECISION_ACTION_UNAVAILABLE_MESSAGE);
+  const saved = data as { id?: string } | null;
+  if (!saved || saved.id !== alertId) {
+    throw new Error(INSURANCE_PORTAL_DECISION_ACTION_UNAVAILABLE_MESSAGE);
+  }
 }
 
 export function useInsurancePortal() {
@@ -508,28 +544,33 @@ export function useInsurancePortal() {
 
     const { data: membershipRows, error: membershipError } = await supabase
       .from('organization_members')
-      .select('organization_id, ends_at')
+      .select('organization_id, is_primary, starts_at, ends_at')
       .eq('user_id', userResult.user.id);
     if (membershipError) throw membershipError;
 
-    const memberOrganizationId = requireSingleActiveInsuranceMembership(
-      (membershipRows ?? []) as InsuranceOrganizationMembershipRow[],
-    );
+    const memberships = activeInsuranceMemberships((membershipRows ?? []) as InsuranceOrganizationMembershipRow[]);
+    if (memberships.length === 0) throw new Error(INSURANCE_NO_MEMBERSHIP_MESSAGE);
 
-    const { data: organization, error: orgError } = await supabase
+    // Only insurance organisations count; a clinic or pharmacy membership no longer blocks the portal.
+    const { data: organizationRows, error: orgError } = await supabase
       .from('organizations')
-      .select('id, name, slug, city')
+      .select('id, name, slug, city, created_at')
+      .in('id', [...new Set(memberships.map((membership) => membership.organization_id))])
       .eq('kind', 'insurance')
       .eq('status', 'active')
-      .eq('id', memberOrganizationId)
-      .maybeSingle();
+      .order('created_at', { ascending: true });
 
     if (orgError) throw orgError;
+    const organization = pickMemberInsurer(memberships, (organizationRows ?? []) as Array<OrganizationRow & { created_at?: string | null }>);
     if (!organization) {
-      throw new Error('No active insurance organization membership found.');
+      throw new Error(INSURANCE_NO_MEMBERSHIP_MESSAGE);
     }
 
     const org = organization as OrganizationRow;
+
+    // QA-329: long lists are read page by page. The API returns at most 1,000 rows per request
+    // and does not say when it stopped, so older pre-auths, claims, members or alerts vanished.
+    // Each query ends with a unique column (id) so the pages do not overlap.
 
     const [
       profileResult,
@@ -541,8 +582,6 @@ export function useInsurancePortal() {
       segmentResult,
       reportResult,
       settingResult,
-      aiInsightResult,
-      monthlyVolumeResult,
     ] = await Promise.all([
       supabase
         .from('insurance_payer_profiles')
@@ -551,41 +590,61 @@ export function useInsurancePortal() {
         )
         .eq('organization_id', org.id)
         .maybeSingle(),
-      supabase
-        .from('insurance_pre_authorizations')
-        .select(
-          'id, external_ref, patient_name, patient_age, patient_gender, plan_tier, plan_label, clinician_name, provider_name, procedure_name, procedure_icd_code, priority, status, requested_amount_aed, approved_amount_aed, coverage_label, coverage_percent, is_ceenaix_eprescribed, ai_recommendation, ai_confidence_percent, requested_at, sla_due_at'
-        )
-        .eq('organization_id', org.id)
-        .order('sla_due_at', { ascending: true }),
-      supabase
-        .from('insurance_claims')
-        .select('id, external_ref, patient_name, plan_name, plan_tier, claim_type, provider_name, amount_aed, status, submitted_at')
-        .eq('organization_id', org.id)
-        .order('submitted_at', { ascending: false }),
-      supabase
-        .from('insurance_members')
-        .select('id, external_member_id, patient_name, plan_name, utilization_percent, claim_count, risk_level, is_active')
-        .eq('organization_id', org.id)
-        .order('patient_name', { ascending: true }),
-      supabase
-        .from('insurance_fraud_alerts')
-        .select('id, external_ref, subject_name, subject_type, reason, score, exposure_amount_aed, severity, status')
-        .eq('organization_id', org.id)
-        .order('score', { ascending: false }),
-      supabase
-        .from('insurance_network_providers')
-        .select('id, provider_name, specialty, claims_count, approval_rate_percent, average_cost_aed, performance_flag, denial_rate_percent, fraud_score, network_note')
-        .eq('organization_id', org.id)
-        .order('claims_count', { ascending: false }),
+      fetchAllPages((from, to) =>
+        supabase
+          .from('insurance_pre_authorizations')
+          .select(
+            'id, external_ref, patient_name, patient_age, patient_gender, plan_tier, plan_label, clinician_name, provider_name, procedure_name, procedure_icd_code, priority, status, requested_amount_aed, approved_amount_aed, coverage_label, coverage_percent, is_ceenaix_eprescribed, requested_at, sla_due_at, decision_at, decision_note'
+          )
+          .eq('organization_id', org.id)
+          .order('sla_due_at', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllPages((from, to) =>
+        supabase
+          .from('insurance_claims')
+          .select('id, external_ref, patient_name, plan_name, plan_tier, claim_type, provider_name, amount_aed, status, submitted_at, adjudicated_at, adjudication_note')
+          .eq('organization_id', org.id)
+          .order('submitted_at', { ascending: false })
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllPages((from, to) =>
+        supabase
+          .from('insurance_members')
+          .select('id, external_member_id, patient_name, plan_name, utilization_percent, claim_count, risk_level, is_active')
+          .eq('organization_id', org.id)
+          .order('patient_name', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllPages((from, to) =>
+        supabase
+          .from('insurance_fraud_alerts')
+          .select('id, external_ref, subject_name, subject_type, reason, score, exposure_amount_aed, severity, status, resolved_at, resolution_note')
+          .eq('organization_id', org.id)
+          .order('score', { ascending: false })
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllPages((from, to) =>
+        supabase
+          .from('insurance_network_providers')
+          .select('id, provider_name, specialty, claims_count, approval_rate_percent, average_cost_aed, performance_flag, denial_rate_percent, fraud_score, network_note, updated_at')
+          .eq('organization_id', org.id)
+          .order('claims_count', { ascending: false })
+          .order('id', { ascending: true })
+          .range(from, to)
+      ),
       supabase
         .from('insurance_risk_segments')
-        .select('id, segment_name, utilization_percent, loss_ratio_percent, forecast_note')
+        .select('id, segment_name, utilization_percent, loss_ratio_percent, forecast_note, updated_at')
         .eq('organization_id', org.id)
         .order('utilization_percent', { ascending: false }),
       supabase
         .from('insurance_report_runs')
-        .select('id, report_name, period_label, status, storage_url')
+        .select('id, report_name, period_label, status, storage_url, updated_at')
         .eq('organization_id', org.id)
         .order('report_name', { ascending: true }),
       supabase
@@ -593,32 +652,12 @@ export function useInsurancePortal() {
         .select('id, setting_key, title, description, enabled')
         .eq('organization_id', org.id)
         .order('created_at', { ascending: true }),
-      supabase
-        .from('insurance_ai_insights')
-        .select(
-          'id, insight_type, title, description, savings_label, savings_aed_min, savings_aed_max, subject_ref, primary_action_label, primary_action_url, secondary_action_label, secondary_action_url, display_order'
-        )
-        .eq('organization_id', org.id)
-        .order('display_order', { ascending: true }),
-      supabase
-        .from('insurance_monthly_claims_volume')
-        .select('id, year, month, month_label, claims_count, claims_value_aed, growth_pct, is_current_month')
-        .eq('organization_id', org.id)
-        .order('year', { ascending: true })
-        .order('month', { ascending: true }),
     ]);
 
     if (profileResult.error) throw profileResult.error;
-    if (preAuthResult.error) throw preAuthResult.error;
-    if (claimResult.error) throw claimResult.error;
-    if (memberResult.error) throw memberResult.error;
-    if (fraudResult.error) throw fraudResult.error;
-    if (providerResult.error) throw providerResult.error;
     if (segmentResult.error) throw segmentResult.error;
     if (reportResult.error) throw reportResult.error;
     if (settingResult.error) throw settingResult.error;
-    if (aiInsightResult.error) throw aiInsightResult.error;
-    if (monthlyVolumeResult.error) throw monthlyVolumeResult.error;
 
     const profile = profileResult.data as PayerProfileRow | null;
 
@@ -662,7 +701,7 @@ export function useInsurancePortal() {
             priorMonthGrowthPercent: toNullableNumber(profile.prior_month_growth_percent),
           }
         : null,
-      preAuthorizations: ((preAuthResult.data ?? []) as PreAuthRow[]).map((row) => ({
+      preAuthorizations: ((preAuthResult.rows) as PreAuthRow[]).map((row) => ({
         id: row.id,
         externalRef: row.external_ref,
         patientName: row.patient_name,
@@ -681,12 +720,12 @@ export function useInsurancePortal() {
         coverageLabel: row.coverage_label,
         coveragePercent: row.coverage_percent,
         isCeenaixEprescribed: row.is_ceenaix_eprescribed ?? false,
-        aiRecommendation: row.ai_recommendation,
-        aiConfidencePercent: row.ai_confidence_percent,
         requestedAt: row.requested_at,
         slaDueAt: row.sla_due_at,
+        decisionAt: row.decision_at ?? null,
+        decisionNote: row.decision_note ?? null,
       })),
-      claims: ((claimResult.data ?? []) as ClaimRow[]).map((row) => ({
+      claims: ((claimResult.rows) as ClaimRow[]).map((row) => ({
         id: row.id,
         externalRef: row.external_ref,
         patientName: row.patient_name,
@@ -697,8 +736,10 @@ export function useInsurancePortal() {
         amountAed: toNumber(row.amount_aed),
         status: row.status,
         submittedAt: row.submitted_at,
+        adjudicatedAt: row.adjudicated_at ?? null,
+        adjudicationNote: row.adjudication_note ?? null,
       })),
-      members: ((memberResult.data ?? []) as MemberRow[]).map((row) => ({
+      members: ((memberResult.rows) as MemberRow[]).map((row) => ({
         id: row.id,
         externalMemberId: row.external_member_id,
         patientName: row.patient_name,
@@ -708,7 +749,7 @@ export function useInsurancePortal() {
         riskLevel: row.risk_level,
         isActive: row.is_active,
       })),
-      fraudAlerts: ((fraudResult.data ?? []) as FraudRow[]).map((row) => ({
+      fraudAlerts: ((fraudResult.rows) as FraudRow[]).map((row) => ({
         id: row.id,
         externalRef: row.external_ref,
         subjectName: row.subject_name,
@@ -718,8 +759,10 @@ export function useInsurancePortal() {
         exposureAmountAed: toNumber(row.exposure_amount_aed),
         severity: row.severity,
         status: row.status,
+        resolvedAt: row.resolved_at ?? null,
+        resolutionNote: row.resolution_note ?? null,
       })),
-      networkProviders: ((providerResult.data ?? []) as NetworkProviderRow[]).map((row) => ({
+      networkProviders: ((providerResult.rows) as NetworkProviderRow[]).map((row) => ({
         id: row.id,
         providerName: row.provider_name,
         specialty: row.specialty,
@@ -730,6 +773,7 @@ export function useInsurancePortal() {
         denialRatePercent: toNullableNumber(row.denial_rate_percent),
         fraudScore: row.fraud_score,
         networkNote: row.network_note,
+        updatedAt: row.updated_at ?? null,
       })),
       riskSegments: ((segmentResult.data ?? []) as RiskSegmentRow[]).map((row) => ({
         id: row.id,
@@ -737,6 +781,7 @@ export function useInsurancePortal() {
         utilizationPercent: row.utilization_percent,
         lossRatioPercent: row.loss_ratio_percent,
         forecastNote: row.forecast_note,
+        updatedAt: row.updated_at ?? null,
       })),
       reportRuns: ((reportResult.data ?? []) as ReportRunRow[]).map((row) => ({
         id: row.id,
@@ -744,6 +789,7 @@ export function useInsurancePortal() {
         periodLabel: row.period_label,
         status: row.status,
         storageUrl: row.storage_url,
+        updatedAt: row.updated_at ?? null,
       })),
       settings: ((settingResult.data ?? []) as SettingRow[]).map((row) => ({
         id: row.id,
@@ -751,31 +797,6 @@ export function useInsurancePortal() {
         title: row.title,
         description: row.description,
         enabled: row.enabled,
-      })),
-      aiInsights: ((aiInsightResult.data ?? []) as AiInsightRow[]).map((row) => ({
-        id: row.id,
-        insightType: row.insight_type,
-        title: row.title,
-        description: row.description,
-        savingsLabel: row.savings_label,
-        savingsAedMin: toNullableNumber(row.savings_aed_min),
-        savingsAedMax: toNullableNumber(row.savings_aed_max),
-        subjectRef: row.subject_ref,
-        primaryActionLabel: row.primary_action_label,
-        primaryActionUrl: row.primary_action_url,
-        secondaryActionLabel: row.secondary_action_label,
-        secondaryActionUrl: row.secondary_action_url,
-        displayOrder: row.display_order ?? 0,
-      })),
-      monthlyClaimsVolume: ((monthlyVolumeResult.data ?? []) as MonthlyVolumeRow[]).map((row) => ({
-        id: row.id,
-        year: row.year,
-        month: row.month,
-        monthLabel: row.month_label,
-        claimsCount: row.claims_count,
-        claimsValueAed: toNumber(row.claims_value_aed),
-        growthPct: toNullableNumber(row.growth_pct),
-        isCurrentMonth: row.is_current_month,
       })),
     };
   }, []);
