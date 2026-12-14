@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -95,6 +95,10 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+
+  // Unmount before mocks are reset, so a late re-render can't run with reset hooks.
+
+  cleanup();
   vi.clearAllMocks();
   vi.restoreAllMocks();
   await i18n.changeLanguage('en');
