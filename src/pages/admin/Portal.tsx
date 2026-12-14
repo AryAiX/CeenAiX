@@ -493,6 +493,9 @@ const AdminShell = ({
   // QA-523: the signed-in admin's own name (it showed the seeded "Dr. Parnia Yazdkhasti · CEO &
   // Co-Founder · AryAiX LLC" to every admin).
   const displayName = profile?.full_name?.trim() || t('admin.portal.frame.superAdmin');
+  useEffect(() => {
+    if (context.error) console.error('[admin] frame data failed to load:', context.error);
+  }, [context.error]);
   const roleLabel = t('admin.portal.frame.superAdmin');
   const initials = displayName
     .split(' ')
@@ -618,18 +621,15 @@ const AdminShell = ({
         </nav>
 
         <main className="min-w-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
+          {/* QA-525: a plain, translated message; the raw database error goes to the console only. */}
           {context.error ? (
             <div
               role="alert"
-              className="mb-4 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"
+              className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"
             >
-              Failed to load admin data: {context.error}
-              <button
-                type="button"
-                onClick={() => context.refetchAll()}
-                className="ml-2 font-semibold underline"
-              >
-                Retry
+              {t('admin.portal.frame.loadFailed')}
+              <button type="button" onClick={() => context.refetchAll()} className="font-semibold underline">
+                {t('admin.portal.doctors.list.retry')}
               </button>
             </div>
           ) : null}
@@ -3697,10 +3697,11 @@ const UsersView = ({
 // ---------------------------------------------------------------------------
 
 const AdminBody = ({ page, context }: { page: AdminPage; context: AdminContext }) => {
+  const { t } = useTranslation();
   if (context.loading && !context.metrics && !context.dashboard) {
     return (
       <Card>
-        <div className="py-12 text-center text-slate-500">Loading admin workspace…</div>
+        <div className="py-12 text-center text-slate-500">{t('admin.portal.frame.loading')}</div>
       </Card>
     );
   }

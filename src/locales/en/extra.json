@@ -4048,7 +4048,9 @@
         "empty": "No platform settings are managed here yet. The old feature flags were not used by the app, so they are not shown."
       },
       "frame": {
-        "superAdmin": "Super admin"
+        "superAdmin": "Super admin",
+        "loadFailed": "Some admin figures couldn't be loaded.",
+        "loading": "Loading the admin portal…"
       }
     }
   },
