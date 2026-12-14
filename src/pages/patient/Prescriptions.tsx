@@ -215,15 +215,15 @@ export const PatientPrescriptions: React.FC = () => {
     review_status: string;
   }>>([]);
   const [loadingReportedMeds, setLoadingReportedMeds] = useState(true);
-  // Home's empty medications row opens this page with ?add=1 so "Add a medication" opens the form straight away.
+  // Phone app: Home's empty medications row opens this page with ?add=1 so "Add a medication" opens the form straight away.
   const [searchParams, setSearchParams] = useSearchParams();
-  const [showAddModal, setShowAddModal] = useState(() => searchParams.get('add') === '1');
+  const [showAddModal, setShowAddModal] = useState(() => appMode && searchParams.get('add') === '1');
   useEffect(() => {
-    if (searchParams.get('add') !== '1') return;
+    if (!appMode || searchParams.get('add') !== '1') return;
     const next = new URLSearchParams(searchParams);
     next.delete('add');
     setSearchParams(next, { replace: true });
-  }, [searchParams, setSearchParams]);
+  }, [appMode, searchParams, setSearchParams]);
   const [savingMed, setSavingMed] = useState(false);
   const [deletingMedId, setDeletingMedId] = useState<string | null>(null);
   const [newMed, setNewMed] = useState({
