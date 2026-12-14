@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import {
   Activity,
   AlertTriangle,
@@ -185,41 +186,42 @@ const compactBadge = (value: number | undefined) => {
   return value;
 };
 
-const buildAdminSections = (context: AdminContext): AdminNavSection[] => {
+// QA-526: menu labels and section headings come from the page language.
+const buildAdminSections = (context: AdminContext, t: TFunction): AdminNavSection[] => {
   return [
     {
-      label: 'OVERVIEW',
+      label: t('admin.portal.nav.sections.overview'),
       items: [
         {
           page: 'dashboard',
           href: '/admin/dashboard',
-          label: 'Dashboard',
+          label: t('admin.portal.nav.items.dashboard'),
           icon: BarChart3,
           // QA-523: the badge counted seeded "issues".
         },
       ],
     },
     {
-      label: 'USERS & ORGANIZATIONS',
+      label: t('admin.portal.nav.sections.users'),
       items: [
         {
           page: 'patients',
           href: '/admin/patients',
-          label: 'Patients',
+          label: t('admin.portal.nav.items.patients'),
           icon: Users,
           // QA-505: the badge showed the seeded example total, not real patients.
         },
         {
           page: 'doctors',
           href: '/admin/doctors',
-          label: 'Doctors',
+          label: t('admin.portal.nav.items.doctors'),
           icon: Stethoscope,
           // QA-523: the badge showed a seeded "pending doctors" count.
         },
         {
           page: 'organizations',
           href: '/admin/organizations',
-          label: 'Organizations',
+          label: t('admin.portal.nav.items.organizations'),
           icon: Building2,
           // QA-523: the badge showed the seeded organizations summary.
         },
@@ -227,37 +229,37 @@ const buildAdminSections = (context: AdminContext): AdminNavSection[] => {
         {
           page: 'clinics',
           href: '/admin/clinics',
-          label: 'Clinics',
+          label: t('admin.portal.nav.items.clinics'),
           icon: Building,
         },
         {
           page: 'insurance',
           href: '/admin/insurance',
-          label: 'Insurance',
+          label: t('admin.portal.nav.items.insurance'),
           icon: ShieldCheck,
         },
         // QA-474: /admin/users (roles, suspend, reactivate) had no menu entry.
         {
           page: 'users',
           href: '/admin/users',
-          label: 'Users',
+          label: t('admin.portal.nav.items.users'),
           icon: UserCog,
         },
       ],
     },
     {
-      label: 'PLATFORM',
+      label: t('admin.portal.nav.sections.platform'),
       items: [
         {
           page: 'ai',
           href: '/admin/ai',
-          label: 'AI Analytics',
+          label: t('admin.portal.nav.items.ai'),
           icon: Brain,
         },
         {
           page: 'integrations',
           href: '/admin/integrations',
-          label: 'Integrations',
+          label: t('admin.portal.nav.items.integrations'),
           icon: Plug,
           badge: degradedServiceCount(context.systemHealth) > 0 ? '⚠️' : undefined,
           badgeTone: 'amber',
@@ -265,24 +267,24 @@ const buildAdminSections = (context: AdminContext): AdminNavSection[] => {
         {
           page: 'revenue',
           href: '/admin/revenue',
-          label: 'Revenue',
+          label: t('admin.portal.nav.items.revenue'),
           icon: CircleDollarSign,
         },
         {
           page: 'nabidh',
           href: '/admin/nabidh',
-          label: 'NABIDH',
+          label: t('admin.portal.nav.items.nabidh'),
           icon: Activity,
         },
       ],
     },
     {
-      label: 'COMPLIANCE & SECURITY',
+      label: t('admin.portal.nav.sections.compliance'),
       items: [
         {
           page: 'compliance',
           href: '/admin/compliance',
-          label: 'DHA Compliance',
+          label: t('admin.portal.nav.items.compliance'),
           icon: Shield,
           badge: compactBadge(context.compliance?.openIncidentCount),
           badgeTone: 'red',
@@ -290,31 +292,31 @@ const buildAdminSections = (context: AdminContext): AdminNavSection[] => {
         {
           page: 'audit',
           href: '/admin/audit',
-          label: 'Audit Logs',
+          label: t('admin.portal.nav.items.audit'),
           icon: ClipboardList,
         },
         {
           page: 'security',
           href: '/admin/security',
-          label: 'Security',
+          label: t('admin.portal.nav.items.security'),
           icon: LockKeyhole,
           // QA-501: the Security page no longer lists incidents (they stay on DHA Compliance).
         },
       ],
     },
     {
-      label: 'SYSTEM',
+      label: t('admin.portal.nav.sections.system'),
       items: [
         {
           page: 'system',
           href: '/admin/system-health',
-          label: 'System Health',
+          label: t('admin.portal.nav.items.system'),
           icon: Terminal,
         },
         {
           page: 'settings',
           href: '/admin/platform-settings',
-          label: 'Platform Settings',
+          label: t('admin.portal.nav.items.settings'),
           icon: Settings,
         },
       ],
@@ -453,28 +455,8 @@ const SidebarLink = ({ item, current }: { item: AdminNavItem; current: boolean }
   );
 };
 
-const titleForPage = (page: AdminPage): string => {
-  const map: Record<AdminPage, string> = {
-    dashboard: 'Platform Dashboard',
-    patients: 'Patients',
-    doctors: 'Doctors',
-    organizations: 'Organizations',
-    insurance: 'Insurance Partners',
-    ai: 'AI Analytics',
-    integrations: 'Integrations',
-    revenue: 'Revenue',
-    nabidh: 'NABIDH',
-    compliance: 'DHA Compliance',
-    audit: 'Audit Logs',
-    security: 'Security',
-    system: 'System Health',
-    diagnostics: 'Diagnostics',
-    settings: 'Platform Settings',
-    users: 'Users',
-    clinics: 'Clinics',
-  };
-  return map[page];
-};
+/** QA-526: page titles (breadcrumb and browser tab) in the page language. */
+const titleForPage = (page: AdminPage, t: TFunction): string => t(`admin.portal.nav.titles.${page}`);
 
 const AdminShell = ({
   page,
@@ -488,8 +470,8 @@ const AdminShell = ({
   const { profile, signOut } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const sections = useMemo(() => buildAdminSections(context), [context]);
   const { t } = useTranslation();
+  const sections = useMemo(() => buildAdminSections(context, t), [context, t]);
   // QA-523: the signed-in admin's own name (it showed the seeded "Dr. Parnia Yazdkhasti · CEO &
   // Co-Founder · AryAiX LLC" to every admin).
   const displayName = profile?.full_name?.trim() || t('admin.portal.frame.superAdmin');
@@ -520,7 +502,7 @@ const AdminShell = ({
           <div>
             <div className="font-['Plus_Jakarta_Sans'] text-base font-bold leading-tight">CeenAiX</div>
             <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-teal-300">
-              Super Admin Portal
+              {t('admin.portal.frame.portalName')}
             </div>
           </div>
         </div>
@@ -564,7 +546,7 @@ const AdminShell = ({
             onClick={() => void handleSignOut()}
             className="flex w-full items-center gap-2 rounded-xl bg-rose-500/10 px-3 py-2 text-sm font-semibold text-rose-300 transition hover:bg-rose-500/20"
           >
-            <LogOut className="h-4 w-4" /> Sign Out
+            <LogOut className="h-4 w-4" /> {t('admin.portal.frame.signOut')}
           </button>
         </div>
       </aside>
@@ -572,18 +554,18 @@ const AdminShell = ({
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-slate-200 bg-white px-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-2 text-[13px] text-slate-500">
-            Admin Portal <ChevronRight className="h-3.5 w-3.5" />{' '}
-            <span className="truncate font-semibold text-slate-700">{titleForPage(page)}</span>
+            {t('admin.portal.frame.breadcrumb')} <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />{' '}
+            <span className="truncate font-semibold text-slate-700">{titleForPage(page, t)}</span>
           </div>
           {/* QA-524: the top-bar search box was not connected to anything; each page has its own search. */}
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ms-auto flex items-center gap-3">
             {/* QA-523: "N active sessions" (the user count) and "N issues detected" (seeded) are removed. */}
             <button
               type="button"
               onClick={() => navigate('/admin/audit')}
               className="relative rounded-xl border border-slate-200 p-2 text-slate-500 hover:bg-slate-100"
-              aria-label="Open audit log"
-              title="Open audit log"
+              aria-label={t('admin.portal.frame.openAudit')}
+              title={t('admin.portal.frame.openAudit')}
             >
               <Bell className="h-4 w-4" />
             </button>
@@ -3724,10 +3706,11 @@ const AdminBody = ({ page, context }: { page: AdminPage; context: AdminContext }
 };
 
 const AdminRoute = ({ page }: { page: AdminPage }) => {
+  const { t } = useTranslation();
   const context = useAdminContextValue();
   useEffect(() => {
-    document.title = `${titleForPage(page)} · CeenAiX Admin`;
-  }, [page]);
+    document.title = `${titleForPage(page, t)} · ${t('admin.portal.frame.tabSuffix')}`;
+  }, [page, t]);
   return (
     <AdminShell page={page} context={context}>
       <AdminBody page={page} context={context} />

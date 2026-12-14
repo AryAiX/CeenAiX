@@ -4050,7 +4050,58 @@
       "frame": {
         "superAdmin": "Super admin",
         "loadFailed": "Some admin figures couldn't be loaded.",
-        "loading": "Loading the admin portal…"
+        "loading": "Loading the admin portal…",
+        "portalName": "Super Admin Portal",
+        "signOut": "Sign Out",
+        "breadcrumb": "Admin Portal",
+        "openAudit": "Open audit log",
+        "tabSuffix": "CeenAiX Admin"
+      },
+      "nav": {
+        "items": {
+          "dashboard": "Dashboard",
+          "patients": "Patients",
+          "doctors": "Doctors",
+          "organizations": "Organizations",
+          "clinics": "Clinics",
+          "insurance": "Insurance",
+          "users": "Users",
+          "ai": "AI Analytics",
+          "integrations": "Integrations",
+          "revenue": "Revenue",
+          "nabidh": "NABIDH",
+          "compliance": "DHA Compliance",
+          "audit": "Audit Logs",
+          "security": "Security",
+          "system": "System Health",
+          "settings": "Platform Settings"
+        },
+        "titles": {
+          "dashboard": "Platform Dashboard",
+          "patients": "Patients",
+          "doctors": "Doctors",
+          "organizations": "Organizations",
+          "clinics": "Clinics",
+          "insurance": "Insurance",
+          "users": "Users",
+          "ai": "AI Analytics",
+          "integrations": "Integrations",
+          "revenue": "Revenue",
+          "nabidh": "NABIDH",
+          "compliance": "DHA Compliance",
+          "audit": "Audit Logs",
+          "security": "Security",
+          "system": "System Health",
+          "settings": "Platform Settings",
+          "diagnostics": "Diagnostics"
+        },
+        "sections": {
+          "overview": "Overview",
+          "users": "Users & organizations",
+          "platform": "Platform",
+          "compliance": "Compliance & security",
+          "system": "System"
+        }
       }
     }
   },

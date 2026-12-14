@@ -4280,7 +4280,58 @@
       "frame": {
         "superAdmin": "مسؤول النظام",
         "loadFailed": "تعذّر تحميل بعض بيانات لوحة المسؤول.",
-        "loading": "جارٍ تحميل بوابة المسؤول…"
+        "loading": "جارٍ تحميل بوابة المسؤول…",
+        "portalName": "بوابة مسؤول النظام",
+        "signOut": "تسجيل الخروج",
+        "breadcrumb": "بوابة المسؤول",
+        "openAudit": "فتح سجل التدقيق",
+        "tabSuffix": "إدارة CeenAiX"
+      },
+      "nav": {
+        "items": {
+          "dashboard": "لوحة المعلومات",
+          "patients": "المرضى",
+          "doctors": "الأطباء",
+          "organizations": "المؤسسات",
+          "clinics": "العيادات",
+          "insurance": "التأمين",
+          "users": "المستخدمون",
+          "ai": "تحليلات الذكاء الاصطناعي",
+          "integrations": "التكاملات",
+          "revenue": "الإيرادات",
+          "nabidh": "نابض",
+          "compliance": "الامتثال لهيئة الصحة بدبي",
+          "audit": "سجلات التدقيق",
+          "security": "الأمان",
+          "system": "صحة النظام",
+          "settings": "إعدادات المنصة"
+        },
+        "titles": {
+          "dashboard": "لوحة معلومات المنصة",
+          "patients": "المرضى",
+          "doctors": "الأطباء",
+          "organizations": "المؤسسات",
+          "clinics": "العيادات",
+          "insurance": "التأمين",
+          "users": "المستخدمون",
+          "ai": "تحليلات الذكاء الاصطناعي",
+          "integrations": "التكاملات",
+          "revenue": "الإيرادات",
+          "nabidh": "نابض",
+          "compliance": "الامتثال لهيئة الصحة بدبي",
+          "audit": "سجلات التدقيق",
+          "security": "الأمان",
+          "system": "صحة النظام",
+          "settings": "إعدادات المنصة",
+          "diagnostics": "التشخيص"
+        },
+        "sections": {
+          "overview": "نظرة عامة",
+          "users": "المستخدمون والمؤسسات",
+          "platform": "المنصة",
+          "compliance": "الامتثال والأمان",
+          "system": "النظام"
+        }
       }
     }
   },
