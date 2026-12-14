@@ -91,6 +91,7 @@ import { OrgStatusDialog } from './OrgStatusDialog';
 import { useRoleLabel } from './admin-roles';
 import { AiUsageSection } from './AiUsageSection';
 import { DashboardAttention } from './DashboardAttention';
+import { DashboardTiles } from './DashboardTiles';
 import { IncidentsRegister } from './IncidentsRegister';
 import { NabidhSection } from './NabidhSection';
 import { ReasonDialog } from './ReasonDialog';
@@ -944,60 +945,8 @@ const DashboardView = ({ context }: { context: AdminContext }) => {
         organizations={context.organizations}
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <KpiTile
-          label="Registered Patients"
-          value={formatNumber(ctx?.total_patients ?? 0)}
-          caption={`${formatNumber(ctx?.patients_30d_active ?? 0)} active (30d)`}
-          trend={`↑ +${ctx?.patient_change_pct?.toFixed(1) ?? '0.0'}% this month`}
-          icon={Users}
-          iconTone="bg-teal-50 text-teal-600 ring-teal-100"
-        />
-        <KpiTile
-          label="Verified Doctors"
-          value={formatNumber(ctx?.verified_doctors ?? 0)}
-          caption={`${formatNumber(ctx?.pending_doctors ?? 0)} pending DHA verification`}
-          trend={`↑ +${ctx?.doctors_added_this_month ?? 0} this month`}
-          icon={Stethoscope}
-          iconTone="bg-blue-50 text-blue-600 ring-blue-100"
-        />
-        <KpiTile
-          label="Connected Orgs"
-          value={formatNumber(ctx?.connected_orgs ?? 0)}
-          caption={`${ctx?.orgs_clinics ?? 0} clinics · ${ctx?.orgs_hospitals ?? 0} hospitals · ${ctx?.orgs_pharmacies ?? 0} pharma · ${ctx?.orgs_labs ?? 0} labs`}
-          trend={`↑ +${ctx?.orgs_added_this_month ?? 0} this month`}
-          icon={Building2}
-          iconTone="bg-violet-50 text-violet-600 ring-violet-100"
-        />
-        <KpiTile
-          label="AI Consultations Today"
-          value={formatNumber(ctx?.ai_sessions_today ?? 0)}
-          caption={`${formatNumber(ctx?.ai_sessions_month ?? 0)} this month · ${formatNumber(ctx?.ai_sessions_alltime ?? 0)} all time`}
-          trend="↑ +23.1% vs last month"
-          icon={Bot}
-          iconTone="bg-purple-50 text-purple-600 ring-purple-100"
-        />
-        <KpiTile
-          label="Platform Revenue"
-          value={formatAed(ctx?.revenue_today_aed ?? 0)}
-          caption={
-            ctx?.revenue_target_aed
-              ? `${(((ctx?.revenue_today_aed ?? 0) / ctx.revenue_target_aed) * 100).toFixed(1)}% of ${formatAed(ctx?.revenue_target_aed)} target`
-              : 'Month-to-date'
-          }
-          trend={`↑ +${ctx?.revenue_change_pct?.toFixed(1) ?? '0.0'}% MTD`}
-          icon={CircleDollarSign}
-          iconTone="bg-emerald-50 text-emerald-600 ring-emerald-100"
-        />
-        <KpiTile
-          label="Platform Uptime (30d)"
-          value={`${ctx?.uptime_pct?.toFixed(2) ?? '0.00'}%`}
-          caption="All systems operational ✅"
-          trend={`${ctx?.uptime_incidents_month ?? 0} incidents this month ✅`}
-          icon={Activity}
-          iconTone="bg-green-50 text-green-600 ring-green-100"
-        />
-      </div>
+      {/* QA-528: real tiles (the six tiles were seeded, with made-up growth, revenue and uptime). */}
+      <DashboardTiles organizations={context.organizations} organizationsLoaded={!context.loading || context.organizations.length > 0} />
 
       <div className="grid gap-5 xl:grid-cols-3">
         <Card className="xl:col-span-2">

@@ -4121,6 +4121,29 @@
           "licencePending_other": "{{formatted}} doctor licences waiting for a decision",
           "orgsPending_one": "{{formatted}} organization pending",
           "orgsPending_other": "{{formatted}} organizations pending"
+        },
+        "tiles": {
+          "label": "Platform figures",
+          "patients": "Patients",
+          "patientsCaption": "{{joined}} joined this month · {{signedIn}} signed in, last 30 days",
+          "doctors": "Doctors",
+          "doctorsCaption": "{{valid}} with a valid licence · {{pending}} waiting for a decision",
+          "organizations": "Organizations",
+          "ai": "AI chats today",
+          "aiCaption": "{{month}} in the last 30 days",
+          "failed": "Couldn't be loaded.",
+          "orgKind": {
+            "clinic_one": "{{formatted}} clinic",
+            "clinic_other": "{{formatted}} clinics",
+            "hospital_one": "{{formatted}} hospital",
+            "hospital_other": "{{formatted}} hospitals",
+            "pharmacy_one": "{{formatted}} pharmacy",
+            "pharmacy_other": "{{formatted}} pharmacies",
+            "lab_one": "{{formatted}} lab",
+            "lab_other": "{{formatted}} labs",
+            "insurance_one": "{{formatted}} insurer",
+            "insurance_other": "{{formatted}} insurers"
+          }
         }
       }
     }
