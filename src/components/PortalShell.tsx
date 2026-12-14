@@ -50,7 +50,8 @@ import {
 } from '../lib/i18n-ui';
 import { NOTIFICATIONS_CHANGED_EVENT } from '../lib/notification-events';
 import { setAppDarkMode, setAppUnreadMessages, setPatientPortal, useAppLook } from '../lib/app-look';
-import { AppTabBar, APP_MENU_PATH, appTabForPath } from './app-shell/AppTabBar';
+import { AppTabBar, APP_MENU_PATH } from './app-shell/AppTabBar';
+import { appTabForPath } from './app-shell/app-tab-path';
 import { AppArtDefs } from './app-shell/AppArt';
 import { APP_DIAL_SMALL } from './app-shell/app-art-data';
 

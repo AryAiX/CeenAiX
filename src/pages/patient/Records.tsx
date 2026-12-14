@@ -4,8 +4,10 @@ import { AlertCircle, Check, ChevronRight, Info, Plus, Stethoscope, Syringe, Tra
 import { Skeleton } from '../../components/Skeleton';
 import { BottomSheet } from '../../components/patient-ui/BottomSheet';
 import { PathIcon } from '../../components/patient-ui/PathIcon';
-import { BOX, EmptyBox, glideTo, stripSurface } from '../../components/patient-ui/SectionParts';
-import { StatusPill, ui, type StatusTone } from '../../components/patient-ui/ui';
+import { BOX, EmptyBox } from '../../components/patient-ui/SectionParts';
+import { glideTo, stripSurface } from '../../components/patient-ui/section-helpers';
+import { ui, type StatusTone } from '../../components/patient-ui/ui';
+import { StatusPill } from '../../components/patient-ui/ui-parts';
 import { usePatientRecords } from '../../hooks';
 import { useIsPhone } from '../../hooks/use-is-phone';
 import { useAuth } from '../../lib/auth-context';

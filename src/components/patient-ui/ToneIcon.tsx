@@ -401,16 +401,3 @@ export const ToneIcon = ({
     </span>
   );
 };
-
-/** Flat soft square with a lucide line icon in the hue colour, for list rows and small labels. */
-export const HUE_FLAT: Record<ToneHue, string> = {
-  teal: 'bg-[#E6FBF7] text-[#0F766E]',
-  sky: 'bg-[#E8F3FD] text-[#1E6FD9]',
-  violet: 'bg-[#F1ECFD] text-[#6E3FD8]',
-  slate: 'bg-[#EEF1F5] text-[#3F5167]',
-  amber: 'bg-[#FEF4E6] text-[#C26A06]',
-  rose: 'bg-[#FDECEF] text-[#D92D51]',
-  green: 'bg-[#ECFDF5] text-[#059669]',
-  navy: 'bg-[#E8F4FA] text-[#0078A8]',
-  red: 'bg-[#FEF3F2] text-[#B42318]',
-};

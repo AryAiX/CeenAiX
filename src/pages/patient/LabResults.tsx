@@ -25,9 +25,11 @@ import {
 } from 'lucide-react';
 import { Skeleton } from '../../components/Skeleton';
 import { BottomSheet } from '../../components/patient-ui/BottomSheet';
-import { BOX, EmptyBox, GreyFilter, LineMark, MINI_LABEL, Note, SectionTabs, StatCell, StatStrip, plain, type StatSubTone } from '../../components/patient-ui/SectionParts';
+import { BOX, EmptyBox, GreyFilter, LineMark, MINI_LABEL, Note, SectionTabs, StatCell, StatStrip, type StatSubTone } from '../../components/patient-ui/SectionParts';
+import { plain } from '../../components/patient-ui/section-helpers';
 import { ToneIcon } from '../../components/patient-ui/ToneIcon';
-import { StatusPill, labResultsUi as lui, ui, type StatusTone } from '../../components/patient-ui/ui';
+import { labResultsUi as lui, ui, type StatusTone } from '../../components/patient-ui/ui';
+import { StatusPill } from '../../components/patient-ui/ui-parts';
 import { usePatientLabResults } from '../../hooks';
 import type { PatientLabOrderRecord, PatientLabTrendSeries } from '../../hooks/use-patient-lab-results';
 import { useAuth } from '../../lib/auth-context';

@@ -16,7 +16,7 @@ export interface CalendarAppointment {
 
 const toIcsDate = (date: Date) => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 
-export function buildIcsFile(
+function buildIcsFile(
   appointment: CalendarAppointment,
   doctorName: string,
   location: string,

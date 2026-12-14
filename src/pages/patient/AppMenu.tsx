@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { AppArt } from '../../components/app-shell/AppArt';
 import type { AppArtName } from '../../components/app-shell/app-art-data';
-import { StatusPill } from '../../components/patient-ui/ui';
+import { StatusPill } from '../../components/patient-ui/ui-parts';
 import { APP_LOGOUT_REQUEST_EVENT } from '../../components/PortalShell';
 import { isAppLook, setAppColourBlindSafe, setAppDarkMode, useAppLook, useAppUnreadMessages } from '../../lib/app-look';
 import { useAuth } from '../../lib/auth-context';

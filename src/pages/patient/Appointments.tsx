@@ -28,15 +28,12 @@ import { AddToCalendarSheet, DirectionsSheet } from '../../components/patient-ui
 import { BottomSheet } from '../../components/patient-ui/BottomSheet';
 import { AppArt } from '../../components/app-shell/AppArt';
 import { DateTile } from '../../components/patient-ui/DateTile';
-import {
-  CalendarLegendDot,
-  CalendarLegendToday,
-  MonthCalendar,
-  sameDay,
-} from '../../components/patient-ui/MonthCalendar';
+import { CalendarLegendDot, CalendarLegendToday, MonthCalendar } from '../../components/patient-ui/MonthCalendar';
+import { sameDay } from '../../components/patient-ui/calendar-dates';
 import { ToneIcon, type ToneHue, type ToneIconName } from '../../components/patient-ui/ToneIcon';
-import { StatusPill, appointmentUi as ui, type StatusTone } from '../../components/patient-ui/ui';
-import { useStartBooking } from '../../components/patient-ui/UnfinishedBookingSheet';
+import { appointmentUi as ui, type StatusTone } from '../../components/patient-ui/ui';
+import { StatusPill } from '../../components/patient-ui/ui-parts';
+import { useStartBooking } from '../../components/patient-ui/use-start-booking';
 import { EmptyBox, SectionTabs } from '../../components/patient-ui/SectionParts';
 import { Skeleton } from '../../components/Skeleton';
 import { queryCacheKey, useAppointments, usePatientPreVisitAssessments, useQuery } from '../../hooks';

@@ -20,21 +20,10 @@ import {
 import { MedicationNameDisplay } from '../../components/MedicationNameDisplay';
 import { Skeleton } from '../../components/Skeleton';
 import { BottomSheet } from '../../components/patient-ui/BottomSheet';
-import {
-  BOX,
-  EmptyBox,
-  LineMark,
-  MINI_LABEL,
-  MedicineFormIcon,
-  Note,
-  SectionTabs,
-  StatCell,
-  StatStrip,
-  medicineFormOf,
-  plain,
-  type MedicineForm,
-} from '../../components/patient-ui/SectionParts';
-import { StatusPill, initialsOf, medicationsUi as mui, medicationsGoldUi as goldUi, ui, type StatusTone } from '../../components/patient-ui/ui';
+import { BOX, EmptyBox, LineMark, MINI_LABEL, MedicineFormIcon, Note, SectionTabs, StatCell, StatStrip, type MedicineForm } from '../../components/patient-ui/SectionParts';
+import { medicineFormOf, plain } from '../../components/patient-ui/section-helpers';
+import { initialsOf, medicationsUi as mui, medicationsGoldUi as goldUi, ui, type StatusTone } from '../../components/patient-ui/ui';
+import { StatusPill } from '../../components/patient-ui/ui-parts';
 import { lastSevenIsoDates, useMedicationLogs } from '../../hooks/use-medication-logs';
 import {
   assignPatientPrescriptionPharmacy,

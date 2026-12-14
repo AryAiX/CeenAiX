@@ -8,7 +8,8 @@ import { AlertCircle, ArrowLeft, Calendar, Check, ClipboardList, MapPin, Video }
 import { AddToCalendarSheet, DirectionsSheet } from '../../components/patient-ui/AppointmentSheets';
 import { DateTile } from '../../components/patient-ui/DateTile';
 import { ToneIcon, type ToneHue, type ToneIconName } from '../../components/patient-ui/ToneIcon';
-import { InitialsAvatar, StatusPill, appointmentUi as ui, type StatusTone } from '../../components/patient-ui/ui';
+import { appointmentUi as ui, type StatusTone } from '../../components/patient-ui/ui';
+import { InitialsAvatar, StatusPill } from '../../components/patient-ui/ui-parts';
 import { BottomSheet } from '../../components/patient-ui/BottomSheet';
 import { Skeleton } from '../../components/Skeleton';
 import { usePatientAppointmentDetail } from '../../hooks';

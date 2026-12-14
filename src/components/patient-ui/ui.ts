@@ -1,5 +1,3 @@
-import type { ReactNode } from 'react';
-
 /**
  * Shared look for the patient redesign. TYPE + SIZE SCALE (rezhina 2026-12-02: keep it consistent everywhere):
  * page title 22 phone / 26 desktop, section title 17, card title 16, body 14, meta 13.
@@ -124,7 +122,7 @@ export const insuranceUi = withMainButtons(
 
 export type StatusTone = 'green' | 'grey' | 'red' | 'amber' | 'teal' | 'violet' | 'blue';
 
-const STATUS_CLASS: Record<StatusTone, string> = {
+export const STATUS_CLASS: Record<StatusTone, string> = {
   green: 'bg-[#ECFDF5] text-[#047857]',
   grey: 'bg-slate-100 text-slate-700',
   red: 'bg-[#FEF3F2] text-[#B42318]',
@@ -134,14 +132,6 @@ const STATUS_CLASS: Record<StatusTone, string> = {
   blue: 'bg-[#E6F3FA] text-[#0A6A96]',
 };
 
-export const StatusPill = ({ tone, children, dot = true }: { tone: StatusTone; children: ReactNode; dot?: boolean }) => (
-  <span
-    className={`cx-pill cx-pill-${tone} inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-[3px] text-[13px] font-semibold ${STATUS_CLASS[tone]}`}
-  >
-    {dot ? <i className="h-[7px] w-[7px] rounded-full bg-current" /> : null}
-    {children}
-  </span>
-);
 
 const AVATAR_SHADES = [
   'from-[#14B8A6] to-[#0F766E]',
@@ -161,40 +151,11 @@ export const initialsOf = (name: string) =>
     .map((part) => part[0]?.toUpperCase() ?? '')
     .join('') || '?';
 
-const shadeFor = (seed: string) => {
+export const shadeFor = (seed: string) => {
   let hash = 0;
   for (let index = 0; index < seed.length; index += 1) hash = (hash * 31 + seed.charCodeAt(index)) | 0;
   return AVATAR_SHADES[Math.abs(hash) % AVATAR_SHADES.length];
 };
 
 /** Initials avatar in ink / teal / slate shades (no photos in the data yet). */
-export const InitialsAvatar = ({
-  name,
-  seed,
-  size = 48,
-  muted = false,
-}: {
-  name: string;
-  seed?: string;
-  size?: 40 | 44 | 48 | 60;
-  muted?: boolean;
-}) => {
-  const box = size === 60 ? 'h-[60px] w-[60px] rounded-2xl text-lg' : size === 40 ? 'h-10 w-10 rounded-xl text-sm' : size === 44 ? 'h-11 w-11 rounded-[13px] text-[15px]' : 'h-12 w-12 rounded-[14px] text-base';
-  return (
-    <div
-      aria-hidden="true"
-      className={`grid shrink-0 place-items-center bg-gradient-to-br font-bold text-white shadow-[inset_0_-6px_12px_rgba(0,0,0,0.12),0_4px_10px_-4px_rgba(15,23,42,0.35)] ${box} ${
-        muted ? 'from-slate-300 to-slate-400' : shadeFor(seed ?? name)
-      }`}
-    >
-      {initialsOf(name)}
-    </div>
-  );
-};
 
-export const SectionHeader = ({ title, action }: { title: ReactNode; action?: ReactNode }) => (
-  <div className="mb-3 mt-6 flex items-baseline justify-between gap-3">
-    <h2 className={ui.sectionTitle}>{title}</h2>
-    {action}
-  </div>
-);

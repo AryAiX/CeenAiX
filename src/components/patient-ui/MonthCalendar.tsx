@@ -1,11 +1,10 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, Info } from 'lucide-react';
+import { sameDay } from './calendar-dates';
 import { calendarWeekdayShort, dateTimeFormatWithNumerals, formatLocaleDigits, resolveLocale } from '../../lib/i18n-ui';
 
 const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
-export const sameDay = (a: Date | null | undefined, b: Date | null | undefined) =>
-  Boolean(a && b && startOfDay(a).getTime() === startOfDay(b).getTime());
 
 /**
  * One calendar look for the whole patient side (approved v38): white card with a soft shadow,

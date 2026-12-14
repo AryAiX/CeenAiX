@@ -30,7 +30,8 @@ import {
 import { Skeleton } from '../../components/Skeleton';
 import { BottomSheet } from '../../components/patient-ui/BottomSheet';
 import { PathIcon } from '../../components/patient-ui/PathIcon';
-import { BOX, EmptyBox, Note, plain, revealListAfterTap } from '../../components/patient-ui/SectionParts';
+import { BOX, EmptyBox, Note } from '../../components/patient-ui/SectionParts';
+import { plain, revealListAfterTap } from '../../components/patient-ui/section-helpers';
 import { ui } from '../../components/patient-ui/ui';
 import {
   getPatientDocumentSignedUrl,

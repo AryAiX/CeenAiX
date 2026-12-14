@@ -3,11 +3,11 @@ import { Calendar, LayoutGrid, Menu } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { APP_DIAL_SMALL } from './app-art-data';
+import { appTabForPath, type TabId } from './app-tab-path';
 import './app-look.css';
 
 export const APP_MENU_PATH = '/patient/menu';
 
-type TabId = 'home' | 'appointments' | 'ai' | 'menu';
 
 const TAB_PATHS: Record<TabId, string> = {
   home: '/patient/dashboard',
@@ -16,22 +16,6 @@ const TAB_PATHS: Record<TabId, string> = {
   menu: APP_MENU_PATH,
 };
 
-/**
- * Which tab a page belongs to, so one tab is always lit (Parnia's review #15). Pages opened from Menu (Medications,
- * Lab results, Settings...) keep Menu lit. Notifications and Profile open from the top row of any page, so they keep
- * the tab you came from lit (Home when opened straight away).
- */
-let lastRootTab: TabId = 'home';
-export function appTabForPath(pathname: string): TabId {
-  let tab: TabId;
-  if (pathname === '/patient/dashboard') tab = 'home';
-  else if (pathname.startsWith('/patient/appointments')) tab = 'appointments';
-  else if (pathname.startsWith('/patient/ai-chat')) tab = 'ai';
-  else if (pathname.startsWith('/patient/notifications') || pathname.startsWith('/patient/profile')) return lastRootTab;
-  else tab = 'menu';
-  lastRootTab = tab;
-  return tab;
-}
 
 const BAR_HEIGHT = 64;
 
