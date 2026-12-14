@@ -1,4 +1,6 @@
+import { supabase } from '../lib/supabase';
 import { normalizeAdminSearch, useAdminPagedList } from './use-admin-paged-list';
+import { useQuery } from './use-query';
 
 /** One clinic or lab as admin_list_nabidh_page returns it (no patient details or error texts). */
 export interface AdminNabidhRow extends Record<string, unknown> {
@@ -45,4 +47,24 @@ export function useAdminNabidhList(search: string) {
     sent_today: n('sent_today'),
   };
   return { ...list, totals };
+}
+
+/** QA-527: only the NABIDH totals (for the dashboard), without loading the list. */
+export function useAdminNabidhTotals() {
+  return useQuery<AdminNabidhTotals>(async () => {
+    const { data, error } = await supabase.rpc('admin_list_nabidh_page', { p_search: null, p_limit: 1, p_offset: 0 });
+    if (error) throw error;
+    const raw = ((data ?? {}) as { totals?: Partial<AdminNabidhTotals> }).totals ?? {};
+    const n = (key: keyof AdminNabidhTotals) => Number(raw[key] ?? 0);
+    return {
+      clinics: n('clinics'),
+      clinics_enabled: n('clinics_enabled'),
+      labs: n('labs'),
+      queued: n('queued'),
+      blocked: n('blocked'),
+      failed: n('failed'),
+      pending: n('pending'),
+      sent_today: n('sent_today'),
+    };
+  }, []);
 }

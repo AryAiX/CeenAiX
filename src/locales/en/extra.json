@@ -4102,6 +4102,26 @@
           "compliance": "Compliance & security",
           "system": "System"
         }
+      },
+      "dashboard": {
+        "attention": {
+          "title": "Needs attention",
+          "loading": "Checking…",
+          "none": "Nothing needs attention right now.",
+          "someFailed": "Some items couldn't be checked.",
+          "incidents_one": "{{formatted}} open high or critical incident",
+          "incidents_other": "{{formatted}} open high or critical incidents",
+          "nabidh_one": "{{formatted}} NABIDH submission failed or blocked",
+          "nabidh_other": "{{formatted}} NABIDH submissions failed or blocked",
+          "licenceExpired_one": "{{formatted}} doctor licence expired",
+          "licenceExpired_other": "{{formatted}} doctor licences expired",
+          "licenceExpiring_one": "{{formatted}} doctor licence expires within 30 days",
+          "licenceExpiring_other": "{{formatted}} doctor licences expire within 30 days",
+          "licencePending_one": "{{formatted}} doctor licence waiting for a decision",
+          "licencePending_other": "{{formatted}} doctor licences waiting for a decision",
+          "orgsPending_one": "{{formatted}} organization pending",
+          "orgsPending_other": "{{formatted}} organizations pending"
+        }
       }
     }
   },

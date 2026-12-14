@@ -90,6 +90,7 @@ import { OrgMembersDialog } from './OrgMembersDialog';
 import { OrgStatusDialog } from './OrgStatusDialog';
 import { useRoleLabel } from './admin-roles';
 import { AiUsageSection } from './AiUsageSection';
+import { DashboardAttention } from './DashboardAttention';
 import { IncidentsRegister } from './IncidentsRegister';
 import { NabidhSection } from './NabidhSection';
 import { ReasonDialog } from './ReasonDialog';
@@ -724,40 +725,6 @@ const KpiTile = ({
 // Dashboard view
 // ---------------------------------------------------------------------------
 
-const issuesIcon: Record<string, LucideIcon> = {
-  license: AlertTriangle,
-  security: LockKeyhole,
-  integration: Plug,
-};
-
-const issueTone = (severity: string) => {
-  if (severity === 'critical' || severity === 'high') return 'border-rose-200 bg-rose-50';
-  if (severity === 'medium') return 'border-amber-200 bg-amber-50';
-  return 'border-blue-200 bg-blue-50';
-};
-
-const issueIconTone = (severity: string) => {
-  if (severity === 'critical' || severity === 'high') return 'bg-rose-100 text-rose-600';
-  if (severity === 'medium') return 'bg-amber-100 text-amber-600';
-  return 'bg-blue-100 text-blue-600';
-};
-
-const issueCtaRoute = (ctaKind: string | null, category: string | null): string => {
-  const kind = (ctaKind ?? '').toLowerCase();
-  const cat = (category ?? '').toLowerCase();
-  if (kind.includes('license') || cat === 'license') return '/admin/doctors';
-  if (kind.includes('security') || cat === 'security') return '/admin/security';
-  if (kind.includes('integration') || cat === 'integration') return '/admin/integrations';
-  if (kind.includes('compliance') || cat === 'compliance') return '/admin/compliance';
-  if (kind.includes('audit')) return '/admin/audit';
-  if (kind.includes('revenue') || kind.includes('billing')) return '/admin/revenue';
-  if (kind.includes('nabidh')) return '/admin/nabidh';
-  if (kind.includes('user')) return '/admin/users';
-  if (kind.includes('org') || kind.includes('tenant')) return '/admin/organizations';
-  if (kind.includes('ai')) return '/admin/ai-analytics';
-  return '/admin/diagnostics';
-};
-
 const RevenueBars = ({
   revenueDaily,
 }: {
@@ -958,9 +925,7 @@ const QuickActions = ({ context }: { context: AdminContext }) => {
 };
 
 const DashboardView = ({ context }: { context: AdminContext }) => {
-  const navigate = useNavigate();
   const ctx = context.dashboard?.context;
-  const issues = context.dashboard?.issues ?? [];
   const portals = context.dashboard?.portals ?? [];
   const liveActivity = context.dashboard?.liveActivity ?? [];
   const checklist = context.dashboard?.complianceChecklist ?? [];
@@ -970,52 +935,14 @@ const DashboardView = ({ context }: { context: AdminContext }) => {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Platform Dashboard" subtitle={`${todayStamp()} · ${todayTime()}`}>
-        <Pill tone="emerald">{formatNumber(ctx?.active_sessions ?? 0)} active sessions</Pill>
-        {issues.length ? <Pill tone="amber">{issues.length} issues detected</Pill> : null}
-      </PageHeader>
-
-      {issues.length ? (
-        <Card className="!p-4">
-          <div className="grid gap-3 md:grid-cols-3">
-            {issues.map((issue) => {
-              const Icon = issuesIcon[issue.category] ?? AlertTriangle;
-              return (
-                <div
-                  key={issue.id}
-                  className={`flex items-start gap-3 rounded-xl border p-3 ${issueTone(issue.severity)}`}
-                >
-                  <div
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${issueIconTone(
-                      issue.severity,
-                    )}`}
-                  >
-                    <Icon className="h-4 w-4" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-sm font-semibold text-slate-900">{issue.title}</div>
-                    {issue.detail ? (
-                      <div className="mt-0.5 truncate text-xs text-slate-600">{issue.detail}</div>
-                    ) : null}
-                  </div>
-                  {issue.cta_label ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const target = issueCtaRoute(issue.cta_kind, issue.category);
-                        navigate(target);
-                      }}
-                      className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
-                    >
-                      {issue.cta_label}
-                    </button>
-                  ) : null}
-                </div>
-              );
-            })}
-          </div>
-        </Card>
-      ) : null}
+      {/* QA-527: "N active sessions · N issues detected" and the seeded issues banner are replaced by
+          real items that need attention. */}
+      <PageHeader title="Platform Dashboard" subtitle={`${todayStamp()} · ${todayTime()}`} />
+      <DashboardAttention
+        incidents={context.compliance?.incidents ?? []}
+        incidentsLoaded={Boolean(context.compliance) || Boolean(context.complianceError)}
+        organizations={context.organizations}
+      />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <KpiTile
