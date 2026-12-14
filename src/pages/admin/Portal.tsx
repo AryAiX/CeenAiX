@@ -11,7 +11,6 @@ import {
   Bot,
   Brain,
   Building2,
-  CheckCircle2,
   ChevronRight,
   CircleDollarSign,
   ClipboardList,
@@ -870,7 +869,8 @@ const QuickActions = ({ context }: { context: AdminContext }) => {
     },
     {
       label: 'DHA Compliance',
-      value: `Score: ${ctx?.dha_score?.toFixed(1) ?? '—'}%`,
+      // QA-529: the "Score" was the made-up DHA score; removed.
+      value: '',
       icon: ShieldCheck,
       href: '/admin/compliance',
     },
@@ -929,8 +929,6 @@ const DashboardView = ({ context }: { context: AdminContext }) => {
   const ctx = context.dashboard?.context;
   const portals = context.dashboard?.portals ?? [];
   const liveActivity = context.dashboard?.liveActivity ?? [];
-  const checklist = context.dashboard?.complianceChecklist ?? [];
-  const licenseAlerts = context.dashboard?.licenseAlerts ?? [];
   const revenueDaily = context.dashboard?.revenueDaily ?? [];
   const orgsSummary = context.dashboard?.orgsSummary;
 
@@ -1122,108 +1120,11 @@ const DashboardView = ({ context }: { context: AdminContext }) => {
       </div>
 
       <div className="grid gap-5 xl:grid-cols-3">
-        <Card>
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h2 className="font-['Plus_Jakarta_Sans'] text-lg font-bold">DHA Compliance</h2>
-              <p className="text-xs font-bold text-emerald-600">NABIDH APPROVED</p>
-            </div>
-            <div className="font-['DM_Mono'] text-3xl font-bold text-emerald-700">
-              {ctx?.dha_score?.toFixed(1) ?? '—'}
-            </div>
-          </div>
-          <div className="rounded-xl bg-emerald-50 p-3 ring-1 ring-emerald-100">
-            <div className="text-xs font-bold text-emerald-700">DHA License</div>
-            <div className="font-['DM_Mono'] text-sm font-bold text-emerald-900">
-              {ctx?.dha_license || 'DHA-PLAT-2025-XXXXXX'}
-            </div>
-            <div className="text-xs text-emerald-700">
-              Valid · Expires {ctx?.dha_license_expires || 'Dec 2026'}
-            </div>
-          </div>
-          <div className="mt-4 text-[10px] font-bold uppercase tracking-wide text-slate-500">Compliance Checklist</div>
-          <ul className="mt-2 space-y-2 text-sm">
-            {checklist.map((item) => (
-              <li key={item.id} className="flex items-start gap-2">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                <div>
-                  <div className="font-semibold text-slate-900">{item.label}</div>
-                  {item.detail ? <div className="text-xs text-slate-500">{item.detail}</div> : null}
-                </div>
-              </li>
-            ))}
-          </ul>
-          {licenseAlerts.length ? (
-            <>
-              <div className="mt-4 text-[10px] font-bold uppercase tracking-wide text-slate-500">License Expiry Alerts</div>
-              <ul className="mt-2 space-y-2 text-sm">
-                {licenseAlerts.map((alert) => (
-                  <li
-                    key={alert.id}
-                    className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 ring-1 ring-slate-100"
-                  >
-                    <span className="font-semibold text-slate-900">{alert.doctor_name}</span>
-                    <Pill tone={alert.severity === 'high' ? 'rose' : 'amber'}>{alert.days_remaining}d</Pill>
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : null}
-        </Card>
-
-        <Card>
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h2 className="font-['Plus_Jakarta_Sans'] text-lg font-bold">AI Platform Analytics</h2>
-              <p className="text-xs font-bold text-purple-600">Powered by Claude Sonnet · CeenAiX AI</p>
-            </div>
-            <div className="flex gap-1">
-              <button className="rounded-lg bg-purple-600 px-2 py-1 text-[11px] font-bold text-white">Today</button>
-              <button className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-bold text-slate-600">Week</button>
-              <button className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-bold text-slate-600">Month</button>
-            </div>
-          </div>
-          <div className="rounded-xl bg-purple-50 p-3 ring-1 ring-purple-100">
-            <div className="text-xs font-bold uppercase tracking-wide text-purple-700">AI Consultations</div>
-            <div className="font-['DM_Mono'] text-3xl font-bold text-purple-900">
-              {formatNumber(ctx?.ai_sessions_today ?? 0)}
-            </div>
-            <div className="text-xs text-purple-700">
-              {formatNumber(ctx?.ai_sessions_month ?? 0)} this month · {formatNumber(ctx?.ai_sessions_alltime ?? 0)} all time
-            </div>
-          </div>
-          <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-            <div className="rounded-xl bg-slate-50 p-3">
-              <div className="font-bold text-slate-500">Avg response</div>
-              <div className="font-['DM_Mono'] text-base font-bold text-slate-900">
-                {ctx?.ai_avg_response_sec?.toFixed(1) ?? '—'}s
-              </div>
-            </div>
-            <div className="rounded-xl bg-slate-50 p-3">
-              <div className="font-bold text-slate-500">Satisfaction</div>
-              <div className="font-['DM_Mono'] text-base font-bold text-slate-900">
-                {ctx?.ai_satisfaction?.toFixed(1) ?? '—'}/5.0 ⭐
-              </div>
-            </div>
-            <div className="rounded-xl bg-slate-50 p-3">
-              <div className="font-bold text-slate-500">Booking conv.</div>
-              <div className="font-['DM_Mono'] text-base font-bold text-slate-900">
-                {ctx?.ai_to_booking_pct?.toFixed(1) ?? '—'}%
-              </div>
-            </div>
-            <div className="rounded-xl bg-slate-50 p-3">
-              <div className="font-bold text-slate-500">Escalation rate</div>
-              <div className="font-['DM_Mono'] text-base font-bold text-slate-900">0.03%</div>
-            </div>
-          </div>
-          <div className="mt-3 text-xs text-emerald-700">
-            {ctx?.ai_safety_flags_today ?? 0} safety flags today · All reviewed ✅
-          </div>
-          <div className="text-xs text-slate-500">
-            {ctx?.ai_safety_escalated ?? 0} escalated to human doctor (protocol)
-          </div>
-        </Card>
-
+        {/* QA-529: the "DHA Compliance" card ("NABIDH APPROVED", a DHA score, licence "DHA-PLAT-2025-XXXXXX",
+            a ticked checklist and seeded licence alerts with doctors' names) and the "AI Platform Analytics"
+            card ("Powered by Claude Sonnet", satisfaction, booking conversion, "0.03%" escalation, "All
+            reviewed ✅") were made up; removed. Real doctor licences are under "Needs attention" (QA-527)
+            and real AI chats in the tiles (QA-528). */}
         <SystemHealthCard context={context} />
       </div>
 
