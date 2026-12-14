@@ -572,13 +572,7 @@ const AdminShell = ({
             Admin Portal <ChevronRight className="h-3.5 w-3.5" />{' '}
             <span className="truncate font-semibold text-slate-700">{titleForPage(page)}</span>
           </div>
-          <div className="ml-4 hidden max-w-md flex-1 items-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm text-slate-500 lg:flex">
-            <Search className="mr-2 h-4 w-4" />
-            <input
-              placeholder="Search users, doctors, organizations, audit logs..."
-              className="w-full bg-transparent placeholder:text-slate-400 focus:outline-none"
-            />
-          </div>
+          {/* QA-524: the top-bar search box was not connected to anything; each page has its own search. */}
           <div className="ml-auto flex items-center gap-3">
             {/* QA-523: "N active sessions" (the user count) and "N issues detected" (seeded) are removed. */}
             <button
