@@ -1284,7 +1284,9 @@
       "filterLabResult": "Lab results",
       "dismiss": "Dismiss",
       "markingAllRead": "Marking…",
-      "actionError": "Could not update notification: {{message}}"
+      "actionError": "Could not update notification: {{message}}",
+      "updateError": "Could not update this notification. Please try again.",
+      "dismissError": "Could not remove this notification. Please try again."
     },
     "telemedicine": {
       "title": "Virtual consultation",

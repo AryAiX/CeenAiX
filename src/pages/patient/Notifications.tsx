@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { CheckCheck, ChevronRight, Clock, Loader2, RefreshCcw, X } from 'lucide-react';
@@ -77,6 +77,9 @@ export const PatientNotifications: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { data, loading, error, refetch } = usePatientNotifications(user?.id);
+  useEffect(() => {
+    if (error) console.error('[PatientNotifications] notifications failed to load:', error);
+  }, [error]);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notificationFilter, setNotificationFilter] = useState<NotificationFilter>('all');
@@ -115,7 +118,9 @@ export const PatientNotifications: React.FC = () => {
     setBusyId(null);
 
     if (updateError) {
-      setActionError(updateError.message);
+      // QA-566: a plain message for the patient; the database error only goes to the console.
+      console.error('[PatientNotifications] update failed:', updateError);
+      setActionError(t('patient.notifications.updateError'));
       return;
     }
     addTo(setReadIds, [notificationId]);
@@ -135,7 +140,9 @@ export const PatientNotifications: React.FC = () => {
     setBusyId(null);
 
     if (updateError) {
-      setActionError(updateError.message);
+      // QA-566: a plain message for the patient; the database error only goes to the console.
+      console.error('[PatientNotifications] update failed:', updateError);
+      setActionError(t('patient.notifications.updateError'));
       return;
     }
     addTo(setReadIds, storedNotifications.filter((n) => !n.is_read).map((n) => n.id));
@@ -155,7 +162,8 @@ export const PatientNotifications: React.FC = () => {
     setDismissingId(null);
 
     if (deleteError) {
-      setActionError(deleteError.message);
+      console.error('[PatientNotifications] dismiss failed:', deleteError);
+      setActionError(t('patient.notifications.dismissError'));
       return;
     }
     // Short fade, then the row is gone; no page reload flash (rezhina 2026-12-07).
@@ -621,7 +629,7 @@ export const PatientNotifications: React.FC = () => {
 
       {error ? (
         <div role="alert" className="mb-3 rounded-[14px] border border-amber-100 bg-amber-50 px-4 py-3 text-sm text-amber-700">
-          {error}
+          {t('patient.notifications.loadError')}
           <button type="button" onClick={refetch} className="ms-2 font-semibold underline">
             {t('shared.retry')}
           </button>
@@ -630,10 +638,7 @@ export const PatientNotifications: React.FC = () => {
 
       {actionError ? (
         <div role="alert" className="mb-3 rounded-[14px] border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-          {t('patient.notifications.actionError', {
-            defaultValue: 'Could not update notification: {{message}}',
-            message: actionError,
-          })}
+          {actionError}
         </div>
       ) : null}
 

@@ -1362,7 +1362,9 @@
       "filterLabResult": "نتائج المختبر",
       "dismiss": "تجاهل",
       "markingAllRead": "جارٍ التعليم كمقروء…",
-      "actionError": "تعذّر تحديث الإشعار: {{message}}"
+      "actionError": "تعذّر تحديث الإشعار: {{message}}",
+      "updateError": "تعذّر تحديث هذا الإشعار. يرجى المحاولة مرة أخرى.",
+      "dismissError": "تعذّرت إزالة هذا الإشعار. يرجى المحاولة مرة أخرى."
     },
     "telemedicine": {
       "title": "الاستشارة الافتراضية",
