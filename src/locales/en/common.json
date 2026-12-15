@@ -2334,7 +2334,9 @@
       "more": "More",
       "less": "Less",
       "followUpDoctor": "Follow up with doctor",
-      "visitSummary": "Visit summary"
+      "visitSummary": "Visit summary",
+      "cancelError": "We could not cancel this appointment. Please try again.",
+      "visitLoadError": "This appointment could not be loaded. Please try again."
     },
     "book": {
       "morning": "Morning",
@@ -2397,7 +2399,9 @@
         "followUp": "Follow-up visit",
         "newSymptom": "New symptom",
         "refill": "Prescription refill"
-      }
+      },
+      "saveError": "We could not book this appointment. Please try again.",
+      "rescheduleSaveError": "We could not move this appointment. Please try again."
     },
     "notifications": {
       "unread": "unread",
@@ -2574,6 +2578,7 @@
     },
     "ai": {
       "scrollToBottom": "Go to the newest message"
-    }
+    },
+    "tryAgain": "Try again"
   }
 }

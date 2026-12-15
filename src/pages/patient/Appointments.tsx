@@ -406,6 +406,12 @@ export const PatientAppointments: React.FC = () => {
     }
   }, [isDateRangeInPast]);
 
+  // QA-544: load errors show a plain message; the raw text goes to the console only.
+  useEffect(() => {
+    if (error) console.error('[PatientAppointments] load failed:', error);
+    if (doctorProfilesError) console.error('[PatientAppointments] doctor details failed:', doctorProfilesError);
+  }, [error, doctorProfilesError]);
+
   const handleCancelAppointment = async (appointmentId: string, reason: string) => {
     setFeedback(null);
     setBusyAppointmentId(appointmentId);
@@ -419,7 +425,12 @@ export const PatientAppointments: React.FC = () => {
     setBusyAppointmentId(null);
 
     if (updateError) {
-      setFeedback({ type: 'error', message: updateError.message });
+      // QA-544: a plain message for the patient; the raw error goes to the console only.
+      console.error('[PatientAppointments] cancel failed:', updateError);
+      setFeedback({
+        type: 'error',
+        message: t('patientUi.appointments.cancelError', { defaultValue: 'We could not cancel this appointment. Please try again.' }),
+      });
       return;
     }
 
@@ -1620,10 +1631,8 @@ export const PatientAppointments: React.FC = () => {
         {error || doctorProfilesError ? (
           <div className="mb-4 rounded-[14px] border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-800" role="alert">
             <p>{t('patient.appointments.loadError')}</p>
-            {error ? <p className="mt-1 text-[13px] text-amber-900/80">{error}</p> : null}
-            {doctorProfilesError ? <p className="mt-1 text-[13px] text-amber-900/80">{doctorProfilesError}</p> : null}
             <button type="button" onClick={() => void refetch()} className="mt-2 font-semibold text-amber-900 underline">
-              {t('shared.retry', { defaultValue: 'Retry' })}
+              {t('patientUi.tryAgain', { defaultValue: 'Try again' })}
             </button>
           </div>
         ) : null}

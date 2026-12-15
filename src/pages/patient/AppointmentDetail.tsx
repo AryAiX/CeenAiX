@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { specialtyLabel } from '../../lib/specialty-label';
 import { formatMedicationDetailLine } from '../../lib/medication-display';
 import type { CSSProperties, ReactNode } from 'react';
@@ -105,6 +105,9 @@ export const PatientAppointmentDetail = () => {
   const appMode = useAppLook().app;
   const { user } = useAuth();
   const { data, loading, error, refetch } = usePatientAppointmentDetail(user?.id, appointmentId);
+  useEffect(() => {
+    if (error) console.error('[PatientAppointmentDetail] load failed:', error);
+  }, [error]);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<'cancel' | null>(null);
@@ -156,7 +159,11 @@ export const PatientAppointmentDetail = () => {
     setCancelConfirmOpen(false);
 
     if (cancelError) {
-      setActionError(cancelError.message);
+      // QA-544: a plain message for the patient; the raw error goes to the console only.
+      console.error('[PatientAppointmentDetail] cancel failed:', cancelError);
+      setActionError(
+        t('patientUi.appointments.cancelError', { defaultValue: 'We could not cancel this appointment. Please try again.' })
+      );
       return;
     }
 
@@ -178,9 +185,11 @@ export const PatientAppointmentDetail = () => {
     return (
       <div className="rounded-2xl border border-red-100 bg-red-50 p-6 text-red-700">
         <AlertCircle className="mb-3 h-6 w-6" />
-        <p className="font-semibold">{error}</p>
+        <p className="font-semibold">
+          {t('patientUi.appointments.visitLoadError', { defaultValue: 'This appointment could not be loaded. Please try again.' })}
+        </p>
         <button type="button" onClick={() => void refetch()} className="mt-4 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-red-700">
-          {t('shared.retry', { defaultValue: 'Retry' })}
+          {t('patientUi.tryAgain', { defaultValue: 'Try again' })}
         </button>
       </div>
     );

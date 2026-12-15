@@ -1,4 +1,5 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../i18n';
@@ -119,6 +120,40 @@ describe('PatientAppointmentDetail', () => {
       renderDetail();
       expect(await screen.findByText(noteRow.assessment)).toBeInTheDocument();
       expect(screen.getByText(noteRow.plan)).toBeInTheDocument();
+    });
+  });
+  describe('plain error messages (QA-544)', () => {
+    const RAW = 'permission denied for table appointments';
+    let consoleError: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+      consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      consoleError.mockRestore();
+    });
+
+    it('shows a plain load error with Try again', async () => {
+      tables.appointments = { data: null, error: new Error(RAW) };
+      renderDetail();
+      const alert = (await screen.findByText('This appointment could not be loaded. Please try again.')).closest('div') as HTMLElement;
+      expect(within(alert).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+      expect(screen.queryByText(RAW)).not.toBeInTheDocument();
+    });
+
+    it('shows a plain message when cancelling fails', async () => {
+      tables.appointments = { data: appointmentRow({ status: 'confirmed', scheduled_at: iso(3 * 24 * 60) }), error: null };
+      vi.mocked(supabase.rpc).mockResolvedValue({ data: null, error: new Error(RAW) } as never);
+      renderDetail();
+      await userEvent.click(await screen.findByRole('button', { name: 'Cancel appointment' }));
+      const confirm = await screen.findByRole('button', { name: 'Confirm cancellation' });
+      // Some cancel windows ask for a reason first (QA-545); pick one when it is there.
+      const reason = screen.queryByRole('button', { name: 'Schedule conflict' });
+      if (reason) await userEvent.click(reason);
+      await userEvent.click(confirm);
+      expect(await screen.findByText('We could not cancel this appointment. Please try again.')).toBeInTheDocument();
+      expect(screen.queryByText(RAW)).not.toBeInTheDocument();
     });
   });
 });

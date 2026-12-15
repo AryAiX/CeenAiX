@@ -495,6 +495,10 @@ export const BookAppointment: React.FC = () => {
 
     setFeedback(null);
     setIsSubmitting(true);
+    const saveErrorMessage = () =>
+      isRescheduling
+        ? t('patientUi.book.rescheduleSaveError', { defaultValue: 'We could not move this appointment. Please try again.' })
+        : t('patientUi.book.saveError', { defaultValue: 'We could not book this appointment. Please try again.' });
 
     try {
       const bookingResult = isRescheduling
@@ -532,7 +536,9 @@ export const BookAppointment: React.FC = () => {
           })()
 
       if (bookingResult.error) {
-        setFeedback({ type: 'error', message: bookingResult.error.message });
+        // QA-544: a plain message for the patient; the raw error goes to the console only.
+        console.error('[BookAppointment] save failed:', bookingResult.error);
+        setFeedback({ type: 'error', message: saveErrorMessage() });
         return;
       }
 
@@ -636,10 +642,8 @@ export const BookAppointment: React.FC = () => {
         { replace: true }
       );
     } catch (error) {
-      setFeedback({
-        type: 'error',
-        message: error instanceof Error ? error.message : t('patient.book.errReason'),
-      });
+      console.error('[BookAppointment] save failed:', error);
+      setFeedback({ type: 'error', message: saveErrorMessage() });
     } finally {
       // Always release the submit lock — previously a throw between
       // setIsSubmitting(true) and the explicit setIsSubmitting(false) below
