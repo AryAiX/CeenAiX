@@ -1504,7 +1504,7 @@ export const PatientDashboard: React.FC = () => {
                 boxShadow: '0 12px 22px -14px rgba(30,58,95,0.6)',
               }}
             >
-              <div className="absolute -bottom-8 -right-8 h-32 w-32 rounded-full bg-white/10" aria-hidden="true" />
+              <div className="absolute -bottom-8 -end-8 h-32 w-32 rounded-full bg-white/10" aria-hidden="true" />
               <div className="relative mb-3 flex items-start gap-2">
                 <span className="min-w-0 flex-1 text-sm font-bold leading-snug">
                   {insurance?.providerCompany ?? (isArabic ? 'لا يوجد مزوّد تأمين' : 'No insurer on file')}

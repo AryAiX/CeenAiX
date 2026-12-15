@@ -288,4 +288,32 @@ describe('PatientDashboard', () => {
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     });
   });
+  describe('Arabic layout (QA-541)', () => {
+    const physicalClasses = (root: HTMLElement) =>
+      Array.from(root.querySelectorAll('[class]'))
+        .flatMap((el) => (el.getAttribute('class') ?? '').split(/\s+/))
+        .filter((name) => /^-?(ml|mr|pl|pr|left|right|border-l|border-r|rounded-l|rounded-r)-|^text-(left|right)$/.test(name));
+
+    it('uses only logical (start / end) classes, so the page mirrors in Arabic', async () => {
+      await i18n.changeLanguage('ar');
+      tables.patient_insurance = [
+        {
+          insurance_plan_id: 'plan-1',
+          policy_number: 'POL-1',
+          member_id: 'MEM-1',
+          valid_from: '2026-01-01',
+          valid_until: '2099-12-31',
+          is_primary: true,
+          annual_limit_used: 0,
+        },
+      ];
+      tables.insurance_plans = {
+        data: { name: 'Gold', provider_company: 'Test Insurer', annual_limit: 10000, coverage_type: null, network_type: null },
+        error: null,
+      };
+      const { container } = renderDashboard();
+      expect(await screen.findByText('Gold')).toBeInTheDocument();
+      expect(physicalClasses(container)).toEqual([]);
+    });
+  });
 });
