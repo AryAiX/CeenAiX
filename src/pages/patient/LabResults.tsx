@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { specialtyLabel } from '../../lib/specialty-label';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -444,6 +444,10 @@ export const PatientLabResults: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { data, loading, error, refetch } = usePatientLabResults(user?.id);
+  // QA-553: the patient sees a plain message; the database error only goes to the console.
+  useEffect(() => {
+    if (error) console.error('[PatientLabResults] lab results failed to load:', error);
+  }, [error]);
 
   const [activeTab, setActiveTab] = useState<LabTab>('recent');
   const [expandedTests, setExpandedTests] = useState<string[]>([]);
@@ -1599,7 +1603,6 @@ export const PatientLabResults: React.FC = () => {
       {error ? (
         <div className="mb-4 rounded-[14px] border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
           <p>{t('patient.labResults.loadError')}</p>
-          <p className="mt-1 text-[13px] text-red-800/80">{error}</p>
           <button type="button" onClick={() => void refetch()} className="mt-2 font-semibold text-red-800 underline">
             {t('shared.retry', { defaultValue: 'Retry' })}
           </button>

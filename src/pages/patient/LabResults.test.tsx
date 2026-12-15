@@ -190,3 +190,32 @@ describe('PatientLabResults upcoming test prices (QA-552)', () => {
     expect(screen.queryByText('Price not set yet')).not.toBeInTheDocument();
   });
 });
+
+describe('PatientLabResults load error (QA-553)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(useAuth).mockReturnValue({ user: { id: 'patient-1' } } as never);
+  });
+
+  it('shows a plain message and keeps the database error out of the page', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const refetch = vi.fn();
+    vi.mocked(usePatientLabResults).mockReturnValue({
+      data: [],
+      loading: false,
+      error: 'permission denied for table lab_orders',
+      refetch,
+    } as never);
+
+    renderPage();
+
+    const alert = (await screen.findByText('Your lab results could not be loaded right now.')).closest('[role="alert"]');
+    expect(alert).not.toBeNull();
+    expect(document.body).not.toHaveTextContent('permission denied');
+    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('lab results failed to load'), 'permission denied for table lab_orders');
+
+    await userEvent.click(within(alert as HTMLElement).getByRole('button', { name: 'Retry' }));
+    expect(refetch).toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
+});
