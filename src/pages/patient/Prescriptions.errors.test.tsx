@@ -14,6 +14,7 @@ import { usePatientMedicationChanges } from '../../hooks/use-medication-change-r
 import { useAuth } from '../../lib/auth-context';
 import { supabase } from '../../lib/supabase';
 import { mockPatientDatabase, type PatientTables } from '../../test/patient-db-mock';
+import { createSupabaseQueryBuilder } from '../../test/supabase-mock';
 import { PatientPrescriptions } from './Prescriptions';
 
 vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn(), rpc: vi.fn() } }));
@@ -75,8 +76,18 @@ function setPrescriptions(data: unknown[], error: string | null = null) {
   vi.mocked(usePatientPrescriptions).mockReturnValue({ data, loading: false, error, refetch: vi.fn() } as never);
 }
 
-function renderPage(tables: PatientTables = {}) {
+type BuilderPatch = (table: string, builder: Record<string, unknown>) => void;
+
+function renderPage(tables: PatientTables = {}, patch?: BuilderPatch) {
   mockPatientDatabase({ medication_logs: [], patient_reported_medications: [], ...tables });
+  if (patch) {
+    const base = vi.mocked(supabase.from).getMockImplementation()!;
+    vi.mocked(supabase.from).mockImplementation(((table: string) => {
+      const builder = base(table) as unknown as Record<string, unknown>;
+      patch(table, builder);
+      return builder;
+    }) as never);
+  }
   return render(
     <MemoryRouter>
       <PatientPrescriptions />
@@ -180,6 +191,84 @@ describe('PatientPrescriptions plain error messages (QA-548, A-007)', () => {
     renderPage({ medication_logs: { data: null, error: { message: RAW } } });
 
     expect(await screen.findByText('Your medicine marks could not be loaded. Please try again.')).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('permission denied');
+  });
+});
+
+const reportedMed = {
+  id: 'med-1',
+  medication_name: 'Vitamin D',
+  dosage: '1000 IU',
+  frequency: 'Once daily',
+  duration: null,
+  instructions: null,
+  is_current: true,
+  review_status: 'pending_review',
+};
+
+describe('PatientPrescriptions reported medications errors (QA-549)', () => {
+  let consoleError: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.mocked(useAuth).mockReturnValue({ user: { id: 'patient-1' } } as never);
+    vi.mocked(usePatientPrimaryInsurance).mockReturnValue({ data: null, loading: false, error: null, refetch: vi.fn() } as never);
+    vi.mocked(usePatientDashboardAlert).mockReturnValue({ data: [], loading: false, error: null, refetch: vi.fn() } as never);
+    vi.mocked(usePatientMedicationChanges).mockReturnValue({ data: [], loading: false, error: null, refetch: vi.fn() });
+    setPrescriptions([]);
+  });
+
+  afterEach(() => {
+    consoleError.mockRestore();
+  });
+
+  it('says the list could not load instead of "none", and Try again loads it', async () => {
+    renderPage({ patient_reported_medications: { data: null, error: { message: RAW } } });
+
+    expect(await screen.findByText('Your reported medications could not be loaded. Please try again.')).toBeInTheDocument();
+    expect(screen.queryByText('No medications reported yet')).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('permission denied');
+
+    mockPatientDatabase({ medication_logs: [], patient_reported_medications: [reportedMed] });
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByText(/Vitamin D/)).toBeInTheDocument();
+    expect(screen.queryByText('Your reported medications could not be loaded. Please try again.')).not.toBeInTheDocument();
+  });
+
+  it('keeps the add form open with a plain message when saving fails', async () => {
+    renderPage({}, (table, builder) => {
+      if (table === 'patient_reported_medications') {
+        builder.insert = vi.fn(() => createSupabaseQueryBuilder({ data: null, error: { message: RAW } }));
+      }
+    });
+    const user = userEvent.setup();
+
+    await screen.findByText('No medications reported yet');
+    await user.click(screen.getByRole('button', { name: /Add medication/ }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByPlaceholderText('e.g. Paracetamol'), 'Vitamin D');
+    await user.click(within(dialog).getByRole('button', { name: 'Add medication' }));
+
+    expect(await within(dialog).findByText('Could not add this medication. Please try again.')).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('permission denied');
+  });
+
+  it('keeps the medicine in the list with a plain message when deleting fails', async () => {
+    renderPage({ patient_reported_medications: [reportedMed] }, (table, builder) => {
+      if (table === 'patient_reported_medications') {
+        builder.update = vi.fn(() => createSupabaseQueryBuilder({ data: null, error: { message: RAW } }));
+      }
+    });
+    const user = userEvent.setup();
+
+    expect(await screen.findByText(/Vitamin D/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Delete medication' }));
+
+    expect(await screen.findByText('Could not delete this medication. Please try again.')).toBeInTheDocument();
+    expect(screen.getByText(/Vitamin D/)).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent('permission denied');
   });
 });

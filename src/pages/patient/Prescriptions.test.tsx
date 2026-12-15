@@ -382,8 +382,9 @@ describe('PatientPrescriptions', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Mark as picked up/ }));
 
     expect(markPatientPrescriptionPickedUp).toHaveBeenCalledWith('prescription-1');
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Could not mark this prescription as picked up.');
+    // The page may show more than one alert (QA-549: the reported-medications list has its own), so find this one by its text.
+    const alert = (await screen.findByText('Could not mark this prescription as picked up.')).closest('[role="alert"]');
+    expect(alert).not.toBeNull();
     expect(alert).not.toHaveTextContent('Nothing from this prescription is ready for pickup.');
     warn.mockRestore();
   });

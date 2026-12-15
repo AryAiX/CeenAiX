@@ -204,6 +204,11 @@ export const PatientPrescriptions: React.FC = () => {
     review_status: string;
   }>>([]);
   const [loadingReportedMeds, setLoadingReportedMeds] = useState(true);
+  // QA-549: a failed load, add or delete says so plainly instead of looking like "none" or "done".
+  const [reportedLoadFailed, setReportedLoadFailed] = useState(false);
+  const [reportedReloadKey, setReportedReloadKey] = useState(0);
+  const [reportedDeleteFailed, setReportedDeleteFailed] = useState(false);
+  const [addMedFailed, setAddMedFailed] = useState(false);
   // Phone app: Home's empty medications row opens this page with ?add=1 so "Add a medication" opens the form straight away.
   const [searchParams, setSearchParams] = useSearchParams();
   const [showAddModal, setShowAddModal] = useState(() => appMode && searchParams.get('add') === '1');
@@ -256,54 +261,88 @@ export const PatientPrescriptions: React.FC = () => {
 
   useEffect(() => {
     if (!user?.id) return;
+    let active = true;
     setLoadingReportedMeds(true);
-    void supabase
-      .from('patient_reported_medications')
-      .select('id, medication_name, dosage, frequency, duration, instructions, is_current, review_status')
-      .eq('patient_id', user.id)
-      .eq('is_deleted', false)
-      .order('created_at', { ascending: false })
-      .then(({ data: medsData }) => {
-        setReportedMeds(medsData ?? []);
-        setLoadingReportedMeds(false);
+    setReportedLoadFailed(false);
+    const loadReportedMeds = async () => {
+      const { data: medsData, error: medsError } = await supabase
+        .from('patient_reported_medications')
+        .select('id, medication_name, dosage, frequency, duration, instructions, is_current, review_status')
+        .eq('patient_id', user.id)
+        .eq('is_deleted', false)
+        .order('created_at', { ascending: false });
+      if (medsError) throw medsError;
+      return medsData ?? [];
+    };
+    loadReportedMeds()
+      .then((medsData) => {
+        if (active) setReportedMeds(medsData);
+      })
+      .catch((err: unknown) => {
+        console.error('[PatientMedications] reported medications failed to load:', err);
+        if (active) {
+          setReportedMeds([]);
+          setReportedLoadFailed(true);
+        }
+      })
+      .finally(() => {
+        if (active) setLoadingReportedMeds(false);
       });
-  }, [user?.id]);
+    return () => {
+      active = false;
+    };
+  }, [user?.id, reportedReloadKey]);
 
   const handleAddMedication = async () => {
     if (!newMed.medication_name.trim() || !user?.id) return;
     setSavingMed(true);
-    const { data: inserted } = await supabase
-      .from('patient_reported_medications')
-      .insert({
-        patient_id: user.id,
-        medication_name: newMed.medication_name.trim(),
-        dosage: newMed.dosage.trim() || null,
-        frequency: newMed.frequency.trim() || null,
-        duration: newMed.duration.trim() || null,
-        instructions: newMed.instructions.trim() || null,
-        is_current: newMed.is_current,
-        review_status: 'pending_review',
-      })
-      .select()
-      .single();
-    setSavingMed(false);
-    if (inserted) {
+    setAddMedFailed(false);
+    try {
+      const { data: inserted, error: insertError } = await supabase
+        .from('patient_reported_medications')
+        .insert({
+          patient_id: user.id,
+          medication_name: newMed.medication_name.trim(),
+          dosage: newMed.dosage.trim() || null,
+          frequency: newMed.frequency.trim() || null,
+          duration: newMed.duration.trim() || null,
+          instructions: newMed.instructions.trim() || null,
+          is_current: newMed.is_current,
+          review_status: 'pending_review',
+        })
+        .select()
+        .single();
+      if (insertError || !inserted) throw insertError ?? new Error('No row returned');
       refetchMedicationChanges();
       setReportedMeds((prev) => [inserted, ...prev]);
       setShowAddModal(false);
       setNewMed({ medication_name: '', dosage: '', frequency: '', duration: '', instructions: '', is_current: true });
+    } catch (err) {
+      console.error('[PatientMedications] add reported medication failed:', err);
+      setAddMedFailed(true);
+    } finally {
+      setSavingMed(false);
     }
   };
 
   const handleDeleteMedication = async (medicationId: string) => {
     setDeletingMedId(medicationId);
-    await supabase
-      .from('patient_reported_medications')
-      .update({ is_deleted: true, deleted_at: new Date().toISOString() })
-      .eq('id', medicationId);
-    setReportedMeds((prev) => prev.filter((med) => med.id !== medicationId));
-    setDeletingMedId(null);
-    refetchMedicationChanges();
+    setReportedDeleteFailed(false);
+    try {
+      const { error: deleteError } = await supabase
+        .from('patient_reported_medications')
+        .update({ is_deleted: true, deleted_at: new Date().toISOString() })
+        .eq('id', medicationId);
+      if (deleteError) throw deleteError;
+      setReportedMeds((prev) => prev.filter((med) => med.id !== medicationId));
+      refetchMedicationChanges();
+    } catch (err) {
+      // Keep the medicine in the list: the doctor still sees it, so the patient must too.
+      console.error('[PatientMedications] delete reported medication failed:', err);
+      setReportedDeleteFailed(true);
+    } finally {
+      setDeletingMedId(null);
+    }
   };
 
   const prescriptions = useMemo(() => data ?? [], [data]);
@@ -1691,7 +1730,10 @@ export const PatientPrescriptions: React.FC = () => {
     ? (firstLowSupplyLine.item.medication_name.split(/\s+/)[0] ?? firstLowSupplyLine.item.medication_name)
     : '';
 
-  const closeAddModal = () => setShowAddModal(false);
+  const closeAddModal = () => {
+    setShowAddModal(false);
+    setAddMedFailed(false);
+  };
   const closePharmacyModal = () => {
     setPharmacyModalPrescriptionId(null);
     setPharmacyError(null);
@@ -1893,9 +1935,25 @@ export const PatientPrescriptions: React.FC = () => {
           </button>
         </div>
 
+        {reportedDeleteFailed ? (
+          <div className="mx-4 mt-3 rounded-[14px] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+            {t('patient.prescriptions.reportedDeleteError')}
+          </div>
+        ) : null}
         <div className="mt-2 divide-y divide-slate-100">
           {loadingReportedMeds ? (
             <div className="px-4 py-4 text-sm text-slate-400">{t('patient.prescriptions.reportedLoading')}</div>
+          ) : reportedLoadFailed ? (
+            <div className="mx-4 mb-4 mt-2 rounded-[14px] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+              <p>{t('patient.prescriptions.reportedLoadError')}</p>
+              <button
+                type="button"
+                onClick={() => setReportedReloadKey((key) => key + 1)}
+                className="mt-2 font-semibold text-red-800 underline"
+              >
+                {t('patientUi.tryAgain')}
+              </button>
+            </div>
           ) : reportedMeds.length === 0 ? (
             <div className="px-4 pb-5 pt-4 text-center md:pb-7 md:pt-6">
               <b className={`block ${ui.itemTitle}`}>{t('patient.prescriptions.reportedEmptyTitle')}</b>
@@ -2047,6 +2105,11 @@ export const PatientPrescriptions: React.FC = () => {
           }
         >
           <div className="grid gap-3 pb-3">
+            {addMedFailed ? (
+              <div className="rounded-[14px] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+                {t('patient.prescriptions.reportedAddError')}
+              </div>
+            ) : null}
             <label className="grid gap-1.5 text-sm font-semibold text-slate-800">
               <span>
                 {t('patient.prescriptions.reportedFieldName')} <em className="not-italic text-[#B42318]">*</em>
