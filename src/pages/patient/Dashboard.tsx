@@ -434,13 +434,16 @@ export const PatientDashboard: React.FC = () => {
       : `${t('patient.appointments.filterInPerson')} · ${
           nextAppointment?.doctorCity || profile?.city?.trim() || localCopy.dateLocation
         }`;
-  const nextAppointmentCoverage = insurance?.isActive
-    ? isArabic
-      ? 'يشمله التأمين'
-      : 'Covered by insurance'
-    : isArabic
-      ? 'قد يتطلب موافقة مسبقة'
-      : 'Coverage requires confirmation';
+  // QA-536: an active policy does not mean this visit is covered (nothing checks the doctor, network or service),
+  // so the line says only what is on file.
+  const nextAppointmentCoverage = !insurance
+    ? t('patientUi.dashboard.insuranceNone', { defaultValue: 'No insurance linked' })
+    : insurance.isActive
+      ? t('patientUi.dashboard.insuranceOnFile', {
+          insurer: insurance.providerCompany,
+          defaultValue: 'Insurance on file: {{insurer}}',
+        })
+      : t('patientUi.dashboard.insuranceExpired', { defaultValue: 'Insurance expired' });
 
   const [directionsOpen, setDirectionsOpen] = useState(false);
   const completion = profileCompletion(profile, patientProfile);

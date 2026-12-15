@@ -2356,7 +2356,10 @@
         "city": "أضف مدينتك",
         "bloodType": "أضف فصيلة دمك",
         "emergencyContact": "أضف جهة اتصال للطوارئ"
-      }
+      },
+      "insuranceOnFile": "التأمين المسجّل: {{insurer}}",
+      "insuranceExpired": "انتهت صلاحية التأمين",
+      "insuranceNone": "لا يوجد تأمين مرتبط"
     },
     "downloadIcs": "تنزيل ملف ‎.ics",
     "getDirections": "الاتجاهات",

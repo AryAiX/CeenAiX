@@ -2292,7 +2292,10 @@
         "city": "Add your city",
         "bloodType": "Add your blood type",
         "emergencyContact": "Add an emergency contact"
-      }
+      },
+      "insuranceOnFile": "Insurance on file: {{insurer}}",
+      "insuranceExpired": "Insurance expired",
+      "insuranceNone": "No insurance linked"
     },
     "seeAll": "See all",
     "appointments": {
