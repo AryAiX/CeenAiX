@@ -1,9 +1,10 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePatientLabResults } from '../../hooks';
 import type { PatientLabOrderRecord } from '../../hooks/use-patient-lab-results';
+import i18n from '../../i18n';
 import { useAuth } from '../../lib/auth-context';
 import { labItemDisplayStatus } from '../../lib/lab-report-item';
 import { PatientLabResults } from './LabResults';
@@ -217,5 +218,42 @@ describe('PatientLabResults load error (QA-553)', () => {
     await userEvent.click(within(alert as HTMLElement).getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalled();
     consoleError.mockRestore();
+  });
+});
+
+describe('PatientLabResults share by email (QA-554)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(useAuth).mockReturnValue({ user: { id: 'patient-1' } } as never);
+    vi.mocked(usePatientLabResults).mockReturnValue({ data: [normalVisit], loading: false, error: null, refetch: vi.fn() } as never);
+  });
+
+  afterEach(async () => {
+    await i18n.changeLanguage('en');
+  });
+
+  const shareByEmail = async (shareLabel: string, emailLabel: string, reportsTab: RegExp) => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('tab', { name: reportsTab }));
+    await user.click(await screen.findByRole('button', { name: shareLabel }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('radio', { name: emailLabel }));
+    await user.click(within(dialog).getByRole('button', { name: shareLabel }));
+    const url = String(open.mock.calls[0]?.[0] ?? '');
+    open.mockRestore();
+    return new URLSearchParams(url.replace(/^mailto:\?/, '')).get('subject');
+  };
+
+  it('uses the English subject on the English page', async () => {
+    await i18n.changeLanguage('en');
+    expect(await shareByEmail('Share', 'Email', /Reports/)).toBe('Lab Results Report');
+  });
+
+  it('uses the Arabic subject on the Arabic page', async () => {
+    await i18n.changeLanguage('ar');
+    const reportsTab = new RegExp(i18n.t('patientUi.labs.boxes.reports'));
+    expect(await shareByEmail('مشاركة', 'البريد الإلكتروني', reportsTab)).toBe('تقرير نتائج المختبر');
   });
 });

@@ -1484,7 +1484,8 @@ export const PatientLabResults: React.FC = () => {
         return;
       }
     } else if (shareMethod === 'email') {
-      window.open(`mailto:?subject=Lab Results Report&body=${encodeURIComponent(text)}`);
+      // QA-554: the subject follows the page language, like the report text.
+      window.open(`mailto:?subject=${encodeURIComponent(t('patient.labResults.pdf.title'))}&body=${encodeURIComponent(text)}`);
     } else {
       window.open(`https://wa.me/?text=${encodeURIComponent(text)}`);
     }
