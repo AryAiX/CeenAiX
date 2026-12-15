@@ -1,4 +1,11 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.49.8';
+import {
+  hasValidScribeConsent,
+  SCRIBE_CONSENT_REQUIRED_CODE,
+  SCRIBE_CONSENT_REQUIRED_MESSAGE,
+  type ScribeConsentRecording,
+  type ScribeConsentRow,
+} from '../_shared/scribe-consent.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -407,6 +414,18 @@ const loadRecordingForDoctor = async (
     .maybeSingle();
   if (error) throw error;
   return data;
+};
+
+const recordingHasConsent = async (
+  adminClient: SupabaseClientLike,
+  recording: ScribeConsentRecording
+): Promise<boolean> => {
+  const { data, error } = await adminClient
+    .from('consultation_consent_log')
+    .select('recording_id, appointment_id, doctor_id, patient_id, informed_patient, verbal_consent')
+    .eq('recording_id', recording.id);
+  if (error) throw error;
+  return hasValidScribeConsent((data ?? []) as ScribeConsentRow[], recording);
 };
 
 const logAudit = async (
@@ -945,6 +964,22 @@ Deno.serve(async (request) => {
       return json({ error: authError?.message ?? 'Authentication required.' }, 401);
     }
     const doctorId = authData.user.id;
+    const ip = request.headers.get('x-forwarded-for');
+
+    // No audio or transcript goes to AI processing unless the patient's consent was recorded
+    // for this exact recording.
+    const refuseWithoutConsent = async (recording: Record<string, unknown>, task: string) => {
+      if (await recordingHasConsent(adminClient, recording as ScribeConsentRecording)) return null;
+      await logAudit(adminClient, {
+        recordingId: recording.id as string,
+        appointmentId: recording.appointment_id as string,
+        actorId: doctorId,
+        action: 'consent_missing',
+        metadata: { task },
+        ip,
+      });
+      return json({ error: SCRIBE_CONSENT_REQUIRED_MESSAGE, code: SCRIBE_CONSENT_REQUIRED_CODE }, 403);
+    };
 
     const contentType = request.headers.get('content-type') ?? '';
 
@@ -963,6 +998,8 @@ Deno.serve(async (request) => {
       if (!recording) {
         return json({ error: 'Recording not found or you are not the treating doctor.' }, 403);
       }
+      const liveRefusal = await refuseWithoutConsent(recording, 'live_transcribe_chunk');
+      if (liveRefusal) return liveRefusal;
       if (!(audio instanceof File)) {
         return json({ error: 'audio chunk is required.' }, 400);
       }
@@ -984,8 +1021,9 @@ Deno.serve(async (request) => {
     if (!recording) {
       return json({ error: 'Recording not found or you are not the treating doctor.' }, 403);
     }
+    const refusal = await refuseWithoutConsent(recording, String(body.task ?? ''));
+    if (refusal) return refusal;
 
-    const ip = request.headers.get('x-forwarded-for');
     const speakerChannelMap = normalizeSpeakerChannelMap(body.speakerChannelMap);
     const channelAudioPaths = normalizeChannelAudioPaths(body.channelAudioPaths);
     const speakerReferencePaths = normalizeSpeakerReferencePaths(body.speakerReferencePaths);

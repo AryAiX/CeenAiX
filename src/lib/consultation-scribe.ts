@@ -376,6 +376,11 @@ const getFriendlyScribeError = async (error: unknown): Promise<string> => {
     const status = error.context.status;
     try {
       const body = await error.context.clone().json();
+      if (body?.code === 'scribe_consent_required') {
+        return i18n.t('ai.errors.scribeConsentRequired', {
+          defaultValue: "Record the patient's consent before using the AI Scribe for this consultation.",
+        });
+      }
       if (body && typeof body.error === 'string' && body.error.trim().length > 0) {
         return body.error.trim();
       }
