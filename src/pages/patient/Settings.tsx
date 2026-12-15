@@ -95,13 +95,17 @@ export const PatientSettings = () => {
   const [prefs, setPrefs] = useState<Preferences>(DEFAULT_PREFS);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<'patient.settings.saveError' | null>(null);
   const savedTimeoutRef = useRef<number | null>(null);
   const [sendingPasswordReset, setSendingPasswordReset] = useState(false);
   const [passwordResetMessage, setPasswordResetMessage] = useState<
     { kind: 'success' | 'error'; text: string } | null
   >(null);
   const [supportModal, setSupportModal] = useState<'email' | 'bug' | 'help' | null>(null);
+
+  useEffect(() => {
+    if (error) console.error('Could not load patient settings', error);
+  }, [error]);
 
   useEffect(() => {
     if (profile) {
@@ -142,7 +146,8 @@ export const PatientSettings = () => {
       .eq('user_id', user.id);
     setSaving(false);
     if (updateError) {
-      setSaveError(updateError.message);
+      console.error('Could not save patient settings', updateError);
+      setSaveError('patient.settings.saveError');
       return;
     }
     setSaved(true);
@@ -397,7 +402,8 @@ export const PatientSettings = () => {
         const { error: resetError } = await requestPasswordReset(accountEmail);
         setSendingPasswordReset(false);
         if (resetError) {
-          setPasswordResetMessage({ kind: 'error', text: resetError.message });
+          console.error('Could not send password reset link', resetError);
+          setPasswordResetMessage({ kind: 'error', text: t('patient.settings.passwordResetError') });
           return;
         }
         setPasswordResetMessage({
@@ -495,7 +501,7 @@ export const PatientSettings = () => {
         {saving ? <span className="text-slate-500">{t('patient.settings.saving')}</span> : null}
         {saveError ? (
           <span className="font-medium text-[#B42318]" role="alert">
-            {saveError}
+            {t(saveError)}
           </span>
         ) : null}
         {saved ? <span className="font-medium text-[#047857]">{t('patient.settings.saved')}</span> : null}
@@ -521,7 +527,7 @@ export const PatientSettings = () => {
         <UaePassLinkCard />
         {error ? (
           <div role="alert" className="mb-3 rounded-[14px] border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
-            {error}
+            {t('patient.settings.loadError')}
             <button type="button" onClick={() => void refetch()} className="ms-2 font-semibold underline">
               {t('shared.retry')}
             </button>

@@ -1385,6 +1385,8 @@
       "passwordResetSending": "Sending reset link…",
       "passwordResetSent": "We just emailed a password reset link to {{email}}.",
       "passwordResetMissingEmail": "Add an email to your profile before requesting a password reset.",
+      "saveError": "Could not save your settings. Please try again.",
+      "passwordResetError": "We could not send the reset link. Please wait a minute and try again.",
       "faq": {
         "q1": "How do I book an appointment?",
         "a1": "Go to Appointments → Book appointment and choose your doctor and time slot.",
