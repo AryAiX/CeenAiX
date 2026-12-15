@@ -828,7 +828,7 @@
       "voiceInput": "Voice input",
       "thinking": "Thinking...",
       "clearChat": "Clear chat",
-      "clearChatConfirm": "Clear this conversation?",
+      "clearChatConfirm": "This starts a new chat. Your current conversation stays saved in your chat history.",
       "exportChat": "Export chat",
       "aiSettings": "AI settings",
       "encrypted": "Your health data is private and encrypted",
