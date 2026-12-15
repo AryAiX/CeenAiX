@@ -1667,7 +1667,8 @@
       "invalidChatResponse": "AI chat returned an invalid response.",
       "invalidDocResponse": "AI document analysis returned an invalid response.",
       "invalidMedEnrichment": "Medication enrichment returned an invalid response.",
-      "attachmentTooLarge": "Attachments must be 10 MB or smaller."
+      "attachmentTooLarge": "Attachments must be 10 MB or smaller.",
+      "scribeConsentRequired": "Record the patient's consent before using the AI Scribe for this consultation."
     },
     "consent": {
       "title": "Allow CeenAiX AI to use your health information?",
