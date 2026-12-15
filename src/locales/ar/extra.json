@@ -1700,6 +1700,8 @@
       "issuedBy": "صادر عن",
       "date": "التاريخ",
       "contains": "المحتوى",
+      "shareTextFileLink": "رابط الملف (يعمل لمدة ساعة واحدة): {{url}}",
+      "shareTextPortalLink": "اعرضه في CeenAiX (يلزم تسجيل الدخول): {{url}}",
       "view": "عرض",
       "download": "تنزيل",
       "share": "مشاركة",

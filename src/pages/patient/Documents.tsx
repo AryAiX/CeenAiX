@@ -337,21 +337,23 @@ export const PatientDocuments = () => {
         return;
       }
     }
+    // QA-560: the shared text follows the page language.
+    const portalUrl = `${window.location.origin}${
+      shareModalDocument.source === 'lab_orders'
+        ? '/patient/lab-results'
+        : shareModalDocument.source === 'prescriptions'
+          ? '/patient/prescriptions'
+          : '/patient/insurance'
+    }`;
     const text = [
       shareModalDocument.name,
-      `Issued by: ${shareModalDocument.issuedBy}`,
-      `Date: ${formatDate(shareModalDocument.date)}`,
-      `Contents: ${shareModalDocument.contains}`,
+      `${t('patient.documents.issuedBy')}: ${shareModalDocument.issuedBy}`,
+      `${t('patient.documents.date')}: ${formatDate(shareModalDocument.date)}`,
+      `${t('patient.documents.contains')}: ${shareModalDocument.contains}`,
       '',
       vaultUrl
-        ? `Secure link: ${vaultUrl}`
-        : `View the live source: ${window.location.origin}${
-            shareModalDocument.source === 'lab_orders'
-              ? '/patient/lab-results'
-              : shareModalDocument.source === 'prescriptions'
-                ? '/patient/prescriptions'
-                : '/patient/insurance'
-          }`,
+        ? t('patient.documents.shareTextFileLink', { url: vaultUrl })
+        : t('patient.documents.shareTextPortalLink', { url: portalUrl }),
     ].join('\n');
 
     if (shareMethod === 'link') {

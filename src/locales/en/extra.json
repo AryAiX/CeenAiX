@@ -1622,6 +1622,8 @@
       "issuedBy": "Issued by",
       "date": "Date",
       "contains": "Contains",
+      "shareTextFileLink": "File link (works for 1 hour): {{url}}",
+      "shareTextPortalLink": "View it in CeenAiX (sign-in needed): {{url}}",
       "view": "View",
       "download": "Download",
       "share": "Share",

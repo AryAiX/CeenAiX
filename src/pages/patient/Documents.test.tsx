@@ -11,6 +11,7 @@ import {
   usePatientLabResults,
   usePatientPrescriptions,
 } from '../../hooks';
+import i18n from '../../i18n';
 import { useAuth } from '../../lib/auth-context';
 import { PatientDocuments } from './Documents';
 
@@ -154,5 +155,46 @@ describe('PatientDocuments share wording (QA-559)', () => {
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent("Couldn't copy the details. Please try again, or use Email or WhatsApp.");
     expect(screen.queryByText('Document shared!')).not.toBeInTheDocument();
+  });
+});
+
+describe('PatientDocuments shared text language (QA-560)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(useAuth).mockReturnValue({ user: { id: 'patient-1' } } as never);
+    setDocumentSources();
+    vi.mocked(getPatientDocumentSignedUrl).mockResolvedValue('https://files.example/signed');
+    vi.mocked(recordPatientDocumentShare).mockResolvedValue(undefined as never);
+  });
+
+  afterEach(async () => {
+    await i18n.changeLanguage('en');
+  });
+
+  const copiedText = async (shareLabel: string) => {
+    renderPage();
+    const user = userEvent.setup();
+    await user.click((await screen.findAllByText('Blood test scan'))[0]);
+    const sheet = await screen.findByRole('dialog');
+    await user.click(within(sheet).getByRole('button', { name: new RegExp(shareLabel) }));
+    const dialogs = await screen.findAllByRole('dialog');
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+    await user.click(within(dialogs[dialogs.length - 1]).getByRole('button', { name: shareLabel }));
+    return String(writeText.mock.calls[0]?.[0] ?? '');
+  };
+
+  it('copies English labels on the English page', async () => {
+    await i18n.changeLanguage('en');
+    const text = await copiedText('Share');
+    expect(text).toContain('Issued by: Uploaded by patient');
+    expect(text).toContain('File link (works for 1 hour): https://files.example/signed');
+  });
+
+  it('copies Arabic labels on the Arabic page', async () => {
+    await i18n.changeLanguage('ar');
+    const text = await copiedText(i18n.t('patient.documents.share'));
+    expect(text).toContain('صادر عن:');
+    expect(text).toContain('رابط الملف (يعمل لمدة ساعة واحدة): https://files.example/signed');
+    expect(text).not.toMatch(/Issued by|Secure link|Contents/);
   });
 });
