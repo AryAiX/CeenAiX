@@ -163,6 +163,9 @@ export const PatientRecords: React.FC = () => {
     error,
     refetch,
   } = usePatientRecords(user?.id);
+  useEffect(() => {
+    if (error) console.error('[PatientRecords] records failed to load:', error);
+  }, [error]);
   const [filterType, setFilterType] = useState<RecordCategoryFilter>('all');
   // A tap on the glance box fades the list in and, if it is below the screen, glides to the toolbar.
   const [revealKey, setRevealKey] = useState(0);
@@ -449,7 +452,7 @@ export const PatientRecords: React.FC = () => {
     setSubmittingForm(null);
 
     if (insertError) {
-      setFeedback({ type: 'error', message: insertError.message });
+      saveFailed(insertError);
       return;
     }
 
@@ -477,7 +480,7 @@ export const PatientRecords: React.FC = () => {
     setSubmittingForm(null);
 
     if (insertError) {
-      setFeedback({ type: 'error', message: insertError.message });
+      saveFailed(insertError);
       return;
     }
 
@@ -493,6 +496,12 @@ export const PatientRecords: React.FC = () => {
       return { ok: false, value: null };
     }
     return { ok: true, value };
+  };
+
+  // QA-557: a plain message for the patient; the database error only goes to the console.
+  const saveFailed = (dbError: unknown) => {
+    console.error('[PatientRecords] save failed:', dbError);
+    setFeedback({ type: 'error', message: t('patient.records.saveError') });
   };
 
   const doseError = () =>
@@ -528,7 +537,7 @@ export const PatientRecords: React.FC = () => {
     setSubmittingForm(null);
 
     if (insertError) {
-      setFeedback({ type: 'error', message: insertError.message });
+      saveFailed(insertError);
       return;
     }
 
@@ -564,7 +573,9 @@ export const PatientRecords: React.FC = () => {
     setBusyDeleteId(null);
 
     if (deleteError) {
-      setFeedback({ type: 'error', message: deleteError.message });
+      // QA-557: a plain message for the patient; the database error only goes to the console.
+      console.error('[PatientRecords] remove failed:', deleteError);
+      setFeedback({ type: 'error', message: t('patient.records.removeError') });
       return;
     }
 
@@ -670,7 +681,7 @@ export const PatientRecords: React.FC = () => {
 
     setSubmittingForm(null);
     if (updateError) {
-      setFeedback({ type: 'error', message: updateError.message });
+      saveFailed(updateError);
       return;
     }
 
@@ -1137,7 +1148,7 @@ export const PatientRecords: React.FC = () => {
 
         {error ? (
           <div role="alert" className="rounded-[14px] border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-800">
-            {error}
+            {t('patient.records.loadError')}
             <button type="button" onClick={() => void refetch()} className="ms-2 font-semibold underline">
               {t('shared.retry')}
             </button>

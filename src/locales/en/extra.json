@@ -691,6 +691,8 @@
       "categoryVax": "Vaccination",
       "filterAllRecords": "All records",
       "loadError": "We could not load your medical record right now. Please try again shortly.",
+      "saveError": "Could not save this to your record. Please try again.",
+      "removeError": "Could not remove this from your record. Please try again.",
       "closeForm": "Close form",
       "cancel": "Cancel",
       "saving": "Saving...",
