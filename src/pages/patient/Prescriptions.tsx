@@ -243,7 +243,16 @@ export const PatientPrescriptions: React.FC = () => {
     takenByDate,
     error: medicationLogError,
     markTaken: markMedicationTaken,
+    clearError: clearMedicationLogError,
   } = useMedicationLogs(user?.id);
+
+  // QA-548 (A-007): the patient sees plain, translated messages; database details only go to the console.
+  useEffect(() => {
+    if (error) console.error('[PatientMedications] prescriptions failed to load:', error);
+  }, [error]);
+  useEffect(() => {
+    if (medicationLogError) console.error('[PatientMedications] medication log failed:', medicationLogError);
+  }, [medicationLogError]);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -412,7 +421,8 @@ export const PatientPrescriptions: React.FC = () => {
         }))
       );
     } catch (err) {
-      setPharmacyError(err instanceof Error ? err.message : 'Could not load pharmacies. Please try again.');
+      console.error('[PatientMedications] pharmacy list failed:', err);
+      setPharmacyError(t('patient.prescriptions.pharmacyListError'));
     } finally {
       setLoadingPharmacies(false);
     }
@@ -423,11 +433,13 @@ export const PatientPrescriptions: React.FC = () => {
     try {
       const contact = await getPatientPrescriptionPharmacyContact(prescriptionId);
       if (!contact?.user_id) {
-        throw new Error(t('patient.prescriptions.pharmacyContactMissing'));
+        setActionError(t('patient.prescriptions.pharmacyContactMissing'));
+        return;
       }
       navigate(`/patient/messages?pharmacy=${contact.user_id}`);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : t('patient.prescriptions.pharmacyMessageError'));
+      console.error('[PatientMedications] pharmacy contact failed:', err);
+      setActionError(t('patient.prescriptions.pharmacyMessageError'));
     }
   };
 
@@ -441,7 +453,8 @@ export const PatientPrescriptions: React.FC = () => {
       setPharmacyModalPrescriptionId(null);
       void refetch();
     } catch (err) {
-      setPharmacyError(err instanceof Error ? err.message : 'Could not send to pharmacy. Please try again.');
+      console.error('[PatientMedications] send to pharmacy failed:', err);
+      setPharmacyError(t('patient.prescriptions.pharmacySendError'));
     } finally {
       setSendingToPharmacy(false);
     }
@@ -586,7 +599,10 @@ export const PatientPrescriptions: React.FC = () => {
       await markMedicationTaken(itemId);
       void doseIndex;
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : t('patient.prescriptions.medicationUpdateError'));
+      console.error('[PatientMedications] mark taken failed:', err);
+      // The hook keeps the raw save error; this page shows its own plain message instead.
+      clearMedicationLogError();
+      setActionError(t('patient.prescriptions.medicationUpdateError'));
     }
   };
 
@@ -1686,7 +1702,6 @@ export const PatientPrescriptions: React.FC = () => {
       {error ? (
         <div className="mb-4 rounded-[14px] border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
           <p>{t('patient.prescriptions.loadError')}</p>
-          <p className="mt-1 text-[13px] text-red-800/80">{error}</p>
           <button type="button" onClick={() => void refetch()} className="mt-2 font-semibold text-red-800 underline">
             {t('shared.retry', { defaultValue: 'Retry' })}
           </button>
@@ -1695,7 +1710,7 @@ export const PatientPrescriptions: React.FC = () => {
 
       {actionError || medicationLogError ? (
         <div className="mb-4 rounded-[14px] border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">
-          {t('patient.prescriptions.actionError', { message: actionError ?? medicationLogError })}
+          {actionError ?? t('patient.prescriptions.medicationLogsLoadError')}
         </div>
       ) : null}
 
