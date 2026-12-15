@@ -21,6 +21,7 @@ import { useAuth } from '../../lib/auth-context';
 import { clearBookingDraft, readBookingDraft, writeBookingDraft, type BookingDraft } from '../../lib/booking-draft';
 import { generateAvailableTimeSlots, type AvailableTimeSlot } from '../../lib/appointment-booking';
 import { fetchAppointmentPriceQuote, priceReasonForPatientBooking } from '../../lib/appointment-price';
+import { finishSavedBooking } from '../../lib/booking-after-save';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import { supabase } from '../../lib/supabase';
 import {
@@ -541,7 +542,7 @@ export const BookAppointment: React.FC = () => {
 
       // The notices, the pre-visit form lookup and loading the details page run side by side,
       // so "Booking…" is shorter and the details page opens without grey loading boxes.
-      const notifyWork = (async () => {
+      const notifyWork = async () => {
         if (appointmentId && !isRescheduling) {
           const appointmentActionUrl = `/patient/appointments/${appointmentId}`;
           await supabase.from('notifications').insert({
@@ -601,36 +602,30 @@ export const BookAppointment: React.FC = () => {
             );
           }
         }
-      })();
-      const preVisitWork =
-        appointmentId && !isRescheduling
-          ? supabase
-              .from('appointment_pre_visit_assessments')
-              .select('id')
-              .eq('appointment_id', appointmentId)
-              .maybeSingle()
-          : Promise.resolve(null);
-      const [, preVisitResult] = await Promise.all([
-        notifyWork,
-        preVisitWork,
-        appointmentId ? prefetchPatientAppointmentDetail(user.id, appointmentId) : Promise.resolve(),
-      ]);
+      };
+      // QA-543: the visit is saved; from here on nothing keeps the patient on this page (no second booking).
+      const preVisitFormId = await finishSavedBooking({
+        notify: notifyWork,
+        findPreVisitForm: () =>
+          appointmentId && !isRescheduling
+            ? Promise.resolve(
+                supabase
+                  .from('appointment_pre_visit_assessments')
+                  .select('id')
+                  .eq('appointment_id', appointmentId)
+                  .maybeSingle()
+              )
+            : Promise.resolve(null),
+        prefetchVisit: () =>
+          appointmentId ? prefetchPatientAppointmentDetail(user.id, appointmentId) : Promise.resolve(),
+      });
 
-      if (preVisitResult) {
-        const { data: preVisitAssessment, error: preVisitAssessmentError } = preVisitResult;
-
-        if (preVisitAssessmentError) {
-          setFeedback({ type: 'error', message: preVisitAssessmentError.message });
-          return;
-        }
-
-        if (preVisitAssessment?.id) {
-          clearBookingDraft();
-          navigate(`/patient/pre-visit/${preVisitAssessment.id}`, {
-            replace: true,
-          });
-          return;
-        }
+      if (preVisitFormId) {
+        clearBookingDraft();
+        navigate(`/patient/pre-visit/${preVisitFormId}`, {
+          replace: true,
+        });
+        return;
       }
 
       clearBookingDraft();
