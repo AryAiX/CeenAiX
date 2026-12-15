@@ -1,4 +1,21 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.49.8';
+import { createChatCompletion, readChatModelConfig, type ChatModelConfig } from '../_shared/ai-provider.ts';
+import {
+  deleteBatchTranscription,
+  fetchBatchTranscriptionResult,
+  getBatchTranscriptionStatus,
+  isAzureBatchJobId,
+  isWavAudio,
+  submitBatchTranscription,
+  transcribeShortAudio,
+} from '../_shared/azure-speech.ts';
+import {
+  labelSegmentsBySpeaker,
+  segmentsForChannel,
+  type SpeakerChannelRole,
+  type TranscriptSegment,
+  type TranscriptSpeaker,
+} from '../_shared/consultation-transcript.ts';
 import {
   hasValidScribeConsent,
   SCRIBE_CONSENT_REQUIRED_CODE,
@@ -6,6 +23,17 @@ import {
   type ScribeConsentRecording,
   type ScribeConsentRow,
 } from '../_shared/scribe-consent.ts';
+import {
+  liveSpeechModelLabel,
+  readSpeechConfig,
+  speechModelLabel,
+  toPublicStorageUrl,
+  transcribeWithWhisper,
+  type AzureSpeechConfig,
+  type SpeechConfig,
+  type SpeechTranscript,
+  type WhisperSpeechConfig,
+} from '../_shared/speech-to-text.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -14,8 +42,6 @@ const corsHeaders = {
 
 type TaskType = 'transcribe' | 'generate_note' | 'suggestions' | 'live_transcribe_chunk' | 'live_cues';
 type AudioInputChannel = 'left' | 'right';
-type TranscriptSpeaker = 'doctor' | 'patient' | 'unknown';
-type SpeakerChannelRole = Extract<TranscriptSpeaker, 'doctor' | 'patient'>;
 type SpeakerChannelMap = Record<AudioInputChannel, SpeakerChannelRole>;
 type ChannelAudioPaths = Partial<Record<AudioInputChannel, string>>;
 type SpeakerReferencePaths = Partial<Record<SpeakerChannelRole, string>>;
@@ -150,125 +176,7 @@ const speakerLabel = (speaker: TranscriptSpeaker): string => {
   return 'Speaker';
 };
 
-interface WhisperSegment {
-  text?: string;
-  start?: number;
-  end?: number;
-  no_speech_prob?: number;
-  avg_logprob?: number;
-}
-
-interface TranscriptSegment {
-  speaker: TranscriptSpeaker;
-  start_ms: number;
-  end_ms: number;
-  text: string;
-  confidence: number;
-}
-
 type VoiceReferenceTranscripts = Partial<Record<SpeakerChannelRole, string>>;
-
-/**
- * Best-effort speaker diarization. Whisper does not perform diarization, so we
- * use a simple turn-taking heuristic: assume the visit opens with the doctor,
- * and flip the speaker whenever a segment ends with a question. The doctor can
- * correct any label in the transcript panel afterwards.
- */
-const diarizeSegments = (segments: WhisperSegment[]): TranscriptSegment[] => {
-  let speaker: 'doctor' | 'patient' = 'doctor';
-  return segments
-    .map((segment) => {
-      const text = asString(segment.text);
-      if (!text) return null;
-      const current = speaker;
-      if (text.endsWith('?') || text.endsWith('؟')) {
-        speaker = speaker === 'doctor' ? 'patient' : 'doctor';
-      }
-      const confidence =
-        typeof segment.avg_logprob === 'number'
-          ? Math.max(0, Math.min(1, Math.exp(segment.avg_logprob)))
-          : 1;
-      return {
-        speaker: current,
-        start_ms: Math.round((segment.start ?? 0) * 1000),
-        end_ms: Math.round((segment.end ?? segment.start ?? 0) * 1000),
-        text,
-        confidence,
-      };
-    })
-    .filter((segment): segment is NonNullable<typeof segment> => segment !== null);
-};
-
-const segmentsForChannel = (
-  payload: { text?: string; duration?: number; segments?: WhisperSegment[] },
-  speaker: SpeakerChannelRole
-): TranscriptSegment[] => {
-  const whisperSegments = Array.isArray(payload.segments) ? payload.segments : [];
-  const mappedSegments = whisperSegments
-    .map((segment) => {
-      const text = asString(segment.text);
-      if (!text) return null;
-      const confidence =
-        typeof segment.avg_logprob === 'number'
-          ? Math.max(0, Math.min(1, Math.exp(segment.avg_logprob)))
-          : 1;
-      return {
-        speaker,
-        start_ms: Math.round((segment.start ?? 0) * 1000),
-        end_ms: Math.round((segment.end ?? segment.start ?? 0) * 1000),
-        text,
-        confidence,
-      };
-    })
-    .filter((segment): segment is NonNullable<typeof segment> => segment !== null);
-
-  if (mappedSegments.length > 0) {
-    return mappedSegments;
-  }
-
-  const text = asString(payload.text);
-  if (!text) {
-    return [];
-  }
-  return [
-    {
-      speaker,
-      start_ms: 0,
-      end_ms: typeof payload.duration === 'number' ? Math.round(payload.duration * 1000) : 0,
-      text,
-      confidence: 1,
-    },
-  ];
-};
-
-async function transcribeAudioBlob(args: {
-  openAiApiKey: string;
-  audioBlob: Blob;
-  mime: string;
-}) {
-  const formData = new FormData();
-  formData.append('model', 'whisper-1');
-  formData.append('response_format', 'verbose_json');
-  formData.append('file', args.audioBlob, fileNameForMime(args.mime));
-
-  const response = await fetch('https://api.openai.com/v1/audio/transcriptions', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${args.openAiApiKey}` },
-    body: formData,
-  });
-
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Whisper transcription failed: ${errorText}`);
-  }
-
-  return (await response.json()) as {
-    text?: string;
-    language?: string;
-    duration?: number;
-    segments?: WhisperSegment[];
-  };
-}
 
 type SupabaseClientLike = ReturnType<typeof createClient>;
 
@@ -283,47 +191,180 @@ const mergeRecordingMetadata = (
   ...patch,
 });
 
-async function transcribeSpeakerReferences(args: {
-  openAiApiKey: string;
-  adminClient: SupabaseClientLike;
-  speakerReferencePaths: SpeakerReferencePaths;
-  fallbackMime: string;
-}): Promise<VoiceReferenceTranscripts> {
-  const transcripts: VoiceReferenceTranscripts = {};
-  const entries = Object.entries(args.speakerReferencePaths) as Array<[SpeakerChannelRole, string]>;
+type SpeechSourceKey = 'mixed' | 'left' | 'right' | 'doctorReference' | 'patientReference';
 
+interface SpeechSource {
+  path: string;
+  /** Mixed doctor + patient audio that the speech service should split into voices. */
+  diarize: boolean;
+  /** Reference samples are optional context; every other source must transcribe. */
+  required: boolean;
+}
+
+type SpeechSources = Partial<Record<SpeechSourceKey, SpeechSource>>;
+type SpeechSourceResult = SpeechTranscript | { error: string };
+type SpeechSourceResults = Partial<Record<SpeechSourceKey, SpeechSourceResult>>;
+
+interface SpeechJob {
+  key: SpeechSourceKey;
+  source: SpeechSource;
+  jobId: string;
+}
+
+const PENDING_SPEECH_JOBS_KEY = 'pendingSpeechJobs';
+const SIGNED_AUDIO_URL_TTL_SECONDS = 60 * 60;
+const BATCH_POLL_INTERVAL_MS = 3000;
+const TRANSCRIPTION_RETRY_AFTER_MS = 5000;
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const errorMessage = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback);
+
+const isSpeechTranscript = (value: SpeechSourceResult | undefined): value is SpeechTranscript =>
+  Boolean(value && !('error' in value));
+
+const sourceEntries = (sources: SpeechSources) =>
+  (Object.entries(sources) as Array<[SpeechSourceKey, SpeechSource | undefined]>).filter(
+    (entry): entry is [SpeechSourceKey, SpeechSource] => Boolean(entry[1])
+  );
+
+const requireTranscript = (results: SpeechSourceResults, key: SpeechSourceKey): SpeechTranscript => {
+  const result = results[key];
+  if (!isSpeechTranscript(result)) {
+    throw new Error(result?.error ?? `No transcript was produced for the ${key} audio.`);
+  }
+  return result;
+};
+
+async function transcribeSourcesWithWhisper(args: {
+  config: WhisperSpeechConfig;
+  adminClient: SupabaseClientLike;
+  sources: SpeechSources;
+  fallbackMime: string;
+}): Promise<SpeechSourceResults> {
+  const results: SpeechSourceResults = {};
   await Promise.all(
-    entries.map(async ([speaker, path]) => {
-      const { data: referenceBlob, error } = await args.adminClient.storage
-        .from('consultation-audio')
-        .download(path);
-      if (error) {
-        throw error;
-      }
-      const payload = await transcribeAudioBlob({
-        openAiApiKey: args.openAiApiKey,
-        audioBlob: referenceBlob,
-        mime: referenceBlob.type || args.fallbackMime,
-      });
-      const text = asString(payload.text);
-      if (text) {
-        transcripts[speaker] = text;
+    sourceEntries(args.sources).map(async ([key, source]) => {
+      try {
+        const { data: blob, error } = await args.adminClient.storage.from('consultation-audio').download(source.path);
+        if (error) throw error;
+        results[key] = await transcribeWithWhisper(
+          args.config,
+          blob,
+          fileNameForMime(blob.type || args.fallbackMime),
+          'Whisper transcription'
+        );
+      } catch (error) {
+        if (source.required) throw error;
+        results[key] = { error: errorMessage(error, 'Transcription failed.') };
       }
     })
   );
+  return results;
+}
 
-  return transcripts;
+const readPendingSpeechJobs = (metadata: unknown, sources: SpeechSources): SpeechJob[] | null => {
+  const pending = asObject(asObject(metadata)?.[PENDING_SPEECH_JOBS_KEY]);
+  const pendingPaths = asObject(pending?.sources);
+  const pendingJobs = asObject(pending?.jobs);
+  if (!pendingPaths || !pendingJobs) return null;
+  const entries = sourceEntries(sources);
+  if (entries.length !== Object.keys(pendingPaths).length) return null;
+  const jobs: SpeechJob[] = [];
+  for (const [key, source] of entries) {
+    const jobId = pendingJobs[key];
+    if (pendingPaths[key] !== source.path || !isAzureBatchJobId(jobId)) return null;
+    jobs.push({ key, source, jobId });
+  }
+  return jobs;
+};
+
+/**
+ * Azure batch transcription is asynchronous and can outlast one Edge Function request. Job ids are
+ * kept on the recording so a repeated `transcribe` call resumes polling instead of resubmitting.
+ * Returns null while the jobs are still running.
+ */
+async function transcribeSourcesWithAzure(args: {
+  config: AzureSpeechConfig;
+  adminClient: SupabaseClientLike;
+  recording: Record<string, unknown>;
+  sources: SpeechSources;
+  publicStorageUrl: string | null;
+}): Promise<SpeechSourceResults | null> {
+  const updatePendingJobs = (value: unknown) =>
+    args.adminClient
+      .from('consultation_recordings')
+      .update({ metadata: mergeRecordingMetadata(args.recording.metadata, { [PENDING_SPEECH_JOBS_KEY]: value }) })
+      .eq('id', String(args.recording.id));
+
+  const submitJobs = async (): Promise<SpeechJob[]> => {
+    const submitted = await Promise.all(
+      sourceEntries(args.sources).map(async ([key, source]) => {
+        const { data, error } = await args.adminClient.storage
+          .from('consultation-audio')
+          .createSignedUrl(source.path, SIGNED_AUDIO_URL_TTL_SECONDS);
+        if (error) throw error;
+        const jobId = await submitBatchTranscription(args.config, {
+          audioUrl: toPublicStorageUrl(data.signedUrl, args.publicStorageUrl),
+          diarize: source.diarize,
+          displayName: `ceenaix-${String(args.recording.id)}-${key}`,
+        });
+        return { key, source, jobId };
+      })
+    );
+    await updatePendingJobs({
+      sources: Object.fromEntries(submitted.map((job) => [job.key, job.source.path])),
+      jobs: Object.fromEntries(submitted.map((job) => [job.key, job.jobId])),
+      submittedAt: new Date().toISOString(),
+    });
+    return submitted;
+  };
+
+  const jobs = readPendingSpeechJobs(args.recording.metadata, args.sources) ?? (await submitJobs());
+  const deadline = Date.now() + args.config.batchWaitMs;
+
+  for (;;) {
+    const statuses = await Promise.all(jobs.map((job) => getBatchTranscriptionStatus(args.config, job.jobId)));
+    if (statuses.some((status) => status.status === 'running')) {
+      if (Date.now() + BATCH_POLL_INTERVAL_MS > deadline) return null;
+      await sleep(BATCH_POLL_INTERVAL_MS);
+      continue;
+    }
+
+    const results: SpeechSourceResults = {};
+    await Promise.all(
+      jobs.map(async (job, index) => {
+        const status = statuses[index];
+        try {
+          if (status.status === 'failed') throw new Error(status.error);
+          results[job.key] = await fetchBatchTranscriptionResult(args.config, job.jobId);
+        } catch (error) {
+          results[job.key] = { error: errorMessage(error, 'Azure Speech transcription failed.') };
+        }
+      })
+    );
+    await Promise.all(jobs.map((job) => deleteBatchTranscription(args.config, job.jobId).catch(() => undefined)));
+    await updatePendingJobs(null);
+
+    const failedRequired = jobs.find((job) => job.source.required && !isSpeechTranscript(results[job.key]));
+    if (failedRequired) {
+      requireTranscript(results, failedRequired.key);
+    }
+    return results;
+  }
 }
 
 async function relabelSegmentsWithVoiceReferences(args: {
-  openAiApiKey: string;
+  chat: ChatModelConfig;
   segments: TranscriptSegment[];
+  voiceClusters: Array<number | null>;
   referenceTranscripts: VoiceReferenceTranscripts;
 }): Promise<TranscriptSegment[]> {
   if (args.segments.length === 0) {
     return args.segments;
   }
 
+  const hasVoiceClusters = args.voiceClusters.some((cluster) => cluster !== null);
   const schema = '{"segments":[{"index":0,"speaker":"doctor|patient|unknown"}]}';
   const systemPrompt = [
     'You assign speaker labels for a doctor-patient consultation transcript.',
@@ -331,24 +372,28 @@ async function relabelSegmentsWithVoiceReferences(args: {
     'Short setup reference samples were captured separately before the consultation and transcribed as text hints.',
     'Use the setup reference text and conversation context to choose Doctor, Patient, or unknown for each segment.',
     'Do not claim voice biometric matching or hardware signal separation; the browser provided mixed audio for the consultation.',
+    hasVoiceClusters
+      ? 'Segments tagged [voice S1] or [voice S2] were grouped by the speech service speaker diarization. Segments sharing a tag are almost always the same person, so label them consistently unless the wording clearly contradicts it.'
+      : '',
     'Only label a segment Doctor or Patient when supported by wording, role, turn context, or the reference text. Otherwise use unknown.',
     `Return strict JSON matching: ${schema}`,
-  ].join('\n');
-
-  const segmentLines = args.segments
-    .map((segment, index) => `${index}. [${segment.start_ms}-${segment.end_ms}ms] ${segment.text}`)
+  ]
+    .filter(Boolean)
     .join('\n');
 
-  const response = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${args.openAiApiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model: 'gpt-4o',
+  const segmentLines = args.segments
+    .map((segment, index) => {
+      const cluster = args.voiceClusters[index];
+      const voiceTag = typeof cluster === 'number' ? ` [voice S${cluster}]` : '';
+      return `${index}. [${segment.start_ms}-${segment.end_ms}ms]${voiceTag} ${segment.text}`;
+    })
+    .join('\n');
+
+  const completion = await createChatCompletion(
+    args.chat,
+    {
       temperature: 0.1,
-      response_format: { type: 'json_object' },
+      jsonResponse: true,
       messages: [
         { role: 'system', content: systemPrompt },
         {
@@ -362,17 +407,12 @@ async function relabelSegmentsWithVoiceReferences(args: {
           ].join('\n'),
         },
       ],
-    }),
-  });
+    },
+    { errorLabel: 'Voice-reference speaker labeling' }
+  );
 
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Voice-reference speaker labeling failed: ${errorText}`);
-  }
-
-  const completion = await response.json();
-  const content = completion?.choices?.[0]?.message?.content;
-  if (typeof content !== 'string' || !content.trim()) {
+  const content = completion.content;
+  if (!content?.trim()) {
     return args.segments;
   }
 
@@ -442,100 +482,125 @@ const logAudit = async (
   });
 };
 
+type TranscriptionOutcome =
+  | { status: 'processing'; retryAfterMs: number }
+  | { status: 'completed'; transcript: unknown; durationSeconds: number; languageDetected: string | null };
+
 async function runTranscription(args: {
-  openAiApiKey: string;
+  speech: SpeechConfig;
+  chat: ChatModelConfig;
   adminClient: SupabaseClientLike;
   recording: Record<string, unknown>;
   speakerChannelMap: SpeakerChannelMap | null;
   channelAudioPaths: ChannelAudioPaths;
   speakerReferencePaths: SpeakerReferencePaths;
   scribeInputMode: ConsultationScribeInputMode;
-}) {
+  publicStorageUrl: string | null;
+}): Promise<TranscriptionOutcome> {
   const recording = args.recording;
   const storagePath = asString(recording.audio_storage_path);
   if (!storagePath) {
     throw new Error('This recording has no uploaded audio to transcribe.');
   }
 
-  const { data: audioBlob, error: downloadError } = await args.adminClient.storage
-    .from('consultation-audio')
-    .download(storagePath);
-  if (downloadError) {
-    throw downloadError;
-  }
-
-  const mime = asString(recording.audio_mime_type) ?? audioBlob.type ?? 'audio/webm';
+  const mime = asString(recording.audio_mime_type) ?? 'audio/webm';
   const channelMap = args.speakerChannelMap;
+  const channelPaths = args.channelAudioPaths;
+  const referencePaths = args.speakerReferencePaths;
   const useChannelSplit = Boolean(
     args.scribeInputMode === 'stereo_separated' &&
     channelMap &&
-    hasCompleteChannelAudioPaths(args.channelAudioPaths)
+    hasCompleteChannelAudioPaths(channelPaths)
   );
+  const useVoiceReferences = !useChannelSplit && hasCompleteSpeakerReferencePaths(referencePaths);
+
+  let sources: SpeechSources = { mixed: { path: storagePath, diarize: true, required: true } };
+  if (useChannelSplit && hasCompleteChannelAudioPaths(channelPaths)) {
+    sources = {
+      left: { path: channelPaths.left, diarize: false, required: true },
+      right: { path: channelPaths.right, diarize: false, required: true },
+    };
+  } else if (useVoiceReferences && hasCompleteSpeakerReferencePaths(referencePaths)) {
+    sources = {
+      ...sources,
+      doctorReference: { path: referencePaths.doctor, diarize: false, required: false },
+      patientReference: { path: referencePaths.patient, diarize: false, required: false },
+    };
+  }
+
+  const results =
+    args.speech.provider === 'azure'
+      ? await transcribeSourcesWithAzure({
+          config: args.speech,
+          adminClient: args.adminClient,
+          recording,
+          sources,
+          publicStorageUrl: args.publicStorageUrl,
+        })
+      : await transcribeSourcesWithWhisper({
+          config: args.speech,
+          adminClient: args.adminClient,
+          sources,
+          fallbackMime: mime,
+        });
+  if (!results) {
+    return { status: 'processing', retryAfterMs: TRANSCRIPTION_RETRY_AFTER_MS };
+  }
+
+  const baseModel = speechModelLabel(args.speech);
   let fullText = '';
   let language: string | null = null;
   let durationSeconds = 0;
   let segments: TranscriptSegment[] = [];
-  let modelUsed = 'whisper-1';
+  let modelUsed = baseModel;
+  let diarized = false;
   let referenceTranscripts: VoiceReferenceTranscripts = {};
   let voiceReferenceLabelingApplied = false;
   let voiceReferenceLabelingError: string | null = null;
+  const labeledText = (items: TranscriptSegment[]) =>
+    items.map((segment) => `${speakerLabel(segment.speaker)}: ${segment.text}`).join('\n');
 
-  if (useChannelSplit && channelMap && hasCompleteChannelAudioPaths(args.channelAudioPaths)) {
-    const channelPayloads = await Promise.all(
-      AUDIO_CHANNELS.map(async (channel) => {
-        const path = args.channelAudioPaths[channel];
-        const { data: channelBlob, error } = await args.adminClient.storage
-          .from('consultation-audio')
-          .download(path);
-        if (error) {
-          throw error;
-        }
-        const payload = await transcribeAudioBlob({
-          openAiApiKey: args.openAiApiKey,
-          audioBlob: channelBlob,
-          mime: channelBlob.type || mime,
-        });
-        return { channel, payload };
-      })
-    );
-    segments = channelPayloads
-      .flatMap(({ channel, payload }) => segmentsForChannel(payload, channelMap[channel]))
+  if (useChannelSplit && channelMap) {
+    const channelTranscripts = AUDIO_CHANNELS.map((channel) => ({
+      channel,
+      transcript: requireTranscript(results, channel),
+    }));
+    segments = channelTranscripts
+      .flatMap(({ channel, transcript }) => segmentsForChannel(transcript, channelMap[channel]))
       .sort((a, b) => a.start_ms - b.start_ms || speakerLabel(a.speaker).localeCompare(speakerLabel(b.speaker)));
-    fullText = segments.map((segment) => `${speakerLabel(segment.speaker)}: ${segment.text}`).join('\n');
-    language = asString(channelPayloads.find(({ payload }) => asString(payload.language))?.payload.language);
-    durationSeconds = Math.max(
-      ...channelPayloads.map(({ payload }) => (typeof payload.duration === 'number' ? Math.round(payload.duration) : 0)),
-      0
-    );
-    modelUsed = 'whisper-1-channel-split';
+    fullText = labeledText(segments);
+    language = channelTranscripts.find(({ transcript }) => transcript.language)?.transcript.language ?? null;
+    durationSeconds = Math.max(...channelTranscripts.map(({ transcript }) => transcript.durationSeconds), 0);
+    modelUsed = `${baseModel}-channel-split`;
   } else {
-    const payload = await transcribeAudioBlob({
-      openAiApiKey: args.openAiApiKey,
-      audioBlob,
-      mime,
-    });
-    fullText = asString(payload.text) ?? '';
-    language = asString(payload.language);
-    durationSeconds = typeof payload.duration === 'number' ? Math.round(payload.duration) : 0;
-    segments = diarizeSegments(Array.isArray(payload.segments) ? payload.segments : []);
-    if (hasCompleteSpeakerReferencePaths(args.speakerReferencePaths) && segments.length > 0) {
+    const transcript = requireTranscript(results, 'mixed');
+    language = transcript.language;
+    durationSeconds = transcript.durationSeconds;
+    segments = labelSegmentsBySpeaker(transcript.segments);
+    diarized = transcript.segments.some((segment) => segment.speakerId !== null);
+    fullText = diarized ? labeledText(segments) : asString(transcript.text) ?? '';
+    if (diarized) {
+      modelUsed = `${baseModel}-diarized`;
+    }
+    if (useVoiceReferences && segments.length > 0) {
       try {
-        referenceTranscripts = await transcribeSpeakerReferences({
-          openAiApiKey: args.openAiApiKey,
-          adminClient: args.adminClient,
-          speakerReferencePaths: args.speakerReferencePaths,
-          fallbackMime: mime,
-        });
+        const doctorReference = requireTranscript(results, 'doctorReference');
+        const patientReference = requireTranscript(results, 'patientReference');
+        referenceTranscripts = {
+          ...(asString(doctorReference.text) ? { doctor: doctorReference.text } : {}),
+          ...(asString(patientReference.text) ? { patient: patientReference.text } : {}),
+        };
         segments = await relabelSegmentsWithVoiceReferences({
-          openAiApiKey: args.openAiApiKey,
+          chat: args.chat,
           segments,
+          voiceClusters: transcript.segments.map((segment) => segment.speakerId),
           referenceTranscripts,
         });
-        fullText = segments.map((segment) => `${speakerLabel(segment.speaker)}: ${segment.text}`).join('\n');
-        modelUsed = 'whisper-1-voice-reference-context';
+        fullText = labeledText(segments);
+        modelUsed = `${baseModel}-voice-reference-context`;
         voiceReferenceLabelingApplied = true;
       } catch (error) {
-        voiceReferenceLabelingError = error instanceof Error ? error.message : 'Voice-reference labeling failed.';
+        voiceReferenceLabelingError = errorMessage(error, 'Voice-reference labeling failed.');
       }
     }
   }
@@ -584,6 +649,9 @@ async function runTranscription(args: {
         speakerReferencePaths: args.speakerReferencePaths,
         speakerReferenceLabels: { doctor: 'TX1', patient: 'TX2' },
         speakerReferencesAttached: hasCompleteSpeakerReferencePaths(args.speakerReferencePaths),
+        speechProvider: args.speech.provider,
+        speechDiarization: diarized,
+        [PENDING_SPEECH_JOBS_KEY]: null,
         voiceReferenceLabeling: {
           applied: voiceReferenceLabelingApplied,
           providerLevelVoiceEmbeddings: false,
@@ -597,7 +665,7 @@ async function runTranscription(args: {
     })
     .eq('id', recording.id);
 
-  return { transcript, durationSeconds, languageDetected: language };
+  return { status: 'completed', transcript, durationSeconds, languageDetected: language };
 }
 
 const loadPatientHistoryContext = async (adminClient: SupabaseClientLike, patientId: string) => {
@@ -641,7 +709,7 @@ const templateGuidance = (template: string): string => {
 };
 
 async function runNoteGeneration(args: {
-  openAiApiKey: string;
+  chat: ChatModelConfig;
   adminClient: SupabaseClientLike;
   recording: Record<string, unknown>;
   promptTemplate: string;
@@ -693,16 +761,11 @@ async function runNoteGeneration(args: {
     .filter(Boolean)
     .join('\n');
 
-  const response = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${args.openAiApiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model: 'gpt-4o',
+  const completion = await createChatCompletion(
+    args.chat,
+    {
       temperature: 0.2,
-      response_format: { type: 'json_object' },
+      jsonResponse: true,
       messages: [
         { role: 'system', content: systemPrompt },
         {
@@ -710,17 +773,12 @@ async function runNoteGeneration(args: {
           content: ['Patient history context:', patientHistory, '', 'Consultation transcript:', transcriptText].join('\n'),
         },
       ],
-    }),
-  });
+    },
+    { errorLabel: 'Clinical note generation' }
+  );
 
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Clinical note generation failed: ${errorText}`);
-  }
-
-  const completion = await response.json();
-  const content = completion?.choices?.[0]?.message?.content;
-  if (typeof content !== 'string' || !content.trim()) {
+  const content = completion.content;
+  if (!content?.trim()) {
     throw new Error('The AI returned an empty clinical note.');
   }
 
@@ -743,7 +801,7 @@ async function runNoteGeneration(args: {
     follow_up: Array.isArray(parsed.follow_up) ? parsed.follow_up : [],
     education_points: asStringArray(parsed.education_points),
     output_language: outputLanguage,
-    model_used: 'gpt-4o',
+    model_used: completion.modelUsed,
     prompt_template: args.promptTemplate,
     custom_instructions: args.customInstructions,
     generated_at: new Date().toISOString(),
@@ -783,7 +841,7 @@ async function runNoteGeneration(args: {
 }
 
 async function runSuggestions(args: {
-  openAiApiKey: string;
+  chat: ChatModelConfig;
   adminClient: SupabaseClientLike;
   recording: Record<string, unknown>;
 }) {
@@ -801,16 +859,11 @@ async function runSuggestions(args: {
   const schema =
     '{"suggestions":[{"kind":"lab_order|medication|allergy|referral|follow_up","label":"string","detail":"string|null","value":{}}]}';
 
-  const response = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${args.openAiApiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model: 'gpt-4o',
+  const completion = await createChatCompletion(
+    args.chat,
+    {
       temperature: 0.1,
-      response_format: { type: 'json_object' },
+      jsonResponse: true,
       messages: [
         {
           role: 'system',
@@ -824,17 +877,12 @@ async function runSuggestions(args: {
         },
         { role: 'user', content: ['Consultation transcript:', transcriptText].join('\n') },
       ],
-    }),
-  });
+    },
+    { errorLabel: 'Smart suggestion extraction' }
+  );
 
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Smart suggestion extraction failed: ${errorText}`);
-  }
-
-  const completion = await response.json();
-  const content = completion?.choices?.[0]?.message?.content;
-  if (typeof content !== 'string' || !content.trim()) {
+  const content = completion.content;
+  if (!content?.trim()) {
     return { suggestions: [] };
   }
 
@@ -845,36 +893,27 @@ async function runSuggestions(args: {
 
 
 async function runLiveChunkTranscription(args: {
-  openAiApiKey: string;
+  speech: SpeechConfig;
   file: File;
   speaker: TranscriptSpeaker;
 }) {
-  const formData = new FormData();
-  formData.append('model', 'whisper-1');
-  formData.append('response_format', 'verbose_json');
-  formData.append('file', args.file, args.file.name || 'chunk.webm');
-
-  const response = await fetch('https://api.openai.com/v1/audio/transcriptions', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${args.openAiApiKey}` },
-    body: formData,
-  });
-
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Live chunk transcription failed: ${errorText}`);
+  const modelUsed = liveSpeechModelLabel(args.speech);
+  if (args.speech.provider === 'azure') {
+    const result = await transcribeShortAudio(args.speech, args.file);
+    return { text: result.text, language: result.language, speaker: args.speaker, modelUsed };
   }
 
-  const payload = (await response.json()) as { text?: string; language?: string };
-  return {
-    text: typeof payload.text === 'string' ? payload.text.trim() : '',
-    language: typeof payload.language === 'string' ? payload.language : null,
-    speaker: args.speaker,
-  };
+  const transcript = await transcribeWithWhisper(
+    args.speech,
+    args.file,
+    args.file.name || 'chunk.webm',
+    'Live chunk transcription'
+  );
+  return { text: transcript.text, language: transcript.language, speaker: args.speaker, modelUsed };
 }
 
 async function runLiveCues(args: {
-  openAiApiKey: string;
+  chat: ChatModelConfig;
   adminClient: SupabaseClientLike;
   recording: Record<string, unknown>;
   transcript: string;
@@ -887,16 +926,11 @@ async function runLiveCues(args: {
   const patientHistory = await loadPatientHistoryContext(args.adminClient, args.recording.patient_id as string);
   const schema = '{"cues":[{"kind":"question|red_flag|reminder","text":"string"}]}';
 
-  const response = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${args.openAiApiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model: 'gpt-4o',
+  const completion = await createChatCompletion(
+    args.chat,
+    {
       temperature: 0.2,
-      response_format: { type: 'json_object' },
+      jsonResponse: true,
       messages: [
         {
           role: 'system',
@@ -914,17 +948,12 @@ async function runLiveCues(args: {
           content: ['Patient history context:', patientHistory, '', 'Live transcript so far:', transcriptText].join('\n'),
         },
       ],
-    }),
-  });
+    },
+    { errorLabel: 'Live cue generation' }
+  );
 
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Live cue generation failed: ${errorText}`);
-  }
-
-  const completion = await response.json();
-  const content = completion?.choices?.[0]?.message?.content;
-  if (typeof content !== 'string' || !content.trim()) {
+  const content = completion.content;
+  if (!content?.trim()) {
     return { cues: [] };
   }
   const parsed = extractFirstJsonObject(content);
@@ -941,13 +970,21 @@ Deno.serve(async (request) => {
     const supabaseUrl = Deno.env.get('SUPABASE_URL');
     const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY');
     const supabaseServiceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-    const openAiApiKey = Deno.env.get('OPENAI_API_KEY');
+    const readEnv = (name: string) => Deno.env.get(name);
+    const chat = readChatModelConfig(readEnv);
+    const speech = readSpeechConfig(readEnv);
 
     if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceRoleKey) {
       return json({ error: 'Supabase Edge Function environment is not configured correctly.' }, 500);
     }
-    if (!openAiApiKey) {
-      return json({ error: 'OPENAI_API_KEY is not configured for consultation-scribe.' }, 500);
+    if (!chat || !speech) {
+      return json(
+        {
+          error:
+            'The AI provider is not configured for consultation-scribe. Set the Azure OpenAI and Azure Speech secrets, or OPENAI_API_KEY.',
+        },
+        500
+      );
     }
 
     const authHeader = request.headers.get('Authorization') ?? '';
@@ -984,7 +1021,7 @@ Deno.serve(async (request) => {
     const contentType = request.headers.get('content-type') ?? '';
 
     // Live audio chunks arrive as multipart/form-data so we can stream raw bytes
-    // straight to Whisper without a storage round-trip.
+    // straight to the speech service without a storage round-trip.
     if (contentType.includes('multipart/form-data')) {
       const form = await request.formData();
       const recordingId = form.get('recordingId');
@@ -1008,7 +1045,10 @@ Deno.serve(async (request) => {
         (sourceChannel === 'left' || sourceChannel === 'right')
           ? speakerChannelMap[sourceChannel]
           : 'unknown';
-      const result = await runLiveChunkTranscription({ openAiApiKey, file: audio, speaker });
+      if (speech.provider === 'azure' && !isWavAudio(new Uint8Array(await audio.slice(0, 12).arrayBuffer()))) {
+        return json({ error: 'Live transcription with Azure Speech needs 16 kHz mono WAV audio chunks.' }, 415);
+      }
+      const result = await runLiveChunkTranscription({ speech, file: audio, speaker });
       return json(result);
     }
 
@@ -1035,7 +1075,7 @@ Deno.serve(async (request) => {
 
     if (body.task === 'live_cues') {
       const result = await runLiveCues({
-        openAiApiKey,
+        chat,
         adminClient,
         recording,
         transcript: typeof body.transcript === 'string' ? body.transcript : '',
@@ -1049,14 +1089,19 @@ Deno.serve(async (request) => {
         .update({ status: 'processing' })
         .eq('id', recording.id);
       const result = await runTranscription({
-        openAiApiKey,
+        speech,
+        chat,
         adminClient,
         recording,
         speakerChannelMap,
         channelAudioPaths,
         speakerReferencePaths,
         scribeInputMode,
+        publicStorageUrl: Deno.env.get('SUPABASE_PUBLIC_URL') ?? null,
       });
+      if (result.status === 'processing') {
+        return json(result, 202);
+      }
       await logAudit(adminClient, {
         recordingId: recording.id as string,
         appointmentId: recording.appointment_id as string,
@@ -1084,7 +1129,7 @@ Deno.serve(async (request) => {
 
     if (body.task === 'generate_note') {
       const result = await runNoteGeneration({
-        openAiApiKey,
+        chat,
         adminClient,
         recording,
         promptTemplate: typeof body.promptTemplate === 'string' ? body.promptTemplate : 'general',
@@ -1097,7 +1142,7 @@ Deno.serve(async (request) => {
     }
 
     if (body.task === 'suggestions') {
-      const result = await runSuggestions({ openAiApiKey, adminClient, recording });
+      const result = await runSuggestions({ chat, adminClient, recording });
       return json(result);
     }
 
