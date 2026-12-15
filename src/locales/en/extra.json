@@ -1809,6 +1809,7 @@
       "invalidDocResponse": "AI document analysis returned an invalid response.",
       "invalidMedEnrichment": "Medication enrichment returned an invalid response.",
       "attachmentTooLarge": "Attachments must be 10 MB or smaller.",
+      "attachmentUploadFailed": "Your file could not be uploaded. Please try again.",
       "scribeConsentRequired": "Record the patient's consent before using the AI Scribe for this consultation."
     },
     "consent": {
