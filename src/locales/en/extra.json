@@ -1434,6 +1434,7 @@
       "viewerPlaceholder": "Image pixels/DICOM viewer will connect when imaging storage is available.",
       "studyDetails": "Study details",
       "facility": "Facility",
+      "shareStatusLabel": "Status",
       "orderedBy": "Ordered by",
       "date": "Date",
       "impression": "Impression",

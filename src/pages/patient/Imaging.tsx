@@ -184,15 +184,18 @@ export const PatientImaging = () => {
   const shareStudies = () => {
     // Real client-side export of the studies list so patients can
     // send their imaging history to an external provider.
+    // QA-562: labels, dates and status words follow the page language and match what the page shows.
     const lines = [
-      `${t('patient.imaging.title')} — ${new Date().toLocaleDateString()}`,
+      `${t('patient.imaging.title')} — ${formatDate(new Date().toISOString())}`,
       '',
       ...studies.map((study) =>
         [
           `• ${study.modality ?? ''} ${study.studyType ?? ''}`.trim(),
-          `  Date: ${formatDate(study.date)}`,
-          `  Facility: ${study.facility}`,
-          `  Status: ${study.status}`,
+          `  ${t('patient.imaging.date')}: ${formatDate(study.date)}`,
+          `  ${t('patient.imaging.facility')}: ${study.facility}`,
+          `  ${t('patient.imaging.shareStatusLabel')}: ${
+            study.status === 'reviewed' ? t('patient.imaging.statusReleased') : t('patient.imaging.statusNotReleased')
+          }`,
         ]
           .filter(Boolean)
           .join('\n')
