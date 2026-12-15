@@ -741,9 +741,9 @@ export const PortalShell = ({
                   <Bell className="h-5 w-5 text-white" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-bold text-slate-900">{toastNotification.title}</p>
+                  <p className="whitespace-pre-line text-sm font-bold text-slate-900">{toastNotification.title}</p>
                   {toastNotification.body ? (
-                    <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">{toastNotification.body}</p>
+                    <p className="mt-0.5 line-clamp-2 whitespace-pre-line text-xs text-slate-500">{toastNotification.body}</p>
                   ) : null}
                 </div>
                 <button
