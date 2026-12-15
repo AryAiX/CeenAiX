@@ -2359,7 +2359,8 @@
       },
       "insuranceOnFile": "التأمين المسجّل: {{insurer}}",
       "insuranceExpired": "انتهت صلاحية التأمين",
-      "insuranceNone": "لا يوجد تأمين مرتبط"
+      "insuranceNone": "لا يوجد تأمين مرتبط",
+      "hba1cNoChange": "لا تغيير عن السابق"
     },
     "downloadIcs": "تنزيل ملف ‎.ics",
     "getDirections": "الاتجاهات",

@@ -2295,7 +2295,8 @@
       },
       "insuranceOnFile": "Insurance on file: {{insurer}}",
       "insuranceExpired": "Insurance expired",
-      "insuranceNone": "No insurance linked"
+      "insuranceNone": "No insurance linked",
+      "hba1cNoChange": "No change vs last"
     },
     "seeAll": "See all",
     "appointments": {

@@ -238,4 +238,32 @@ describe('PatientDashboard', () => {
       }
     });
   });
+  describe('HbA1c trend wording (QA-539)', () => {
+    const hba1c = (id: string, value: string, daysAgo: number) => ({
+      id,
+      test_name: 'HbA1c',
+      test_code: 'hba1c',
+      result_value: value,
+      result_unit: '%',
+      is_abnormal: false,
+      resulted_at: inDays(-daysAgo),
+    });
+
+    it('does not call an unchanged result "improving"', async () => {
+      tables.lab_orders = [{ id: 'lab-1' }];
+      tables.lab_order_items = [hba1c('h2', '6.2', 10), hba1c('h1', '6.2', 100)];
+      renderDashboard();
+      expect(await screen.findByText(/No change vs last/)).toBeInTheDocument();
+      expect(screen.queryByText(/improving/i)).not.toBeInTheDocument();
+    });
+
+    it('still says improving when the result went down', async () => {
+      tables.lab_orders = [{ id: 'lab-1' }];
+      tables.lab_order_items = [hba1c('h2', '6.0', 10), hba1c('h1', '6.4', 100)];
+      renderDashboard();
+      expect(await screen.findByText(/improving versus the previous result/)).toBeInTheDocument();
+      // A fall reads with a minus sign, not as a bare number.
+      expect(screen.getByText(/−0\.4% vs last/)).toBeInTheDocument();
+    });
+  });
 });

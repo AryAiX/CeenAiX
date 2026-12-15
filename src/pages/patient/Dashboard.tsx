@@ -490,14 +490,18 @@ export const PatientDashboard: React.FC = () => {
         ? { label: localCopy.prediabetic, tone: 'amber' as const }
         : { label: localCopy.normal, tone: 'green' as const }
     : null;
+  // QA-539: "improving" only when the result went down; an unchanged result says so.
+  const hba1cImproved = latestHba1cDelta !== null && latestHba1cDelta < 0;
   const hba1cTrendLabel =
-    latestHba1cDelta !== null
-      ? `${latestHba1cDelta > 0 ? '+' : ''}${formatLocaleDecimal(Math.abs(latestHba1cDelta), i18n.language)}${localePercentSign(i18n.language)} ${
-          isArabic ? 'عن السابق' : 'vs last'
-        }`
-      : isArabic
-        ? 'لا توجد مقارنة سابقة'
-        : 'No prior comparison';
+    latestHba1cDelta === 0
+      ? t('patientUi.dashboard.hba1cNoChange', { defaultValue: 'No change vs last' })
+      : latestHba1cDelta !== null
+        ? `${latestHba1cDelta > 0 ? '+' : '−'}${formatLocaleDecimal(Math.abs(latestHba1cDelta), i18n.language)}${localePercentSign(i18n.language)} ${
+            isArabic ? 'عن السابق' : 'vs last'
+          }`
+        : isArabic
+          ? 'لا توجد مقارنة سابقة'
+          : 'No prior comparison';
   const bpControlled =
     latestBloodPressure !== null &&
     latestBloodPressure.systolic <= BP_SYSTOLIC_LIMIT &&
@@ -879,15 +883,15 @@ export const PatientDashboard: React.FC = () => {
                 <span className="flex items-baseline gap-2">
                   <span className="text-lg font-bold text-slate-900">{`${formatLocaleDecimal(latestHba1c.value, i18n.language)}${localePercentSign(i18n.language)}`}</span>
                   <span className="inline-flex items-center gap-1 text-[13px] text-slate-600">
-                    {latestHba1cDelta !== null && latestHba1cDelta <= 0 ? (
+                    {hba1cImproved ? (
                       <TrendingDown className="h-3.5 w-3.5 text-emerald-600" />
-                    ) : latestHba1cDelta !== null ? (
+                    ) : latestHba1cDelta !== null && latestHba1cDelta > 0 ? (
                       <TrendingUp className="h-3.5 w-3.5" />
                     ) : (
                       <Minus className="h-3.5 w-3.5" />
                     )}
                     {hba1cTrendLabel}
-                    {latestHba1cDelta !== null && latestHba1cDelta <= 0 ? ` · ${localCopy.improving}` : ''}
+                    {hba1cImproved ? ` · ${localCopy.improving}` : ''}
                   </span>
                 </span>
                 ) : (
@@ -958,10 +962,10 @@ export const PatientDashboard: React.FC = () => {
                 {latestHba1c
                   ? isArabic
                     ? `آخر قراءة هي ${formatLocaleDecimal(latestHba1c.value, i18n.language)}${localeUnit(latestHba1c.unit ?? '%', i18n.language)}${
-                        latestHba1cDelta !== null && latestHba1cDelta <= 0 ? ' مع تحسن مقارنة بالقراءة السابقة.' : '.'
+                        hba1cImproved ? ' مع تحسن مقارنة بالقراءة السابقة.' : '.'
                       }`
                     : `Latest reading is ${formatLocaleDecimal(latestHba1c.value, i18n.language)}${latestHba1c.unit ?? '%'}${
-                        latestHba1cDelta !== null && latestHba1cDelta <= 0 ? ', improving versus the previous result.' : '.'
+                        hba1cImproved ? ', improving versus the previous result.' : '.'
                       }`
                   : isArabic
                     ? 'لا توجد نتائج HbA1c بعد.'
