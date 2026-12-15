@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ShieldCheck, X } from 'lucide-react';
 import {
   recordDhaLicenceDecision,
@@ -6,16 +7,10 @@ import {
   type DhaLicenceRow,
   type DhaLicenceSubjectType,
 } from '../../hooks/use-admin-dha-licences';
+import { useIsPhone } from '../../hooks/use-is-phone';
+import { formatClinicDate } from '../../lib/clinic-booking-time';
 import { DHA_LICENCE_STATUSES } from '../../lib/dha-licence';
 import type { DhaLicenceStatus } from '../../types/database';
-
-const STATUS_LABEL: Record<DhaLicenceStatus, string> = {
-  pending: 'Pending',
-  active: 'Active',
-  expired: 'Expired',
-  suspended: 'Suspended',
-  rejected: 'Rejected',
-};
 
 const STATUS_TONE: Record<DhaLicenceStatus, string> = {
   pending: 'bg-slate-100 text-slate-700',
@@ -41,23 +36,63 @@ interface DecisionFormProps {
   onSaved: () => void;
 }
 
+/**
+ * QA-482: plain, translated messages for the database's reasons. The raw error goes to the
+ * console only (the form showed the database's English text, or "[object Object]").
+ */
+const LICENCE_REASONS: Array<{ match: string; key: string }> = [
+  { match: 'Only a super admin can record', key: 'admin.portal.licence.errors.noPermission' },
+  { match: 'needs the licence number', key: 'admin.portal.licence.errors.needsNumber' },
+  { match: 'expiry date that has not passed', key: 'admin.portal.licence.errors.needsFutureExpiry' },
+  { match: 'needs evidence of the check', key: 'admin.portal.licence.errors.needsEvidence' },
+  { match: 'Doctor profile not found', key: 'admin.portal.licence.errors.doctorNotFound' },
+  { match: 'Clinic not found', key: 'admin.portal.licence.errors.clinicNotFound' },
+];
+
+const rawErrorText = (error: unknown): string => {
+  if (error instanceof Error) return error.message;
+  if (error && typeof error === 'object' && 'message' in error) return String((error as { message: unknown }).message ?? '');
+  return String(error ?? '');
+};
+
+const licenceDecisionErrorKey = (error: unknown): string => {
+  const raw = rawErrorText(error);
+  console.error('[admin] licence decision failed:', raw);
+  return LICENCE_REASONS.find((reason) => raw.includes(reason.match))?.key ?? 'admin.portal.licence.errors.saveFailed';
+};
+
 export function DhaLicenceDecisionForm({ target, onClose, onSaved }: DecisionFormProps) {
+  const { t } = useTranslation();
   const [status, setStatus] = useState<DhaLicenceStatus>(target.status ?? 'pending');
   const [licenseNumber, setLicenseNumber] = useState(target.licenseNumber ?? '');
   const [licenseExpiry, setLicenseExpiry] = useState(target.licenseExpiry?.slice(0, 10) ?? '');
   const [evidence, setEvidence] = useState(target.evidence ?? '');
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errorKey, setErrorKey] = useState<string | null>(null);
+  const savingRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !savingRef.current) onCloseRef.current();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const needsDetails = status === 'active';
+  const required = needsDetails ? ' *' : '';
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    setError(null);
+    setErrorKey(null);
     if (needsDetails && (!licenseNumber.trim() || !licenseExpiry || !evidence.trim())) {
-      setError('An active licence needs the licence number, expiry date and evidence of the check.');
+      setErrorKey('admin.portal.licence.errors.activeNeedsDetails');
       return;
     }
+    savingRef.current = true;
     setSaving(true);
     try {
       await recordDhaLicenceDecision({
@@ -70,8 +105,9 @@ export function DhaLicenceDecisionForm({ target, onClose, onSaved }: DecisionFor
       });
       onSaved();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'The decision could not be saved.');
+      setErrorKey(licenceDecisionErrorKey(err));
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -83,22 +119,27 @@ export function DhaLicenceDecisionForm({ target, onClose, onSaved }: DecisionFor
         aria-modal="true"
         aria-labelledby="dha-decision-title"
         onSubmit={(event) => void submit(event)}
-        className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-xl"
+        className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 text-start shadow-xl"
       >
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 id="dha-decision-title" className="text-lg font-bold text-slate-900">
-              DHA licence decision
+              {t('admin.portal.licence.title')}
             </h3>
             <p className="text-sm text-slate-500">{target.displayName}</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-1 text-slate-400 hover:bg-slate-100">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t('admin.portal.licence.close')}
+            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+          >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         <label className="block text-sm font-semibold text-slate-700">
-          Status
+          {t('admin.portal.licence.status')}
           <select
             value={status}
             onChange={(event) => setStatus(event.target.value as DhaLicenceStatus)}
@@ -106,23 +147,26 @@ export function DhaLicenceDecisionForm({ target, onClose, onSaved }: DecisionFor
           >
             {DHA_LICENCE_STATUSES.map((value) => (
               <option key={value} value={value}>
-                {STATUS_LABEL[value]}
+                {t(`admin.portal.licence.statuses.${value}`)}
               </option>
             ))}
           </select>
         </label>
 
         <label className="block text-sm font-semibold text-slate-700">
-          Licence number{needsDetails ? ' *' : ''}
+          {t('admin.portal.licence.number')}
+          {required}
           <input
             value={licenseNumber}
             onChange={(event) => setLicenseNumber(event.target.value)}
+            dir="ltr"
             className="mt-1 h-10 w-full rounded-lg border border-slate-200 px-3 font-mono text-sm"
           />
         </label>
 
         <label className="block text-sm font-semibold text-slate-700">
-          Licence expiry{needsDetails ? ' *' : ''}
+          {t('admin.portal.licence.expiry')}
+          {required}
           <input
             type="date"
             value={licenseExpiry}
@@ -132,32 +176,33 @@ export function DhaLicenceDecisionForm({ target, onClose, onSaved }: DecisionFor
         </label>
 
         <label className="block text-sm font-semibold text-slate-700">
-          Evidence{needsDetails ? ' *' : ''}
+          {t('admin.portal.licence.evidence')}
+          {required}
           <textarea
             value={evidence}
             onChange={(event) => setEvidence(event.target.value)}
             rows={3}
-            placeholder="Where and how the licence was checked (e.g. Sheryan lookup against the Emirates ID, reference number)"
+            placeholder={t('admin.portal.licence.evidencePlaceholder')}
             className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
           />
         </label>
 
-        {error ? (
+        {errorKey ? (
           <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-            {error}
+            {t(errorKey)}
           </p>
         ) : null}
 
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700">
-            Cancel
+            {t('admin.portal.licence.cancel')}
           </button>
           <button
             type="submit"
             disabled={saving}
             className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
           >
-            {saving ? 'Saving…' : 'Save decision'}
+            {saving ? t('admin.portal.licence.saving') : t('admin.portal.licence.save')}
           </button>
         </div>
       </form>
@@ -165,15 +210,40 @@ export function DhaLicenceDecisionForm({ target, onClose, onSaved }: DecisionFor
   );
 }
 
-const formatDate = (value: string | null) => (value ? value.slice(0, 10) : '—');
 
-/** QA-238: super admin review of real doctor and clinic DHA licences. */
+/**
+ * QA-238: super admin review of real clinic DHA licences.
+ * QA-481: clinics only. The doctor tab repeated the Doctors list (QA-476), which has its own
+ * search, paging and licence tabs.
+ */
 export function DhaLicenceReviewPanel() {
+  const { t, i18n } = useTranslation();
+  const isPhone = useIsPhone();
   const { data, loading, error, refetch } = useAdminDhaLicences();
-  const [tab, setTab] = useState<DhaLicenceSubjectType>('doctor');
   const [target, setTarget] = useState<DhaLicenceTarget | null>(null);
 
-  const rows = (data ?? []).filter((row) => row.subjectType === tab);
+  const rows = (data ?? []).filter((row) => row.subjectType === 'facility');
+  // QA-483: translated, Dubai dates in the page language, a plain error, phone cards.
+  const date = (value: string | null) => (value ? formatClinicDate(value, i18n.language) : '—');
+  const checked = (row: DhaLicenceRow) =>
+    row.verifiedAt
+      ? t('admin.portal.doctors.table.checkedByValue', { name: row.verifiedByName ?? '—', date: date(row.verifiedAt) })
+      : '—';
+  const statusPill = (row: DhaLicenceRow) => (
+    <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_TONE[row.status]}`}>
+      {t(`admin.portal.licence.statuses.${row.status}`)}
+    </span>
+  );
+  const recordButton = (row: DhaLicenceRow) => (
+    <button
+      type="button"
+      onClick={() => open(row)}
+      aria-label={t('admin.portal.clinicLicences.recordFor', { name: row.displayName || '—' })}
+      className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-bold text-slate-700 hover:bg-slate-50"
+    >
+      {t('admin.portal.clinicLicences.record')}
+    </button>
+  );
 
   const open = (row: DhaLicenceRow) =>
     setTarget({
@@ -187,30 +257,20 @@ export function DhaLicenceReviewPanel() {
     });
 
   return (
-    <section data-testid="dha-licence-review" className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+    <section
+      data-testid="dha-licence-review"
+      aria-labelledby="clinic-licences-title"
+      className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm"
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-5 w-5 text-teal-600" />
-          <h2 className="font-bold text-slate-900">DHA licence review</h2>
-        </div>
-        <div className="flex gap-1 rounded-xl bg-slate-100 p-1 text-sm">
-          {(['doctor', 'facility'] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setTab(value)}
-              aria-pressed={tab === value}
-              className={`rounded-lg px-3 py-1 font-semibold ${tab === value ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}
-            >
-              {value === 'doctor' ? 'Doctors' : 'Clinics'}
-            </button>
-          ))}
+          <h2 id="clinic-licences-title" className="font-bold text-slate-900">
+            {t('admin.portal.clinicLicences.title')}
+          </h2>
         </div>
       </div>
-      <p className="text-xs text-slate-500">
-        The badge shows only when the licence is active and its expiry date has not passed. Expired licences are set
-        to Expired every night.
-      </p>
+      <p className="text-xs text-slate-500">{t('admin.portal.clinicLicences.note')}</p>
 
       {loading ? (
         <div className="space-y-2" aria-hidden="true">
@@ -219,49 +279,70 @@ export function DhaLicenceReviewPanel() {
           ))}
         </div>
       ) : error ? (
-        <p role="alert" className="text-sm text-rose-700">
-          {error}
-        </p>
+        <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-rose-700">
+          {t('admin.portal.clinicLicences.loadFailed')}
+          <button type="button" onClick={() => refetch()} className="font-semibold underline">
+            {t('admin.portal.doctors.list.retry')}
+          </button>
+        </div>
       ) : rows.length === 0 ? (
-        <p className="text-sm text-slate-500">Nothing to review.</p>
+        <p className="text-sm text-slate-500">{t('admin.portal.clinicLicences.empty')}</p>
+      ) : isPhone ? (
+        <ul className="space-y-3">
+          {rows.map((row) => (
+            <li key={`${row.subjectType}-${row.subjectId}`} className="rounded-xl border border-slate-200 p-3">
+              <div className="flex items-start justify-between gap-3">
+                <p className="font-semibold text-slate-800">{row.displayName || '—'}</p>
+                {statusPill(row)}
+              </div>
+              <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                <dt className="text-slate-500">{t('admin.portal.clinicLicences.licence')}</dt>
+                <dd className="text-end font-mono text-slate-700" dir="ltr">
+                  {row.licenseNumber ?? '—'}
+                </dd>
+                <dt className="text-slate-500">{t('admin.portal.clinicLicences.expiry')}</dt>
+                <dd className="text-end text-slate-700">{date(row.licenseExpiry)}</dd>
+                <dt className="text-slate-500">{t('admin.portal.clinicLicences.checked')}</dt>
+                <dd className="text-end text-slate-700">{checked(row)}</dd>
+                <dt className="text-slate-500">{t('admin.portal.clinicLicences.badge')}</dt>
+                <dd className="text-end text-slate-700">
+                  {t(row.badgeVisible ? 'admin.portal.clinicLicences.shown' : 'admin.portal.clinicLicences.hidden')}
+                </dd>
+              </dl>
+              <div className="mt-3 flex justify-end">{recordButton(row)}</div>
+            </li>
+          ))}
+        </ul>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="text-start text-xs uppercase text-slate-400">
+            <thead className="text-start text-xs uppercase text-slate-400 rtl:tracking-normal">
               <tr>
-                <th className="px-2 py-2 text-start">Name</th>
-                <th className="px-2 py-2 text-start">Status</th>
-                <th className="px-2 py-2 text-start">Licence</th>
-                <th className="px-2 py-2 text-start">Expiry</th>
-                <th className="px-2 py-2 text-start">Verified</th>
-                <th className="px-2 py-2 text-start">Badge</th>
-                <th className="px-2 py-2" />
+                <th className="px-2 py-2 text-start">{t('admin.portal.clinicLicences.name')}</th>
+                <th className="px-2 py-2 text-start">{t('admin.portal.clinicLicences.status')}</th>
+                <th className="px-2 py-2 text-start">{t('admin.portal.clinicLicences.licence')}</th>
+                <th className="px-2 py-2 text-start">{t('admin.portal.clinicLicences.expiry')}</th>
+                <th className="px-2 py-2 text-start">{t('admin.portal.clinicLicences.checked')}</th>
+                <th className="px-2 py-2 text-start">{t('admin.portal.clinicLicences.badge')}</th>
+                <th className="px-2 py-2 text-end">
+                  <span className="sr-only">{t('admin.portal.doctors.table.actions')}</span>
+                </th>
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => (
                 <tr key={`${row.subjectType}-${row.subjectId}`} className="border-t border-slate-100">
                   <td className="px-2 py-2 font-semibold text-slate-800">{row.displayName || '—'}</td>
-                  <td className="px-2 py-2">
-                    <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_TONE[row.status]}`}>
-                      {STATUS_LABEL[row.status]}
-                    </span>
+                  <td className="px-2 py-2">{statusPill(row)}</td>
+                  <td className="px-2 py-2 font-mono text-xs text-slate-600" dir="ltr">
+                    {row.licenseNumber ?? '—'}
                   </td>
-                  <td className="px-2 py-2 font-mono text-xs text-slate-600">{row.licenseNumber ?? '—'}</td>
-                  <td className="px-2 py-2 text-slate-600">{formatDate(row.licenseExpiry)}</td>
-                  <td className="px-2 py-2 text-xs text-slate-500">
-                    {row.verifiedAt ? `${row.verifiedByName ?? '—'} · ${formatDate(row.verifiedAt)}` : '—'}
+                  <td className="px-2 py-2 text-slate-600">{date(row.licenseExpiry)}</td>
+                  <td className="px-2 py-2 text-xs text-slate-500">{checked(row)}</td>
+                  <td className="px-2 py-2 text-xs">
+                    {t(row.badgeVisible ? 'admin.portal.clinicLicences.shown' : 'admin.portal.clinicLicences.hidden')}
                   </td>
-                  <td className="px-2 py-2 text-xs">{row.badgeVisible ? 'Shown' : 'Hidden'}</td>
-                  <td className="px-2 py-2 text-end">
-                    <button
-                      type="button"
-                      onClick={() => open(row)}
-                      className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-bold text-slate-700 hover:bg-slate-50"
-                    >
-                      Record decision
-                    </button>
-                  </td>
+                  <td className="px-2 py-2 text-end">{recordButton(row)}</td>
                 </tr>
               ))}
             </tbody>

@@ -213,15 +213,53 @@ export {
   useAdminAiDashboard,
   createOrganization,
   setAdminInsurancePlanActive,
+  fetchInsurancePlanPatientCount,
   updateAdminUserAccountStatus,
   updateAdminUserRole,
+  ADMIN_CHANGE_REASON_MAX_LENGTH,
+  ADMIN_USERS_PAGE_SIZE,
+  normalizeAdminUserSearch,
+  useAdminUserDirectory,
+  useAdminUserAccountCounts,
+  AdminChangeNotSavedError,
+  updateOrganizationStatus,
+  updateOrganizationDetails,
+  useAdminOrganizationMembers,
+  useAdminOrganizationMemberCounts,
+  addOrganizationMember,
+  endOrganizationMember,
   upsertAdminInsurancePlan,
   onboardClinic,
   setClinicStatus,
   linkDoctorToClinic,
   fetchAdminClinicDoctors,
+  recordIncident,
+  useAdminAiUsage,
+  updateIncident,
 } from './use-admin-dashboard';
-export type { AdminInsurancePlanInput } from './use-admin-dashboard';
+export type {
+  AdminAccountStatus,
+  AdminAiUsage,
+  AdminUserAccountCounts,
+  AdminInsurancePlanInput,
+  AdminOrganizationMember,
+  AdminRecordIncidentInput,
+  AdminUserDirectory,
+  OrganizationDetailsInput,
+} from './use-admin-dashboard';
+export { ADMIN_DOCTOR_LICENCE_GROUPS, useAdminDoctorList, useAdminDoctorSummary } from './use-admin-doctors';
+export type { AdminDoctorCounts, AdminDoctorLicenceGroup, AdminDoctorListRow } from './use-admin-doctors';
+export { ADMIN_LIST_PAGE_SIZE, normalizeAdminSearch, useAdminPagedList } from './use-admin-paged-list';
+export { useAdminClinicList, useAdminUnlinkedDoctorList } from './use-admin-clinic-lists';
+export { ADMIN_AUDIT_ACTIONS, useAdminAuditList } from './use-admin-audit';
+export { ADMIN_SECURITY_KINDS, useAdminSecurityList } from './use-admin-security';
+export { useAdminInsurerList } from './use-admin-insurers';
+export { useAdminNabidhList, useAdminNabidhTotals } from './use-admin-nabidh';
+export type { AdminNabidhRow, AdminNabidhTotals } from './use-admin-nabidh';
+export type { AdminInsurerRow, AdminInsurerTotals } from './use-admin-insurers';
+export type { AdminSecurityCounts, AdminSecurityEventRow, AdminSecurityKind } from './use-admin-security';
+export type { AdminAuditAction, AdminAuditFilters, AdminAuditListRow } from './use-admin-audit';
+export type { AdminClinicListRow, AdminUnlinkedDoctorListRow } from './use-admin-clinic-lists';
 export type {
   AdminComplianceData,
   AdminDiagnosticsData,

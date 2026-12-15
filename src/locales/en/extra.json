@@ -3319,6 +3319,845 @@
       "featureOutcomesTitle": "Outcomes",
       "featureOutcomesBody": "Correlation between AI guidance and clinician decisions.",
       "actionBack": "Back to admin"
+    },
+    "portal": {
+      "roles": {
+        "patient": "Patient",
+        "doctor": "Doctor",
+        "nurse": "Nurse",
+        "pharmacy": "Pharmacy",
+        "lab": "Lab",
+        "insurance": "Insurance",
+        "clinic": "Clinic",
+        "facility_admin": "Facility admin",
+        "super_admin": "Super admin"
+      },
+      "users": {
+        "change": {
+          "titleRole": "Change role",
+          "titleSuspend": "Suspend account",
+          "titleReactivate": "Reactivate account",
+          "bodyRole": "The user gets the new role from their next sign-in.",
+          "bodySuspend": "The user is signed out and can't sign in until the account is reactivated.",
+          "bodyReactivate": "The user can sign in again.",
+          "labelUser": "User",
+          "labelEmail": "Email",
+          "labelRole": "Role",
+          "labelFrom": "From",
+          "labelTo": "To",
+          "warnGrantAdmin": "A super admin can see and change every user, organisation and setting on the platform.",
+          "warnRemoveAdmin": "This removes the user's super admin access.",
+          "reason": "Reason (required)",
+          "reasonHint": "Saved in the audit log with your name.",
+          "cancel": "Cancel",
+          "confirmRole": "Change role",
+          "confirmSuspend": "Suspend",
+          "confirmReactivate": "Reactivate",
+          "saving": "Saving…"
+        },
+        "saved": {
+          "role": "Role changed for {{name}}.",
+          "suspended": "{{name}} is suspended and signed out.",
+          "reactivated": "{{name}} can sign in again."
+        },
+        "list": {
+          "loading": "Loading users…",
+          "showing_one": "Showing {{shown}} of {{count}} user",
+          "showing_other": "Showing {{shown}} of {{count}} users",
+          "showMore_one": "Show more ({{count}} left)",
+          "showMore_other": "Show more ({{count}} left)",
+          "loadingMore": "Loading…",
+          "searchLabel": "Search users",
+          "searchPlaceholder": "Search by name, email or phone",
+          "noMatch": "No users match this search.",
+          "reset": "Reset search",
+          "empty": "No users yet.",
+          "loadFailed": "Users couldn't be loaded.",
+          "retry": "Try again"
+        },
+        "title": "All platform users",
+        "table": {
+          "user": "User",
+          "role": "Role",
+          "email": "Email",
+          "city": "City",
+          "joined": "Joined",
+          "lastSignIn": "Last sign-in",
+          "status": "Status",
+          "actions": "Actions",
+          "neverSignedIn": "Never",
+          "roleFor": "Role of {{name}}",
+          "suspend": "Suspend",
+          "reactivate": "Reactivate"
+        },
+        "status": {
+          "active": "Active",
+          "suspended": "Suspended",
+          "onboarding": "Onboarding"
+        }
+      },
+      "errors": {
+        "reasonRequired": "Enter a reason.",
+        "reasonTooLong": "The reason is too long (500 characters at most).",
+        "ownRole": "You can't change your own role.",
+        "ownSuspend": "You can't suspend your own account.",
+        "sameRole": "The user already has this role.",
+        "sameStatus": "The account already has this status.",
+        "userNotFound": "This user wasn't found. Reload the list and try again.",
+        "noPermission": "Only an active super admin can do this.",
+        "notSaved": "The change wasn't saved. Try again.",
+        "saveFailed": "The change couldn't be saved. Try again.",
+        "orgNotFound": "This organization wasn't found. Reload the page and try again.",
+        "sameOrgStatus": "The organization already has this status.",
+        "titleRequired": "Enter a job title.",
+        "titleTooLong": "The job title is too long (120 characters at most).",
+        "membersKind": "Members can be added to pharmacy and insurance organizations only.",
+        "noUserWithEmail": "No account has this email.",
+        "memberNotActive": "This account is not active.",
+        "memberRoleMismatch": "This account's role doesn't match the organization type.",
+        "alreadyMember": "This person is already a member.",
+        "notMember": "This person is not a member.",
+        "membershipEnded": "This membership has already ended.",
+        "orgNameRequired": "Enter the organization name.",
+        "fieldTooLong": "One of the fields is too long.",
+        "contactEmailInvalid": "The contact email doesn't look right.",
+        "nothingChanged": "Nothing was changed.",
+        "clinicAdminNotClinic": "The clinic admin email belongs to an account that isn't a clinic account. Change its role on the Users page first (that change is recorded with a reason).",
+        "clinicAdminInactive": "The clinic admin account is suspended. Reactivate it on the Users page first.",
+        "sameClinicStatus": "The clinic already has this status.",
+        "alreadyLinked": "This doctor is already linked to this clinic.",
+        "doctorInactive": "This doctor's account is not active.",
+        "clinicNotFound": "This clinic wasn't found. Reload the page and try again.",
+        "doctorNotFound": "This doctor wasn't found. Reload the page and try again.",
+        "incidentTitleRequired": "Enter a title for the incident.",
+        "incidentTitleTooLong": "The title is too long (200 characters at most).",
+        "incidentSummaryRequired": "Enter a summary of the incident.",
+        "incidentSummaryTooLong": "The summary is too long (2,000 characters at most).",
+        "incidentSeverity": "Choose a severity.",
+        "incidentStatus": "Choose a status.",
+        "incidentFuture": "The detection time can't be in the future.",
+        "incidentAffected": "Records affected can't be negative.",
+        "incidentNotFound": "This incident no longer exists. Reload the page.",
+        "samePlanStatus": "The plan already has this status. Reload the page.",
+        "planStatusByButton": "Use Activate or Deactivate to change a plan's status.",
+        "planNotFound": "This plan no longer exists. Reload the page.",
+        "planNameRequired": "Enter the plan name.",
+        "planProviderRequired": "Enter the insurer (provider)."
+      },
+      "doctors": {
+        "licence": {
+          "pending": "Waiting for review",
+          "active": "Active",
+          "expiring": "Expires soon",
+          "expired": "Expired",
+          "suspended": "Suspended",
+          "rejected": "Rejected"
+        },
+        "table": {
+          "doctor": "Doctor",
+          "licence": "DHA licence",
+          "specialty": "Specialty",
+          "clinics": "Clinics",
+          "expiry": "Licence expiry",
+          "checkedBy": "Checked by",
+          "checkedByValue": "{{name}} · {{date}}",
+          "actions": "Actions",
+          "review": "Review licence",
+          "reviewFor": "Review the licence of {{name}}"
+        },
+        "list": {
+          "searchLabel": "Search doctors",
+          "searchPlaceholder": "Search by name, email, licence, specialty or clinic",
+          "loading": "Loading doctors…",
+          "loadFailed": "Doctors couldn't be loaded.",
+          "retry": "Try again",
+          "noMatch": "No doctors match this search or tab.",
+          "reset": "Reset",
+          "empty": "No doctors yet.",
+          "loadingMore": "Loading…",
+          "showing_one": "Showing {{shown}} of {{count}} doctor",
+          "showing_other": "Showing {{shown}} of {{count}} doctors",
+          "showMore_one": "Show more ({{count}} left)",
+          "showMore_other": "Show more ({{count}} left)",
+          "specialtyLabel": "Filter by specialty",
+          "allSpecialties": "All specialties"
+        },
+        "tabs": {
+          "all_one": "All ({{count}})",
+          "all_other": "All ({{count}})",
+          "pending_one": "Waiting for review ({{count}})",
+          "pending_other": "Waiting for review ({{count}})",
+          "expiring_one": "Expires within 30 days ({{count}})",
+          "expiring_other": "Expires within 30 days ({{count}})",
+          "expired_one": "Expired ({{count}})",
+          "expired_other": "Expired ({{count}})",
+          "blocked_one": "Suspended or rejected ({{count}})",
+          "blocked_other": "Suspended or rejected ({{count}})",
+          "active_one": "Active ({{count}})",
+          "active_other": "Active ({{count}})"
+        },
+        "summary": {
+          "label": "Doctor licences",
+          "pending": {
+            "label": "Waiting for review",
+            "caption": "No licence decision recorded yet"
+          },
+          "expiring": {
+            "label": "Expires within 30 days",
+            "caption": "Active licences that end soon"
+          },
+          "expired": {
+            "label": "Expired",
+            "caption": "The licence date has passed"
+          },
+          "blocked": {
+            "label": "Suspended or rejected",
+            "caption": "Recorded by an admin"
+          }
+        },
+        "linkToClinic": "Link a doctor to a clinic",
+        "title": "Doctors",
+        "subtitle": "DHA licence checks for every doctor on the platform"
+      },
+      "licence": {
+        "title": "DHA licence decision",
+        "close": "Close",
+        "status": "Status",
+        "statuses": {
+          "pending": "Pending",
+          "active": "Active",
+          "expired": "Expired",
+          "suspended": "Suspended",
+          "rejected": "Rejected"
+        },
+        "number": "Licence number",
+        "expiry": "Licence expiry",
+        "evidence": "Evidence",
+        "evidencePlaceholder": "Where and how the licence was checked (e.g. Sheryan lookup against the Emirates ID, reference number)",
+        "cancel": "Cancel",
+        "save": "Save decision",
+        "saving": "Saving…",
+        "errors": {
+          "activeNeedsDetails": "An active licence needs the licence number, expiry date and evidence of the check.",
+          "noPermission": "Only an active super admin can record a licence decision.",
+          "needsNumber": "Enter the licence number.",
+          "needsFutureExpiry": "An active licence needs an expiry date that has not passed.",
+          "needsEvidence": "Describe how the licence was checked.",
+          "doctorNotFound": "This doctor wasn't found. Reload the list and try again.",
+          "clinicNotFound": "This clinic wasn't found. Reload the list and try again.",
+          "saveFailed": "The decision couldn't be saved. Try again."
+        }
+      },
+      "clinicLicences": {
+        "title": "Clinic DHA licences",
+        "note": "The badge shows only when the licence is active and its expiry date has not passed. Expired licences are set to Expired every night.",
+        "loadFailed": "Clinic licences couldn't be loaded.",
+        "empty": "No clinics to review.",
+        "name": "Clinic",
+        "status": "Status",
+        "licence": "Licence",
+        "expiry": "Expiry",
+        "checked": "Checked by",
+        "badge": "Badge",
+        "shown": "Shown",
+        "hidden": "Hidden",
+        "record": "Record decision",
+        "recordFor": "Record a licence decision for {{name}}"
+      },
+      "orgs": {
+        "status": {
+          "active": "Active",
+          "pending": "Pending",
+          "suspended": "Suspended",
+          "archived": "Archived"
+        },
+        "statusChange": {
+          "open": "Change status",
+          "openFor": "Change the status of {{name}}",
+          "title": "Change organization status",
+          "organization": "Organization",
+          "current": "Current status",
+          "newStatus": "New status",
+          "save": "Change status",
+          "saved": "{{name}} is now {{status}}."
+        },
+        "members": {
+          "open": "Members",
+          "openFor": "Members of {{name}}",
+          "title": "Members of {{name}}",
+          "current": "Current members",
+          "loading": "Loading members…",
+          "loadFailed": "Members couldn't be loaded.",
+          "none": "No members yet.",
+          "since": "{{title}} · since {{date}}",
+          "end": "End membership",
+          "endFor": "End the membership of {{name}}",
+          "endNote": "They can no longer open this organization's portal.",
+          "confirmEnd": "End membership",
+          "past": "Past members",
+          "pastRow": "{{name}} · ended {{date}}",
+          "addTitle": "Add a member",
+          "addHintPharmacy": "The person must already have a pharmacy account.",
+          "addHintInsurance": "The person must already have an insurance account.",
+          "email": "Email of the account",
+          "jobTitle": "Job title",
+          "add": "Add member",
+          "added": "{{email}} was added.",
+          "ended": "The membership of {{name}} has ended.",
+          "otherKinds": "Members can be added to pharmacy and insurance organizations only. The lab portal uses its own staff list."
+        },
+        "card": {
+          "activeMembers": "Active members"
+        },
+        "edit": {
+          "open": "Edit",
+          "openFor": "Edit the details of {{name}}",
+          "title": "Edit {{name}}",
+          "name": "Organization name",
+          "city": "City",
+          "contactName": "Primary contact name",
+          "contactEmail": "Primary contact email",
+          "notes": "Notes",
+          "note": "The type and status are changed elsewhere. The changes are saved in the audit log with your name.",
+          "save": "Save changes",
+          "saved": "{{name}} was updated."
+        },
+        "kind": {
+          "hospital": "Hospital",
+          "clinic": "Clinic",
+          "lab": "Laboratory",
+          "pharmacy": "Pharmacy",
+          "insurance": "Insurance"
+        },
+        "kindDescription": {
+          "hospital": "Multi-specialty facility with inpatient services.",
+          "clinic": "Outpatient or specialty clinic group.",
+          "lab": "Pathology and/or imaging lab provider.",
+          "pharmacy": "Retail or hospital pharmacy chain.",
+          "insurance": "Insurance carrier or TPA."
+        },
+        "onboard": {
+          "title": "Onboard organization",
+          "subtitle": "The organization starts as Pending. Change its status and add its members from its card.",
+          "type": "Organization type",
+          "seats": "Seats allocated",
+          "create": "Create organization",
+          "creating": "Creating…",
+          "created": "{{name}} ({{kind}}) was created as Pending."
+        },
+        "page": {
+          "title": "Organizations",
+          "subtitle": "Pharmacies, labs, insurers and other organizations on the platform",
+          "onboardPharmacy": "Onboard pharmacy",
+          "onboardLab": "Onboard lab",
+          "add": "Add organization",
+          "filters": "Filters",
+          "searchLabel": "Search organizations",
+          "searchPlaceholder": "Name, city or notes",
+          "status": "Status",
+          "clear": "Clear filters",
+          "count": {
+            "hospital": "Hospitals:",
+            "clinic": "Clinics:",
+            "lab": "Labs:",
+            "pharmacy": "Pharmacies:",
+            "insurance": "Insurers:",
+            "total": "Total:"
+          },
+          "empty": "No organizations yet.",
+          "noMatch": "No organizations match these filters.",
+          "showing_one": "Showing {{shown}} of {{count}} organization",
+          "showing_other": "Showing {{shown}} of {{count}} organizations"
+        }
+      },
+      "clinics": {
+        "adminEmailHint": "The clinic admin email must belong to an active clinic account. Onboarding never changes anyone's role.",
+        "suspendTitle": "Suspend {{name}}",
+        "reactivateTitle": "Reactivate {{name}}",
+        "suspendBody": "Patients can no longer book this clinic's doctors, and its organization is suspended too.",
+        "reactivateBody": "Patients can book this clinic's doctors again, and its organization is active again.",
+        "doctorsLoadFailed": "This clinic's doctors couldn't be loaded.",
+        "linkStatus": {
+          "accepted": "Linked (accepted the clinic's invitation)",
+          "active": "Linked by an admin",
+          "pending": "Invitation pending",
+          "invited": "Invitation pending",
+          "suspended": "Suspended",
+          "rejected": "Rejected",
+          "declined": "Declined",
+          "removed": "Removed",
+          "cancelled": "Cancelled",
+          "other": "Unknown status"
+        },
+        "list": {
+          "searchLabel": "Search clinics",
+          "noMatch": "No clinics match this search.",
+          "showing_one": "Showing {{shown}} of {{count}} clinic",
+          "showing_other": "Showing {{shown}} of {{count}} clinics"
+        },
+        "picker": {
+          "searchClinics": "Search clinics",
+          "searchClinicsPlaceholder": "Type a clinic name, city or licence",
+          "searchDoctors": "Search doctors without a clinic",
+          "searchDoctorsPlaceholder": "Type a name, email, specialty or licence",
+          "loading": "Loading…",
+          "loadFailed": "The list couldn't be loaded.",
+          "noMatch": "No matches. Try another search.",
+          "narrow_one": "Showing the first {{shown}} of {{count}} match. Type to narrow the list.",
+          "narrow_other": "Showing the first {{shown}} of {{count}} matches. Type to narrow the list.",
+          "clinicLabel": "Clinic"
+        }
+      },
+      "audit": {
+        "subtitle": "Changes recorded by the platform. They can't be edited or deleted.",
+        "list": {
+          "searchLabel": "Search the audit log",
+          "searchPlaceholder": "Search by person, email, record ID or area",
+          "actionLabel": "Filter by action",
+          "allActions": "All actions",
+          "areaLabel": "Filter by area",
+          "allAreas": "All areas",
+          "from": "From (Dubai date)",
+          "to": "To (Dubai date)",
+          "reset": "Reset filters",
+          "datesBackwards": "The end date is before the start date. The dates are not applied.",
+          "loadFailed": "The audit log couldn't be loaded.",
+          "loading": "Loading the audit log…",
+          "noMatch": "No audit events match these filters.",
+          "empty": "No audit events yet.",
+          "showing_one": "Showing {{shown}} of {{count}} event",
+          "showing_other": "Showing {{shown}} of {{count}} events",
+          "reason": "Reason:",
+          "changed": "Changed: {{fields}}"
+        },
+        "actions": {
+          "create": "Created",
+          "update": "Changed",
+          "delete": "Deleted",
+          "access": "Viewed"
+        },
+        "areas": {
+          "user_profiles": "User account",
+          "organizations": "Organization",
+          "organization_members": "Organization member",
+          "facilities": "Clinic",
+          "facility_staff": "Clinic doctor link",
+          "doctor_profiles": "Doctor licence",
+          "clinic_record_consents": "Record access consent",
+          "facility_nabidh_settings": "Clinic NABIDH settings",
+          "conversations": "Conversation",
+          "medication_change_requests": "Medication change request",
+          "seed": "Example data (seed)",
+          "admin_incidents": "Incident"
+        },
+        "fields": {
+          "role": "Role",
+          "account_status": "Account status",
+          "status": "Status",
+          "is_active": "Active",
+          "ends_at": "End date",
+          "assigned_staff_id": "Assigned staff",
+          "dha_status": "DHA licence status",
+          "license_number": "Licence number",
+          "license_expiry": "Licence expiry",
+          "dha_verification_evidence": "Licence evidence",
+          "credentials": "Credentials",
+          "credentials_expiry": "Credentials expiry",
+          "name": "Name",
+          "name_en": "Name (English)",
+          "name_ar": "Name (Arabic)",
+          "city": "City",
+          "phone": "Phone",
+          "email": "Email",
+          "notes": "Notes",
+          "kind": "Type",
+          "regulator_reported": "Reported to the regulator",
+          "severity": "Severity",
+          "title": "Title",
+          "affected_records": "Records affected"
+        },
+        "title": "Audit Logs",
+        "system": "System",
+        "columns": {
+          "actor": "Who",
+          "action": "Action",
+          "area": "Area",
+          "details": "Details",
+          "record": "Record",
+          "when": "When (Dubai)"
+        }
+      },
+      "security": {
+        "title": "Security",
+        "subtitle": "Admin access, role changes and suspensions, from the audit log.",
+        "tilesLabel": "Security events in the last 30 days",
+        "last30Days": "Last 30 days",
+        "kinds": {
+          "admin_granted": "Admin access granted",
+          "admin_removed": "Admin access removed",
+          "role_changed": "Role changed",
+          "suspended": "Suspended",
+          "reactivated": "Reactivated"
+        },
+        "searchLabel": "Search security events",
+        "searchPlaceholder": "Search by the name or email of either person",
+        "kindLabel": "Filter by event",
+        "allKinds": "All events",
+        "change": "{{from}} → {{to}}",
+        "by": "By {{name}}",
+        "system": "the system",
+        "unknownAccount": "Account not found",
+        "loadFailed": "Security events couldn't be loaded.",
+        "loading": "Loading security events…",
+        "noMatch": "No security events match these filters.",
+        "empty": "No security events yet.",
+        "showing_one": "Showing {{shown}} of {{count}} event",
+        "showing_other": "Showing {{shown}} of {{count}} events"
+      },
+      "incidents": {
+        "title": "Incidents register",
+        "empty": "No incidents recorded.",
+        "detected": "Detected {{when}}",
+        "resolved": "Closed {{when}}",
+        "affected_one": "{{formatted}} record affected",
+        "affected_other": "{{formatted}} records affected",
+        "reported": "Reported to the regulator",
+        "fieldSeverity": "Severity",
+        "fieldAffected": "Records affected",
+        "fieldReported": "Reported to the regulator (DHA)",
+        "severity": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High",
+          "critical": "Critical"
+        },
+        "status": {
+          "open": "Open",
+          "investigating": "Investigating",
+          "mitigated": "Mitigated",
+          "closed": "Closed"
+        },
+        "record": {
+          "open": "Record incident",
+          "title": "Record an incident",
+          "hint": "Saved in the audit log with your name. The summary is not copied to the audit log.",
+          "fieldTitle": "Title",
+          "fieldSummary": "Summary",
+          "summaryHint": "Describe what happened. Don't include patient names or health details.",
+          "fieldDate": "Detected on (Dubai)",
+          "fieldTime": "At (Dubai time)",
+          "timeHint": "Leave both empty to use the current time.",
+          "timeBoth": "Fill in both the date and the time, or leave both empty.",
+          "save": "Record incident",
+          "saved": "Incident recorded."
+        },
+        "change": {
+          "open": "Change status",
+          "openFor": "Change the status of {{title}}",
+          "title": "Change status: {{title}}",
+          "body": "Now: {{status}}. Closing records the time it was closed; reopening clears it.",
+          "newStatus": "New status",
+          "confirm": "Save status",
+          "saved": "Incident updated."
+        }
+      },
+      "compliance": {
+        "title": "DHA Compliance",
+        "subtitle": "Incidents register and audit activity.",
+        "loadFailed": "Compliance data couldn't be loaded.",
+        "openIncidents": "Open incidents",
+        "auditEvents30d": "Audit events, last 30 days",
+        "openHighSeverity": "Open high or critical incidents"
+      },
+      "patients": {
+        "title": "Patients",
+        "showing_one": "Showing {{shown}} of {{count}} patient",
+        "showing_other": "Showing {{shown}} of {{count}} patients",
+        "tiles": {
+          "label": "Patient accounts",
+          "all": "All patients",
+          "active": "Active",
+          "suspended": "Suspended",
+          "newThisMonth": "Joined this month",
+          "signedIn30d": "Signed in, last 30 days",
+          "loadFailed": "Patient counts couldn't be loaded."
+        }
+      },
+      "insurers": {
+        "title": "Insurers",
+        "tiles": {
+          "insurers": "Insurers",
+          "members": "Active members",
+          "claimsToday": "Claims today",
+          "claimsTodayValue": "{{value}} total (Dubai day)",
+          "fraud": "Open fraud alerts"
+        },
+        "card": {
+          "members": "Active members",
+          "claimsToday": "Claims today",
+          "pending": "Claims waiting for a decision",
+          "fraud": "Open fraud alerts"
+        },
+        "searchLabel": "Search insurers",
+        "searchPlaceholder": "Search by name or city",
+        "loadFailed": "Insurers couldn't be loaded.",
+        "loading": "Loading insurers…",
+        "noMatch": "No insurers match this search.",
+        "empty": "No insurance organizations yet. Onboard one from Organizations.",
+        "showing_one": "Showing {{shown}} of {{count}} insurer",
+        "showing_other": "Showing {{shown}} of {{count}} insurers"
+      },
+      "plans": {
+        "status": {
+          "deactivateTitle": "Deactivate {{name}}",
+          "activateTitle": "Activate {{name}}",
+          "deactivateBody_one": "{{count}} patient has this plan. It stays on their record, but the plan is no longer offered to new patients.",
+          "deactivateBody_other": "{{count}} patients have this plan. It stays on their records, but the plan is no longer offered to new patients.",
+          "activateBody_one": "{{count}} patient has this plan. The plan is offered to patients again.",
+          "activateBody_other": "{{count}} patients have this plan. The plan is offered to patients again.",
+          "patientsUnknown": "The number of patients with this plan couldn't be checked.",
+          "deactivate": "Deactivate",
+          "activate": "Activate",
+          "deactivated": "Insurance plan deactivated.",
+          "activated": "Insurance plan activated."
+        },
+        "form": {
+          "provider": "Insurer (provider)",
+          "name": "Plan name",
+          "coverage": "Coverage type",
+          "network": "Network",
+          "limit": "Annual limit (AED)",
+          "coPay": "Co-pay (%)",
+          "create": "Create plan",
+          "update": "Save changes",
+          "created": "Insurance plan created.",
+          "updated": "Insurance plan updated.",
+          "limitInvalid": "The annual limit must be 0 or more.",
+          "coPayInvalid": "The co-pay must be between 0 and 100%."
+        },
+        "title": "Insurance plan catalog",
+        "subtitle": "Patients choose from these plans; only active plans are offered.",
+        "count_one": "{{formatted}} plan",
+        "count_other": "{{formatted}} plans",
+        "loadFailed": "Insurance plans couldn't be loaded.",
+        "empty": "No insurance plans yet.",
+        "active": "Active",
+        "inactive": "Inactive",
+        "edit": "Edit",
+        "editFor": "Edit {{name}}",
+        "columns": {
+          "provider": "Insurer",
+          "plan": "Plan",
+          "coverage": "Coverage",
+          "limit": "Annual limit",
+          "coPay": "Co-pay",
+          "status": "Status",
+          "actions": "Actions"
+        }
+      },
+      "insurance": {
+        "title": "Insurance",
+        "subtitle": "Insurers on the platform and the insurance plan catalog.",
+        "onboard": "Onboard Insurer Org"
+      },
+      "ai": {
+        "title": "AI Analytics",
+        "subtitle": "How the AI health assistant is used, from its own records.",
+        "usage": {
+          "label": "AI chat use",
+          "loadFailed": "AI figures couldn't be loaded.",
+          "sessionsToday": "Chats today",
+          "dubaiDay": "Dubai day",
+          "sessions7d": "Chats, last 7 days",
+          "sessions30d": "Chats, last 30 days",
+          "signedInGuests": "{{signedIn}} signed in · {{guests}} guests",
+          "questions30d": "Questions, last 30 days",
+          "replies30d": "AI replies, last 30 days",
+          "ratings30d": "Ratings, last 30 days",
+          "helpfulValue": "{{helpful}} 👍 · {{notHelpful}} 👎",
+          "helpfulShare": "{{percent}}% rated helpful",
+          "noRatings": "No ratings yet"
+        }
+      },
+      "services": {
+        "noLiveChecks": "No live health checks are recorded. A service shows here only when a health monitor has checked it in the last 15 minutes.",
+        "integrationsTitle": "Integrations",
+        "systemTitle": "System Health",
+        "subtitle": "Health checks recorded in the last 15 minutes.",
+        "loadFailed": "Health checks couldn't be loaded.",
+        "latency": "Response time",
+        "ms": "{{value}} ms",
+        "checked": "Checked {{when}}",
+        "status": {
+          "healthy": "Healthy",
+          "degraded": "Slow",
+          "down": "Down",
+          "unknown": "Not known"
+        },
+        "category": {
+          "core": "Platform",
+          "integration": "Integration",
+          "ai": "AI"
+        }
+      },
+      "nabidh": {
+        "title": "NABIDH",
+        "subtitle": "What clinics and labs have sent to NABIDH, from their own records.",
+        "listTitle": "Clinics and labs",
+        "loadFailed": "NABIDH records couldn't be loaded.",
+        "loading": "Loading NABIDH records…",
+        "noMatch": "No clinics or labs match this search.",
+        "empty": "No clinics or labs yet.",
+        "searchLabel": "Search clinics and labs",
+        "searchPlaceholder": "Search by name",
+        "showing_one": "Showing {{shown}} of {{count}} clinic or lab",
+        "showing_other": "Showing {{shown}} of {{count}} clinics and labs",
+        "tiles": {
+          "clinicsSending": "Clinics sending",
+          "ofClinics": "{{enabled}} of {{clinics}}",
+          "waiting": "Waiting to send",
+          "blocked": "Blocked",
+          "failed": "Failed",
+          "sentToday": "Sent today (Dubai)"
+        },
+        "kind": {
+          "clinic": "Clinic",
+          "lab": "Lab"
+        },
+        "card": {
+          "sendingOn": "Sending to NABIDH",
+          "sendingOff": "Not sending",
+          "expires": "NABIDH credentials expire {{date}}",
+          "expiresSoon": "NABIDH credentials expire soon: {{date}}",
+          "expired": "NABIDH credentials expired {{date}}",
+          "waiting": "Waiting",
+          "blocked": "Blocked",
+          "failed": "Failed",
+          "sentToday": "Sent today",
+          "accepted": "Accepted",
+          "lastFailed": "Last failure {{when}}"
+        }
+      },
+      "revenue": {
+        "title": "Revenue",
+        "subtitle": "Payments taken on the platform.",
+        "empty": "No revenue is recorded on the platform yet. The platform has no payment or billing records, so there is nothing to show."
+      },
+      "settings": {
+        "title": "Platform Settings",
+        "subtitle": "Settings the admin manages for the whole platform.",
+        "empty": "No platform settings are managed here yet. The old feature flags were not used by the app, so they are not shown."
+      },
+      "frame": {
+        "superAdmin": "Super admin",
+        "loadFailed": "Some admin figures couldn't be loaded.",
+        "loading": "Loading the admin portal…",
+        "portalName": "Super Admin Portal",
+        "signOut": "Sign Out",
+        "breadcrumb": "Admin Portal",
+        "openAudit": "Open audit log",
+        "tabSuffix": "CeenAiX Admin"
+      },
+      "nav": {
+        "items": {
+          "dashboard": "Dashboard",
+          "patients": "Patients",
+          "doctors": "Doctors",
+          "organizations": "Organizations",
+          "clinics": "Clinics",
+          "insurance": "Insurance",
+          "users": "Users",
+          "ai": "AI Analytics",
+          "integrations": "Integrations",
+          "revenue": "Revenue",
+          "nabidh": "NABIDH",
+          "compliance": "DHA Compliance",
+          "audit": "Audit Logs",
+          "security": "Security",
+          "system": "System Health",
+          "settings": "Platform Settings"
+        },
+        "titles": {
+          "dashboard": "Platform Dashboard",
+          "patients": "Patients",
+          "doctors": "Doctors",
+          "organizations": "Organizations",
+          "clinics": "Clinics",
+          "insurance": "Insurance",
+          "users": "Users",
+          "ai": "AI Analytics",
+          "integrations": "Integrations",
+          "revenue": "Revenue",
+          "nabidh": "NABIDH",
+          "compliance": "DHA Compliance",
+          "audit": "Audit Logs",
+          "security": "Security",
+          "system": "System Health",
+          "settings": "Platform Settings",
+          "diagnostics": "Diagnostics"
+        },
+        "sections": {
+          "overview": "Overview",
+          "users": "Users & organizations",
+          "platform": "Platform",
+          "compliance": "Compliance & security",
+          "system": "System"
+        }
+      },
+      "dashboard": {
+        "attention": {
+          "title": "Needs attention",
+          "loading": "Checking…",
+          "none": "Nothing needs attention right now.",
+          "someFailed": "Some items couldn't be checked.",
+          "incidents_one": "{{formatted}} open high or critical incident",
+          "incidents_other": "{{formatted}} open high or critical incidents",
+          "nabidh_one": "{{formatted}} NABIDH submission failed or blocked",
+          "nabidh_other": "{{formatted}} NABIDH submissions failed or blocked",
+          "licenceExpired_one": "{{formatted}} doctor licence expired",
+          "licenceExpired_other": "{{formatted}} doctor licences expired",
+          "licenceExpiring_one": "{{formatted}} doctor licence expires within 30 days",
+          "licenceExpiring_other": "{{formatted}} doctor licences expire within 30 days",
+          "licencePending_one": "{{formatted}} doctor licence waiting for a decision",
+          "licencePending_other": "{{formatted}} doctor licences waiting for a decision",
+          "orgsPending_one": "{{formatted}} organization pending",
+          "orgsPending_other": "{{formatted}} organizations pending"
+        },
+        "tiles": {
+          "label": "Platform figures",
+          "patients": "Patients",
+          "patientsCaption": "{{joined}} joined this month · {{signedIn}} signed in, last 30 days",
+          "doctors": "Doctors",
+          "doctorsCaption": "{{valid}} with a valid licence · {{pending}} waiting for a decision",
+          "organizations": "Organizations",
+          "ai": "AI chats today",
+          "aiCaption": "{{month}} in the last 30 days",
+          "failed": "Couldn't be loaded.",
+          "orgKind": {
+            "clinic_one": "{{formatted}} clinic",
+            "clinic_other": "{{formatted}} clinics",
+            "hospital_one": "{{formatted}} hospital",
+            "hospital_other": "{{formatted}} hospitals",
+            "pharmacy_one": "{{formatted}} pharmacy",
+            "pharmacy_other": "{{formatted}} pharmacies",
+            "lab_one": "{{formatted}} lab",
+            "lab_other": "{{formatted}} labs",
+            "insurance_one": "{{formatted}} insurer",
+            "insurance_other": "{{formatted}} insurers"
+          }
+        },
+        "shortcuts": {
+          "title": "Shortcuts",
+          "doctors": "Doctors",
+          "organizations": "Organizations",
+          "ai": "AI usage",
+          "compliance": "Compliance",
+          "audit": "Audit log",
+          "systemHealth": "System health"
+        },
+        "title": "Platform Dashboard",
+        "subtitle": "{{date}} · {{time}} Dubai time"
+      }
     }
   },
   "lab": {
