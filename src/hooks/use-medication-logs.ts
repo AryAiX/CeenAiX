@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { CLINIC_TIME_ZONE, calendarDayKeyInTimeZone } from '../lib/i18n-ui';
 import { supabase } from '../lib/supabase';
 
 export interface UseMedicationLogsResult {
@@ -10,15 +11,16 @@ export interface UseMedicationLogsResult {
   clearError: () => void;
 }
 
-const todayIsoDate = () => new Date().toISOString().split('T')[0];
+// QA-547: "today" is the UAE calendar day, not the UTC day, so a dose marked between midnight and 4 am counts for the right day.
+const todayIsoDate = () => calendarDayKeyInTimeZone(new Date(), CLINIC_TIME_ZONE);
 
-/** Last 7 dates, oldest first and ending today, as YYYY-MM-DD in UTC. */
+/** Last 7 dates, oldest first and ending today (UAE calendar day), as YYYY-MM-DD. */
 export function lastSevenIsoDates(): string[] {
   const dates: string[] = [];
-  const todayUtc = new Date();
+  const today = new Date(`${todayIsoDate()}T00:00:00Z`);
   for (let offset = 6; offset >= 0; offset -= 1) {
-    const day = new Date(todayUtc);
-    day.setUTCDate(todayUtc.getUTCDate() - offset);
+    const day = new Date(today);
+    day.setUTCDate(today.getUTCDate() - offset);
     dates.push(day.toISOString().split('T')[0]);
   }
   return dates;
