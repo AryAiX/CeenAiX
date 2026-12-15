@@ -428,12 +428,16 @@ export const PatientDashboard: React.FC = () => {
     ? specialtyLabel(t, i18n.language, nextAppointment.specialty)
     : t('shared.careVisit');
   const nextAppointmentStatusTone = nextAppointment?.status === 'confirmed' ? 'green' : 'teal';
+  // QA-537: the place is the doctor's city or "to be confirmed", never the patient's own city or a default city,
+  // and Directions only shows when there is a real place to go to.
+  const nextAppointmentCity = nextAppointment?.doctorCity?.trim() || null;
   const nextAppointmentPlace =
     nextAppointment?.type === 'virtual'
       ? t('patient.appointments.filterTeleconsult')
       : `${t('patient.appointments.filterInPerson')} · ${
-          nextAppointment?.doctorCity || profile?.city?.trim() || localCopy.dateLocation
+          nextAppointmentCity ?? t('shared.clinicTbd', { defaultValue: 'Clinic location to be confirmed' })
         }`;
+  const showNextAppointmentDirections = nextAppointment?.type !== 'virtual' && nextAppointmentCity !== null;
   // QA-536: an active policy does not mean this visit is covered (nothing checks the doctor, network or service),
   // so the line says only what is on file.
   const nextAppointmentCoverage = !insurance
@@ -778,9 +782,9 @@ export const PatientDashboard: React.FC = () => {
                 </div>
               </div>
               <div
-                className={`mt-2.5 grid ${nextAppointment.type !== 'virtual' ? 'grid-cols-[40px_1fr_1fr]' : 'grid-cols-2'} gap-2 border-t border-slate-100 pt-2.5 xl:mt-0 xl:flex xl:items-center xl:border-0 xl:pt-0`}
+                className={`mt-2.5 grid ${showNextAppointmentDirections ? 'grid-cols-[40px_1fr_1fr]' : 'grid-cols-2'} gap-2 border-t border-slate-100 pt-2.5 xl:mt-0 xl:flex xl:items-center xl:border-0 xl:pt-0`}
               >
-                {nextAppointment.type !== 'virtual' ? (
+                {showNextAppointmentDirections ? (
                   <button
                     type="button"
                     onClick={() => setDirectionsOpen(true)}
@@ -1556,10 +1560,10 @@ export const PatientDashboard: React.FC = () => {
         </div>
       </div>
 
-      {directionsOpen && nextAppointment ? (
+      {directionsOpen && nextAppointment && nextAppointmentCity ? (
         <DirectionsSheet
           placeName={nextAppointment.doctorName}
-          address={nextAppointment.doctorCity || profile?.city?.trim() || 'Dubai, UAE'}
+          address={nextAppointmentCity}
           onClose={() => setDirectionsOpen(false)}
         />
       ) : null}

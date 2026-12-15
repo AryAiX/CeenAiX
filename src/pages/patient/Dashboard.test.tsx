@@ -1,4 +1,5 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../i18n';
@@ -137,6 +138,39 @@ describe('PatientDashboard', () => {
       const card = await nextAppointmentCard();
       expect(await within(card).findByText('لا يوجد تأمين مرتبط')).toBeInTheDocument();
       expect(screen.queryByText('يشمله التأمين')).not.toBeInTheDocument();
+    });
+  });
+  describe('place and directions on the next appointment (QA-537)', () => {
+    const nextAppointmentCard = async () => {
+      renderDashboard();
+      const [doctor] = await screen.findAllByText('Dr Test Doctor');
+      return doctor.closest('div.xl\\:grid') as HTMLElement;
+    };
+
+    it("does not show the patient's own city as the visit place when the doctor's city is unknown", async () => {
+      tables.user_profiles = [{ user_id: 'doctor-1', full_name: 'Dr Test Doctor', city: null }];
+      const card = await nextAppointmentCard();
+      expect(await within(card).findByText(/Clinic location to be confirmed/)).toBeInTheDocument();
+      expect(within(card).queryByText(/Sharjah|Dubai, UAE/)).not.toBeInTheDocument();
+      expect(within(card).queryByRole('button', { name: 'Directions' })).not.toBeInTheDocument();
+    });
+
+    it("sends Directions to the doctor's city, not the patient's", async () => {
+      const card = await nextAppointmentCard();
+      expect(await within(card).findByText(/In-person · Dubai/)).toBeInTheDocument();
+      await userEvent.click(await within(card).findByRole('button', { name: 'Directions' }));
+      const sheet = await screen.findByRole('dialog');
+      expect(within(sheet).getAllByText('Dubai').length).toBeGreaterThan(0);
+      expect(within(sheet).queryByText(/Sharjah|Dubai, UAE/)).not.toBeInTheDocument();
+    });
+
+    it('shows no Directions for a video visit', async () => {
+      tables.appointments = [
+        { id: 'appt-1', doctor_id: 'doctor-1', type: 'virtual', status: 'confirmed', scheduled_at: inDays(3) },
+      ];
+      const card = await nextAppointmentCard();
+      expect(await within(card).findByText(/Teleconsult|Video|Virtual/i)).toBeInTheDocument();
+      expect(within(card).queryByRole('button', { name: 'Directions' })).not.toBeInTheDocument();
     });
   });
 });
