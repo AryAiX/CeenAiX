@@ -112,13 +112,17 @@ async function loadPatientAppointmentDetail(
       .select('user_id, specialization')
       .eq('user_id', safeAppointment.doctor_id)
       .maybeSingle(),
-    supabase
-      .from('consultation_notes')
-      .select('*')
-      .eq('appointment_id', safeAppointment.id)
-      .eq('is_deleted', false)
-      .order('created_at', { ascending: false })
-      .limit(1),
+    // QA-542: notes have no "finished" state and the doctor saves them while writing, so the patient sees the
+    // note only once the visit is completed (not a draft mid-consultation, not on a cancelled visit).
+    safeAppointment.status === 'completed'
+      ? supabase
+          .from('consultation_notes')
+          .select('*')
+          .eq('appointment_id', safeAppointment.id)
+          .eq('is_deleted', false)
+          .order('created_at', { ascending: false })
+          .limit(1)
+      : Promise.resolve({ data: [], error: null }),
     supabase
       .from('appointment_pre_visit_assessments')
       .select('*')
