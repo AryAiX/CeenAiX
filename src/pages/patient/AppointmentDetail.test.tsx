@@ -1,6 +1,6 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../i18n';
 import { clearQueryCache } from '../../hooks/use-query';
@@ -69,11 +69,17 @@ const mockDatabase = (delayMs = Number(process.env.PATIENT_TEST_DELAY_MS ?? 0)) 
   }) as never);
 };
 
+const MessagesPage = () => {
+  const location = useLocation();
+  return <p data-testid="messages-draft">{new URLSearchParams(location.search).get('draft')}</p>;
+};
+
 const renderDetail = () =>
   render(
     <MemoryRouter initialEntries={['/patient/appointments/appt-1']}>
       <Routes>
         <Route path="/patient/appointments/:appointmentId" element={<PatientAppointmentDetail />} />
+        <Route path="/patient/messages" element={<MessagesPage />} />
       </Routes>
     </MemoryRouter>
   );
@@ -186,6 +192,17 @@ describe('PatientAppointmentDetail', () => {
       expect(await screen.findByText('Appointment cancelled successfully.')).toBeInTheDocument();
       expect(requestedTables).toContain('clinic_portal_members');
       expect(requestedTables).toContain('notifications');
+    });
+  });
+  describe('Message doctor draft (QA-546)', () => {
+    it('pre-fills a follow-up message in Arabic for a past visit', async () => {
+      await i18n.changeLanguage('ar');
+      tables.appointments = { data: appointmentRow({ status: 'completed', scheduled_at: iso(-3 * 24 * 60) }), error: null };
+      renderDetail();
+      await userEvent.click(await screen.findByRole('button', { name: /متابعة مع الطبيب|مراسلة الطبيب/ }));
+      const draft = await screen.findByTestId('messages-draft');
+      expect(draft.textContent).toMatch(/^متابعةً لموعدي يوم /);
+      expect(draft.textContent).not.toMatch(/Following up|appointment/);
     });
   });
 });

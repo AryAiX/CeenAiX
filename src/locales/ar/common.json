@@ -2252,7 +2252,9 @@
       "followUpDoctor": "متابعة مع الطبيب",
       "visitSummary": "ملخص الزيارة",
       "cancelError": "تعذّر إلغاء الموعد. حاول مرة أخرى.",
-      "visitLoadError": "تعذّر تحميل هذا الموعد. حاول مرة أخرى."
+      "visitLoadError": "تعذّر تحميل هذا الموعد. حاول مرة أخرى.",
+      "draftRegarding": "بخصوص موعدي يوم {{date}} الساعة {{time}}: ",
+      "draftFollowUp": "متابعةً لموعدي يوم {{date}} الساعة {{time}}: "
     },
     "book": {
       "addSpecialty": "إضافة",

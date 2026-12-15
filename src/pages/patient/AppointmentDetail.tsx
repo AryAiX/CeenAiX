@@ -142,7 +142,10 @@ export const PatientAppointmentDetail = () => {
     const date = new Date(appointment.scheduled_at);
     const dateStr = date.toLocaleDateString(locale, dtOpts({ weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }));
     const timeStr = date.toLocaleTimeString(locale, dtOpts({ hour: 'numeric', minute: '2-digit' }));
-    const draft = `${isUpcoming ? 'Regarding' : 'Following up on'} my appointment on ${dateStr} at ${timeStr}: `;
+    // QA-546: the pre-filled message follows the page language.
+    const draft = isUpcoming
+      ? t('patientUi.appointments.draftRegarding', { date: dateStr, time: timeStr, defaultValue: 'Regarding my appointment on {{date}} at {{time}}: ' })
+      : t('patientUi.appointments.draftFollowUp', { date: dateStr, time: timeStr, defaultValue: 'Following up on my appointment on {{date}} at {{time}}: ' });
     navigate(`/patient/messages?doctor=${appointment.doctor_id}&draft=${encodeURIComponent(draft)}`);
   };
 

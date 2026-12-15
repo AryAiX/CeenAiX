@@ -1,6 +1,6 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../i18n';
 import { clearQueryCache } from '../../hooks/use-query';
@@ -35,10 +35,18 @@ const appointmentRow = {
 
 let tables: PatientTables;
 
+const MessagesPage = () => {
+  const location = useLocation();
+  return <p data-testid="messages-draft">{new URLSearchParams(location.search).get('draft')}</p>;
+};
+
 const renderPage = () =>
   render(
-    <MemoryRouter>
-      <PatientAppointments />
+    <MemoryRouter initialEntries={['/patient/appointments']}>
+      <Routes>
+        <Route path="/patient/appointments" element={<PatientAppointments />} />
+        <Route path="/patient/messages" element={<MessagesPage />} />
+      </Routes>
     </MemoryRouter>
   );
 
@@ -84,6 +92,18 @@ describe('PatientAppointments', () => {
       await userEvent.click(await screen.findByRole('button', { name: /تأكيد الإلغاء/ }));
       expect(await screen.findByText('تعذّر إلغاء الموعد. حاول مرة أخرى.')).toBeInTheDocument();
       expect(screen.queryByText(RAW)).not.toBeInTheDocument();
+    });
+  });
+  describe('Message doctor draft (QA-546)', () => {
+    it('pre-fills the message in Arabic when the page is in Arabic', async () => {
+      await i18n.changeLanguage('ar');
+      mockPatientDatabase(tables);
+      renderPage();
+      await userEvent.click(await screen.findByRole('button', { name: /المزيد/ }));
+      await userEvent.click(await screen.findByRole('button', { name: /مراسلة الطبيب/ }));
+      const draft = await screen.findByTestId('messages-draft');
+      expect(draft.textContent).toMatch(/^بخصوص موعدي يوم /);
+      expect(draft.textContent).not.toMatch(/Regarding|appointment/);
     });
   });
 });

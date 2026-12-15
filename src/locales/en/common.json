@@ -2336,7 +2336,9 @@
       "followUpDoctor": "Follow up with doctor",
       "visitSummary": "Visit summary",
       "cancelError": "We could not cancel this appointment. Please try again.",
-      "visitLoadError": "This appointment could not be loaded. Please try again."
+      "visitLoadError": "This appointment could not be loaded. Please try again.",
+      "draftRegarding": "Regarding my appointment on {{date}} at {{time}}: ",
+      "draftFollowUp": "Following up on my appointment on {{date}} at {{time}}: "
     },
     "book": {
       "morning": "Morning",
