@@ -248,4 +248,44 @@ describe('Patient pre-visit form', () => {
       expect(statuses[statuses.length - 1]).toBe('completed');
     });
   });
+
+  describe('save and finish messages are brought into view (QA-571)', () => {
+    let scrolledTo: Element[];
+    const original = Element.prototype.scrollIntoView;
+
+    beforeEach(() => {
+      scrolledTo = [];
+      Element.prototype.scrollIntoView = function scrollIntoView(this: Element) {
+        scrolledTo.push(this);
+      };
+    });
+
+    afterEach(() => {
+      Element.prototype.scrollIntoView = original;
+    });
+
+    it('scrolls to the message after saving progress', async () => {
+      setAssessment();
+      saveEverything();
+      renderForm();
+      const user = userEvent.setup();
+
+      await user.click(screen.getByRole('button', { name: 'Save progress' }));
+
+      const message = await screen.findByText(/Progress saved/);
+      expect(scrolledTo).toContain(message.closest('[role="alert"]'));
+    });
+
+    it('scrolls to the message when finishing fails', async () => {
+      setAssessment();
+      failAnswerSave();
+      renderForm();
+      const user = userEvent.setup();
+
+      await user.click(screen.getByRole('button', { name: 'Complete form' }));
+
+      const message = await screen.findByText('Unable to complete your pre-visit assessment right now.');
+      expect(scrolledTo).toContain(message.closest('[role="alert"]'));
+    });
+  });
 });

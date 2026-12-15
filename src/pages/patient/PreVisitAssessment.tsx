@@ -95,6 +95,14 @@ export const PatientPreVisitAssessment: React.FC = () => {
   const [isCompleting, setIsCompleting] = useState(false);
   const [showCanonicalUpdateReview, setShowCanonicalUpdateReview] = useState(false);
   const questionRefs = useRef<Record<string, HTMLElement | null>>({});
+  // The message sits above the questions and the buttons sit below them, so
+  // after a save or finish the page scrolls to the message.
+  const feedbackRef = useRef<HTMLDivElement | null>(null);
+  const scrollToFeedbackRef = useRef(false);
+  const showFeedback = (next: { type: 'success' | 'error'; message: string }) => {
+    scrollToFeedbackRef.current = true;
+    setFeedback(next);
+  };
   const isArabic = i18n.language.startsWith('ar');
 
   // The save and finish steps can fail with a technical message. The patient
@@ -178,6 +186,14 @@ export const PatientPreVisitAssessment: React.FC = () => {
     setAnswers(data.answers);
     setHasHydratedAnswers(true);
   }, [data, hasHydratedAnswers]);
+
+  useEffect(() => {
+    if (!feedback || !scrollToFeedbackRef.current) return;
+    scrollToFeedbackRef.current = false;
+    if (typeof feedbackRef.current?.scrollIntoView === 'function') {
+      feedbackRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [feedback]);
 
   const requiredIssues = useMemo(() => {
     if (!data) {
@@ -361,10 +377,10 @@ export const PatientPreVisitAssessment: React.FC = () => {
       setFeedback(null);
       setIsSaving(true);
       await persistAssessment('in_progress');
-      setFeedback({ type: 'success', message: t('patient.preVisit.savedProgress') });
+      showFeedback({ type: 'success', message: t('patient.preVisit.savedProgress') });
       await refetch();
     } catch (error) {
-      setFeedback({
+      showFeedback({
         type: 'error',
         message: failureMessage(error, t('patient.preVisit.saveFailed')),
       });
@@ -477,7 +493,7 @@ export const PatientPreVisitAssessment: React.FC = () => {
       await persistAssessment('completed');
       navigate('/patient/appointments?previsit=completed', { replace: true });
     } catch (error) {
-      setFeedback({
+      showFeedback({
         type: 'error',
         message: failureMessage(error, t('patient.preVisit.completeFailed')),
       });
@@ -515,7 +531,7 @@ export const PatientPreVisitAssessment: React.FC = () => {
 
       navigate('/patient/appointments?previsit=completed', { replace: true });
     } catch (error) {
-      setFeedback({
+      showFeedback({
         type: 'error',
         message: failureMessage(error, t('patient.preVisit.finishFailed')),
       });
@@ -587,6 +603,7 @@ export const PatientPreVisitAssessment: React.FC = () => {
 
             {feedback ? (
               <div
+                ref={feedbackRef}
                 role="alert"
                 className={`rounded-2xl border px-4 py-3 text-sm ${
                   feedback.type === 'success'
