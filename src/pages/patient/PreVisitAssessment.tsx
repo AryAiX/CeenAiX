@@ -378,31 +378,37 @@ export const PatientPreVisitAssessment: React.FC = () => {
       return;
     }
 
-    const summary = await generatePreVisitSummary({
-      appointmentLabel,
-      templateTitle: data.assessment.templateTitle,
-      patientId: data.assessment.patientId,
-      answers,
-    });
+    // The summary only helps the doctor: they read the answers themselves. So
+    // when the AI or the save fails, the form still finishes; the error is logged.
+    try {
+      const summary = await generatePreVisitSummary({
+        appointmentLabel,
+        templateTitle: data.assessment.templateTitle,
+        patientId: data.assessment.patientId,
+        answers,
+      });
 
-    const { error: summaryError } = await supabase.from('appointment_pre_visit_summaries').upsert(
-      {
-        assessment_id: data.assessment.id,
-        appointment_id: data.assessment.appointmentId,
-        patient_id: data.assessment.patientId,
-        doctor_id: data.assessment.doctorId,
-        summary_text: summary.summaryText,
-        key_points: summary.keyPoints,
-        risk_flags: summary.riskFlags,
-        pending_questions: summary.pendingQuestions,
-        generated_by: 'ai',
-        generated_at: new Date().toISOString(),
-      },
-      { onConflict: 'assessment_id' }
-    );
+      const { error: summaryError } = await supabase.from('appointment_pre_visit_summaries').upsert(
+        {
+          assessment_id: data.assessment.id,
+          appointment_id: data.assessment.appointmentId,
+          patient_id: data.assessment.patientId,
+          doctor_id: data.assessment.doctorId,
+          summary_text: summary.summaryText,
+          key_points: summary.keyPoints,
+          risk_flags: summary.riskFlags,
+          pending_questions: summary.pendingQuestions,
+          generated_by: 'ai',
+          generated_at: new Date().toISOString(),
+        },
+        { onConflict: 'assessment_id' }
+      );
 
-    if (summaryError) {
-      throw summaryError;
+      if (summaryError) {
+        throw summaryError;
+      }
+    } catch (summaryFailure) {
+      console.error('Pre-visit AI summary could not be saved; finishing the form without it', summaryFailure);
     }
   };
 

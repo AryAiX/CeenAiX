@@ -3,6 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePreVisitAssessment } from '../../hooks';
+import { stageCanonicalUpdateRequests } from '../../lib/canonical-record-updates';
+import { generatePreVisitSummary } from '../../lib/ai';
+import { AI_DATA_CONSENT_VERSION } from '../../lib/ai-consent';
 import { useAuth } from '../../lib/auth-context';
 import { supabase } from '../../lib/supabase';
 import { createSupabaseQueryBuilder } from '../../test/supabase-mock';
@@ -100,6 +103,24 @@ function failAnswerSave() {
   }) as never);
 }
 
+/** Every table answers OK; returns the status values sent to the assessment row. */
+function saveEverything() {
+  const statuses: string[] = [];
+  vi.mocked(supabase.from).mockImplementation(((table: string) => {
+    const builder = createSupabaseQueryBuilder({ data: null, error: null }) as ReturnType<typeof createSupabaseQueryBuilder> & {
+      upsert: ReturnType<typeof vi.fn>;
+    };
+    builder.upsert = vi.fn(async () => ({ data: null, error: null }));
+    const update = builder.update;
+    builder.update = vi.fn((values: { status?: string }) => {
+      if (table === 'appointment_pre_visit_assessments' && values.status) statuses.push(values.status);
+      return update(values);
+    });
+    return builder;
+  }) as never);
+  return statuses;
+}
+
 function renderForm() {
   return render(
     <MemoryRouter initialEntries={['/patient/pre-visit/assessment-1']}>
@@ -157,6 +178,74 @@ describe('Patient pre-visit form', () => {
 
       expect(await screen.findByText('Unable to complete your pre-visit assessment right now.')).toBeInTheDocument();
       expect(document.body).not.toHaveTextContent('row-level security');
+    });
+  });
+
+  describe('finishing when the AI summary fails (QA-570)', () => {
+    beforeEach(() => {
+      vi.mocked(useAuth).mockReturnValue({
+        user: {
+          id: 'patient-1',
+          user_metadata: { ai_data_consent_version: AI_DATA_CONSENT_VERSION, ai_data_consent_at: '2026-12-01T00:00:00Z' },
+        },
+      } as never);
+      vi.mocked(generatePreVisitSummary).mockRejectedValue(new Error('AI service unavailable'));
+    });
+
+    it('still completes the form and returns to appointments', async () => {
+      setAssessment();
+      const statuses = saveEverything();
+      renderForm();
+      const user = userEvent.setup();
+
+      await user.click(screen.getByRole('button', { name: 'Complete form' }));
+
+      expect(await screen.findByText('Appointments page')).toBeInTheDocument();
+      expect(generatePreVisitSummary).toHaveBeenCalled();
+      expect(statuses[statuses.length - 1]).toBe('completed');
+      expect(consoleError).toHaveBeenCalled();
+    });
+
+    it('still completes the form after the record update review', async () => {
+      vi.mocked(usePreVisitAssessment).mockReturnValue({
+        data: {
+          ...assessmentData,
+          pendingCanonicalUpdates: [
+            {
+              id: 'update-1',
+              patientId: 'patient-1',
+              sourceKind: 'pre_visit_assessment',
+              sourceRecordId: 'assessment-1',
+              targetField: 'patient_profiles.blood_type',
+              displayLabel: 'Blood type',
+              applyStrategy: 'patient_profile_scalar',
+              currentValue: { value: null },
+              proposedValue: { value: 'O+' },
+              status: 'pending',
+              requiresDoctorReview: false,
+              metadata: {},
+              confirmedAt: null,
+              appliedAt: null,
+              dismissedAt: null,
+              createdAt: '2026-12-14T08:00:00Z',
+              updatedAt: '2026-12-14T08:00:00Z',
+            },
+          ],
+        },
+        loading: false,
+        error: null,
+        refetch: vi.fn(async () => undefined),
+      } as never);
+      vi.mocked(stageCanonicalUpdateRequests).mockResolvedValueOnce([{ id: 'update-1' }] as never);
+      const statuses = saveEverything();
+      renderForm();
+      const user = userEvent.setup();
+
+      await user.click(screen.getByRole('button', { name: 'Complete form' }));
+      await user.click(await screen.findByRole('button', { name: 'Finish without record updates' }));
+
+      expect(await screen.findByText('Appointments page')).toBeInTheDocument();
+      expect(statuses[statuses.length - 1]).toBe('completed');
     });
   });
 });
