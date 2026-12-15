@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { specialtyLabel } from '../../lib/specialty-label';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -116,6 +116,10 @@ export const PatientDocuments = () => {
   const { data: prescriptions, loading: prescriptionsLoading, error: rxError, refetch: refetchRx } = usePatientPrescriptions(user?.id);
   const { data: insurance, loading: insuranceLoading, error: insuranceError, refetch: refetchInsurance } = usePatientInsurance(user?.id);
   const { data: vaultDocuments, loading: vaultLoading, error: vaultError, refetch: refetchVault } = usePatientDocumentVault(user?.id);
+  useEffect(() => {
+    const failed = labsError ?? rxError ?? insuranceError ?? vaultError;
+    if (failed) console.error('[PatientDocuments] documents failed to load:', failed);
+  }, [labsError, rxError, insuranceError, vaultError]);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<'all' | PatientDocument['category']>('all');
@@ -272,7 +276,9 @@ export const PatientDocuments = () => {
   const contentModalDocument = documents.find((doc) => doc.id === contentModalId) ?? null;
   const shareModalDocument = documents.find((doc) => doc.id === shareModalId) ?? null;
   const loading = labsLoading || prescriptionsLoading || insuranceLoading || vaultLoading;
-  const loadError = labsError ?? rxError ?? insuranceError ?? vaultError ?? vaultActionError;
+  // QA-558: the patient sees plain, translated messages; database details only go to the console.
+  const sourceLoadError = labsError ?? rxError ?? insuranceError ?? vaultError;
+  const loadError = sourceLoadError ? t('patient.documents.loadError') : vaultActionError;
   const handleRetry = () => {
     void refetchLabs();
     void refetchRx();
@@ -324,7 +330,8 @@ export const PatientDocuments = () => {
           await recordPatientDocumentShare(shareModalDocument.vaultDocumentId, user.id, shareMethod);
         }
       } catch (err) {
-        setVaultActionError(err instanceof Error ? err.message : t('patient.documents.shareError'));
+        console.error('[PatientDocuments] shareError:', err);
+        setVaultActionError(t('patient.documents.shareError'));
         return;
       }
     }
@@ -385,7 +392,8 @@ export const PatientDocuments = () => {
       resetUploadModal();
       await refetchVault();
     } catch (err) {
-      setVaultActionError(err instanceof Error ? err.message : t('patient.documents.uploadError'));
+      console.error('[PatientDocuments] uploadError:', err);
+      setVaultActionError(t('patient.documents.uploadError'));
       setUploadBusy(false);
     }
   };
@@ -398,7 +406,8 @@ export const PatientDocuments = () => {
       const signedUrl = await getPatientDocumentSignedUrl(doc.storagePath);
       window.open(signedUrl, '_blank', 'noopener,noreferrer');
     } catch (err) {
-      setVaultActionError(err instanceof Error ? err.message : t('patient.documents.openError'));
+      console.error('[PatientDocuments] openError:', err);
+      setVaultActionError(t('patient.documents.openError'));
     } finally {
       setVaultActionBusyId(null);
     }
@@ -416,7 +425,8 @@ export const PatientDocuments = () => {
       }
       await refetchVault();
     } catch (err) {
-      setVaultActionError(err instanceof Error ? err.message : t('patient.documents.accessError'));
+      console.error('[PatientDocuments] accessError:', err);
+      setVaultActionError(t('patient.documents.accessError'));
     } finally {
       setVaultActionBusyId(null);
     }
@@ -433,7 +443,8 @@ export const PatientDocuments = () => {
       setContentModalId(null);
       await refetchVault();
     } catch (err) {
-      setVaultActionError(err instanceof Error ? err.message : t('patient.documents.deleteError'));
+      console.error('[PatientDocuments] deleteError:', err);
+      setVaultActionError(t('patient.documents.deleteError'));
     } finally {
       setVaultActionBusyId(null);
     }

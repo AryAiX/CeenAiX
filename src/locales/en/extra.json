@@ -1641,6 +1641,7 @@
       "accessError": "Unable to update care-team access.",
       "deleteConfirm": "Remove this document from your vault?",
       "deleteError": "Unable to remove document.",
+      "loadError": "Some of your documents could not be loaded. Please try again.",
       "uploadHint": "Upload a private document into your patient vault.",
       "revokeCareTeam": "Revoke care team",
       "allowCareTeam": "Allow care team",
