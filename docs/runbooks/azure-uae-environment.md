@@ -77,8 +77,9 @@ bound to loopback on the VM and are never reachable from the Internet.
   sender `CeenAiX <no-reply@mail.ceenaix.com>`). Previous Azure Communication
   Services settings are kept in `/opt/supabase/.env.bak-acs` as a fallback. Treat
   that file as sensitive.
-- Edge Function secrets (for example `OPENAI_API_KEY`, LiveKit keys) are passed
-  through `docker-compose.override.yml` from `.env`.
+- Edge Function secrets (for example the `AZURE_OPENAI_*` / `AZURE_SPEECH_*` AI
+  secrets, `SUPABASE_PUBLIC_URL`, LiveKit keys) are passed through
+  `docker-compose.override.yml` from `.env`.
 - The VM's `~/.backup.env` holds a write-only SAS for the backup container.
 
 ## Backups and recovery
@@ -283,8 +284,10 @@ everything:
 3. **Region = UAE North.** UAE Central was not chosen (fewer SKUs).
 4. **Keys are self-generated** and differ from the Supabase Cloud keys. Anon and
    service-role JWTs are signed with the generated `JWT_SECRET` (HS256).
-5. **OpenAI** uses the existing `OPENAI_API_KEY` as a function secret. No new
-   vendors.
+5. **AI** runs on Azure OpenAI (gpt-4o) and Azure AI Speech in UAE North,
+   configured through function secrets (`AI_PROVIDER`, `AZURE_OPENAI_*`,
+   `AZURE_SPEECH_*`). `OPENAI_API_KEY` is only a rollback path
+   (`AI_PROVIDER=openai`).
 6. **Realtime** is unused by CeenAiX and is left enabled to match upstream.
 7. **No reservation** has been purchased for this VM.
 

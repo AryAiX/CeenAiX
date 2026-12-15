@@ -29,10 +29,11 @@
 
 ## AI Integration
 
-- All AI calls go through **Edge Functions** — never call OpenAI from the frontend
+- All AI calls go through **Edge Functions** — never call an AI provider from the frontend
+- Models run on **Azure OpenAI and Azure AI Speech in UAE North**; use the shared helpers in `supabase/functions/_shared/ai-provider.ts` and `speech-to-text.ts` / `azure-speech.ts` instead of calling a provider directly
 - **GPT-4o** for chat, clinical support, document analysis
 - **GPT-4o Vision** for photo/document OCR
-- **Whisper API** for speech-to-text (Phase 2)
+- **Azure AI Speech** for speech-to-text (Whisper only via the `AI_PROVIDER=openai` rollback)
 - **text-embedding-3-small** for semantic search
 - Stream AI responses via **SSE** (Server-Sent Events)
 
