@@ -1,0 +1,123 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { usePatientLabResults } from '../../hooks';
+import type { PatientLabOrderRecord } from '../../hooks/use-patient-lab-results';
+import { useAuth } from '../../lib/auth-context';
+import { labItemDisplayStatus } from '../../lib/lab-report-item';
+import { PatientLabResults } from './LabResults';
+
+vi.mock('../../hooks', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../hooks')>();
+  return { ...actual, usePatientLabResults: vi.fn() };
+});
+vi.mock('../../lib/auth-context', () => ({ useAuth: vi.fn() }));
+
+type ItemInput = { id: string; test_name: string; numeric_value?: number | null; status_category?: string | null; is_abnormal?: boolean | null };
+
+const item = (input: ItemInput) => ({
+  lab_order_id: 'order',
+  parent_item_id: null,
+  result_value: input.numeric_value == null ? null : String(input.numeric_value),
+  result_unit: 'mg/dL',
+  reference_text: null,
+  reference_min: null,
+  reference_max: null,
+  status: 'resulted',
+  status_label: null,
+  description: null,
+  loinc_code: null,
+  numeric_value: null,
+  status_category: null,
+  is_abnormal: null,
+  ...input,
+});
+
+function order(id: string, labName: string, releasedAt: string, items: ReturnType<typeof item>[]): PatientLabOrderRecord {
+  const statuses = items.map((row) => labItemDisplayStatus(row as never));
+  return {
+    id,
+    patient_id: 'patient-1',
+    doctor_id: 'doctor-1',
+    status: 'resulted',
+    ordered_at: releasedAt,
+    results_released_at: releasedAt,
+    lab_order_code: `LAB-${id}`,
+    overall_comment: null,
+    due_by: null,
+    doctorName: 'Doctor 1',
+    doctorSpecialty: null,
+    labName,
+    labCity: null,
+    labAddress: null,
+    labShortCode: null,
+    labDhaAccreditationCode: null,
+    labGradientFrom: null,
+    labGradientTo: null,
+    items: items as never,
+    parentItems: items as never,
+    subItemsByParent: {},
+    abnormalCount: items.filter((row) => row.is_abnormal === true).length,
+    resultedCount: items.length,
+    pendingCount: 0,
+    normalCount: statuses.filter((status) => status === 'normal').length,
+    monitorCount: statuses.filter((status) => status !== 'normal' && status !== 'pending').length,
+    reviewStatus: 'pending',
+    daysUntilDue: null,
+    daysSinceOrdered: 3,
+    trends: {},
+    isUpcoming: false,
+  } as unknown as PatientLabOrderRecord;
+}
+
+// The lab set "High" on the glucose result but left the abnormal flag empty (the lab portal often does this).
+const highVisit = order('high', 'Alpha Lab', '2026-12-10T08:00:00Z', [
+  item({ id: 'glucose', test_name: 'Glucose', numeric_value: 210, status_category: 'high', is_abnormal: null }),
+]);
+const normalVisit = order('normal', 'Beta Lab', '2026-11-10T08:00:00Z', [
+  item({ id: 'vitd', test_name: 'Vitamin D', numeric_value: 40, status_category: 'normal', is_abnormal: false }),
+]);
+
+function renderPage() {
+  return render(
+    <MemoryRouter>
+      <PatientLabResults />
+    </MemoryRouter>
+  );
+}
+
+describe('PatientLabResults "to monitor" and history filters (QA-551)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(useAuth).mockReturnValue({ user: { id: 'patient-1' } } as never);
+    vi.mocked(usePatientLabResults).mockReturnValue({
+      data: [highVisit, normalVisit],
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    } as never);
+  });
+
+  it('counts a result with a High badge as one to monitor', async () => {
+    renderPage();
+    // The History box under the stat strip: "Across 2 lab visits · 1 to monitor".
+    expect(await screen.findByText('Across 2 lab visits · 1 to monitor')).toBeInTheDocument();
+  });
+
+  it('lists a visit with a High result under "Abnormal only" and not under "Normal only"', async () => {
+    renderPage();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('tab', { name: /History/ }));
+    const filters = await screen.findByRole('radiogroup');
+
+    await user.click(within(filters).getByRole('radio', { name: 'Abnormal only' }));
+    expect(screen.getByText('Alpha Lab')).toBeInTheDocument();
+    expect(screen.queryByText('Beta Lab')).not.toBeInTheDocument();
+
+    await user.click(within(filters).getByRole('radio', { name: 'Normal only' }));
+    expect(screen.getByText('Beta Lab')).toBeInTheDocument();
+    expect(screen.queryByText('Alpha Lab')).not.toBeInTheDocument();
+  });
+});

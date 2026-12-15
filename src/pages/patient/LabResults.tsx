@@ -487,7 +487,8 @@ export const PatientLabResults: React.FC = () => {
       } else {
         resulted.push(order);
         total += topLevel.length;
-        abnormal += topLevel.filter((item) => item.is_abnormal === true).length;
+        // QA-551: same rule as the result badges (High, Low, Borderline, Critical or the lab's abnormal flag).
+        abnormal += order.monitorCount;
       }
       if (order.labName && !labNamesSeen.has(order.labName)) {
         labNamesSeen.add(order.labName);
@@ -942,11 +943,12 @@ export const PatientLabResults: React.FC = () => {
     }
 
     const filteredOrders = resultedOrders.filter((order) => {
+      // QA-551: the filters follow the result badges, so a "High" result never shows under "Normal only".
       if (historyFilter === 'abnormal') {
-        return order.parentItems.some((item) => item.is_abnormal === true);
+        return order.monitorCount > 0;
       }
       if (historyFilter === 'normal') {
-        return order.parentItems.every((item) => item.is_abnormal !== true);
+        return order.monitorCount === 0 && order.normalCount > 0;
       }
       return true;
     });
