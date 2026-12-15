@@ -1,17 +1,27 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Building2, Link2, Plus, RefreshCcw, Stethoscope, UserPlus } from 'lucide-react';
-import { OpsShell } from '../../components/OpsShell';
+import { DhaLicenceReviewPanel } from '../../components/admin/DhaLicenceReview';
 import {
   fetchAdminClinicDoctors,
   linkDoctorToClinic,
   onboardClinic,
   setClinicStatus,
-  useAdminClinics,
-  useAdminUnlinkedDoctors,
+  useAdminClinicList,
+  useAdminUnlinkedDoctorList,
 } from '../../hooks';
-import { ADMIN_NAV_ITEMS } from './navItems';
+import type { AdminClinicListRow, AdminUnlinkedDoctorListRow } from '../../hooks';
+import { AdminSearchPicker } from './AdminSearchPicker';
+import { adminActionErrorMessage } from './admin-errors';
+import { ReasonDialog } from './ReasonDialog';
+import { formatLocaleCurrency, formatLocaleDigits } from '../../lib/i18n-ui';
 import type { AdminClinicDoctorRecord, AdminClinicRecord } from '../../types';
+
+/** QA-497: emails, phone and licence numbers read left to right on the Arabic page too. */
+const LTR_FIELDS = new Set(['phone', 'email', 'license_number', 'admin_email']);
+
+/** Keeps an email left to right inside an Arabic drop-down option (options can't take dir). */
+const ltr = (value: string) => `\u2066${value}\u2069`;
 
 const emptyForm = {
   name_en: '',
@@ -25,49 +35,75 @@ const emptyForm = {
   admin_email: '',
 };
 
-export const AdminClinics = () => {
+/**
+ * QA-496: the Clinics page body. It is shown inside the admin frame (AdminClinics in Portal.tsx),
+ * not the old frame with its own menu, and it holds the clinic licence panel (moved from Doctors).
+ */
+export const ClinicsView = () => {
   const { t, i18n } = useTranslation('common');
   const isArabic = i18n.language.startsWith('ar');
-  const { data, loading, error, refetch } = useAdminClinics();
-  const unlinked = useAdminUnlinkedDoctors();
-  const clinics = useMemo(() => data ?? [], [data]);
-
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(search), 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+  // QA-497: 50 clinics at a time, searched on the server (the page loaded every clinic).
+  const list = useAdminClinicList(debouncedSearch);
+  const { rows: clinics, loading, error, refetch } = list;
+  const left = list.total - clinics.length;
+  const digits = (value: number) => formatLocaleDigits(value, i18n.language);
+
   const [showOnboard, setShowOnboard] = useState(false);
   const [showMigrate, setShowMigrate] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [selectedClinicId, setSelectedClinicId] = useState<string | null>(null);
+  const [selectedClinicName, setSelectedClinicName] = useState<string | null>(null);
   const [clinicDoctors, setClinicDoctors] = useState<AdminClinicDoctorRecord[]>([]);
+  const [doctorsError, setDoctorsError] = useState(false);
+  const [doctorsReloadKey, setDoctorsReloadKey] = useState(0);
   const [doctorsLoading, setDoctorsLoading] = useState(false);
-  const [migrateDoctorId, setMigrateDoctorId] = useState('');
-  const [migrateClinicId, setMigrateClinicId] = useState('');
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return clinics;
-    return clinics.filter(
-      (clinic) =>
-        clinic.name.toLowerCase().includes(q) ||
-        (clinic.name_en ?? '').toLowerCase().includes(q) ||
-        (clinic.city ?? '').toLowerCase().includes(q) ||
-        (clinic.organization_name ?? '').toLowerCase().includes(q),
-    );
-  }, [clinics, search]);
+  const [migrateDoctor, setMigrateDoctor] = useState<AdminUnlinkedDoctorListRow | null>(null);
+  const [migrateClinic, setMigrateClinic] = useState<AdminClinicListRow | null>(null);
+  const [migrateReason, setMigrateReason] = useState('');
+  const [migrateError, setMigrateError] = useState<string | null>(null);
+  const [statusTarget, setStatusTarget] = useState<AdminClinicRecord | null>(null);
 
   useEffect(() => {
     if (!selectedClinicId) {
       setClinicDoctors([]);
       return;
     }
+    // QA-495: a failed load shows a plain message with Try again (it was not handled).
+    let cancelled = false;
     setDoctorsLoading(true);
+    setDoctorsError(false);
     void fetchAdminClinicDoctors(selectedClinicId)
-      .then(setClinicDoctors)
-      .finally(() => setDoctorsLoading(false));
-  }, [selectedClinicId]);
+      .then((rows) => {
+        if (!cancelled) setClinicDoctors(rows);
+      })
+      .catch((caught: unknown) => {
+        console.error('[admin] clinic doctors failed to load:', caught);
+        if (!cancelled) {
+          setClinicDoctors([]);
+          setDoctorsError(true);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setDoctorsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedClinicId, doctorsReloadKey]);
 
   const selectedClinic = clinics.find((c) => c.facility_id === selectedClinicId) ?? null;
+  const selectClinic = (id: string, name: string) => {
+    setSelectedClinicId(id);
+    setSelectedClinicName(name);
+  };
 
   const handleOnboard = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -82,44 +118,43 @@ export const AdminClinics = () => {
       );
       setShowOnboard(false);
       setForm(emptyForm);
-      await refetch();
-      setSelectedClinicId(result.facility_id);
+      refetch();
+      selectClinic(result.facility_id, form.name_en);
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : t('admin.clinics.onboardFailed'));
+      // QA-493: plain messages (e.g. the admin email belongs to a non-clinic account).
+      setMessage(adminActionErrorMessage(err, t));
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleToggleStatus = async (clinic: AdminClinicRecord) => {
-    setMessage(null);
-    try {
-      await setClinicStatus(clinic.facility_id, !clinic.is_active);
-      setMessage(
-        clinic.is_active ? t('admin.clinics.suspendedSuccess') : t('admin.clinics.reactivatedSuccess'),
-      );
-      await refetch();
-    } catch (err) {
-      setMessage(err instanceof Error ? err.message : t('admin.clinics.statusFailed'));
-    }
+  // QA-494: suspend / reactivate needs a confirmation and a reason (audited by the database).
+  const confirmStatus = async (clinic: AdminClinicRecord, reason: string) => {
+    await setClinicStatus(clinic.facility_id, !clinic.is_active, reason);
+    setMessage(clinic.is_active ? t('admin.clinics.suspendedSuccess') : t('admin.clinics.reactivatedSuccess'));
+    refetch();
   };
 
   const handleMigrate = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!migrateClinicId || !migrateDoctorId) return;
+    if (!migrateClinic || !migrateDoctor || !migrateReason.trim()) return;
+    const migrateClinicId = migrateClinic.facility_id;
     setSubmitting(true);
     setMessage(null);
+    setMigrateError(null);
     try {
-      await linkDoctorToClinic(migrateClinicId, migrateDoctorId);
+      await linkDoctorToClinic(migrateClinicId, migrateDoctor.doctor_user_id, migrateReason);
       setMessage(t('admin.clinics.migrateSuccess'));
       setShowMigrate(false);
-      setMigrateDoctorId('');
-      await Promise.all([refetch(), unlinked.refetch()]);
+      setMigrateDoctor(null);
+      setMigrateReason('');
+      refetch();
       if (selectedClinicId === migrateClinicId) {
-        setClinicDoctors(await fetchAdminClinicDoctors(migrateClinicId));
+        setDoctorsReloadKey((key) => key + 1);
       }
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : t('admin.clinics.migrateFailed'));
+      // QA-494: the message shows in the form, plain and translated.
+      setMigrateError(adminActionErrorMessage(err, t));
     } finally {
       setSubmitting(false);
     }
@@ -129,20 +164,18 @@ export const AdminClinics = () => {
     isArabic ? clinic.name_ar ?? clinic.name_en ?? clinic.name : clinic.name_en ?? clinic.name;
 
   return (
-    <OpsShell
-      title={t('admin.clinics.title')}
-      subtitle={t('admin.clinics.subtitle')}
-      eyebrow="Admin Portal"
-      navItems={ADMIN_NAV_ITEMS(t)}
-      accent="slate"
-    >
+    <div className="space-y-5">
+      <div className="mb-5">
+        <h1 className="font-['Plus_Jakarta_Sans'] text-3xl font-bold text-slate-900">{t('admin.clinics.title')}</h1>
+        <p className="mt-1 text-sm text-slate-500">{t('admin.clinics.subtitle')}</p>
+      </div>
       {error ? (
         <div
           role="alert"
           className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"
         >
-          {t('admin.clinics.loadFailed')}: {error}
-          <button type="button" onClick={() => void refetch()} className="ml-2 font-semibold underline">
+          {t('admin.clinics.loadFailed')}
+          <button type="button" onClick={refetch} className="ms-2 font-semibold underline">
             {t('clinic.actions.retry')}
           </button>
         </div>
@@ -156,14 +189,20 @@ export const AdminClinics = () => {
 
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <input
+          type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
+          aria-label={t('admin.portal.clinics.list.searchLabel')}
           placeholder={t('admin.clinics.search')}
           className="w-full max-w-md rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
         />
         <button
           type="button"
-          onClick={() => setShowMigrate(true)}
+          onClick={() => {
+            // QA-497: start from the clinic that is open in the doctors panel, if any.
+            if (selectedClinic) setMigrateClinic(selectedClinic);
+            setShowMigrate(true);
+          }}
           className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700"
         >
           <Link2 className="h-4 w-4" />
@@ -179,7 +218,7 @@ export const AdminClinics = () => {
         </button>
         <button
           type="button"
-          onClick={() => void refetch()}
+          onClick={refetch}
           className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600"
         >
           <RefreshCcw className="h-4 w-4" />
@@ -189,14 +228,14 @@ export const AdminClinics = () => {
 
       <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
         <section className="space-y-4">
-          {loading ? (
+          {loading && clinics.length === 0 ? (
             <p className="text-sm text-slate-500">{t('admin.clinics.loading')}</p>
-          ) : filtered.length === 0 ? (
+          ) : error ? null : clinics.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-sm text-slate-500">
-              {t('admin.clinics.empty')}
+              {debouncedSearch.trim() ? t('admin.portal.clinics.list.noMatch') : t('admin.clinics.empty')}
             </div>
           ) : (
-            filtered.map((clinic) => (
+            clinics.map((clinic) => (
               <article
                 key={clinic.facility_id}
                 className={`rounded-2xl border bg-white p-5 shadow-sm transition ${
@@ -229,33 +268,38 @@ export const AdminClinics = () => {
                 <dl className="mt-4 grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
                   <div>
                     <dt className="text-xs uppercase text-slate-400">{t('admin.clinics.doctors')}</dt>
-                    <dd className="font-mono font-semibold text-slate-900">{clinic.doctor_count}</dd>
+                    <dd className="font-mono font-semibold text-slate-900">{digits(clinic.doctor_count)}</dd>
                   </div>
                   <div>
                     <dt className="text-xs uppercase text-slate-400">{t('admin.clinics.admins')}</dt>
-                    <dd className="font-mono font-semibold text-slate-900">{clinic.admin_count}</dd>
+                    <dd className="font-mono font-semibold text-slate-900">{digits(clinic.admin_count)}</dd>
                   </div>
                   <div>
                     <dt className="text-xs uppercase text-slate-400">{t('admin.clinics.pendingInvites')}</dt>
-                    <dd className="font-mono font-semibold text-slate-900">{clinic.pending_invitations}</dd>
+                    <dd className="font-mono font-semibold text-slate-900">{digits(clinic.pending_invitations)}</dd>
                   </div>
                   <div>
                     <dt className="text-xs uppercase text-slate-400">{t('admin.clinics.license')}</dt>
-                    <dd className="truncate font-mono text-slate-700">{clinic.license_number ?? '—'}</dd>
+                    <dd dir="ltr" className="truncate text-start font-mono text-slate-700">
+                      {clinic.license_number ?? '—'}
+                    </dd>
                   </div>
                 </dl>
 
                 <div className="mt-4 flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => setSelectedClinicId(clinic.facility_id)}
+                    onClick={() => selectClinic(clinic.facility_id, displayName(clinic))}
                     className="rounded-xl border border-slate-200 px-3 py-1.5 text-sm font-semibold text-slate-700"
                   >
                     {t('admin.clinics.viewDoctors')}
                   </button>
                   <button
                     type="button"
-                    onClick={() => void handleToggleStatus(clinic)}
+                    onClick={() => {
+                      setMessage(null);
+                      setStatusTarget(clinic);
+                    }}
                     className="rounded-xl border border-slate-200 px-3 py-1.5 text-sm font-semibold text-slate-700"
                   >
                     {clinic.is_active ? t('admin.clinics.suspend') : t('admin.clinics.reactivate')}
@@ -264,19 +308,47 @@ export const AdminClinics = () => {
               </article>
             ))
           )}
+          {clinics.length > 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
+              <span>{t('admin.portal.clinics.list.showing', { shown: clinics.length, count: list.total })}</span>
+              {left > 0 ? (
+                <button
+                  type="button"
+                  onClick={list.loadMore}
+                  disabled={list.loadingMore}
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                >
+                  {list.loadingMore
+                    ? t('admin.portal.doctors.list.loadingMore')
+                    : t('admin.portal.doctors.list.showMore', { count: left })}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
         </section>
 
         <aside className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center gap-2">
             <Stethoscope className="h-5 w-5 text-teal-600" />
             <h2 className="font-bold text-slate-900">
-              {selectedClinic ? displayName(selectedClinic) : t('admin.clinics.doctorsPanel')}
+              {selectedClinic ? displayName(selectedClinic) : selectedClinicName ?? t('admin.clinics.doctorsPanel')}
             </h2>
           </div>
           {!selectedClinic ? (
             <p className="mt-3 text-sm text-slate-500">{t('admin.clinics.selectClinic')}</p>
           ) : doctorsLoading ? (
             <p className="mt-3 text-sm text-slate-500">{t('admin.clinics.loadingDoctors')}</p>
+          ) : doctorsError ? (
+            <div role="alert" className="mt-3 flex flex-wrap items-center gap-2 text-sm text-rose-700">
+              {t('admin.portal.clinics.doctorsLoadFailed')}
+              <button
+                type="button"
+                onClick={() => setDoctorsReloadKey((key) => key + 1)}
+                className="font-semibold underline"
+              >
+                {t('admin.portal.doctors.list.retry')}
+              </button>
+            </div>
           ) : clinicDoctors.length === 0 ? (
             <p className="mt-3 text-sm text-slate-500">{t('admin.clinics.noDoctors')}</p>
           ) : (
@@ -284,10 +356,16 @@ export const AdminClinics = () => {
               {clinicDoctors.map((doctor) => (
                 <li key={doctor.staff_id} className="py-3 text-sm">
                   <p className="font-semibold text-slate-900">{doctor.full_name}</p>
-                  <p className="text-slate-500">{doctor.specialization ?? doctor.email ?? '—'}</p>
+                  <p className="text-slate-500">
+                    {doctor.specialization ?? (doctor.email ? <span dir="ltr">{doctor.email}</span> : '—')}
+                  </p>
                   <p className="mt-1 text-xs text-slate-400">
-                    {doctor.invitation_status}
-                    {doctor.consultation_fee != null ? ` · AED ${doctor.consultation_fee}` : ''}
+                    {t(`admin.portal.clinics.linkStatus.${doctor.invitation_status}`, {
+                      defaultValue: t('admin.portal.clinics.linkStatus.other'),
+                    })}
+                    {doctor.consultation_fee != null
+                      ? ` · ${formatLocaleCurrency(Number(doctor.consultation_fee), i18n.language)}`
+                      : ''}
                   </p>
                 </li>
               ))}
@@ -295,6 +373,8 @@ export const AdminClinics = () => {
           )}
         </aside>
       </div>
+
+      <DhaLicenceReviewPanel />
 
       {showOnboard ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
@@ -307,6 +387,7 @@ export const AdminClinics = () => {
               <h3 className="text-lg font-bold text-slate-900">{t('admin.clinics.onboardClinic')}</h3>
             </div>
             <p className="mt-2 text-sm text-slate-500">{t('admin.clinics.onboardHint')}</p>
+            <p className="mt-1 text-xs text-slate-500">{t('admin.portal.clinics.adminEmailHint')}</p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               {(
                 [
@@ -325,6 +406,8 @@ export const AdminClinics = () => {
                   <span className="font-medium text-slate-700">{label}</span>
                   <input
                     required={required}
+                    dir={LTR_FIELDS.has(key) ? 'ltr' : undefined}
+                    type={key === 'email' || key === 'admin_email' ? 'email' : key === 'phone' ? 'tel' : 'text'}
                     value={form[key]}
                     onChange={(e) => setForm((current) => ({ ...current, [key]: e.target.value }))}
                     className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2"
@@ -356,40 +439,58 @@ export const AdminClinics = () => {
           >
             <h3 className="text-lg font-bold text-slate-900">{t('admin.clinics.migrateDoctor')}</h3>
             <p className="mt-2 text-sm text-slate-500">{t('admin.clinics.migrateHint')}</p>
-            <label className="mt-4 block text-sm">
-              <span className="font-medium text-slate-700">{t('admin.clinics.selectClinic')}</span>
-              <select
-                required
-                value={migrateClinicId}
-                onChange={(e) => setMigrateClinicId(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2"
-              >
-                <option value="">{t('admin.clinics.chooseClinic')}</option>
-                {clinics.map((clinic) => (
-                  <option key={clinic.facility_id} value={clinic.facility_id}>
-                    {displayName(clinic)}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="mt-4">
+              <AdminSearchPicker<AdminClinicListRow>
+                label={t('admin.portal.clinics.picker.clinicLabel')}
+                searchLabel={t('admin.portal.clinics.picker.searchClinics')}
+                searchPlaceholder={t('admin.portal.clinics.picker.searchClinicsPlaceholder')}
+                chooseLabel={t('admin.clinics.chooseClinic')}
+                useList={useAdminClinicList}
+                rowKey="facility_id"
+                optionLabel={displayName}
+                value={migrateClinic}
+                onChange={setMigrateClinic}
+              />
+            </div>
+            <div className="mt-3">
+              <AdminSearchPicker<AdminUnlinkedDoctorListRow>
+                label={t('admin.clinics.unlinkedDoctor')}
+                searchLabel={t('admin.portal.clinics.picker.searchDoctors')}
+                searchPlaceholder={t('admin.portal.clinics.picker.searchDoctorsPlaceholder')}
+                chooseLabel={t('admin.clinics.chooseDoctor')}
+                useList={useAdminUnlinkedDoctorList}
+                rowKey="doctor_user_id"
+                optionLabel={(doctor) => (doctor.email ? `${doctor.full_name} (${ltr(doctor.email)})` : doctor.full_name)}
+                value={migrateDoctor}
+                onChange={setMigrateDoctor}
+              />
+            </div>
             <label className="mt-3 block text-sm">
-              <span className="font-medium text-slate-700">{t('admin.clinics.unlinkedDoctor')}</span>
-              <select
+              <span className="font-medium text-slate-700">{t('admin.portal.users.change.reason')}</span>
+              <textarea
                 required
-                value={migrateDoctorId}
-                onChange={(e) => setMigrateDoctorId(e.target.value)}
+                rows={2}
+                maxLength={500}
+                value={migrateReason}
+                onChange={(e) => setMigrateReason(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2"
-              >
-                <option value="">{t('admin.clinics.chooseDoctor')}</option>
-                {(unlinked.data ?? []).map((doctor) => (
-                  <option key={doctor.doctor_user_id} value={doctor.doctor_user_id}>
-                    {doctor.full_name} {doctor.email ? `(${doctor.email})` : ''}
-                  </option>
-                ))}
-              </select>
+              />
             </label>
+            <p className="mt-1 text-xs text-slate-400">{t('admin.portal.users.change.reasonHint')}</p>
+            {migrateError ? (
+              <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+                {migrateError}
+              </p>
+            ) : null}
             <div className="mt-6 flex justify-end gap-2">
-              <button type="button" onClick={() => setShowMigrate(false)} className="rounded-xl px-4 py-2 text-sm font-semibold text-slate-600">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMigrate(false);
+                  setMigrateError(null);
+                }}
+                className="rounded-xl px-4 py-2 text-sm font-semibold text-slate-600"
+              >
                 {t('clinic.actions.cancel')}
               </button>
               <button
@@ -403,6 +504,18 @@ export const AdminClinics = () => {
           </form>
         </div>
       ) : null}
-    </OpsShell>
+      {statusTarget ? (
+        <ReasonDialog
+          title={t(statusTarget.is_active ? 'admin.portal.clinics.suspendTitle' : 'admin.portal.clinics.reactivateTitle', {
+            name: displayName(statusTarget),
+          })}
+          body={t(statusTarget.is_active ? 'admin.portal.clinics.suspendBody' : 'admin.portal.clinics.reactivateBody')}
+          confirmLabel={statusTarget.is_active ? t('admin.clinics.suspend') : t('admin.clinics.reactivate')}
+          destructive={statusTarget.is_active}
+          onConfirm={(reason) => confirmStatus(statusTarget, reason)}
+          onClose={() => setStatusTarget(null)}
+        />
+      ) : null}
+    </div>
   );
 };

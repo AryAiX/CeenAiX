@@ -361,9 +361,9 @@ export const PatientNotifications: React.FC = () => {
       >
         <ToneIcon name={style.icon} hue={style.hue} size={40} flat plain={appLook.look} />
         <span className="min-w-0 flex-1">
-          <b className="block text-base font-bold leading-[1.3] text-slate-900">{stripEmoji(notification.title)}</b>
+          <b className="block whitespace-pre-line text-base font-bold leading-[1.3] text-slate-900">{stripEmoji(notification.title)}</b>
           {notification.body ? (
-            <span className="mt-0.5 block text-sm leading-[1.45] text-slate-600">
+            <span className="mt-0.5 block whitespace-pre-line text-sm leading-[1.45] text-slate-600">
               <bdi>{notification.body}</bdi>
             </span>
           ) : null}
@@ -477,7 +477,7 @@ export const PatientNotifications: React.FC = () => {
         <ToneIcon name={style.icon} hue={style.hue} size={40} flat plain={appLook.look} />
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <p className="text-base font-bold text-slate-900">{stripEmoji(notification.title)}</p>
+            <p className="whitespace-pre-line text-base font-bold text-slate-900">{stripEmoji(notification.title)}</p>
             {unread && !appMode ? (
               <span className="inline-flex items-center rounded-full bg-gradient-to-r from-blue-50 to-cyan-50 px-2.5 py-[3px] text-[13px] font-semibold text-cyan-700">
                 {t('patient.notifications.unreadBadge')}
@@ -485,7 +485,7 @@ export const PatientNotifications: React.FC = () => {
             ) : null}
           </div>
           {notification.body ? (
-            <p className="mt-[3px] text-sm leading-normal text-slate-700">
+            <p className="mt-[3px] whitespace-pre-line text-sm leading-normal text-slate-700">
               <bdi>{notification.body}</bdi>
             </p>
           ) : null}

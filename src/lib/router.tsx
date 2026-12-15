@@ -73,8 +73,8 @@ import {
   AdminSecurity,
   AdminSystemHealth,
   AdminUsers,
+  AdminClinics,
 } from '../pages/admin/Portal';
-import { AdminClinics } from '../pages/admin/Clinics';
 import {
   LabAnalytics,
   LabDashboard,
@@ -92,6 +92,7 @@ import {
   LabReferrals,
   LabResultEntry,
   LabResults,
+  LabNotifications,
   LabSettings,
 } from '../pages/lab/Portal';
 import { PharmacyDashboard } from '../pages/pharmacy/Dashboard';
@@ -565,6 +566,10 @@ export const router = createBrowserRouter([
   {
     path: '/lab/settings',
     element: <ProtectedRoute allowedRoles={['lab']}>{withLayout(<LabSettings />)}</ProtectedRoute>,
+  },
+  {
+    path: '/lab/notifications',
+    element: <ProtectedRoute allowedRoles={['lab']}>{withLayout(<LabNotifications />)}</ProtectedRoute>,
   },
   {
     path: '/pharmacy/dashboard',

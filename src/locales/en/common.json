@@ -580,7 +580,7 @@
   },
   "privacy": {
     "title": "Privacy Policy",
-    "updated": "Last updated November 2026",
+    "updated": "Last updated December 2026",
     "intro": "CeenAiX Healthcare Technologies (\"CeenAiX\", \"we\") provides the CeenAiX website and the CeenAiX mobile apps for iOS and Android. This policy explains what personal and health information we collect when you use them, how we use and share it, and the choices you have.",
     "sections": [
       {
@@ -633,7 +633,7 @@
         "id": "storage",
         "title": "Where your data is stored and how it is protected",
         "items": [
-          "Your data is currently stored with our cloud providers in data centres in the United States. We are preparing hosting in the United Arab Emirates and will move data there when it is available.",
+          "Your data is stored in data centres in the United Arab Emirates, on Microsoft Azure (UAE North region).",
           "Data is encrypted in transit and at rest. Access is controlled so that each person sees only what their role allows, and access to clinical records is logged."
         ]
       },
