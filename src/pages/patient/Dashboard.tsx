@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { specialtyLabel } from '../../lib/specialty-label';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
@@ -146,9 +146,23 @@ export const PatientDashboard: React.FC = () => {
     recordBloodPressure,
   } = usePatientVitals(user?.id);
 
+  // QA-538: a failed save shows a plain message; the raw error goes to the console only, and nothing is left unhandled.
+  const [markTakenFailed, setMarkTakenFailed] = useState(false);
   const handleMarkTaken = async (medicationId: string) => {
-    await markMedicationTaken(medicationId);
+    setMarkTakenFailed(false);
+    try {
+      await markMedicationTaken(medicationId);
+    } catch {
+      setMarkTakenFailed(true);
+    }
   };
+
+  useEffect(() => {
+    if (dashboardError) console.error('[PatientDashboard] load failed:', dashboardError);
+  }, [dashboardError]);
+  useEffect(() => {
+    if (medicationLogError) console.error('[PatientDashboard] medication log failed:', medicationLogError);
+  }, [medicationLogError]);
 
   const [bpModalOpen, setBpModalOpen] = useState(false);
   const [bpSystolic, setBpSystolic] = useState('');
@@ -535,23 +549,21 @@ export const PatientDashboard: React.FC = () => {
       {dashboardError ? (
         <div className="mb-4 rounded-[14px] border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-800" role="alert">
           <p>{t('patient.dashboard.loadError')}</p>
-          <p className="mt-1 text-[13px] text-amber-900/80">{dashboardError}</p>
           <button
             type="button"
             onClick={() => void refetchDashboard()}
             className="mt-2 font-semibold text-amber-900 underline"
           >
-            {t('shared.retry', { defaultValue: 'Retry' })}
+            {t('patient.dashboard.tryAgain', { defaultValue: 'Try again' })}
           </button>
         </div>
       ) : null}
 
       {medicationLogError ? (
         <div className="mb-4 rounded-[14px] border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-700" role="alert">
-          {t('patient.prescriptions.medicationLogError', {
-            defaultValue: 'We could not save that medication update: {{message}}',
-            message: medicationLogError,
-          })}
+          {markTakenFailed
+            ? t('patient.dashboard.markTakenError')
+            : t('patient.dashboard.medicationLogsLoadError')}
         </div>
       ) : null}
 

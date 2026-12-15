@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -171,6 +171,71 @@ describe('PatientDashboard', () => {
       const card = await nextAppointmentCard();
       expect(await within(card).findByText(/Teleconsult|Video|Virtual/i)).toBeInTheDocument();
       expect(within(card).queryByRole('button', { name: 'Directions' })).not.toBeInTheDocument();
+    });
+  });
+  describe('plain error messages (QA-538)', () => {
+    const RAW = 'permission denied for table appointments';
+    let consoleError: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+      consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      consoleError.mockRestore();
+    });
+
+    it('shows a plain load error with Try again, and the raw error only in the console', async () => {
+      tables.appointments = { data: null, error: new Error(RAW) };
+      renderDashboard();
+      const alert = await screen.findByText('Your home page could not be loaded. Please try again.');
+      expect(screen.queryByText(RAW)).not.toBeInTheDocument();
+      expect(within(alert.closest('[role="alert"]') as HTMLElement).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+      await waitFor(() => expect(consoleError).toHaveBeenCalledWith(expect.anything(), RAW));
+    });
+
+    it('shows a plain translated error when Mark taken fails, without an unhandled error', async () => {
+      await i18n.changeLanguage('ar');
+      tables.prescriptions = [{ id: 'rx-1', status: 'active', prescribed_at: inDays(-10) }];
+      tables.prescription_items = [
+        {
+          id: 'item-1',
+          prescription_id: 'rx-1',
+          medication_catalog_id: null,
+          medication_name: 'Testmed',
+          medication_name_ar: null,
+          dosage: '5 mg',
+          frequency: 'Once daily',
+          duration: '30 days',
+          frequency_code: null,
+          duration_code: null,
+          is_dispensed: false,
+        },
+      ];
+      tables.medication_logs = [];
+      mockDatabase();
+      const from = vi.mocked(supabase.from).getMockImplementation()!;
+      vi.mocked(supabase.from).mockImplementation(((table: string) => {
+        const builder = from(table) as unknown as Record<string, unknown>;
+        if (table === 'medication_logs') {
+          builder.upsert = vi.fn(() =>
+            Promise.resolve({ data: null, error: new Error(RAW) })
+          );
+        }
+        return builder;
+      }) as never);
+      const unhandled = vi.fn();
+      process.on('unhandledRejection', unhandled);
+      try {
+        renderDashboard();
+        await userEvent.click(await screen.findByRole('button', { name: /سجّل التناول/ }));
+        expect(await screen.findByText('تعذّر حفظ تناول الدواء. حاول مرة أخرى.')).toBeInTheDocument();
+        expect(screen.queryByText(new RegExp(RAW))).not.toBeInTheDocument();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(unhandled).not.toHaveBeenCalled();
+      } finally {
+        process.off('unhandledRejection', unhandled);
+      }
     });
   });
 });
