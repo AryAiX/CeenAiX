@@ -156,4 +156,36 @@ describe('PatientAppointmentDetail', () => {
       expect(screen.queryByText(RAW)).not.toBeInTheDocument();
     });
   });
+  describe('cancel from the visit page (QA-545)', () => {
+    it('asks for a reason and saves it, like the Appointments list', async () => {
+      tables.appointments = { data: appointmentRow({ status: 'confirmed', scheduled_at: iso(3 * 24 * 60) }), error: null };
+      vi.mocked(supabase.rpc).mockResolvedValue({ data: null, error: null } as never);
+      renderDetail();
+      await userEvent.click(await screen.findByRole('button', { name: 'Cancel appointment' }));
+      const confirm = await screen.findByRole('button', { name: 'Confirm cancellation' });
+      expect(confirm).toBeDisabled();
+      await userEvent.click(screen.getByRole('button', { name: 'Feeling better' }));
+      await userEvent.click(confirm);
+      expect(await screen.findByText('Appointment cancelled successfully.')).toBeInTheDocument();
+      expect(supabase.rpc).toHaveBeenCalledWith('cancel_patient_appointment_with_reason', {
+        p_appointment_id: 'appt-1',
+        p_reason: 'Feeling better',
+      });
+      expect(supabase.rpc).not.toHaveBeenCalledWith('cancel_patient_appointment', expect.anything());
+    });
+
+    it("tells the doctor's clinic, like the Appointments list", async () => {
+      tables.appointments = { data: appointmentRow({ status: 'confirmed', scheduled_at: iso(3 * 24 * 60) }), error: null };
+      tables.facility_staff = { data: { facility_id: 'clinic-1' }, error: null };
+      tables.clinic_portal_members = [{ user_id: 'staff-1' }];
+      vi.mocked(supabase.rpc).mockResolvedValue({ data: null, error: null } as never);
+      renderDetail();
+      await userEvent.click(await screen.findByRole('button', { name: 'Cancel appointment' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Schedule conflict' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Confirm cancellation' }));
+      expect(await screen.findByText('Appointment cancelled successfully.')).toBeInTheDocument();
+      expect(requestedTables).toContain('clinic_portal_members');
+      expect(requestedTables).toContain('notifications');
+    });
+  });
 });

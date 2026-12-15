@@ -10,7 +10,7 @@ import { DateTile } from '../../components/patient-ui/DateTile';
 import { ToneIcon, type ToneHue, type ToneIconName } from '../../components/patient-ui/ToneIcon';
 import { appointmentUi as ui, type StatusTone } from '../../components/patient-ui/ui';
 import { InitialsAvatar, StatusPill } from '../../components/patient-ui/ui-parts';
-import { BottomSheet } from '../../components/patient-ui/BottomSheet';
+import { CancelAppointmentSheet } from '../../components/patient-ui/CancelAppointmentSheet';
 import { Skeleton } from '../../components/Skeleton';
 import { usePatientAppointmentDetail } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
@@ -24,7 +24,7 @@ import {
   prescriptionStatusLabel,
   resolveLocale,
 } from '../../lib/i18n-ui';
-import { supabase } from '../../lib/supabase';
+import { cancelPatientAppointment } from '../../lib/patient-cancel-appointment';
 import type { AppointmentStatus } from '../../types';
 import { patientVisitReasonLabel } from '../../lib/patient-visit-reason';
 import { patientVisitBucket } from '../../lib/patient-visit-state';
@@ -146,14 +146,19 @@ export const PatientAppointmentDetail = () => {
     navigate(`/patient/messages?doctor=${appointment.doctor_id}&draft=${encodeURIComponent(draft)}`);
   };
 
-  const cancelAppointment = async () => {
+  // QA-545: the same reason window and save as the Appointments list (QA-064), so the reason is kept and the clinic is told.
+  const cancelAppointment = async (reason: string) => {
     if (!appointment) return;
 
     setActionError(null);
     setActionSuccess(null);
     setBusyAction('cancel');
-    const { error: cancelError } = await supabase.rpc('cancel_patient_appointment', {
-      p_appointment_id: appointment.id,
+    const { error: cancelError } = await cancelPatientAppointment({
+      appointmentId: appointment.id,
+      doctorId: appointment.doctor_id,
+      doctorName: doctor?.fullName ?? null,
+      scheduledAt: appointment.scheduled_at,
+      reason,
     });
     setBusyAction(null);
     setCancelConfirmOpen(false);
@@ -576,43 +581,16 @@ export const PatientAppointmentDetail = () => {
         </div>
       </div>
 
-      {/* Our own window instead of the browser's confirm box; same question, same result. */}
-      {cancelConfirmOpen ? (
-        <BottomSheet
-          title={t('patient.appointments.cancelModalTitle', { defaultValue: 'Cancel appointment' })}
+      {cancelConfirmOpen && scheduledAt ? (
+        <CancelAppointmentSheet
+          doctorName={doctorName}
+          whenLabel={`${scheduledAt.toLocaleDateString(locale, dtOpts({ month: 'long', day: 'numeric', year: 'numeric' }))} · ${scheduledAt.toLocaleTimeString(locale, dtOpts({ hour: 'numeric', minute: '2-digit' }))}`}
+          busy={busyAction === 'cancel'}
           onClose={() => {
             if (busyAction !== 'cancel') setCancelConfirmOpen(false);
           }}
-          footer={
-            // Stacked on a phone, like the cancel window on the Appointments list.
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <button
-                type="button"
-                disabled={busyAction === 'cancel'}
-                onClick={() => setCancelConfirmOpen(false)}
-                className={`${ui.btnSecondary} w-full sm:flex-1`}
-              >
-                {t('patient.appointments.cancelKeepAppointment', { defaultValue: 'Keep appointment' })}
-              </button>
-              <button
-                type="button"
-                disabled={busyAction === 'cancel'}
-                onClick={() => void cancelAppointment()}
-                className={`${ui.btnDangerSolid} w-full sm:flex-1`}
-              >
-                {busyAction === 'cancel'
-                  ? t('patient.appointmentDetail.cancelling', { defaultValue: 'Cancelling...' })
-                  : t('patient.appointments.cancelConfirm', { defaultValue: 'Confirm cancellation' })}
-              </button>
-            </div>
-          }
-        >
-          <p className="pb-3 text-sm leading-normal text-slate-600">
-            {t('patient.appointmentDetail.cancelConfirm', {
-              defaultValue: 'Cancel this appointment? This cannot be undone from this screen.',
-            })}
-          </p>
-        </BottomSheet>
+          onConfirm={(reason) => void cancelAppointment(reason)}
+        />
       ) : null}
 
       {calendarOpen ? (

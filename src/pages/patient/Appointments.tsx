@@ -5,7 +5,6 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   AlertCircle,
-  AlertTriangle,
   Calendar,
   ChevronDown,
   ChevronRight,
@@ -25,6 +24,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { AddToCalendarSheet, DirectionsSheet } from '../../components/patient-ui/AppointmentSheets';
+import { CancelAppointmentSheet } from '../../components/patient-ui/CancelAppointmentSheet';
 import { BottomSheet } from '../../components/patient-ui/BottomSheet';
 import { AppArt } from '../../components/app-shell/AppArt';
 import { DateTile } from '../../components/patient-ui/DateTile';
@@ -48,6 +48,7 @@ import {
   resolveLocale,
 } from '../../lib/i18n-ui';
 import { supabase } from '../../lib/supabase';
+import { cancelPatientAppointment } from '../../lib/patient-cancel-appointment';
 import type { Appointment, AppointmentStatus } from '../../types';
 import { patientVisitReasonLabel, patientVisitReasonLine } from '../../lib/patient-visit-reason';
 import { patientVisitBucket } from '../../lib/patient-visit-state';
@@ -68,26 +69,6 @@ type TypeFilter = 'all' | 'in_person' | 'virtual';
 const UPCOMING_STATUSES = new Set<AppointmentStatus>(['scheduled', 'confirmed', 'in_progress']);
 const COMPLETED_STATUSES = new Set<AppointmentStatus>(['completed']);
 const CANCELLED_STATUSES = new Set<AppointmentStatus>(['cancelled', 'no_show']);
-
-async function notifyClinicStaff(facilityId: string, title: string, body: string, actionUrl = '/clinic/appointments') {
-  const { data: members } = await supabase
-    .from('clinic_portal_members')
-    .select('user_id')
-    .eq('facility_id', facilityId)
-    .eq('is_active', true);
-
-  if (!members || members.length === 0) return;
-
-  await supabase.from('notifications').insert(
-    members.map((m) => ({
-      user_id: m.user_id,
-      type: 'appointment' as const,
-      title,
-      body,
-      action_url: actionUrl,
-    }))
-  );
-}
 
 export const PatientAppointments: React.FC = () => {
   const navigate = useNavigate();
@@ -112,8 +93,6 @@ export const PatientAppointments: React.FC = () => {
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [cancellingAppointmentId, setCancellingAppointmentId] = useState<string | null>(null);
-  const [cancelReason, setCancelReason] = useState('');
-  const [cancelCustomReason, setCancelCustomReason] = useState('');
   const [showDirectionsModal, setShowDirectionsModal] = useState(false);
   const [directionsAppointmentId, setDirectionsAppointmentId] = useState<string | null>(null);
   const [showIntakeModal, setShowIntakeModal] = useState(false);
@@ -416,10 +395,14 @@ export const PatientAppointments: React.FC = () => {
     setFeedback(null);
     setBusyAppointmentId(appointmentId);
 
-    // Saves the reason the patient picked.
-    const { error: updateError } = await supabase.rpc('cancel_patient_appointment_with_reason', {
-      p_appointment_id: appointmentId,
-      p_reason: reason,
+    // Saves the reason the patient picked and tells the clinic (shared with the visit page, QA-545).
+    const cancelledAppt = appointments.find((a) => a.id === appointmentId);
+    const { error: updateError } = await cancelPatientAppointment({
+      appointmentId,
+      doctorId: cancelledAppt?.doctor_id ?? '',
+      doctorName: cancelledAppt ? doctorProfileById.get(cancelledAppt.doctor_id)?.fullName ?? null : null,
+      scheduledAt: cancelledAppt?.scheduled_at ?? new Date().toISOString(),
+      reason,
     });
 
     setBusyAppointmentId(null);
@@ -434,33 +417,6 @@ export const PatientAppointments: React.FC = () => {
       return;
     }
 
-    // Notify clinic staff about the cancellation
-    try {
-      const cancelledAppt = appointments.find(a => a.id === appointmentId);
-      if (cancelledAppt) {
-        const { data: staffData } = await supabase
-          .from('facility_staff')
-          .select('facility_id')
-          .eq('doctor_user_id', cancelledAppt.doctor_id)
-          .eq('is_active', true)
-          .eq('invitation_status', 'accepted')
-          .maybeSingle();
-
-        if (staffData?.facility_id) {
-          const doctorProfile = doctorProfileById.get(cancelledAppt.doctor_id);
-          const apptDateStr = new Date(cancelledAppt.scheduled_at).toLocaleDateString('en-AE', { weekday: 'short', month: 'short', day: 'numeric' });
-          const apptTimeStr = new Date(cancelledAppt.scheduled_at).toLocaleTimeString('en-AE', { hour: '2-digit', minute: '2-digit', hour12: false });
-          await notifyClinicStaff(
-            staffData.facility_id,
-            'Appointment Cancelled',
-            `A patient cancelled their appointment with ${doctorProfile?.fullName ?? 'a doctor'} on ${apptDateStr} at ${apptTimeStr}.${reason.trim() !== '' ? ` Reason: ${reason}` : ''}`
-          );
-        }
-      }
-    } catch {
-      // Notification failure should not block the cancel success flow
-    }
-
     setFeedback({ type: 'success', message: t('patient.appointments.cancelSuccess') });
     refetch();
   };
@@ -468,8 +424,6 @@ export const PatientAppointments: React.FC = () => {
   const resetCancelModal = () => {
     setShowCancelModal(false);
     setCancellingAppointmentId(null);
-    setCancelReason('');
-    setCancelCustomReason('');
   };
 
   const resetDirectionsModal = () => {
@@ -1168,15 +1122,6 @@ export const PatientAppointments: React.FC = () => {
     </section>
   );
 
-  // The value is what the component compares against, so it stays English. Only the label is translated.
-  const CANCEL_REASONS = [
-    { value: 'Schedule conflict', labelKey: 'patient.appointments.cancelReasonScheduleConflict' },
-    { value: 'Feeling better', labelKey: 'patient.appointments.cancelReasonFeelingBetter' },
-    { value: 'Found another doctor', labelKey: 'patient.appointments.cancelReasonFoundAnotherDoctor' },
-    { value: 'Personal reasons', labelKey: 'patient.appointments.cancelReasonPersonalReasons' },
-    { value: 'Other', labelKey: 'patient.appointments.cancelReasonOther' },
-  ] as const;
-
   const renderCancelModal = () => {
     if (!showCancelModal || !cancellingAppointmentId) return null;
 
@@ -1184,137 +1129,18 @@ export const PatientAppointments: React.FC = () => {
     if (!appointment) return null;
 
     const doctorProfile = doctorProfileById.get(appointment.doctor_id);
-    const doctorName = doctorProfile?.fullName ?? t('shared.doctor');
     const appointmentDate = new Date(appointment.scheduled_at);
-    const isBusy = busyAppointmentId === cancellingAppointmentId;
-    const canConfirm =
-      cancelReason !== '' &&
-      (cancelReason !== 'Other' || cancelCustomReason.trim() !== '');
-
-    return createPortal(
-      <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 sheet-backdrop"
-        onClick={resetCancelModal}
-      >
-        <div
-          className="bg-white rounded-3xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto sheet-panel"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-            <div className="flex items-center gap-3">
-              <AlertCircle className="h-5 w-5 text-red-500" />
-              <h2 className="text-[17px] font-bold text-gray-900">{t('patient.appointments.cancelModalTitle')}</h2>
-            </div>
-            <button
-              type="button"
-              onClick={resetCancelModal}
-              aria-label={t('patient.appointments.cancelModalClose')}
-              className="grid h-11 w-11 place-items-center rounded-full bg-slate-100 text-slate-900 transition hover:bg-slate-200"
-            >
-              <X className="h-5 w-5 text-gray-500" />
-            </button>
-          </div>
-
-          <div className="space-y-5 p-5">
-            <div className="rounded-[14px] border border-slate-200 bg-slate-50 px-3.5 py-3">
-              <p className="font-semibold text-slate-900">{doctorName}</p>
-              <p className="text-sm text-slate-600 mt-1">
-                {appointmentDate.toLocaleDateString(
-                  locale,
-                  dtOpts({ month: 'long', day: windowDay, year: 'numeric' })
-                )}
-                {' · '}
-                {appointmentDate.toLocaleTimeString(
-                  locale,
-                  dtOpts({ hour: 'numeric', minute: '2-digit' })
-                )}
-              </p>
-            </div>
-
-            <div>
-              <p className="text-sm font-semibold text-gray-900 mb-3">
-                {t('patient.appointments.cancelReasonLabel')}
-              </p>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {CANCEL_REASONS.map((reason) => (
-                  <button
-                    key={reason.value}
-                    type="button"
-                    onClick={() => setCancelReason(reason.value)}
-                    className={`min-h-[44px] rounded-[14px] border px-3 py-2 text-start text-sm font-semibold transition-colors ${
-                      cancelReason === reason.value
-                        ? 'border-teal-500 bg-teal-50 text-teal-700'
-                        : 'border-gray-200 bg-white text-gray-700 hover:border-teal-300 hover:bg-teal-50/40'
-                    }`}
-                  >
-                    {t(reason.labelKey)}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {cancelReason === 'Other' ? (
-              <textarea
-                value={cancelCustomReason}
-                onChange={(e) => setCancelCustomReason(e.target.value)}
-                placeholder={t('patient.appointments.cancelReasonOtherPlaceholder')}
-                required
-                rows={3}
-                className={ui.textarea}
-              />
-            ) : cancelReason !== '' ? (
-              <textarea
-                value={cancelCustomReason}
-                onChange={(e) => setCancelCustomReason(e.target.value)}
-                placeholder={t('patient.appointments.cancelReasonDetailsPlaceholder')}
-                rows={3}
-                className={ui.textarea}
-              />
-            ) : null}
-
-            <div className="flex items-start gap-2 rounded-[14px] border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-700">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>{t('patient.appointments.cancelFeeWarning')}</span>
-            </div>
-          </div>
-
-          {/* Stacked because the labels were cramped side by side on a phone, and a full-width target makes a mis-tap onto the destructive Confirm button less likely. */}
-          <div className="flex flex-col gap-3 px-5 pb-5 sm:flex-row">
-            <button
-              type="button"
-              onClick={resetCancelModal}
-              className={`${ui.btnSecondary} w-full sm:flex-1`}
-            >
-              {t('patient.appointments.cancelKeepAppointment')}
-            </button>
-            <button
-              type="button"
-              disabled={!canConfirm || isBusy}
-              onClick={async () => {
-                const details = cancelCustomReason.trim();
-                const reason = cancelReason === 'Other'
-                  ? details
-                  : details !== ''
-                    ? `${cancelReason}: ${details}`
-                    : cancelReason;
-                await handleCancelAppointment(cancellingAppointmentId, reason);
-                resetCancelModal();
-              }}
-              className={`${ui.btnDangerSolid} w-full sm:flex-1`}
-            >
-              {isBusy ? (
-                <>
-                  <span className="h-4 w-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
-                  {t('patient.appointments.cancelling')}
-                </>
-              ) : (
-                t('patient.appointments.cancelConfirm')
-              )}
-            </button>
-          </div>
-        </div>
-      </div>,
-      document.body
+    return (
+      <CancelAppointmentSheet
+        doctorName={doctorProfile?.fullName ?? t('shared.doctor')}
+        whenLabel={`${appointmentDate.toLocaleDateString(locale, dtOpts({ month: 'long', day: windowDay, year: 'numeric' }))} · ${appointmentDate.toLocaleTimeString(locale, dtOpts({ hour: 'numeric', minute: '2-digit' }))}`}
+        busy={busyAppointmentId === cancellingAppointmentId}
+        onClose={resetCancelModal}
+        onConfirm={async (reason) => {
+          await handleCancelAppointment(cancellingAppointmentId, reason);
+          resetCancelModal();
+        }}
+      />
     );
   };
 
