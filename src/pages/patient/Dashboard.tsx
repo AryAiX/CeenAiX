@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { specialtyLabel } from '../../lib/specialty-label';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
@@ -168,6 +168,7 @@ export const PatientDashboard: React.FC = () => {
   const [bpSystolic, setBpSystolic] = useState('');
   const [bpDiastolic, setBpDiastolic] = useState('');
   const [bpValidationError, setBpValidationError] = useState<BloodPressureValidationError | null>(null);
+  const bpFieldId = useId();
 
   const [aiTipIndex, setAiTipIndex] = useState(0);
 
@@ -208,6 +209,18 @@ export const PatientDashboard: React.FC = () => {
       await refetchDashboard();
     }
   };
+
+  // QA-540: Escape closes the blood pressure pop-up, like the page's other pop-ups.
+  useEffect(() => {
+    if (!bpModalOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeBpModal();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+    // closeBpModal only resets state, so the listener does not need to follow it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bpModalOpen]);
 
   const bpIsComplete =
     Number.isFinite(Number.parseInt(bpSystolic, 10)) && Number.isFinite(Number.parseInt(bpDiastolic, 10));
@@ -1590,6 +1603,9 @@ export const PatientDashboard: React.FC = () => {
           onClick={closeBpModal}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={`${bpFieldId}-title`}
             className="my-auto max-h-full w-full max-w-sm overflow-y-auto rounded-3xl bg-white p-5 shadow-xl sheet-panel"
             onClick={(e) => e.stopPropagation()}
           >
@@ -1598,13 +1614,14 @@ export const PatientDashboard: React.FC = () => {
                 <div className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-rose-50">
                   <Heart className="h-4 w-4 text-rose-500" />
                 </div>
-                <h2 className="text-[17px] font-bold text-slate-900">
+                <h2 id={`${bpFieldId}-title`} className="text-[17px] font-bold text-slate-900">
                   {isArabic ? 'إضافة قراءة ضغط الدم' : 'Add blood pressure reading'}
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={closeBpModal}
+                aria-label={t('patientUi.close', { defaultValue: 'Close' })}
                 className="grid h-11 w-11 place-items-center rounded-full bg-slate-100 text-slate-900 transition hover:bg-slate-200"
               >
                 <X className="h-5 w-5" />
@@ -1613,10 +1630,11 @@ export const PatientDashboard: React.FC = () => {
 
             <div className="space-y-4">
               <div>
-                <label className={`mb-1.5 block ${ui.fieldLabel}`}>
+                <label htmlFor={`${bpFieldId}-systolic`} className={`mb-1.5 block ${ui.fieldLabel}`}>
                   {isArabic ? 'الضغط الانقباضي (mmHg)' : 'Systolic (mmHg)'}
                 </label>
                 <input
+                  id={`${bpFieldId}-systolic`}
                   type="number"
                   min={60}
                   max={250}
@@ -1627,10 +1645,11 @@ export const PatientDashboard: React.FC = () => {
                 />
               </div>
               <div>
-                <label className={`mb-1.5 block ${ui.fieldLabel}`}>
+                <label htmlFor={`${bpFieldId}-diastolic`} className={`mb-1.5 block ${ui.fieldLabel}`}>
                   {isArabic ? 'الضغط الانبساطي (mmHg)' : 'Diastolic (mmHg)'}
                 </label>
                 <input
+                  id={`${bpFieldId}-diastolic`}
                   type="number"
                   min={40}
                   max={150}

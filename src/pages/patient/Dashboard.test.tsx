@@ -266,4 +266,26 @@ describe('PatientDashboard', () => {
       expect(screen.getByText(/−0\.4% vs last/)).toBeInTheDocument();
     });
   });
+  describe('blood pressure pop-up (QA-540)', () => {
+    const openPopup = async () => {
+      renderDashboard();
+      await userEvent.click(await screen.findByRole('button', { name: /Add reading/ }));
+      return screen.findByRole('dialog', { name: 'Add blood pressure reading' });
+    };
+
+    it('is a named dialog with labelled fields and a labelled close button', async () => {
+      const dialog = await openPopup();
+      expect(dialog).toHaveAttribute('aria-modal', 'true');
+      expect(within(dialog).getByLabelText('Systolic (mmHg)')).toHaveAttribute('type', 'number');
+      expect(within(dialog).getByLabelText('Diastolic (mmHg)')).toHaveAttribute('type', 'number');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
+
+    it('closes with Escape', async () => {
+      await openPopup();
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
+  });
 });
