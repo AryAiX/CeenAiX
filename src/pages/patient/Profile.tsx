@@ -379,7 +379,7 @@ export const Profile: React.FC = () => {
   const [emiratesIdBack, setEmiratesIdBack] = useState<string>('');
   const [isEditingPersonal, setIsEditingPersonal] = useState(false);
   const [isEditingInsurance, setIsEditingInsurance] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<'patient.profile.loadError' | 'patient.profile.saveError' | null>(null);
   const [savingPersonal, setSavingPersonal] = useState(false);
   const [savingInsurance, setSavingInsurance] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
@@ -434,7 +434,8 @@ export const Profile: React.FC = () => {
         if (!mounted) return;
         setPatientProfileLoaded(true);
         if (fetchError) {
-          setSaveError(fetchError.message);
+          console.error('Could not load patient profile', fetchError);
+          setSaveError('patient.profile.loadError');
           return;
         }
         setPatientProfile(data);
@@ -529,7 +530,8 @@ export const Profile: React.FC = () => {
       })
       .eq('user_id', user.id);
     if (profileError) {
-      setSaveError(profileError.message);
+      console.error('Could not save personal information', profileError);
+      setSaveError('patient.profile.saveError');
       setSavingPersonal(false);
       return;
     }
@@ -543,7 +545,8 @@ export const Profile: React.FC = () => {
       { onConflict: 'user_id' }
     );
     if (patientError) {
-      setSaveError(patientError.message);
+      console.error('Could not save patient details', patientError);
+      setSaveError('patient.profile.saveError');
       setSavingPersonal(false);
       return;
     }
@@ -576,7 +579,8 @@ export const Profile: React.FC = () => {
       })
       .eq('id', insurance.primaryPlan.id);
     if (insuranceError) {
-      setSaveError(insuranceError.message);
+      console.error('Could not save insurance information', insuranceError);
+      setSaveError('patient.profile.saveError');
       setSavingInsurance(false);
       return;
     }
@@ -990,10 +994,7 @@ export const Profile: React.FC = () => {
 
         {saveError ? (
           <div role="alert" className="mb-3 rounded-[14px] border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-            {t('patient.profile.saveError', {
-              defaultValue: 'We could not save your changes: {{message}}',
-              message: saveError,
-            })}
+            {t(saveError)}
           </div>
         ) : null}
 
