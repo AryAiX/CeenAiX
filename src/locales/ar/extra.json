@@ -1587,6 +1587,7 @@
       "coPayPct": "{{percent}}٪ مشاركة",
       "pharmacyCoPayNote": "مشاركة تعتمد على قائمة الأدوية",
       "noCopay": "بدون مشاركة",
+      "checkWithInsurer": "تحقق مع شركة التأمين",
       "planNeeded": "الخطة مطلوبة",
       "referralRequired": "إحالة مطلوبة",
       "totalActivity": "إجمالي النشاط",

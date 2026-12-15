@@ -1509,6 +1509,7 @@
       "coPayPct": "{{percent}}% co-pay",
       "pharmacyCoPayNote": "Formulary-dependent co-pay",
       "noCopay": "No co-pay",
+      "checkWithInsurer": "Check with your insurer",
       "planNeeded": "Plan needed",
       "referralRequired": "Referral required",
       "totalActivity": "Total activity",

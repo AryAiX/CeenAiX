@@ -194,8 +194,9 @@ export const PatientInsurance = () => {
     {
       icon: 'bottle' as PathIconName,
       name: t('patient.insurance.benefitPharmacy'),
-      pct: coveredPercent == null ? '—' : `${formatLocaleDigits(Math.max(0, coveredPercent - 10), uiLang)}${localePercentSign(uiLang)}`,
-      copay: coPay == null ? t('patient.insurance.planNeeded') : t('patient.insurance.pharmacyCoPayNote'),
+      // QA-563: no plan data for pharmacy, physio or preventive care, so no made-up percentage.
+      pct: '—',
+      copay: coPay == null ? t('patient.insurance.planNeeded') : t('patient.insurance.checkWithInsurer'),
       notes: t('patient.insurance.benefitPharmacyEstimate'),
     },
     {
@@ -208,15 +209,15 @@ export const PatientInsurance = () => {
     {
       icon: 'leaf' as PathIconName,
       name: t('patient.insurance.benefitPreventive'),
-      pct: primaryPlan ? `${formatLocaleDigits(100, uiLang)}${localePercentSign(uiLang)}` : '—',
-      copay: primaryPlan ? t('patient.insurance.noCopay') : t('patient.insurance.planNeeded'),
+      pct: '—',
+      copay: primaryPlan ? t('patient.insurance.checkWithInsurer') : t('patient.insurance.planNeeded'),
       notes: t('patient.insurance.benefitPreventiveInfo'),
     },
     {
       icon: 'walk' as PathIconName,
       name: t('patient.insurance.benefitPhysio'),
-      pct: coveredPercent == null ? '—' : `${formatLocaleDigits(Math.max(0, coveredPercent - 10), uiLang)}${localePercentSign(uiLang)}`,
-      copay: coPay == null ? t('patient.insurance.planNeeded') : t('patient.insurance.referralRequired'),
+      pct: '—',
+      copay: coPay == null ? t('patient.insurance.planNeeded') : t('patient.insurance.checkWithInsurer'),
       notes: t('patient.insurance.benefitPhysioNote'),
     },
   ];

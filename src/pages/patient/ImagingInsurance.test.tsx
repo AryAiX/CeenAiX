@@ -113,3 +113,53 @@ describe('Imaging share text (QA-562)', () => {
     expect(text).not.toMatch(/Date:|Facility:|Status:|reviewed/);
   });
 });
+
+describe('Insurance benefits without made-up numbers (QA-563)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(useAuth).mockReturnValue({ user: { id: 'patient-1' } } as never);
+    vi.mocked(usePatientInsurance).mockReturnValue({
+      data: {
+        primaryPlan: {
+          id: 'plan-1',
+          planName: 'Gold',
+          providerCompany: 'Test Insurer',
+          coverageType: 'comprehensive',
+          networkType: null,
+          coPayPercent: 20,
+          annualLimit: 100000,
+          annualLimitUsed: 5000,
+          policyNumber: 'POL-1',
+          memberId: 'MEM-1',
+          cardPhotoUrl: null,
+          validFrom: null,
+          validUntil: null,
+          isPrimary: true,
+          isActive: true,
+        },
+        plans: [],
+        activity: [],
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    } as never);
+  });
+
+  it('shows the plan percentage only where it comes from the plan, and "Check with your insurer" elsewhere', async () => {
+    render(
+      <MemoryRouter>
+        <PatientInsurance />
+      </MemoryRouter>
+    );
+    await userEvent.click(screen.getByRole('tab', { name: /Covered benefits/ }));
+
+    // Specialists, labs and telehealth come from the plan's 20% co-pay: 80% covered.
+    expect(screen.getAllByText('80%').length).toBeGreaterThanOrEqual(3);
+    // Pharmacy and physio used to show "80% - 10%"; preventive care used to show "100%, No co-pay".
+    expect(screen.queryByText('70%')).not.toBeInTheDocument();
+    expect(screen.queryByText('100%')).not.toBeInTheDocument();
+    expect(screen.queryByText('No co-pay')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Check with your insurer')).toHaveLength(3);
+  });
+});
