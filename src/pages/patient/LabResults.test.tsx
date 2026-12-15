@@ -121,3 +121,72 @@ describe('PatientLabResults "to monitor" and history filters (QA-551)', () => {
     expect(screen.queryByText('Alpha Lab')).not.toBeInTheDocument();
   });
 });
+
+function upcomingOrder(prices: { unit: number | null; insurance: number | null; patient: number | null; total: number | null }) {
+  const base = order('upcoming', 'Gamma Lab', '2026-12-14T08:00:00Z', [
+    {
+      ...item({ id: 'lipid', test_name: 'Lipid panel' }),
+      status: 'ordered',
+      fasting_required: false,
+      unit_cost_aed: prices.unit,
+      insurance_coverage_aed: prices.insurance,
+      patient_cost_aed: prices.patient,
+    } as never,
+  ]);
+  return {
+    ...base,
+    status: 'ordered',
+    results_released_at: null,
+    isUpcoming: true,
+    daysUntilDue: 5,
+    total_cost_aed: prices.total,
+    insurance_coverage_aed: prices.insurance,
+    patient_cost_aed: prices.patient,
+  } as unknown as PatientLabOrderRecord;
+}
+
+describe('PatientLabResults upcoming test prices (QA-552)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(useAuth).mockReturnValue({ user: { id: 'patient-1' } } as never);
+  });
+
+  const openUpcoming = async () => {
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('tab', { name: /Upcoming/ }));
+    return screen.findByText('Lipid panel');
+  };
+
+  it('says "Price not set yet" instead of AED 0 when the lab has not set a price', async () => {
+    vi.mocked(usePatientLabResults).mockReturnValue({
+      data: [upcomingOrder({ unit: null, insurance: null, patient: null, total: null })],
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    } as never);
+
+    await openUpcoming();
+
+    expect(document.body).not.toHaveTextContent('AED 0');
+    expect(screen.queryByText(/You pay/)).not.toBeInTheDocument();
+    // Per-test line, per-test "you pay", and the 3 rows of the cost summary.
+    expect(screen.getAllByText('Price not set yet')).toHaveLength(5);
+  });
+
+  it('still shows real prices, including a real zero', async () => {
+    vi.mocked(usePatientLabResults).mockReturnValue({
+      data: [upcomingOrder({ unit: 1200, insurance: 1200, patient: 0, total: 1200 })],
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    } as never);
+
+    await openUpcoming();
+
+    expect(screen.getByText(/AED 1,200 · insurance: AED 1,200/)).toBeInTheDocument();
+    expect(screen.getByText('You pay: AED 0')).toBeInTheDocument();
+    expect(screen.getAllByText('AED 1,200')).toHaveLength(2);
+    expect(screen.queryByText('Price not set yet')).not.toBeInTheDocument();
+  });
+});

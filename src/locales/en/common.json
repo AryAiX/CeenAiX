@@ -2562,7 +2562,10 @@
         "toMonitor_one": "{{count}} to monitor",
         "toMonitor_other": "{{count}} to monitor",
         "reportsLastVisit": "Last visit {{when}}"
-      }
+      },
+      "priceNotSet": "Price not set yet",
+      "aedAmount": "AED {{amount}}",
+      "testCostOnly": "AED {{cost}}"
     },
     "imaging": {
       "tabsLabel": "Imaging sections",

@@ -2623,7 +2623,10 @@
         "toMonitor_many": "{{count}} تحتاج للمتابعة",
         "toMonitor_other": "{{count}} تحتاج للمتابعة",
         "reportsLastVisit": "آخر زيارة {{when}}"
-      }
+      },
+      "priceNotSet": "لم يُحدَّد السعر بعد",
+      "aedAmount": "{{amount}} درهم",
+      "testCostOnly": "{{cost}} درهم"
     },
     "imaging": {
       "tabsLabel": "أقسام التصوير",

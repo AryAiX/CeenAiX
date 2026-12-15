@@ -1152,9 +1152,9 @@ export const PatientLabResults: React.FC = () => {
       <div>
         {upcomingOrders.map((order) => {
           const daysRemaining = order.daysUntilDue ?? 0;
-          const totalCost = order.total_cost_aed ?? 0;
-          const totalInsurance = order.insurance_coverage_aed ?? 0;
-          const totalPatient = order.patient_cost_aed ?? 0;
+          // QA-552: a price the lab has not set yet is "not set", never AED 0.
+          const money = (value: number | null | undefined) =>
+            value == null ? t('patientUi.labs.priceNotSet') : t('patientUi.labs.aedAmount', { amount: amount(value) });
           const fastingTests = order.parentItems.filter((item) => item.fasting_required);
           const daysText =
             daysRemaining > 0
@@ -1203,10 +1203,14 @@ export const PatientLabResults: React.FC = () => {
                         <span className="block text-[13px] text-slate-500">
                           {[
                             item.loinc_code ? t('patient.labResults.loincLabel', { code: item.loinc_code }) : null,
-                            t('patientUi.labs.testCostLine', {
-                              cost: item.unit_cost_aed ?? 0,
-                              insurance: item.insurance_coverage_aed ?? 0,
-                            }),
+                            item.unit_cost_aed == null
+                              ? t('patientUi.labs.priceNotSet')
+                              : item.insurance_coverage_aed == null
+                                ? t('patientUi.labs.testCostOnly', { cost: amount(item.unit_cost_aed) })
+                                : t('patientUi.labs.testCostLine', {
+                                    cost: amount(item.unit_cost_aed),
+                                    insurance: amount(item.insurance_coverage_aed),
+                                  }),
                           ]
                             .filter(Boolean)
                             .join(' · ')}
@@ -1219,7 +1223,9 @@ export const PatientLabResults: React.FC = () => {
                         ) : null}
                       </span>
                       <span className="text-end text-sm font-bold text-slate-900">
-                        {t('patient.labResults.upcomingPerTestPays', { amount: item.patient_cost_aed ?? 0 })}
+                        {item.patient_cost_aed == null
+                          ? t('patientUi.labs.priceNotSet')
+                          : t('patient.labResults.upcomingPerTestPays', { amount: amount(item.patient_cost_aed) })}
                       </span>
                     </div>
                   ))}
@@ -1235,15 +1241,15 @@ export const PatientLabResults: React.FC = () => {
                   <div className="px-4 pb-4 pt-3 text-sm">
                     <div className="flex justify-between gap-2.5 py-2">
                       <span className="text-slate-500">{t('patientUi.labs.selfPay')}</span>
-                      <b className="font-bold text-slate-900">AED {amount(totalCost)}</b>
+                      <b className="font-bold text-slate-900">{money(order.total_cost_aed)}</b>
                     </div>
                     <div className="flex justify-between gap-2.5 border-t border-slate-100 py-2">
                       <span className="text-slate-500">{t('patientUi.labs.insuranceCovers')}</span>
-                      <b className="font-bold text-slate-900">AED {amount(totalInsurance)}</b>
+                      <b className="font-bold text-slate-900">{money(order.insurance_coverage_aed)}</b>
                     </div>
                     <div className="flex items-center justify-between gap-2.5 border-t border-slate-100 py-2">
                       <b className="font-bold text-slate-900">{t('patientUi.labs.yourCost')}</b>
-                      <b className="text-lg font-bold text-[#0A6A96]">AED {amount(totalPatient)}</b>
+                      <b className="text-lg font-bold text-[#0A6A96]">{money(order.patient_cost_aed)}</b>
                     </div>
                     <p className="mt-1 text-[13px] text-slate-500">{plain(t('patient.labResults.upcomingSummaryBillNote'))}</p>
                   </div>
