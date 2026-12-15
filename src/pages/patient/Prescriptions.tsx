@@ -2065,7 +2065,11 @@ export const PatientPrescriptions: React.FC = () => {
                 <div key={pharmacy.id} className="flex items-center justify-between gap-3 py-3">
                   <span className="min-w-0">
                     <b className="block text-base font-bold text-slate-900">{pharmacy.name}</b>
-                    <span className="text-[13px] text-slate-500">{pharmacy.city ? `${pharmacy.city}, UAE` : 'UAE'}</span>
+                    <span className="text-[13px] text-slate-500">
+                      {pharmacy.city
+                        ? t('patient.prescriptions.pharmacyCityCountry', { city: pharmacy.city })
+                        : t('patient.prescriptions.pharmacyCountry')}
+                    </span>
                   </span>
                   <button
                     type="button"

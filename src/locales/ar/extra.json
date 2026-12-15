@@ -463,6 +463,8 @@
       "pharmacyAssignLoading": "جاري تحميل الصيدليات…",
       "pharmacyAssignEmpty": "لا توجد صيدليات متاحة",
       "pharmacyAssignSelect": "اختيار",
+      "pharmacyCountry": "الإمارات",
+      "pharmacyCityCountry": "{{city}}، الإمارات",
       "pharmacyAssignSending": "جاري الإرسال…",
       "pharmacyAssignCancel": "إلغاء",
       "pharmacyStatusDispensedTitle": "جاهز للاستلام",

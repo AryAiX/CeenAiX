@@ -15,6 +15,7 @@ import { useAuth } from '../../lib/auth-context';
 import { supabase } from '../../lib/supabase';
 import { mockPatientDatabase, type PatientTables } from '../../test/patient-db-mock';
 import { createSupabaseQueryBuilder } from '../../test/supabase-mock';
+import i18n from '../../i18n';
 import { PatientPrescriptions } from './Prescriptions';
 
 vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn(), rpc: vi.fn() } }));
@@ -270,5 +271,51 @@ describe('PatientPrescriptions reported medications errors (QA-549)', () => {
     expect(await screen.findByText('Could not delete this medication. Please try again.')).toBeInTheDocument();
     expect(screen.getByText(/Vitamin D/)).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent('permission denied');
+  });
+});
+
+describe('PatientPrescriptions pharmacy picker country (QA-550)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(useAuth).mockReturnValue({ user: { id: 'patient-1' } } as never);
+    vi.mocked(usePatientPrimaryInsurance).mockReturnValue({ data: null, loading: false, error: null, refetch: vi.fn() } as never);
+    vi.mocked(usePatientDashboardAlert).mockReturnValue({ data: [], loading: false, error: null, refetch: vi.fn() } as never);
+    vi.mocked(usePatientMedicationChanges).mockReturnValue({ data: [], loading: false, error: null, refetch: vi.fn() });
+    setPrescriptions([prescription()]);
+    vi.mocked(listActivePharmacies).mockResolvedValue([
+      { id: 'pharmacy-1', name: 'QA Pharmacy', city: 'Dubai' },
+      { id: 'pharmacy-2', name: 'Second Pharmacy', city: null },
+    ] as never);
+  });
+
+  afterEach(async () => {
+    await i18n.changeLanguage('en');
+  });
+
+  it('shows the country in English on the English page', async () => {
+    await i18n.changeLanguage('en');
+    renderPage();
+    const user = userEvent.setup();
+
+    await user.click((await screen.findAllByRole('button', { name: 'Show details and actions' }))[0]);
+    await user.click(await screen.findByRole('button', { name: /Send to pharmacy/ }));
+    const dialog = await screen.findByRole('dialog');
+
+    expect(await within(dialog).findByText('Dubai, UAE')).toBeInTheDocument();
+    expect(within(dialog).getByText('UAE')).toBeInTheDocument();
+  });
+
+  it('shows the country in Arabic on the Arabic page', async () => {
+    await i18n.changeLanguage('ar');
+    renderPage();
+    const user = userEvent.setup();
+
+    await user.click((await screen.findAllByRole('button', { name: 'عرض التفاصيل والإجراءات' }))[0]);
+    await user.click(await screen.findByRole('button', { name: /إرسال إلى الصيدلية/ }));
+    const dialog = await screen.findByRole('dialog');
+
+    expect(await within(dialog).findByText('Dubai، الإمارات')).toBeInTheDocument();
+    expect(within(dialog).getByText('الإمارات')).toBeInTheDocument();
+    expect(dialog).not.toHaveTextContent('UAE');
   });
 });

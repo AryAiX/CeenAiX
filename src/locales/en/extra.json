@@ -429,6 +429,8 @@
       "pharmacyAssignLoading": "Loading pharmacies…",
       "pharmacyAssignEmpty": "No pharmacies available",
       "pharmacyAssignSelect": "Select",
+      "pharmacyCountry": "UAE",
+      "pharmacyCityCountry": "{{city}}, UAE",
       "pharmacyAssignSending": "Sending…",
       "pharmacyAssignCancel": "Cancel",
       "pharmacyStatusDispensedTitle": "Ready for pickup",
