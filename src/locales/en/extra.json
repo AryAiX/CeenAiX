@@ -79,6 +79,7 @@
     "windowOne": "{{count}} window",
     "windowMany": "{{count}} windows",
     "retry": "Retry",
+    "viewDetails": "View details →",
     "notProvided": "Not provided",
     "cancel": "Cancel",
     "optional": "optional",

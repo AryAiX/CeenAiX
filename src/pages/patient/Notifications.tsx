@@ -10,6 +10,7 @@ import { ui } from '../../components/patient-ui/ui';
 import { usePatientNotifications } from '../../hooks';
 import type { PatientDerivedNotification } from '../../hooks/use-patient-notifications';
 import { useAuth } from '../../lib/auth-context';
+import { safePortalActionPath } from '../../lib/notification-links';
 import { dateTimeFormatWithNumerals, formatLocaleDigits, formatRelativeTime, resolveLocale } from '../../lib/i18n-ui';
 import { stripEmoji } from '../../lib/strip-emoji';
 import { supabase } from '../../lib/supabase';
@@ -353,7 +354,9 @@ export const PatientNotifications: React.FC = () => {
         type="button"
         onClick={() => {
           void markRead(notification.id);
-          if (notification.action_url) navigate(notification.action_url);
+          // QA-565 (A-004): only follow a stored link when it is a /patient/... path.
+          const path = safePortalActionPath('patient', notification.action_url);
+          if (path) navigate(path);
         }}
         className={`flex w-full items-start gap-3 p-3.5 text-start outline-none transition hover:bg-slate-50 focus-visible:ring-[3px] focus-visible:ring-[#D3ECF7] ${
           index > 0 ? 'border-t border-[#EEF2F6]' : ''
@@ -501,10 +504,10 @@ export const PatientNotifications: React.FC = () => {
               ) : null}
             </span>
             <div className="flex w-full items-center gap-1.5 pt-1 sm:ms-auto sm:w-auto sm:pt-0">
-              {notification.action_url ? (
+              {safePortalActionPath('patient', notification.action_url) ? (
                 <button
                   type="button"
-                  onClick={() => navigate(notification.action_url ?? '/patient/dashboard')}
+                  onClick={() => navigate(safePortalActionPath('patient', notification.action_url) ?? '/patient/dashboard')}
                   className={ui.btnSmallSecondary}
                 >
                   {t('patient.notifications.open')}

@@ -97,6 +97,7 @@
     "windowOne": "{{count}} نافذة",
     "windowMany": "{{count}} نوافذ",
     "retry": "إعادة المحاولة",
+    "viewDetails": "عرض التفاصيل ←",
     "notProvided": "غير متوفر",
     "cancel": "إلغاء",
     "optional": "اختياري",

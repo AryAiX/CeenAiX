@@ -50,6 +50,7 @@ import {
 } from '../lib/i18n-ui';
 import { NOTIFICATIONS_CHANGED_EVENT } from '../lib/notification-events';
 import { setAppDarkMode, setAppUnreadMessages, setPatientPortal, useAppLook } from '../lib/app-look';
+import { safePortalActionPath } from '../lib/notification-links';
 import { AppTabBar, APP_MENU_PATH } from './app-shell/AppTabBar';
 import { appTabForPath } from './app-shell/app-tab-path';
 import { AppArtDefs } from './app-shell/AppArt';
@@ -139,6 +140,8 @@ export const PortalShell = ({
     action_url: string | null;
   } | null>(null);
   const [toastVisible, setToastVisible] = useState(false);
+  // QA-565 (A-004): the toast is patient-only; its stored link is followed only when it is a /patient/... path.
+  const toastActionPath = safePortalActionPath('patient', toastNotification?.action_url);
   const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
@@ -1008,7 +1011,7 @@ export const PortalShell = ({
         ) : null}
         {toastNotification && (
           <div
-            className={`fixed bottom-[calc(1.5rem+var(--safe-bottom))] right-6 z-[100] w-full max-w-sm transition-all duration-300 ${
+            className={`fixed bottom-[calc(1.5rem+var(--safe-bottom))] end-6 z-[100] w-full max-w-sm transition-all duration-300 ${
               toastVisible ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'
             }`}
           >
@@ -1034,17 +1037,17 @@ export const PortalShell = ({
                   <X className="h-4 w-4" />
                 </button>
               </div>
-              {toastNotification.action_url ? (
+              {toastActionPath ? (
                 <button
                   type="button"
                   onClick={() => {
-                    navigate(toastNotification.action_url!);
+                    navigate(toastActionPath);
                     setToastVisible(false);
                     setTimeout(() => setToastNotification(null), 300);
                   }}
-                  className="w-full border-t border-slate-100 px-4 py-2.5 text-left text-xs font-semibold text-cyan-600 transition hover:bg-cyan-50"
+                  className="w-full border-t border-slate-100 px-4 py-2.5 text-start text-xs font-semibold text-cyan-600 transition hover:bg-cyan-50"
                 >
-                  View details →
+                  {t('shared.viewDetails')}
                 </button>
               ) : null}
               <div className="h-1 bg-slate-100">
