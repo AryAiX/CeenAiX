@@ -316,8 +316,8 @@ export const PatientInsurance = () => {
         boxShadow: '0 20px 40px -18px rgba(30,58,95,0.55)',
       }}
     >
-      <div className="absolute -bottom-8 -right-8 h-40 w-40 rounded-full bg-white/10" />
-      <div className="absolute -bottom-4 -right-4 h-24 w-24 rounded-full bg-white/10" />
+      <div className="absolute -bottom-8 -end-8 h-40 w-40 rounded-full bg-white/10" />
+      <div className="absolute -bottom-4 -end-4 h-24 w-24 rounded-full bg-white/10" />
 
       <div className="relative mb-4 flex items-start gap-2">
         <span className="min-w-0 flex-1 text-sm font-bold leading-snug text-white">

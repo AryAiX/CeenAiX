@@ -163,3 +163,37 @@ describe('Insurance benefits without made-up numbers (QA-563)', () => {
     expect(screen.getAllByText('Check with your insurer')).toHaveLength(3);
   });
 });
+
+describe('Insurance Arabic layout (QA-564)', () => {
+  const physicalClasses = (root: HTMLElement) =>
+    Array.from(root.querySelectorAll('[class]'))
+      .flatMap((el) => (el.getAttribute('class') ?? '').split(/\s+/))
+      .filter((name) => /^-?(ml|mr|pl|pr|left|right|border-l|border-r|rounded-l|rounded-r)-|^text-(left|right)$/.test(name))
+      // Centring with left-1/2 + -translate-x-1/2 is the same in both directions.
+      .filter((name) => !/^-?(left|right)-1\/2$/.test(name));
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(useAuth).mockReturnValue({ user: { id: 'patient-1' } } as never);
+    vi.mocked(usePatientInsurance).mockReturnValue({
+      data: { primaryPlan: null, plans: [], activity: [] },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    } as never);
+  });
+
+  afterEach(async () => {
+    await i18n.changeLanguage('en');
+  });
+
+  it('uses only logical (start / end) classes, so the insurance card mirrors in Arabic', async () => {
+    await i18n.changeLanguage('ar');
+    const { container } = render(
+      <MemoryRouter>
+        <PatientInsurance />
+      </MemoryRouter>
+    );
+    expect(physicalClasses(container)).toEqual([]);
+  });
+});
