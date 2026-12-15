@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronRight, Eye, ScanLine, Share2 } from 'lucide-react';
 import { Skeleton } from '../../components/Skeleton';
@@ -85,6 +85,10 @@ export const PatientImaging = () => {
   const { t, i18n } = useTranslation('common');
   const { user } = useAuth();
   const { data: imagingStudies, loading, error, refetch } = useImagingStudies(user?.id, 'patient');
+  // QA-561: the patient sees a plain message; the database error only goes to the console.
+  useEffect(() => {
+    if (error) console.error('[PatientImaging] studies failed to load:', error);
+  }, [error]);
   const [activeTab, setActiveTab] = useState<ImagingTab>('recent');
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -410,7 +414,6 @@ export const PatientImaging = () => {
       {error ? (
         <div className="mb-4 rounded-[14px] border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
           <p>{t('patient.imaging.loadError')}</p>
-          <p className="mt-1 text-[13px] text-red-800/80">{error}</p>
           <button type="button" onClick={() => void refetch()} className="mt-2 font-semibold text-red-800 underline">
             {t('shared.retry', { defaultValue: 'Retry' })}
           </button>

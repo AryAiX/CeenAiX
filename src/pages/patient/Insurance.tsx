@@ -52,6 +52,10 @@ export const PatientInsurance = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { data, loading, error, refetch } = usePatientInsurance(user?.id);
+  // QA-561: the patient sees a plain message; the database error only goes to the console.
+  useEffect(() => {
+    if (error) console.error('[PatientInsurance] insurance failed to load:', error);
+  }, [error]);
   const [tab, setTab] = useState<InsuranceTab>('claims');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -636,7 +640,7 @@ export const PatientInsurance = () => {
     <div className="mx-auto w-full max-w-6xl animate-fadeIn pb-6">
       {error ? (
         <div role="alert" className="mb-3 rounded-[14px] border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
+          {t('patient.insurance.loadError')}
           <button type="button" onClick={() => void refetch()} className="ms-2 font-semibold underline">
             {t('shared.retry')}
           </button>
