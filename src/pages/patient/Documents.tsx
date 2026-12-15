@@ -134,6 +134,8 @@ export const PatientDocuments = () => {
   const [shareModalId, setShareModalId] = useState<string | null>(null);
   const [shareMethod, setShareMethod] = useState<'link' | 'email' | 'whatsapp'>('link');
   const [shareSuccess, setShareSuccess] = useState(false);
+  // QA-559: a failed link or copy is said inside the share window, never reported as "copied".
+  const [shareError, setShareError] = useState<string | null>(null);
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploadTitle, setUploadTitle] = useState('');
@@ -321,7 +323,7 @@ export const PatientDocuments = () => {
 
   const handleShare = async () => {
     if (!shareModalDocument) return;
-    setVaultActionError(null);
+    setShareError(null);
     let vaultUrl: string | null = null;
     if (shareModalDocument.source === 'patient_document_files' && shareModalDocument.storagePath) {
       try {
@@ -331,7 +333,7 @@ export const PatientDocuments = () => {
         }
       } catch (err) {
         console.error('[PatientDocuments] shareError:', err);
-        setVaultActionError(t('patient.documents.shareError'));
+        setShareError(t('patient.documents.shareError'));
         return;
       }
     }
@@ -356,7 +358,8 @@ export const PatientDocuments = () => {
       try {
         await navigator.clipboard.writeText(text);
       } catch {
-        // clipboard denied — proceed anyway
+        setShareError(t('patient.documents.shareCopyFailed'));
+        return;
       }
     } else if (shareMethod === 'email') {
       window.open(`mailto:?subject=${encodeURIComponent(shareModalDocument.name)}&body=${encodeURIComponent(text)}`);
@@ -627,6 +630,7 @@ export const PatientDocuments = () => {
     setShareModalId(doc.id);
     setShareMethod('link');
     setShareSuccess(false);
+    setShareError(null);
   };
 
   const closeShare = () => {
@@ -1283,8 +1287,15 @@ export const PatientDocuments = () => {
                 })}
               </div>
               <Note tone="amber" icon={<AlertTriangle aria-hidden="true" className="mt-px h-4 w-4 shrink-0" />}>
-                {t('patient.documents.shareDisclaimer')}
+                {shareModalDocument.source === 'patient_document_files'
+                  ? t('patient.documents.shareDisclaimerFile')
+                  : t('patient.documents.shareDisclaimer')}
               </Note>
+              {shareError ? (
+                <p role="alert" className="mt-3 rounded-[14px] border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-800">
+                  {shareError}
+                </p>
+              ) : null}
             </div>
           )}
         </BottomSheet>

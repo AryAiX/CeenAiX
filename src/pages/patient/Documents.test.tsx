@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   getPatientDocumentSignedUrl,
+  recordPatientDocumentShare,
   softDeletePatientDocument,
   usePatientDocumentVault,
   usePatientInsurance,
@@ -116,5 +117,42 @@ describe('PatientDocuments plain error messages (QA-558)', () => {
 
     expect(await screen.findByText(/Unable to remove document\./)).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent('Object not found');
+  });
+});
+
+describe('PatientDocuments share wording (QA-559)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(useAuth).mockReturnValue({ user: { id: 'patient-1' } } as never);
+    setDocumentSources();
+    vi.mocked(getPatientDocumentSignedUrl).mockResolvedValue('https://files.example/signed');
+    vi.mocked(recordPatientDocumentShare).mockResolvedValue(undefined as never);
+  });
+
+  const openShareWindow = async () => {
+    renderPage();
+    const { user, sheet } = await openDetails();
+    await user.click(within(sheet).getByRole('button', { name: /Share/ }));
+    const dialogs = await screen.findAllByRole('dialog');
+    return { user, dialog: dialogs[dialogs.length - 1] };
+  };
+
+  it('says plainly that anyone with the link can open and download the file for 1 hour', async () => {
+    const { dialog } = await openShareWindow();
+
+    expect(within(dialog).getByRole('radio', { name: 'Copy text' })).toBeInTheDocument();
+    expect(dialog).toHaveTextContent('Anyone with the link can open and download this file for 1 hour.');
+    expect(dialog).not.toHaveTextContent('view-only');
+    expect(dialog).not.toHaveTextContent('Secure link');
+  });
+
+  it('says the copy failed instead of "shared" when the clipboard refuses', async () => {
+    const { user, dialog } = await openShareWindow();
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'));
+
+    await user.click(within(dialog).getByRole('button', { name: 'Share' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent("Couldn't copy the details. Please try again, or use Email or WhatsApp.");
+    expect(screen.queryByText('Document shared!')).not.toBeInTheDocument();
   });
 });
