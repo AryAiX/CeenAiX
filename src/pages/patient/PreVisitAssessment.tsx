@@ -97,10 +97,12 @@ export const PatientPreVisitAssessment: React.FC = () => {
   const questionRefs = useRef<Record<string, HTMLElement | null>>({});
   const isArabic = i18n.language.startsWith('ar');
 
-  // The save and finish steps can fail with a technical English message. In
-  // Arabic the patient gets the plain Arabic sentence instead.
-  const failureMessage = (caught: unknown, fallback: string) =>
-    !isArabic && caught instanceof Error ? caught.message : fallback;
+  // The save and finish steps can fail with a technical message. The patient
+  // gets a plain sentence in their language; the details go to the console.
+  const failureMessage = (caught: unknown, fallback: string) => {
+    console.error('Pre-visit form step failed', caught);
+    return fallback;
+  };
 
   // Where a prefilled answer came from ("From your record: Blood type").
   const autofillLabelFor = (answer: PreVisitAnswerDraft | undefined) => {
@@ -147,6 +149,10 @@ export const PatientPreVisitAssessment: React.FC = () => {
     );
   };
   const canonicalReviewRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (error) console.error('Could not load pre-visit form', error);
+  }, [error]);
 
   useEffect(() => {
     if ((data?.pendingCanonicalUpdates.length ?? 0) > 0) {
@@ -526,7 +532,7 @@ export const PatientPreVisitAssessment: React.FC = () => {
           </div>
         ) : error ? (
           <div className="rounded-3xl border border-red-200 bg-red-50 p-6 text-sm text-red-700" role="alert">
-            <p>{isArabic ? t('patient.preVisit.loadError') : error}</p>
+            <p>{t('patient.preVisit.loadError')}</p>
             <button
               type="button"
               onClick={() => void refetch()}
