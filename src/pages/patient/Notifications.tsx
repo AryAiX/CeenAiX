@@ -249,7 +249,7 @@ export const PatientNotifications: React.FC = () => {
                   <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-semibold text-slate-900">{notification.title}</p>
+                        <p className="whitespace-pre-line font-semibold text-slate-900">{notification.title}</p>
                         {!notification.is_read ? (
                           <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
                             {t('patient.notifications.unreadBadge')}
@@ -257,7 +257,7 @@ export const PatientNotifications: React.FC = () => {
                         ) : null}
                       </div>
                       {notification.body ? (
-                        <p className="mt-2 text-sm text-slate-600">{notification.body}</p>
+                        <p className="mt-2 whitespace-pre-line text-sm text-slate-600">{notification.body}</p>
                       ) : null}
                       <p className="mt-2 text-xs font-semibold text-slate-500">
                         {formatRelativeTime(t, notification.created_at)}
