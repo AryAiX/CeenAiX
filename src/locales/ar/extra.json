@@ -3744,7 +3744,9 @@
         "shown": "ظاهرة",
         "hidden": "مخفية",
         "record": "تسجيل قرار",
-        "recordFor": "تسجيل قرار ترخيص لـ {{name}}"
+        "recordFor": "تسجيل قرار ترخيص لـ {{name}}",
+        "searchLabel": "البحث في تراخيص العيادات",
+        "searchPlaceholder": "ابحث باسم العيادة أو رقم الترخيص"
       },
       "orgs": {
         "status": {

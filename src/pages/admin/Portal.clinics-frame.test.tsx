@@ -78,11 +78,11 @@ const renderAt = (path: '/admin/clinics' | '/admin/doctors') => {
   rpcMock.mockImplementation(((name: string, args?: Record<string, unknown>) => {
     if (name === 'admin_list_doctors_page') return Promise.resolve(doctorsPageAnswer([], args));
     if (name === 'admin_list_clinics_page') return Promise.resolve({ data: { total: 1, rows: [clinic] }, error: null });
-    if (name === 'admin_list_dha_licences') {
+    if (name === 'admin_list_clinic_licences_page') {
       return Promise.resolve(
         failPanel
-          ? { data: null, error: { message: 'permission denied for function admin_list_dha_licences' } }
-          : { data: [clinicLicence], error: null }
+          ? { data: null, error: { message: 'permission denied for function admin_list_clinic_licences_page' } }
+          : { data: { total: 1, rows: [clinicLicence] }, error: null }
       );
     }
     return Promise.resolve({ data: null, error: null });
@@ -150,6 +150,7 @@ describe('Clinic licence panel on the Clinics page (QA-496)', () => {
 
     await screen.findByRole('heading', { level: 1, name: 'Doctors' });
     expect(screen.queryByRole('region', { name: 'Clinic DHA licences' })).not.toBeInTheDocument();
+    expect(rpcMock.mock.calls.filter(([name]) => name === 'admin_list_clinic_licences_page')).toHaveLength(0);
     expect(rpcMock.mock.calls.filter(([name]) => name === 'admin_list_dha_licences')).toHaveLength(0);
   });
 

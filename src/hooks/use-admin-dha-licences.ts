@@ -1,6 +1,7 @@
 import { supabase } from '../lib/supabase';
 import { isDhaLicenceStatus } from '../lib/dha-licence';
 import type { DhaLicenceStatus } from '../types/database';
+import { normalizeAdminSearch, useAdminPagedList } from './use-admin-paged-list';
 import { useQuery } from './use-query';
 
 export type DhaLicenceSubjectType = 'doctor' | 'facility';
@@ -18,7 +19,7 @@ export interface DhaLicenceRow {
   badgeVisible: boolean;
 }
 
-interface DhaLicenceRpcRow {
+export interface DhaLicenceRpcRow {
   subject_type: string;
   subject_id: string;
   display_name: string | null;
@@ -40,7 +41,7 @@ export interface DhaLicenceDecisionInput {
   evidence: string;
 }
 
-const toRow = (row: DhaLicenceRpcRow): DhaLicenceRow => ({
+export const toDhaLicenceRow = (row: DhaLicenceRpcRow): DhaLicenceRow => ({
   subjectType: row.subject_type === 'facility' ? 'facility' : 'doctor',
   subjectId: row.subject_id,
   displayName: row.display_name ?? '',
@@ -58,8 +59,23 @@ export function useAdminDhaLicences() {
   return useQuery<DhaLicenceRow[]>(async () => {
     const { data, error } = await supabase.rpc('admin_list_dha_licences');
     if (error) throw error;
-    return ((data as DhaLicenceRpcRow[] | null) ?? []).map(toRow);
+    return ((data as DhaLicenceRpcRow[] | null) ?? []).map(toDhaLicenceRow);
   }, []);
+}
+
+export type ClinicLicenceListRow = DhaLicenceRpcRow & Record<string, unknown>;
+
+/**
+ * QA-576: clinic licences for the panel on /admin/clinics, 50 at a time and searched on the
+ * server (it loaded every doctor and facility licence and kept the clinics in the browser).
+ */
+export function useAdminClinicLicenceList(search: string) {
+  const term = normalizeAdminSearch(search);
+  return useAdminPagedList<ClinicLicenceListRow>(
+    'admin_list_clinic_licences_page',
+    { p_search: term || null },
+    'subject_id'
+  );
 }
 
 export async function recordDhaLicenceDecision(input: DhaLicenceDecisionInput) {

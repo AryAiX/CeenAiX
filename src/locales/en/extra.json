@@ -3562,7 +3562,9 @@
         "shown": "Shown",
         "hidden": "Hidden",
         "record": "Record decision",
-        "recordFor": "Record a licence decision for {{name}}"
+        "recordFor": "Record a licence decision for {{name}}",
+        "searchLabel": "Search clinic licences",
+        "searchPlaceholder": "Search by clinic name or licence number"
       },
       "orgs": {
         "status": {
