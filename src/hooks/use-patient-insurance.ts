@@ -1,6 +1,6 @@
 import i18n from 'i18next';
 import { supabase } from '../lib/supabase';
-import { useQuery } from './use-query';
+import { queryCacheKey, useQuery } from './use-query';
 
 export interface PatientInsurancePlan {
   id: string;
@@ -316,5 +316,5 @@ export function usePatientInsurance(userId: string | null | undefined) {
         .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
         .slice(0, 10),
     };
-  }, [userId]);
+  }, [userId], { cacheKey: queryCacheKey('patient-insurance', userId) });
 }
