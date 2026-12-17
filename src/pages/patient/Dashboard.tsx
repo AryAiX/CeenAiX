@@ -1,27 +1,23 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { specialtyLabel } from '../../lib/specialty-label';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
-  Activity,
+  ArrowRight,
   Calendar,
-  Clock,
-  Copy,
-  Pill,
-  MessageSquare,
-  Bot,
+  CheckCircle2,
   ChevronRight,
-  FlaskConical,
   Heart,
-  Lightbulb,
   MapPin,
+  MessageSquare,
   Minus,
+  Plus,
   RefreshCw,
   ShieldCheck,
   TrendingDown,
   TrendingUp,
-  CheckCircle2,
-  Users,
+  Video,
   X,
 } from 'lucide-react';
 import { MedicationNameDisplay } from '../../components/MedicationNameDisplay';
@@ -36,10 +32,14 @@ import {
   type BloodPressureValidationError,
 } from '../../hooks';
 import {
+  patientAppointmentStatusLabel,
   dateTimeFormatWithNumerals,
   formatLocaleDecimal,
   formatLocaleDigits,
+  formatLocaleGrouped,
   formatRelativeTime,
+  localePercentSign,
+  localeUnit,
   resolveLocale,
 } from '../../lib/i18n-ui';
 import {
@@ -50,8 +50,20 @@ import {
   chartY,
   fitChartDomain,
 } from '../../lib/dashboard-charts';
+import { ToneIcon, type ToneHue, type ToneIconName } from '../../components/patient-ui/ToneIcon';
+import { AppArt } from '../../components/app-shell/AppArt';
+import type { AppArtName } from '../../components/app-shell/app-art-data';
+import { DateTile } from '../../components/patient-ui/DateTile';
+import { DirectionsSheet } from '../../components/patient-ui/AppointmentSheets';
+import { useAppLook } from '../../lib/app-look';
+import { appointmentUi, ui } from '../../components/patient-ui/ui';
+import { InitialsAvatar, SectionHeader, StatusPill } from '../../components/patient-ui/ui-parts';
+import { useStartBooking } from '../../components/patient-ui/use-start-booking';
+import { BOOKING_PATH } from '../../lib/booking-draft';
+import { profileCompletion } from '../../lib/profile-completion';
 import { careTeamCountLabel } from '../../lib/care-team-count';
-import { formatMedicationDetailLine } from '../../lib/medication-display';
+import { formatMedicationDetailLine, normalizeMedicationDosageValue } from '../../lib/medication-display';
+import { markableDosesPerDay } from '../../lib/medication-schedule';
 import { DEFAULT_CARE_CONVERSATION_SUBJECT, getMessagePreviewText } from '../../lib/messaging';
 
 // QA-010 chart settings. The right padding leaves room for the reference-line labels.
@@ -89,22 +101,33 @@ const AI_HEALTH_TIPS_EN = [
 ];
 
 const AI_HEALTH_TIPS_AR = [
-  'يساعد شرب كميات كافية من الماء في تنظيم ضغط الدم. احرص على تناول 8 أكواب على مدار اليوم.',
-  'المشي لمدة 20 دقيقة بعد الوجبات يقلل بشكل ملحوظ من مستوى السكر في الدم بعد الأكل.',
-  'النوم المنتظم من 7 إلى 8 ساعات يوميًا يدعم صحة ضغط الدم والتمثيل الغذائي.',
-  'تقليل تناول الصوديوم إلى أقل من 2300 ملغ يوميًا قد يخفض الضغط الانقباضي بمقدار 5 ملم زئبق.',
+  'يساعد شرب كميات كافية من الماء في تنظيم ضغط الدم. احرص على تناول ٨ أكواب على مدار اليوم.',
+  'المشي لمدة ٢٠ دقيقة بعد الوجبات يقلل بشكل ملحوظ من مستوى السكر في الدم بعد الأكل.',
+  'النوم المنتظم من ٧ إلى ٨ ساعات يومياً يدعم صحة ضغط الدم والتمثيل الغذائي.',
+  'تقليل تناول الصوديوم إلى أقل من ٢٬٣٠٠ ملغ يومياً قد يخفض الضغط الانقباضي بمقدار ٥ ملم زئبق.',
   'هرمونات التوتر ترفع نسبة السكر في الدم مباشرة. تمارين التنفس أو التأمل تساعد في التحكم بالارتفاعات اليومية.',
 ];
 
 export const PatientDashboard: React.FC = () => {
   const navigate = useNavigate();
+  const appLook = useAppLook();
+  // Phone app only (Parnia's review #4-#10, rezhina 12-11); the website keeps design-principles' Home.
+  const appMode = appLook.app;
+  // One icon style on Home (rezhina 12-11, second pick): the detailed drawn pictures from the app's Menu, in the app and on
+  // the website alike (Parnia's #25: one style).
+  const homeArt = (art: AppArtName, size: number) => (
+    <span className="cx-home-art shrink-0">
+      <AppArt name={art} size={size} />
+    </span>
+  );
+  const { startBooking, bookingSheet } = useStartBooking();
   const { t, i18n } = useTranslation('common');
   const locale = resolveLocale(i18n.language);
   const dtOpts = useCallback(
     (options: Intl.DateTimeFormatOptions) => dateTimeFormatWithNumerals(i18n.language, options),
     [i18n.language]
   );
-  const { profile, user } = useAuth();
+  const { profile, patientProfile, user } = useAuth();
   const {
     data: dashboardData,
     loading: dashboardLoading,
@@ -113,7 +136,8 @@ export const PatientDashboard: React.FC = () => {
   } = usePatientDashboard(user?.id, i18n.language);
 
   const {
-    takenItemIds,
+    takenDoses,
+    isFullyTaken,
     error: medicationLogError,
     markTaken: markMedicationTaken,
   } = useMedicationLogs(user?.id);
@@ -124,17 +148,29 @@ export const PatientDashboard: React.FC = () => {
     recordBloodPressure,
   } = usePatientVitals(user?.id);
 
-  const handleMarkTaken = async (medicationId: string) => {
-    await markMedicationTaken(medicationId);
+  // QA-538: a failed save shows a plain message; the raw error goes to the console only, and nothing is left unhandled.
+  const [markTakenFailed, setMarkTakenFailed] = useState(false);
+  const handleMarkTaken = async (medicationId: string, doseNumber: number) => {
+    setMarkTakenFailed(false);
+    try {
+      await markMedicationTaken(medicationId, doseNumber);
+    } catch {
+      setMarkTakenFailed(true);
+    }
   };
 
-  const [showDirectionsModal, setShowDirectionsModal] = useState(false);
-  const [addressCopied, setAddressCopied] = useState(false);
-  const [showDetailsModal, setShowDetailsModal] = useState(false);
+  useEffect(() => {
+    if (dashboardError) console.error('[PatientDashboard] load failed:', dashboardError);
+  }, [dashboardError]);
+  useEffect(() => {
+    if (medicationLogError) console.error('[PatientDashboard] medication log failed:', medicationLogError);
+  }, [medicationLogError]);
+
   const [bpModalOpen, setBpModalOpen] = useState(false);
   const [bpSystolic, setBpSystolic] = useState('');
   const [bpDiastolic, setBpDiastolic] = useState('');
   const [bpValidationError, setBpValidationError] = useState<BloodPressureValidationError | null>(null);
+  const bpFieldId = useId();
 
   const [aiTipIndex, setAiTipIndex] = useState(0);
 
@@ -175,6 +211,18 @@ export const PatientDashboard: React.FC = () => {
       await refetchDashboard();
     }
   };
+
+  // QA-540: Escape closes the blood pressure pop-up, like the page's other pop-ups.
+  useEffect(() => {
+    if (!bpModalOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeBpModal();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+    // closeBpModal only resets state, so the listener does not need to follow it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bpModalOpen]);
 
   const bpIsComplete =
     Number.isFinite(Number.parseInt(bpSystolic, 10)) && Number.isFinite(Number.parseInt(bpDiastolic, 10));
@@ -239,7 +287,8 @@ export const PatientDashboard: React.FC = () => {
             insuranceTitle: 'التأمين',
             annualLimitUsed: 'المستخدم من الحد السنوي',
             remaining: 'متبقٍ',
-            viewFullDetails: 'عرض التفاصيل الكاملة ←',
+            viewFullDetails: 'عرض التفاصيل ←',
+            viewLabResults: 'عرض نتائج المختبر',
             messagesTitle: 'الرسائل',
             newMessages: '{{count}} جديدة',
             newMessage: '+ رسالة جديدة',
@@ -247,9 +296,11 @@ export const PatientDashboard: React.FC = () => {
             details: 'التفاصيل',
             directions: 'الاتجاهات',
             bookApptShort: 'حجز موعد',
+            bookPhoneShort: 'حجز موعد',
+            bookDesktop: 'حجز موعد',
             messageShort: 'رسالة',
             labsShort: 'نتائج المختبر',
-            aiAssistantShort: 'مساعد AI',
+            aiAssistantShort: 'المساعد الذكي',
             noRecent: 'لا نشاط حديث بعد',
             noMessages: 'لا رسائل جديدة',
             medicationsTitle: 'أدوية اليوم',
@@ -265,16 +316,16 @@ export const PatientDashboard: React.FC = () => {
         : {
             greeting: greetingEn,
             dateLocation: 'Dubai, UAE',
-            healthScore: 'Health Score',
+            healthScore: 'Health score',
             adherence: 'Collected',
             adherenceSub: 'Of all prescriptions',
             scoreGood: 'Good',
             scoreFair: 'Fair',
             scoreAttention: 'Needs attention',
             noData: '—',
-            hba1c: 'HbA1c Trend',
-            bloodPressure: 'Blood Pressure Log',
-            lastLabs: 'Last Labs',
+            hba1c: 'HbA1c trend',
+            bloodPressure: 'Blood pressure log',
+            lastLabs: 'Last labs',
             medicationsLabel: 'Medications',
             prediabetic: 'Pre-diabetic',
             diabetesRange: 'Diabetes range',
@@ -285,40 +336,64 @@ export const PatientDashboard: React.FC = () => {
             normal: 'Normal',
             testsCount: '6 tests',
             todayBadge: 'Today',
-            mainMedicationsTitle: "Today's Medications",
+            mainMedicationsTitle: "Today's medications",
             takenOf: '{{taken}} of {{total}} taken',
-            askMore: 'Ask More',
-            quickActions: 'Quick Actions',
+            askMore: 'Ask more',
+            quickActions: 'Quick actions',
             nextDays: '{{count}} days',
             insuranceActive: 'Active',
             insuranceTitle: 'Insurance',
-            annualLimitUsed: 'Annual Limit Used',
+            annualLimitUsed: 'Annual limit used',
             remaining: 'remaining',
-            viewFullDetails: 'View full details →',
+            viewFullDetails: 'View details →',
+            viewLabResults: 'View lab results',
             messagesTitle: 'Messages',
             newMessages: '{{count}} new',
-            newMessage: '+ New Message',
+            newMessage: '+ New message',
             aiTipTitle: 'Health tip',
             details: 'Details',
             directions: 'Directions',
-            bookApptShort: 'Book Appt',
+            bookApptShort: 'Book',
+            bookPhoneShort: 'Book',
+            bookDesktop: 'Book appointment',
             messageShort: 'Message',
             labsShort: 'Lab Results',
             aiAssistantShort: 'AI Assistant',
             noRecent: 'No recent activity yet',
             noMessages: 'No new messages',
-            medicationsTitle: "Today's Medications",
-            recentTitle: 'Recent Activity',
-            shortcutsTitle: 'Quick Shortcuts',
-            careTeamTitle: 'My Care Team',
+            medicationsTitle: "Today's medications",
+            recentTitle: 'Recent activity',
+            shortcutsTitle: 'Quick shortcuts',
+            careTeamTitle: appMode ? 'Care team' : 'My care team',
             nextLabel: 'Next',
             lastLabel: 'Last',
             noCareTeam: 'Your care team will appear here once you have doctor appointments or message threads.',
             locationPending: 'Location available in appointment details',
             unavailable: 'Not available yet',
           },
-    [isArabic, greetingAr, greetingEn]
+    [isArabic, greetingAr, greetingEn, appMode]
   );
+  // English shows the dose as it is written on the prescription ("500 mg"), like the Medications page.
+  const medicationLine = (medication: {
+    dosage: string | null;
+    frequency: string | null;
+    duration: string | null;
+    detail: string;
+    frequencyFromVocab?: string | null;
+    durationFromVocab?: string | null;
+  }) => {
+    const line = formatMedicationDetailLine(t, i18n.language, {
+      dosage: medication.dosage,
+      frequency: medication.frequency,
+      duration: medication.duration,
+      detail: medication.detail,
+      frequencyFromVocab: medication.frequencyFromVocab ?? undefined,
+      durationFromVocab: medication.durationFromVocab ?? undefined,
+    });
+    if (isArabic || !medication.dosage) return line;
+    const canonical = normalizeMedicationDosageValue(medication.dosage);
+    return line.startsWith(canonical) ? `${medication.dosage.trim()}${line.slice(canonical.length)}` : line;
+  };
   const todayLabel = new Date().toLocaleDateString(
     locale,
     dtOpts({
@@ -341,8 +416,10 @@ export const PatientDashboard: React.FC = () => {
         : healthScoreValue >= 60
           ? { label: localCopy.scoreFair, className: 'text-amber-600' }
           : { label: localCopy.scoreAttention, className: 'text-rose-600' };
-  // Taken means marked taken today, not dispensed.
-  const takenCount = medications.filter((medication) => takenItemIds.has(medication.id)).length;
+  // Taken means marked taken today, not dispensed. QA-586 (A-025): every dose of the day, not just one.
+  const takenCount = medications.filter((medication) =>
+    isFullyTaken(medication.id, markableDosesPerDay(medication.frequency))
+  ).length;
   const insuranceProgress =
     insurance?.annualLimit && insurance.annualLimit > 0
       ? Math.min(100, Math.round(((insurance.annualLimitUsed ?? 0) / insurance.annualLimit) * 100))
@@ -356,184 +433,113 @@ export const PatientDashboard: React.FC = () => {
     latestBloodPressure && previousBloodPressure
       ? latestBloodPressure.systolic - previousBloodPressure.systolic
       : null;
-  const nextAppointmentCountdown = nextAppointment
-    ? Math.max(
-        0,
-        Math.ceil((new Date(nextAppointment.scheduledAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24))
+
+  // Redesign: the countdown reads as "Today", "Tomorrow" or "In N days" (calendar days, not 24h blocks).
+  const nextAppointmentDayGap = nextAppointment
+    ? Math.round(
+        (new Date(new Date(nextAppointment.scheduledAt).toDateString()).getTime() -
+          new Date(new Date().toDateString()).getTime()) /
+          86_400_000
       )
     : 0;
-  const quickActions = useMemo(
-    () => [
-      {
-        icon: Calendar,
-        label: localCopy.bookApptShort,
-        colorClass: 'text-teal-600 bg-teal-50 hover:bg-teal-100',
-        action: () => navigate('/patient/appointments'),
-      },
-      {
-        icon: MessageSquare,
-        label: localCopy.messageShort,
-        colorClass: 'text-blue-600 bg-blue-50 hover:bg-blue-100',
-        action: () => navigate('/patient/messages'),
-      },
-      {
-        icon: FlaskConical,
-        label: localCopy.labsShort,
-        colorClass: 'text-violet-600 bg-violet-50 hover:bg-violet-100',
-        action: () => navigate('/patient/lab-results'),
-      },
-      {
-        icon: Bot,
-        label: localCopy.aiAssistantShort,
-        colorClass: 'text-slate-600 bg-slate-50 hover:bg-slate-100',
-        action: () => navigate('/patient/ai-chat'),
-      },
-    ],
-    [localCopy.aiAssistantShort, localCopy.bookApptShort, localCopy.labsShort, localCopy.messageShort, navigate]
-  );
-  const statsCards = useMemo(
-    () => [
-      {
-        icon: Activity,
-        iconBg: 'bg-amber-50',
-        iconColor: 'text-amber-600',
-        label: localCopy.hba1c,
-        value: latestHba1c ? `${formatLocaleDecimal(latestHba1c.value, i18n.language)}%` : 'N/A',
-        // Below 5.7 is normal, 5.7–6.4 is pre-diabetes, and 6.5 and above is the diabetes range.
-        // An absent result shows no band, since there is no reading to classify.
-        badge: latestHba1c
-          ? latestHba1c.value >= 6.5
-            ? localCopy.diabetesRange
-            : latestHba1c.value >= 5.7
-              ? localCopy.prediabetic
-              : localCopy.normal
-          : localCopy.noData,
-        badgeColor: !latestHba1c
-          ? 'bg-slate-100 text-slate-500'
-          : latestHba1c.value >= 6.5
-            ? 'bg-rose-50 text-rose-700'
-            : latestHba1c.value >= 5.7
-              ? 'bg-amber-50 text-amber-700'
-              : 'bg-emerald-50 text-emerald-700',
-        trend:
-          latestHba1cDelta === null
-            ? ('stable' as const)
-            : latestHba1cDelta <= 0
-              ? ('down' as const)
-              : ('up' as const),
-        trendLabel:
-          latestHba1cDelta !== null
-            ? `${latestHba1cDelta > 0 ? '+' : ''}${formatLocaleDecimal(Math.abs(latestHba1cDelta), i18n.language)}% ${
-                isArabic ? 'عن السابق' : 'vs last'
-              }`
-            : isArabic
-              ? 'لا توجد مقارنة سابقة'
-              : 'No prior comparison',
-      },
-      {
-        icon: Heart,
-        iconBg: 'bg-rose-50',
-        iconColor: 'text-rose-500',
-        label: localCopy.bloodPressure,
-        value: latestBloodPressure
-          ? `${formatLocaleDigits(latestBloodPressure.systolic, i18n.language)}/${formatLocaleDigits(
-              latestBloodPressure.diastolic,
-              i18n.language
-            )}`
-          : 'N/A',
-        badge: latestBloodPressure
-          ? latestBloodPressure.systolic <= BP_SYSTOLIC_LIMIT && latestBloodPressure.diastolic <= BP_DIASTOLIC_LIMIT
-            ? localCopy.controlled
-            : localCopy.attention
-          : localCopy.noData,
-        badgeColor: !latestBloodPressure
-          ? 'bg-slate-100 text-slate-500'
-          : latestBloodPressure.systolic <= BP_SYSTOLIC_LIMIT && latestBloodPressure.diastolic <= BP_DIASTOLIC_LIMIT
-            ? 'bg-emerald-50 text-emerald-700'
-            : 'bg-amber-50 text-amber-700',
-        trend:
-          systolicDelta !== null && systolicDelta < 0
-            ? ('down' as const)
-            : systolicDelta !== null && systolicDelta > 0
-              ? ('up' as const)
-              : ('stable' as const),
-        trendLabel:
-          systolicDelta !== null
-            ? `${systolicDelta > 0 ? '+' : ''}${formatLocaleDigits(systolicDelta, i18n.language)} ${
-                isArabic ? 'عن السابق' : 'vs last'
-              }`
-            : latestBloodPressure
-              ? isArabic
-                ? 'لا توجد مقارنة سابقة'
-                : 'No prior comparison'
-              : localCopy.noData,
-      },
-      {
-        icon: FlaskConical,
-        iconBg: 'bg-blue-50',
-        iconColor: 'text-blue-600',
-        label: localCopy.lastLabs,
-        value:
-          labsSummary.latestStatus === 'attention'
-            ? localCopy.attention
-            : labsSummary.latestStatus === 'normal'
-              ? localCopy.normal
-              : 'N/A',
-        // The old fallback printed a literal "6 tests" when the count was unknown.
-        badge:
-          labsSummary.latestResultCount > 0
-            ? isArabic
-              ? `${formatLocaleDigits(labsSummary.latestResultCount, i18n.language)} فحوصات`
-              : `${formatLocaleDigits(labsSummary.latestResultCount, i18n.language)} tests`
-            : localCopy.noData,
-        badgeColor: 'bg-blue-50 text-blue-700',
-        trend: 'stable' as const,
-        trendLabel: labsSummary.latestRecordedAt
-          ? new Date(labsSummary.latestRecordedAt).toLocaleDateString(
-              locale,
-              dtOpts({ month: 'short', day: 'numeric', year: 'numeric' })
-            )
-          : (isArabic ? 'لا توجد نتائج بعد' : 'No results yet'),
-      },
-      {
-        icon: Pill,
-        iconBg: 'bg-teal-50',
-        iconColor: 'text-teal-600',
-        label: localCopy.medicationsLabel,
-        // Show "0" instead of "0/1" when the patient has zero medications;
-        // forcing a denominator of 1 made an empty list look like a missed
-        // dose tracker.
-        value:
-          medications.length > 0
-            ? `${formatLocaleDigits(takenCount, i18n.language)}/${formatLocaleDigits(medications.length, i18n.language)}`
-            : formatLocaleDigits(0, i18n.language),
-        badge: localCopy.todayBadge,
-        badgeColor: 'bg-teal-50 text-teal-700',
-        trend: takenCount > 0 ? ('up' as const) : ('stable' as const),
-        trendLabel: isArabic ? 'تم أخذها' : 'taken',
-      },
-    ],
-    [
-      dtOpts,
-      i18n.language,
-      isArabic,
-      labsSummary.latestRecordedAt,
-      labsSummary.latestResultCount,
-      labsSummary.latestStatus,
-      latestBloodPressure,
-      latestHba1c,
-      latestHba1cDelta,
-      localCopy,
-      locale,
-      medications.length,
-      systolicDelta,
-      takenCount,
-    ]
-  );
+  const nextAppointmentWhen =
+    nextAppointmentDayGap <= 0
+      ? t('patientUi.when.today', { defaultValue: 'Today' })
+      : nextAppointmentDayGap === 1
+        ? t('patientUi.when.tomorrow', { defaultValue: 'Tomorrow' })
+        : t('patientUi.when.inDays', {
+            value: formatLocaleDigits(nextAppointmentDayGap, i18n.language),
+            defaultValue: 'In {{value}} days',
+          });
+
+  // Shared by the phone and desktop layouts of the Next Appointment card.
+  const nextAppointmentDate = nextAppointment ? new Date(nextAppointment.scheduledAt) : new Date();
+  const nextAppointmentTime = nextAppointmentDate.toLocaleTimeString(locale, dtOpts({ hour: 'numeric', minute: '2-digit' }));
+  const nextAppointmentSpecialty = nextAppointment?.specialty
+    ? specialtyLabel(t, i18n.language, nextAppointment.specialty)
+    : t('shared.careVisit');
+  const nextAppointmentStatusTone = nextAppointment?.status === 'confirmed' ? 'green' : 'teal';
+  // QA-537: the place is the doctor's city or "to be confirmed", never the patient's own city or a default city,
+  // and Directions only shows when there is a real place to go to.
+  const nextAppointmentCity = nextAppointment?.doctorCity?.trim() || null;
+  const nextAppointmentPlace =
+    nextAppointment?.type === 'virtual'
+      ? t('patient.appointments.filterTeleconsult')
+      : `${t('patient.appointments.filterInPerson')} · ${
+          nextAppointmentCity ?? t('shared.clinicTbd', { defaultValue: 'Clinic location to be confirmed' })
+        }`;
+  const showNextAppointmentDirections = nextAppointment?.type !== 'virtual' && nextAppointmentCity !== null;
+  // QA-536: an active policy does not mean this visit is covered (nothing checks the doctor, network or service),
+  // so the line says only what is on file.
+  const nextAppointmentCoverage = !insurance
+    ? t('patientUi.dashboard.insuranceNone', { defaultValue: 'No insurance linked' })
+    : insurance.isActive
+      ? t('patientUi.dashboard.insuranceOnFile', {
+          insurer: insurance.providerCompany,
+          defaultValue: 'Insurance on file: {{insurer}}',
+        })
+      : t('patientUi.dashboard.insuranceExpired', { defaultValue: 'Insurance expired' });
+
+  const [directionsOpen, setDirectionsOpen] = useState(false);
+  const completion = profileCompletion(profile, patientProfile);
+  const firstMissing = completion.missing[0] ?? null;
+  const avatarInitial = (displayName.trim()[0] ?? '?').toUpperCase();
+
+  // Phone shows a shorter label where one is set (rezhina 2026-12-04: "Book" on iPhone, "Book Appointment" in full on desktop).
+  const quickActions: Array<{ icon: ToneIconName; hue: ToneHue; label: string; phoneLabel?: string; to: string }> = [
+    {
+      icon: 'calendar',
+      hue: 'teal',
+      label: localCopy.bookDesktop,
+      phoneLabel: localCopy.bookPhoneShort,
+      to: '/patient/appointments/book',
+    },
+    { icon: 'chat', hue: 'sky', label: localCopy.messageShort, to: '/patient/messages' },
+    { icon: 'lab', hue: 'violet', label: localCopy.labsShort, to: '/patient/lab-results' },
+    // Arabic phone: "المساعد" (the full "المساعد الذكي" does not fit the tile below xl).
+    { icon: 'bot', hue: 'slate', label: localCopy.aiAssistantShort, phoneLabel: isArabic ? 'المساعد' : undefined, to: '/patient/ai-chat' },
+  ];
+
+  const hba1cBadge = latestHba1c
+    ? latestHba1c.value >= 6.5
+      ? { label: localCopy.diabetesRange, tone: 'red' as const }
+      : latestHba1c.value >= 5.7
+        ? { label: localCopy.prediabetic, tone: 'amber' as const }
+        : { label: localCopy.normal, tone: 'green' as const }
+    : null;
+  // QA-539: "improving" only when the result went down; an unchanged result says so.
+  const hba1cImproved = latestHba1cDelta !== null && latestHba1cDelta < 0;
+  const hba1cTrendLabel =
+    latestHba1cDelta === 0
+      ? t('patientUi.dashboard.hba1cNoChange', { defaultValue: 'No change vs last' })
+      : latestHba1cDelta !== null
+        ? `${latestHba1cDelta > 0 ? '+' : '−'}${formatLocaleDecimal(Math.abs(latestHba1cDelta), i18n.language)}${localePercentSign(i18n.language)} ${
+            isArabic ? 'عن السابق' : 'vs last'
+          }`
+        : isArabic
+          ? 'لا توجد مقارنة سابقة'
+          : 'No prior comparison';
+  const bpControlled =
+    latestBloodPressure !== null &&
+    latestBloodPressure.systolic <= BP_SYSTOLIC_LIMIT &&
+    latestBloodPressure.diastolic <= BP_DIASTOLIC_LIMIT;
+  const bpTrendLabel =
+    systolicDelta !== null
+      ? `${systolicDelta > 0 ? '+' : ''}${formatLocaleDigits(systolicDelta, i18n.language)} ${isArabic ? 'عن السابق' : 'vs last'}`
+      : isArabic
+        ? 'لا توجد مقارنة سابقة'
+        : 'No prior comparison';
+  const insuranceState: { label: string; tone: 'green' | 'grey' | 'amber' } = !insurance
+    ? { label: t('patientUi.insurance.notLinked', { defaultValue: 'Not linked' }), tone: 'grey' }
+    : insurance.isActive
+      ? { label: localCopy.insuranceActive, tone: 'green' }
+      : { label: isArabic ? 'منتهي' : 'Expired', tone: 'amber' };
   const aiTip = (isArabic ? AI_HEALTH_TIPS_AR : AI_HEALTH_TIPS_EN)[aiTipIndex] ?? '';
   // QA-010: each chart's range fits its readings (and its reference lines), so nothing is drawn past the edge,
   // and systolic and diastolic share one scale. Reference lines sit at their real values.
   const hba1cValues = hba1cHistory.slice(-6).map((point) => point.value);
+  // Phone app (Parnia's review #7): a chart only once there are 2 results to draw a line between.
+  const showHba1cChart = !appMode || hba1cValues.length >= 2;
   const hba1cDomain = fitChartDomain(hba1cValues, [HBA1C_TARGET], 0.5, 0.5);
   const hba1cPoints = chartPoints(hba1cValues, HBA1C_CHART_BOX, hba1cDomain);
   const hba1cLinePath = hba1cPoints.length > 1 ? chartLinePath(hba1cPoints) : '';
@@ -547,6 +553,7 @@ export const PatientDashboard: React.FC = () => {
     10
   );
   const systolicPoints = chartPoints(bpRecent.map((point) => point.systolic), BP_CHART_BOX, bpDomain);
+  const showBpChart = !appMode || bpRecent.length >= 2;
   const diastolicPoints = chartPoints(bpRecent.map((point) => point.diastolic), BP_CHART_BOX, bpDomain);
   const systolicChartPath = systolicPoints.length > 1 ? chartLinePath(systolicPoints) : '';
   const diastolicChartPath = diastolicPoints.length > 1 ? chartLinePath(diastolicPoints) : '';
@@ -557,782 +564,1048 @@ export const PatientDashboard: React.FC = () => {
     new Date(value).toLocaleDateString(locale, dtOpts({ month: 'short', day: 'numeric', year: 'numeric' }));
   const genericConversationSubjects = new Set([DEFAULT_CARE_CONVERSATION_SUBJECT.toLowerCase(), 'محادثة رعاية']);
 
+
   return (
-    <>
+    <div className="pb-4">
       {dashboardError ? (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="alert">
+        <div className="mb-4 rounded-[14px] border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm text-amber-800" role="alert">
           <p>{t('patient.dashboard.loadError')}</p>
-          <p className="mt-1 text-xs text-amber-900/80">{dashboardError}</p>
           <button
             type="button"
             onClick={() => void refetchDashboard()}
             className="mt-2 font-semibold text-amber-900 underline"
           >
-            {t('shared.retry', { defaultValue: 'Retry' })}
+            {t('patient.dashboard.tryAgain', { defaultValue: 'Try again' })}
           </button>
         </div>
       ) : null}
 
       {medicationLogError ? (
-        <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">
-          {t('patient.prescriptions.medicationLogError', {
-            defaultValue: 'We could not save that medication update: {{message}}',
-            message: medicationLogError,
-          })}
+        <div className="mb-4 rounded-[14px] border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-700" role="alert">
+          {markTakenFailed
+            ? t('patient.dashboard.markTakenError')
+            : t('patient.dashboard.medicationLogsLoadError')}
         </div>
       ) : null}
 
-      {/* The greeting side may shrink and wrap so the date line never runs under the Collected card on a phone (QA-107). */}
-      <div className="flex items-start justify-between gap-3 sm:items-center">
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-slate-500">{localCopy.greeting},</p>
-          <h1 className="mt-0.5 break-words font-playfair text-3xl md:text-4xl font-bold text-slate-900 tracking-tight">{displayName}</h1>
-          <p className="mt-1 break-words text-xs text-slate-400">
-            {todayLabel} · {profile?.city?.trim() || localCopy.dateLocation}
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-3">
+      {/* Greeting: a light band that fades into the page, fine logo-cyan arcs top-right, profile ring around the initial. */}
+      <section className={`cx-home-hero relative isolate -mx-4 -mt-4 overflow-x-clip px-4 ${appMode ? 'pb-2' : 'pb-8'} pt-6 sm:-mx-6 sm:-mt-6 sm:px-6`}>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 -z-20 bg-[radial-gradient(90%_120%_at_100%_0%,rgba(165,235,247,0.45)_0%,rgba(207,250,254,0.22)_38%,rgba(255,255,255,0)_70%),linear-gradient(180deg,#fff_0%,rgba(255,255,255,0.6)_45%,rgba(255,255,255,0)_100%)] rtl:scale-x-[-1]"
+        />
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 400 200"
+          preserveAspectRatio="xMaxYMin slice"
+          className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-full opacity-[0.82] lg:h-[calc(100%+150px)] w-full [mask-image:linear-gradient(to_bottom,#000_calc(100%_-_80px),transparent_100%),linear-gradient(to_left,#000_50%,transparent_92%)] [mask-composite:intersect] [-webkit-mask-composite:source-in] rtl:scale-x-[-1]"
+        >
+          <circle cx="372" cy="-30" r="150" fill="none" stroke="#CFFAFE" strokeWidth="22" opacity=".8" />
+          <circle cx="372" cy="-30" r="105" fill="none" stroke="#BAE6FD" strokeWidth="10" opacity=".5" />
+          <circle cx="372" cy="-30" r="128" fill="none" stroke="#0891B2" strokeWidth="1.5" opacity=".16" />
+          <circle cx="372" cy="-30" r="72" fill="none" stroke="#0891B2" strokeWidth="1.5" opacity=".16" />
+          <path d="M318 36h12M324 30v12M362 58h7M365.5 54.5v7M352 128h8M356 124v8" stroke="#0078A8" strokeWidth="1.6" strokeLinecap="round" opacity=".38" />
+          <circle cx="276" cy="30" r="2" fill="#0891B2" opacity=".4" />
+          <circle cx="322" cy="112" r="2" fill="#0891B2" opacity=".4" />
+          <circle cx="384" cy="96" r="2" fill="#0891B2" opacity=".4" />
+        </svg>
+
+        <div className="relative flex items-center gap-3.5">
+          {/* App look: the top-right profile circle is gone there, so this circle opens Profile. */}
+          <div
+            className={`relative h-[60px] w-[60px] shrink-0 ${appLook.app ? 'cursor-pointer' : ''}`}
+            {...(appLook.app
+              ? {
+                  role: 'button',
+                  tabIndex: 0,
+                  'aria-label': t('nav.profile'),
+                  'data-testid': 'app-home-profile',
+                  onClick: () => navigate('/patient/profile'),
+                  onKeyDown: (event: React.KeyboardEvent) => {
+                    if (event.key === 'Enter' || event.key === ' ') navigate('/patient/profile');
+                  },
+                }
+              : {})}
+          >
+            {/* Phone app: profile progress shows once, on the "Profile % complete" card below (rezhina 12-11). */}
+            {appMode ? null : (
+              <svg viewBox="0 0 64 64" className="absolute inset-0 h-full w-full" aria-hidden="true">
+                <defs>
+                  <linearGradient id="dash-profile-ring" x1="0" y1="0" x2="1" y2="1">
+                    <stop stopColor="#22D3EE" />
+                    <stop offset="1" stopColor="#0078A8" />
+                  </linearGradient>
+                </defs>
+                <circle cx="32" cy="32" r="27" fill="none" stroke="#E0EEF3" strokeWidth="5" />
+                <circle
+                  cx="32"
+                  cy="32"
+                  r="27"
+                  fill="none"
+                  stroke="url(#dash-profile-ring)"
+                  strokeWidth="5"
+                  strokeLinecap="round"
+                  strokeDasharray={`${2 * Math.PI * 27 * (completion.percent / 100)} ${2 * Math.PI * 27}`}
+                  transform="rotate(-90 32 32)"
+                />
+              </svg>
+            )}
+            <span className={`absolute ${appMode ? 'inset-1' : 'inset-2'} grid place-items-center rounded-full bg-[linear-gradient(145deg,#00B4CC,#005B8E)] text-xl font-bold text-white shadow-[0_0_0_2px_#fff,0_6px_12px_-6px_rgba(0,120,168,0.55)]`}>
+              {avatarInitial}
+            </span>
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-base text-slate-600">{localCopy.greeting},</p>
+            <h1 className={`break-words ${ui.pageTitle}`}>{displayName}</h1>
+            <p className="mt-1 break-words text-sm text-slate-600">
+              {todayLabel} · {profile?.city?.trim() || localCopy.dateLocation}
+            </p>
+          </div>
           {SHOW_HEALTH_SCORE ? (
-            <div className="rounded-xl border border-slate-100 bg-white px-5 py-3 text-center shadow-sm">
-              <p className="text-xs font-medium tracking-wide text-slate-400">{localCopy.healthScore}</p>
-              <div className="mt-1 flex items-baseline justify-center gap-1">
-                <span className="text-3xl font-bold text-teal-600">
-                  {healthScoreValue === null ? localCopy.noData : formatLocaleDigits(healthScoreValue, i18n.language)}
-                </span>
-                {healthScoreValue === null ? null : <span className="text-sm text-slate-400">/100</span>}
-              </div>
-              {scoreBand ? (
-                <p className={`mt-0.5 text-xs font-semibold ${scoreBand.className}`}>{scoreBand.label}</p>
-              ) : null}
+            <div className="hidden rounded-xl border border-slate-100 bg-white px-5 py-3 text-center shadow-sm sm:block">
+              <p className="text-[13px] font-medium tracking-wide text-slate-500">{localCopy.healthScore}</p>
+              <span className="text-3xl font-bold text-[#0A6A96]">
+                {healthScoreValue === null ? localCopy.noData : formatLocaleDigits(healthScoreValue, i18n.language)}
+              </span>
+              {scoreBand ? <p className={`mt-0.5 text-[13px] font-semibold ${scoreBand.className}`}>{scoreBand.label}</p> : null}
             </div>
           ) : null}
-          <div className="rounded-xl border border-slate-100 bg-white px-5 py-3 text-center shadow-sm">
-            <p className="text-xs font-medium tracking-wide text-slate-400">{localCopy.adherence}</p>
-            <div className="mt-1 flex items-baseline justify-center gap-1">
-              <span className="text-3xl font-bold text-slate-800">
-                {adherenceValue === null ? localCopy.noData : formatLocaleDigits(adherenceValue, i18n.language)}
-              </span>
-              {adherenceValue === null ? null : <span className="text-sm text-slate-400">%</span>}
-            </div>
-            {adherenceValue !== null ? (
-              <p className="mt-0.5 text-xs font-semibold text-slate-500">{localCopy.adherenceSub}</p>
-            ) : null}
-          </div>
         </div>
-      </div>
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {statsCards.map((card) => (
-          <StatCard
-            key={card.label}
-            icon={<card.icon className={`h-5 w-5 ${card.iconColor}`} />}
-            iconBg={card.iconBg}
-            label={card.label}
-            value={card.value}
-            badge={card.badge}
-            badgeColor={card.badgeColor}
-            trend={card.trend}
-            trendLabel={card.trendLabel}
-          />
+        {completion.percent < 100 ? (
+          <button
+            type="button"
+            onClick={() => navigate('/patient/profile')}
+            className="relative mt-4 flex min-h-[56px] w-full items-center gap-2.5 rounded-2xl border border-[#D9EEF5] bg-white px-3.5 py-2.5 text-start text-sm text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.05),0_12px_22px_-14px_rgba(0,120,168,0.4)] transition hover:border-[#BAE6FD] lg:max-w-xl"
+          >
+            {/* A progress ring around the number, the same in the app and on the website (rezhina 12-11). */}
+            {(
+              <span className="relative grid h-11 w-11 shrink-0 place-items-center text-[11px] font-bold text-[#0A3558]">
+                <svg viewBox="0 0 44 44" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden="true">
+                  <circle cx="22" cy="22" r="18" fill="none" strokeWidth="4" className="stroke-[#DCEBF3]" />
+                  <circle
+                    cx="22"
+                    cy="22"
+                    r="18"
+                    fill="none"
+                    stroke="#0078A8"
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                    strokeDasharray={`${(2 * Math.PI * 18 * Math.max(0, Math.min(100, completion.percent))) / 100} 200`}
+                  />
+                </svg>
+                <span className="relative">
+                  {formatLocaleDigits(completion.percent, i18n.language)}{localePercentSign(i18n.language)}
+                </span>
+              </span>
+            )}
+            <span className="min-w-0 flex-1">
+              <b className="block font-semibold">
+                {t('patientUi.dashboard.profileComplete', {
+                  value: formatLocaleDigits(completion.percent, i18n.language),
+                  defaultValue: 'Profile {{value}}% complete',
+                })}
+              </b>
+              {firstMissing ? (
+                <span className="block text-slate-600">
+                  {t(`patientUi.dashboard.profileMissing.${firstMissing}`, { defaultValue: 'Add the missing details to finish' })}
+                </span>
+              ) : null}
+            </span>
+            <ChevronRight className="h-5 w-5 shrink-0 text-slate-400 rtl:rotate-180" />
+          </button>
+        ) : null}
+      </section>
+
+      {bookingSheet}
+      {/* App look: the four shortcut boxes are left out, because each one repeats something a thumb away:
+          Ask CeenAI is in the bar, Book is beside "Next appointment", New message and View lab results are in their own sections below,
+          and Messages and Lab results are on the Menu page. Nothing is removed, only not shown twice. */}
+      {appLook.look ? null : (
+      <>
+      <h2 className="sr-only">{localCopy.quickActions}</h2>
+      <div className="relative -mt-2 grid grid-cols-4 gap-2.5 sm:gap-3 lg:w-[calc((100%_-_3rem)*2/3_+_1.5rem)]">
+        {quickActions.map((action) => (
+          <button
+            key={action.to}
+            type="button"
+            onClick={() => (action.to === BOOKING_PATH ? startBooking() : navigate(action.to))}
+            className="grid min-h-[100px] content-center justify-items-center gap-2 rounded-[20px] border border-slate-900/[0.04] bg-white px-0.5 py-3 text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.05),0_10px_22px_-12px_rgba(15,23,42,0.24)] transition active:translate-y-0.5"
+          >
+            <ToneIcon name={action.icon} hue={action.hue} size={52} />
+            <span className="whitespace-nowrap text-sm font-semibold leading-tight tracking-[-0.01em]">
+              {action.phoneLabel ? (
+                <>
+                  <span className="xl:hidden">{action.phoneLabel}</span>
+                  <span className="hidden xl:inline">{action.label}</span>
+                </>
+              ) : (
+                action.label
+              )}
+            </span>
+          </button>
         ))}
       </div>
+      </>
+      )}
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-        <div className="space-y-6 xl:col-span-2">
-          <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
-            {/* On a phone the title and View All share one row and both wrap, so the group drops onto its own row until sm. */}
-            <div className="flex flex-col items-start gap-3 border-b border-slate-100 px-6 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-0">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-50">
-                  <Pill className="h-4 w-4 text-teal-600" />
-                </div>
-                <div>
-                  <h2 className="text-sm font-semibold text-slate-900">{localCopy.mainMedicationsTitle}</h2>
-                  {medications.length > 0 ? (
-                    <p className="text-xs text-slate-400">
-                      {localCopy.takenOf
-                        .replace('{{taken}}', formatLocaleDigits(takenCount, i18n.language))
-                        .replace('{{total}}', formatLocaleDigits(medications.length, i18n.language))}
-                    </p>
-                  ) : null}
+      <div className={`${appMode ? 'relative ' : ''}grid gap-x-6 lg:grid-cols-3`}>
+        <div className="cx-home-main min-w-0 lg:col-span-2">
+          <SectionHeader
+            title={t('patient.dashboard.nextAppointment')}
+            action={
+              <span className="flex items-baseline gap-4">
+                {/* Phone app (Parnia's review #4): one action per section header; booking lives in the card and the Appointments tab */}
+                {appLook.look && !appMode && nextAppointment ? (
+                  <button
+                    type="button"
+                    onClick={startBooking}
+                    data-testid="app-home-book"
+                    className={appointmentUi.link}
+                  >
+                    {/* the plus sits inside the line of text, so Book and View all share one baseline */}
+                    <Plus className="me-1 inline-block h-4 w-4 align-[-2.5px]" />
+                    <span className="lg:hidden">{localCopy.bookPhoneShort}</span>
+                    <span className="hidden lg:inline">{localCopy.bookDesktop}</span>
+                  </button>
+                ) : null}
+                <button type="button" onClick={() => navigate('/patient/appointments')} className={appointmentUi.link}>
+                  {t('patient.dashboard.viewAll')}
+                </button>
+              </span>
+            }
+          />
+          {dashboardLoading ? (
+            <Skeleton className="h-52 w-full rounded-[20px]" />
+          ) : nextAppointment ? (
+            <div
+              className={`${ui.card} px-4 py-3 xl:grid xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center xl:gap-x-4`}
+            >
+              {/* rezhina 2026-12-04: the same slim card as the Appointments list, no green wash.
+                  Phone and narrow desktop: buttons under a thin line. Wide desktop: buttons on the right of the same row, about half the old height.
+                  Same button order everywhere, main button last: directions, Reschedule, View details (as on the Appointments list). */}
+              <div className="flex min-w-0 items-start gap-3">
+                <DateTile date={nextAppointmentDate} language={i18n.language} size="sm" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <p className="text-[17px] font-bold leading-tight text-slate-900">{nextAppointmentTime}</p>
+                    <span className="ms-auto shrink-0">
+                      <StatusPill tone={nextAppointmentStatusTone}>{patientAppointmentStatusLabel(t, nextAppointment.status)}</StatusPill>
+                    </span>
+                  </div>
+                  <p className="mt-0.5 truncate text-sm text-slate-600">
+                    <b className="font-semibold text-slate-900">{nextAppointment.doctorName}</b>
+                    {' · '}
+                    {nextAppointmentSpecialty}
+                  </p>
+                  <p className="mt-0.5 truncate text-[13px] text-slate-500">
+                    <span className="font-semibold text-teal-700">{nextAppointmentWhen}</span>
+                    {' · '}
+                    {nextAppointment.type === 'virtual' ? (
+                      <Video className="me-1 inline h-3.5 w-3.5 -translate-y-px" aria-hidden="true" />
+                    ) : (
+                      <MapPin className="me-1 inline h-3.5 w-3.5 -translate-y-px" aria-hidden="true" />
+                    )}
+                    {nextAppointmentPlace}
+                  </p>
+                  <p className="mt-0.5 flex min-w-0 items-center gap-1 text-[13px] text-slate-500">
+                    <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{nextAppointmentCoverage}</span>
+                  </p>
                 </div>
               </div>
-              <div className="flex w-full items-center justify-between gap-3 sm:w-auto sm:justify-start">
-                {/* An empty list has no progress to show. */}
-                <div
-                  className={`flex flex-1 items-center gap-2 sm:flex-none${medications.length === 0 ? ' hidden' : ''}`}
-                >
-                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100 sm:w-32 sm:flex-none">
-                    <div
-                      className="h-full rounded-full bg-teal-500 transition-all duration-500"
-                      style={{
-                        width: `${medications.length > 0 ? (takenCount / medications.length) * 100 : 0}%`,
-                      }}
-                    />
-                  </div>
-                  <span className="text-xs font-semibold text-teal-600">
-                    {formatLocaleDigits(
-                      medications.length > 0 ? Math.round((takenCount / medications.length) * 100) : 0,
-                      i18n.language
-                    )}
-                    %
-                  </span>
-                </div>
+              <div
+                className={`mt-2.5 grid ${showNextAppointmentDirections ? 'grid-cols-[40px_1fr_1fr]' : 'grid-cols-2'} gap-2 border-t border-slate-100 pt-2.5 xl:mt-0 xl:flex xl:items-center xl:border-0 xl:pt-0`}
+              >
+                {showNextAppointmentDirections ? (
+                  <button
+                    type="button"
+                    onClick={() => setDirectionsOpen(true)}
+                    aria-label={localCopy.directions}
+                    title={localCopy.directions}
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-[14px] border border-[#35746E] bg-white text-teal-700 outline-none transition hover:bg-teal-50 focus-visible:ring-[3px] focus-visible:ring-teal-200"
+                  >
+                    <MapPin className="h-4 w-4" />
+                  </button>
+                ) : null}
                 <button
                   type="button"
-                  onClick={() => navigate('/patient/prescriptions')}
-                  className="flex items-center gap-1 text-xs font-semibold text-teal-600 hover:text-teal-700"
+                  onClick={() => navigate(`/patient/appointments/book?reschedule=${nextAppointment.id}`)}
+                  className={`${ui.btnSmallSecondary} whitespace-nowrap`}
                 >
-                  {t('patient.dashboard.viewAll')} <ChevronRight className="h-3 w-3 rtl:rotate-180" />
+                  {t('patient.appointments.reschedule')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate(`/patient/appointments/${nextAppointment.id}`)}
+                  className={`${appointmentUi.btnSmallPrimary} whitespace-nowrap`}
+                >
+                  {t('patient.appointments.viewDetails', { defaultValue: 'View details' })}
+                </button>
+              </div>
+
+            </div>
+          ) : (
+            <div className={`${ui.cardDashed} flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center`}>
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                {homeArt('cal', 48)}
+                <div className="min-w-0">
+                  <b className="block text-base text-slate-900">{t('patientUi.dashboard.noApptTitle', { defaultValue: 'No appointments yet' })}</b>
+                  <p className="text-sm text-slate-600">{t('patient.dashboard.noUpcomingBody')}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={startBooking}
+                className={`${appointmentUi.btnSmallPrimary} w-full shrink-0 sm:w-auto`}
+              >
+                <Plus className="h-4 w-4" />
+                {t('patient.appointments.book')}
+              </button>
+            </div>
+          )}
+
+          {/* App look: on the phone app, Today's medications comes before Health overview (order set in app-look.css). */}
+          <div className="cx-home-health">
+          <SectionHeader
+            title={t('patientUi.dashboard.healthOverview', { defaultValue: 'Health overview' })}
+            action={
+              <button type="button" onClick={() => navigate('/patient/lab-results')} className={ui.link}>
+                {localCopy.viewLabResults}
+              </button>
+            }
+          />
+          <div className="grid gap-3 xl:grid-cols-2">
+            <div className={ui.card}>
+              <div className="flex items-start gap-2.5">
+                {homeArt('trend', 48)}
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-base font-semibold text-slate-900">{localCopy.hba1c}</h3>
+                  <p className="text-sm text-slate-600">
+                    {isArabic ? `الهدف: أقل من ${formatLocaleDecimal(HBA1C_TARGET, i18n.language, 1)}٪` : 'Target: under 6.5%'}
+                  </p>
+                </div>
+                {/* Phone app (Parnia's review #7): with no result, the one line under the card says so (no extra "No results" chip) */}
+                {hba1cBadge ? (
+                  <StatusPill tone={hba1cBadge.tone} dot={false}>{hba1cBadge.label}</StatusPill>
+                ) : appMode ? null : (
+                  <StatusPill tone="grey" dot={false}>{t('patientUi.dashboard.noResults', { defaultValue: 'No results' })}</StatusPill>
+                )}
+              </div>
+              {/* Same row as the Blood Pressure legend, so both cards line up side by side.
+                  Phone app (Parnia's review #7): the chart and its legend show only once there are 2 results. */}
+              {latestHba1c || showHba1cChart ? (
+              <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2">
+                {latestHba1c ? (
+                <span className="flex items-baseline gap-2">
+                  <span className="text-lg font-bold text-slate-900">{`${formatLocaleDecimal(latestHba1c.value, i18n.language)}${localePercentSign(i18n.language)}`}</span>
+                  <span className="inline-flex items-center gap-1 text-[13px] text-slate-600">
+                    {hba1cImproved ? (
+                      <TrendingDown className="h-3.5 w-3.5 text-emerald-600" />
+                    ) : latestHba1cDelta !== null && latestHba1cDelta > 0 ? (
+                      <TrendingUp className="h-3.5 w-3.5" />
+                    ) : (
+                      <Minus className="h-3.5 w-3.5" />
+                    )}
+                    {hba1cTrendLabel}
+                    {hba1cImproved ? ` · ${localCopy.improving}` : ''}
+                  </span>
+                </span>
+                ) : (
+                  <span />
+                )}
+                {showHba1cChart ? (
+                <span className="flex gap-2.5 whitespace-nowrap text-[13px] text-slate-600">
+                  <span className="inline-flex items-center gap-1">
+                    <i className="inline-block h-[3px] w-3.5 rounded bg-[#7C5CDB]" />
+                    {isArabic ? 'نتائجك' : 'Your results'}
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <i className="inline-block w-3.5 border-t-2 border-dashed border-[#E39A3B]" />
+                    {isArabic ? 'الهدف' : 'Target'}
+                  </span>
+                </span>
+                ) : null}
+              </div>
+              ) : null}
+              {showHba1cChart ? (
+              <div className="cx-home-chart my-2.5 h-36 rounded-[14px] bg-gradient-to-b from-[#F3F0FF] to-[#FAF8FF] p-2">
+                {/* Time runs left to right in both languages, like the page's other charts. */}
+                <svg
+                  viewBox={`0 0 ${HBA1C_CHART_BOX.width} ${HBA1C_CHART_BOX.height}`}
+                  className="h-full w-full"
+                  direction="ltr"
+                  role="img"
+                  aria-label={localCopy.hba1c}
+                >
+                  <defs>
+                    <linearGradient id="hba1c-fill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#7C5CDB" stopOpacity="0.18" />
+                      <stop offset="100%" stopColor="#7C5CDB" stopOpacity="0" />
+                    </linearGradient>
+                  </defs>
+                  {hba1cAreaPath ? <path d={hba1cAreaPath} fill="url(#hba1c-fill)" /> : null}
+                  <line
+                    x1={HBA1C_CHART_BOX.padLeft}
+                    y1={hba1cTargetY}
+                    x2={HBA1C_CHART_BOX.width - HBA1C_CHART_BOX.padRight}
+                    y2={hba1cTargetY}
+                    stroke="#E39A3B"
+                    strokeDasharray="6 6"
+                    strokeWidth="2"
+                  />
+                  <text
+                    x={HBA1C_CHART_BOX.width - HBA1C_CHART_BOX.padRight + 8}
+                    y={hba1cTargetY + 7}
+                    fontSize="20"
+                    fontWeight="700"
+                    fill="#B4641B"
+                  >
+                    {`${chartNumber(HBA1C_TARGET)}${localePercentSign(i18n.language)}`}
+                  </text>
+                  {hba1cLinePath ? <path d={hba1cLinePath} fill="none" stroke="#7C5CDB" strokeWidth="3" /> : null}
+                  {hba1cPoints.map((point, index) => (
+                    <g key={index}>
+                      <circle cx={point.x} cy={point.y} r="6" fill="#ffffff" stroke="#7C5CDB" strokeWidth="3" />
+                      <text x={point.x} y={point.y - 14} fontSize="20" fontWeight="600" fill="#0f766e" textAnchor="middle">
+                        {chartNumber(point.value)}
+                      </text>
+                    </g>
+                  ))}
+                </svg>
+              </div>
+              ) : null}
+              <p className={`${appMode ? 'mt-3 ' : ''}flex min-h-[40px] items-center text-sm leading-snug text-slate-600`}>
+                {latestHba1c
+                  ? isArabic
+                    ? `آخر قراءة هي ${formatLocaleDecimal(latestHba1c.value, i18n.language)}${localeUnit(latestHba1c.unit ?? '%', i18n.language)}${
+                        hba1cImproved ? ' مع تحسن مقارنة بالقراءة السابقة.' : '.'
+                      }`
+                    : `Latest reading is ${formatLocaleDecimal(latestHba1c.value, i18n.language)}${latestHba1c.unit ?? '%'}${
+                        hba1cImproved ? ', improving versus the previous result.' : '.'
+                      }`
+                  : isArabic
+                    ? 'لا توجد نتائج HbA1c بعد.'
+                    : 'No HbA1c results yet.'}
+              </p>
+            </div>
+
+            <div className={ui.card}>
+              <div className="flex items-start gap-2.5">
+                {homeArt('bp', 48)}
+                <div className="min-w-0 flex-1">
+                  <h3 className="whitespace-nowrap text-base font-semibold text-slate-900">{localCopy.bloodPressure}</h3>
+                  <p className="text-sm text-slate-600">
+                    {isArabic ? 'أحدث القراءات · متابعة منزلية' : 'Recent readings · home monitoring'}
+                  </p>
+                </div>
+                {latestBloodPressure ? (
+                  <StatusPill tone={bpControlled ? 'green' : 'amber'} dot={false}>
+                    {bpControlled ? localCopy.controlled : localCopy.attention}
+                  </StatusPill>
+                ) : null}
+              </div>
+              {/* Phone app (Parnia's review #7): like HbA1c, the chart and its legend show only once there are 2 readings. */}
+              {latestBloodPressure || showBpChart ? (
+              <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2">
+                {latestBloodPressure ? (
+                  <span className="flex items-baseline gap-2">
+                    <span className="text-lg font-bold text-slate-900">
+                      {`${formatLocaleDigits(latestBloodPressure.systolic, i18n.language)}/${formatLocaleDigits(
+                        latestBloodPressure.diastolic,
+                        i18n.language
+                      )}`}
+                    </span>
+                    <span className="text-[13px] text-slate-600">{bpTrendLabel}</span>
+                  </span>
+                ) : (
+                  <span />
+                )}
+                {showBpChart ? (
+                <span className="flex gap-2.5 whitespace-nowrap text-[13px] text-slate-600">
+                  <span className="inline-flex items-center gap-1">
+                    <i className="inline-block h-[3px] w-3.5 rounded bg-[#E5484D]" />
+                    {isArabic ? 'انقباضي' : 'Systolic'}
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <i className="inline-block h-[3px] w-3.5 rounded bg-[#2E6BD6]" />
+                    {isArabic ? 'انبساطي' : 'Diastolic'}
+                  </span>
+                </span>
+                ) : null}
+              </div>
+              ) : null}
+              {showBpChart ? (
+              <div className="cx-home-chart my-2.5 h-36 rounded-[14px] bg-slate-50 p-2">
+                {/* One scale for both lines; dashed lines mark 130 and 85, the limits used for "within the controlled range" below.
+                    The latest reading is labelled to the left of its dot so it never runs into the 130/85 labels. */}
+                <svg
+                  viewBox={`0 0 ${BP_CHART_BOX.width} ${BP_CHART_BOX.height}`}
+                  className="h-full w-full"
+                  direction="ltr"
+                  role="img"
+                  aria-label={localCopy.bloodPressure}
+                >
+                  {[
+                    { y: systolicLimitY, value: BP_SYSTOLIC_LIMIT },
+                    { y: diastolicLimitY, value: BP_DIASTOLIC_LIMIT },
+                  ].map((limit) => (
+                    <g key={limit.value}>
+                      <line
+                        x1={BP_CHART_BOX.padLeft}
+                        y1={limit.y}
+                        x2={BP_CHART_BOX.width - BP_CHART_BOX.padRight}
+                        y2={limit.y}
+                        stroke="#E39A3B"
+                        strokeDasharray="6 6"
+                        strokeWidth="2"
+                      />
+                      <text x={BP_CHART_BOX.width - BP_CHART_BOX.padRight + 8} y={limit.y + 7} fontSize="20" fontWeight="700" fill="#B4641B">
+                        {formatLocaleDigits(limit.value, i18n.language)}
+                      </text>
+                    </g>
+                  ))}
+                  {systolicChartPath ? <path d={systolicChartPath} fill="none" stroke="#f43f5e" strokeWidth="3" /> : null}
+                  {diastolicChartPath ? <path d={diastolicChartPath} fill="none" stroke="#3b82f6" strokeWidth="3" /> : null}
+                  {systolicPoints.map((point, index) => (
+                    <circle key={`s${index}`} cx={point.x} cy={point.y} r="5" fill="#ffffff" stroke="#f43f5e" strokeWidth="3" />
+                  ))}
+                  {diastolicPoints.map((point, index) => (
+                    <circle key={`d${index}`} cx={point.x} cy={point.y} r="5" fill="#ffffff" stroke="#3b82f6" strokeWidth="3" />
+                  ))}
+                  {systolicPoints.length > 0 ? (
+                    <text
+                      x={systolicPoints[systolicPoints.length - 1].x - 10}
+                      y={systolicPoints[systolicPoints.length - 1].y - 12}
+                      fontSize="20"
+                      fontWeight="600"
+                      fill="#e11d48"
+                      textAnchor="end"
+                    >
+                      {formatLocaleDigits(systolicPoints[systolicPoints.length - 1].value, i18n.language)}
+                    </text>
+                  ) : null}
+                  {diastolicPoints.length > 0 ? (
+                    <text
+                      x={diastolicPoints[diastolicPoints.length - 1].x - 10}
+                      y={diastolicPoints[diastolicPoints.length - 1].y + 26}
+                      fontSize="20"
+                      fontWeight="600"
+                      fill="#2563eb"
+                      textAnchor="end"
+                    >
+                      {formatLocaleDigits(diastolicPoints[diastolicPoints.length - 1].value, i18n.language)}
+                    </text>
+                  ) : null}
+                </svg>
+              </div>
+              ) : null}
+              <div className={`${appMode ? 'mt-3 ' : ''}flex items-center justify-between gap-2.5`}>
+                {/* The line describes the latest reading, so with none there is nothing to say, and green is reserved for the controlled case. */}
+                {latestBloodPressure ? (
+                  <span className={`text-sm font-semibold ${bpControlled ? 'text-emerald-600' : 'text-amber-700'}`}>
+                    {bpControlled
+                      ? isArabic
+                        ? 'آخر قراءة ضمن النطاق المتحكم به'
+                        : 'Latest reading is within the controlled range'
+                      : isArabic
+                        ? 'آخر قراءة تحتاج متابعة'
+                        : 'Latest reading needs follow-up'}
+                  </span>
+                ) : (
+                  <span className="text-sm text-slate-600">
+                    {isArabic ? 'لا توجد قراءات ضغط دم مسجلة بعد.' : 'No readings recorded yet.'}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setBpModalOpen(true)}
+                  // Phone app (Parnia's review #8): a normal action is never pink-red (red is for errors and out-of-range values)
+                  className={
+                    appMode
+                      ? `${appointmentUi.btnSmallSecondary} shrink-0 whitespace-nowrap`
+                      : 'inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-[14px] border border-[#F3C5CF] bg-[#FDECEF] px-3 text-sm font-semibold text-[#B3284B] transition hover:bg-[#FBDDE3]'
+                  }
+                >
+                  <Plus className="h-4 w-4" />
+                  {isArabic ? 'إضافة قراءة' : 'Add reading'}
                 </button>
               </div>
             </div>
 
-            {/* The floor is there for the skeleton rows and should not outlive them. */}
-            <div className={`divide-y divide-slate-50${dashboardLoading ? ' min-h-[12.5rem]' : ''}`}>
-              {dashboardLoading ? (
-                <>
-                  <div className="px-6 py-4"><Skeleton className="h-14 w-full rounded-xl" /></div>
-                  <div className="px-6 py-4"><Skeleton className="h-14 w-full rounded-xl" /></div>
-                  <div className="px-6 py-4"><Skeleton className="h-14 w-full rounded-xl" /></div>
-                </>
-              ) : medications.length > 0 ? (
-                displayedMedications.map((medication) => {
-                  // Taken means marked taken today, not dispensed.
-                  const isTaken = takenItemIds.has(medication.id);
+            <div className={`${ui.card} xl:col-span-2`}>
+              <div className="flex items-start gap-2.5">
+                {homeArt('tube', 48)}
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-base font-semibold text-slate-900">{localCopy.lastLabs}</h3>
+                  <p className="text-sm text-slate-600">
+                    {labsSummary.latestRecordedAt
+                      ? `${formatCompactDate(labsSummary.latestRecordedAt)}${
+                          labsSummary.latestResultCount > 0
+                            ? ` · ${t('patient.labResults.shareTestCount', { count: labsSummary.latestResultCount }).replace(
+                                String(labsSummary.latestResultCount),
+                                formatLocaleDigits(labsSummary.latestResultCount, i18n.language),
+                              )}`
+                            : ''
+                        }`
+                      : t('patientUi.dashboard.labsEmpty', {
+                          defaultValue: 'Your latest lab results will show here when your lab sends them.',
+                        })}
+                  </p>
+                </div>
+                {labsSummary.latestStatus === 'attention' ? (
+                  <StatusPill tone="amber" dot={false}>{localCopy.attention}</StatusPill>
+                ) : labsSummary.latestStatus === 'normal' ? (
+                  <StatusPill tone="green" dot={false}>{localCopy.normal}</StatusPill>
+                ) : appMode ? null : (
+                  <StatusPill tone="grey" dot={false}>{t('patientUi.dashboard.noResults', { defaultValue: 'No results' })}</StatusPill>
+                )}
+              </div>
+            </div>
+          </div>
+
+          </div>
+          <div className="cx-home-meds">
+          <SectionHeader
+            title={localCopy.mainMedicationsTitle}
+            action={
+              <button type="button" onClick={() => navigate('/patient/prescriptions')} className={ui.link}>
+                {t('patient.dashboard.viewAll')}
+              </button>
+            }
+          />
+          {/* Phone app (Parnia's review #5): no lone amber stripe; #6: with no medications the card is one compact row
+              with one action, instead of three ways of saying "none". The website keeps its card. */}
+          {appMode && !dashboardLoading && medications.length === 0 ? (
+            <div className={`${ui.card} grid gap-3`}>
+              <div className="flex min-w-0 items-center gap-3">
+                {homeArt('pill', 48)}
+                <b className="min-w-0 flex-1 text-base text-slate-900">
+                  {t('patientUi.dashboard.noMedsYet', { defaultValue: 'No medications yet' })}
+                </b>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/patient/prescriptions?add=1')}
+                className={`${appointmentUi.btnSmallPrimary} w-full`}
+              >
+                <Plus className="h-4 w-4" />
+                {t('patient.prescriptions.reportedAdd')}
+              </button>
+            </div>
+          ) : (
+          <div className={appMode ? ui.card : `${ui.card} border-s-4 border-s-[#F5C07C]`}>
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid gap-px rounded-[14px] border border-slate-200 bg-slate-50 px-3 py-2.5">
+                <span className="text-[13px] font-semibold text-slate-600">{t('patientUi.dashboard.takenToday', { defaultValue: 'Taken today' })}</span>
+                <b className="text-lg font-bold leading-tight text-slate-900">
+                  {medications.length > 0
+                    ? `${formatLocaleDigits(takenCount, i18n.language)}/${formatLocaleDigits(medications.length, i18n.language)}`
+                    : formatLocaleDigits(0, i18n.language)}
+                </b>
+                <small className="text-[13px] text-slate-500">
+                  {medications.length > 0
+                    ? localCopy.takenOf
+                        .replace('{{taken}}', formatLocaleDigits(takenCount, i18n.language))
+                        .replace('{{total}}', formatLocaleDigits(medications.length, i18n.language))
+                    : t('patientUi.dashboard.noneDue', { defaultValue: 'None due today' })}
+                </small>
+              </div>
+              <div className="grid gap-px rounded-[14px] border border-slate-200 bg-slate-50 px-3 py-2.5">
+                <span className="text-[13px] font-semibold text-slate-600">{localCopy.adherence}</span>
+                <b className="text-lg font-bold leading-tight text-slate-900">
+                  {adherenceValue === null ? localCopy.noData : `${formatLocaleDigits(adherenceValue, i18n.language)}${localePercentSign(i18n.language)}`}
+                </b>
+                <small className="text-[13px] text-slate-500">{localCopy.adherenceSub}</small>
+              </div>
+            </div>
+
+            {dashboardLoading ? (
+              <div className="mt-3 space-y-2">
+                <Skeleton className="h-14 w-full rounded-xl" />
+                <Skeleton className="h-14 w-full rounded-xl" />
+              </div>
+            ) : medications.length > 0 ? (
+              <div className="mt-3 divide-y divide-slate-100">
+                {displayedMedications.map((medication) => {
+                  // Taken means marked taken today, not dispensed. QA-586 (A-025): each dose is its own mark,
+                  // so a twice-daily medicine stays open until the second dose is marked too.
+                  const dosesPerDay = markableDosesPerDay(medication.frequency);
+                  const markedDoses = takenDoses(medication.id);
+                  let nextDose = 1;
+                  while (markedDoses.has(nextDose)) nextDose += 1;
+                  const isTaken = nextDose > dosesPerDay;
                   return (
-                    <div key={medication.id} className="flex items-center gap-3 px-6 py-4">
-                      <div className={`h-2.5 w-2.5 shrink-0 rounded-full ${isTaken ? 'bg-emerald-500' : 'bg-amber-400'}`} />
+                    <div key={medication.id} className="flex items-center gap-3 py-3">
+                      {homeArt('capsule', 44)}
                       <div className="min-w-0 flex-1">
-                        <div className="text-sm font-semibold text-slate-900">
+                        <div className="text-base font-semibold text-slate-900">
                           <MedicationNameDisplay
                             canonicalName={medication.medicationName}
                             localizedName={medication.medicationNameAr}
                             language={i18n.language ?? 'en'}
                             primaryClassName="inline"
-                            secondaryClassName="inline ml-1 text-xs font-normal text-slate-500"
+                            secondaryClassName="inline ms-1 text-sm font-normal text-slate-500"
                           />
                         </div>
-                        <p className="mt-0.5 text-xs text-slate-400">
-                          {formatMedicationDetailLine(t, i18n.language, {
-                            dosage: medication.dosage,
-                            frequency: medication.frequency,
-                            duration: medication.duration,
-                            detail: medication.detail,
-                            frequencyFromVocab: medication.frequencyFromVocab ?? undefined,
-                            durationFromVocab: medication.durationFromVocab ?? undefined,
-                          })}
+                        <p className="mt-0.5 text-sm text-slate-600">
+                          {medicationLine(medication)}
                         </p>
                       </div>
                       {isTaken ? (
-                        <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-600">
-                          <div className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100">
-                            <CheckCircle2 className="h-3 w-3 text-emerald-600" />
-                          </div>
+                        <StatusPill tone="green">
+                          <CheckCircle2 className="-ms-1 h-3.5 w-3.5" />
                           {isArabic ? 'تم التناول' : 'Taken'}
-                        </div>
+                        </StatusPill>
                       ) : (
                         <button
                           type="button"
-                          onClick={() => void handleMarkTaken(medication.id)}
-                          className="flex items-center gap-1 rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-teal-700"
+                          onClick={() => void handleMarkTaken(medication.id, nextDose)}
+                          aria-label={
+                            dosesPerDay > 1
+                              ? t('patient.dashboard.markDoseTakenLabel', {
+                                  dose: formatLocaleDigits(nextDose, i18n.language),
+                                  total: formatLocaleDigits(dosesPerDay, i18n.language),
+                                  name: medication.medicationName,
+                                })
+                              : undefined
+                          }
+                          // Website: Medications lighter golden amber, same as Mark taken on the Medications page (rezhina 2026-12-07, option I).
+                          // Phone app (Parnia's review #10): one action colour on Home (teal); the section colour stays on the picture.
+                          className={
+                            appMode
+                              ? `${appointmentUi.btnSmallPrimary} shrink-0 whitespace-nowrap`
+                              : 'inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-[14px] bg-gradient-to-b from-[#D99A2E] to-[#B98020] px-3 text-sm font-semibold text-white transition hover:from-[#CF9028] hover:to-[#AE771C]'
+                          }
                         >
-                          <CheckCircle2 className="h-3 w-3" />
-                          {isArabic ? 'تأكيد' : 'Mark Taken'}
+                          <CheckCircle2 className="h-4 w-4" />
+                          {dosesPerDay > 1
+                            ? t('patient.dashboard.markDoseTaken', {
+                                dose: formatLocaleDigits(nextDose, i18n.language),
+                                total: formatLocaleDigits(dosesPerDay, i18n.language),
+                              })
+                            : isArabic
+                              ? 'سجّل التناول'
+                              : 'Mark taken'}
                         </button>
                       )}
                     </div>
                   );
-                })
-              ) : (
-                <div className="px-6 py-8 text-center">
-                  <Pill className="mx-auto mb-3 h-8 w-8 text-slate-300" />
-                  <p className="font-semibold text-slate-900">{t('patient.dashboard.noMedTitle')}</p>
-                  <p className="mt-1 text-sm text-slate-500">{t('patient.dashboard.noMedBody')}</p>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
-            <div className="mb-5 flex items-start justify-between">
-              <div>
-                <h2 className="font-semibold text-slate-900">{localCopy.hba1c}</h2>
-                <p className="mt-0.5 text-xs text-slate-400">
-                  {isArabic ? 'أحدث النتائج · الهدف: أقل من 6.5%' : 'Recent results · Target: <6.5%'}
-                </p>
+                })}
               </div>
-              <span className="rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                {latestHba1cDelta !== null && latestHba1cDelta <= 0 ? `${localCopy.improving} ↓` : localCopy.stable}
+            ) : appLook.look ? (
+              // App look: the same empty layout as the other Home boxes (picture beside the words).
+              <div className="flex min-w-0 items-center gap-3 pt-3">
+                {homeArt('pill', 48)}
+                <div className="min-w-0">
+                  <b className="block text-base text-slate-900">{t('patient.dashboard.noMedTitle')}</b>
+                  <p className="text-sm text-slate-600">{t('patient.dashboard.noMedBody')}</p>
+                </div>
+              </div>
+            ) : (
+              <div className="grid justify-items-center gap-1.5 px-2 pb-1.5 pt-5 text-center">
+                {homeArt('pill', 48)}
+                <b className="text-[17px] text-slate-900">{t('patient.dashboard.noMedTitle')}</b>
+                <p className="max-w-[280px] text-sm leading-relaxed text-slate-600">{t('patient.dashboard.noMedBody')}</p>
+              </div>
+            )}
+          </div>
+          )}
+          </div>
+        </div>
+
+        <div className="min-w-0">
+          <SectionHeader
+            title={
+              <span className="inline-flex items-center gap-2">
+                {localCopy.messagesTitle}
+                <StatusPill tone="grey" dot={false}>
+                  {localCopy.newMessages.replace(
+                    '{{count}}',
+                    formatLocaleDigits(dashboardData?.unreadMessagesCount ?? 0, i18n.language)
+                  )}
+                </StatusPill>
               </span>
-            </div>
-            <div className="h-44 rounded-xl bg-gradient-to-b from-teal-50 to-white p-4">
-              {/* Time runs left to right in both languages, like the page's other charts. */}
-              <svg
-                viewBox={`0 0 ${HBA1C_CHART_BOX.width} ${HBA1C_CHART_BOX.height}`}
-                className="h-full w-full"
-                direction="ltr"
-                role="img"
-                aria-label={localCopy.hba1c}
-              >
-                <defs>
-                  <linearGradient id="hba1c-fill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#0D9488" stopOpacity="0.18" />
-                    <stop offset="100%" stopColor="#0D9488" stopOpacity="0" />
-                  </linearGradient>
-                </defs>
-                {hba1cAreaPath ? <path d={hba1cAreaPath} fill="url(#hba1c-fill)" /> : null}
-                <line
-                  x1={HBA1C_CHART_BOX.padLeft}
-                  y1={hba1cTargetY}
-                  x2={HBA1C_CHART_BOX.width - HBA1C_CHART_BOX.padRight}
-                  y2={hba1cTargetY}
-                  stroke="#f59e0b"
-                  strokeDasharray="6 6"
-                  strokeWidth="2"
-                />
-                <text
-                  x={HBA1C_CHART_BOX.width - HBA1C_CHART_BOX.padRight + 8}
-                  y={hba1cTargetY + 7}
-                  fontSize="20"
-                  fill="#b45309"
-                >
-                  {`${chartNumber(HBA1C_TARGET)}%`}
-                </text>
-                {hba1cLinePath ? <path d={hba1cLinePath} fill="none" stroke="#0D9488" strokeWidth="3" /> : null}
-                {hba1cPoints.map((point, index) => (
-                  <g key={index}>
-                    <circle cx={point.x} cy={point.y} r="6" fill="#ffffff" stroke="#0D9488" strokeWidth="3" />
-                    <text x={point.x} y={point.y - 14} fontSize="20" fontWeight="600" fill="#0f766e" textAnchor="middle">
-                      {chartNumber(point.value)}
-                    </text>
-                  </g>
-                ))}
-              </svg>
-            </div>
-            <div className="mt-4 rounded-xl border border-amber-100 bg-amber-50 p-3">
-              <p className="text-xs text-amber-800">
-                {latestHba1c
-                  ? isArabic
-                    ? `آخر قراءة هي ${formatLocaleDecimal(latestHba1c.value, i18n.language)}${latestHba1c.unit ?? '%'}${
-                        latestHba1cDelta !== null && latestHba1cDelta <= 0
-                          ? ' مع تحسن مقارنة بالقراءة السابقة.'
-                          : '.'
-                      }`
-                    : `Latest reading is ${formatLocaleDecimal(latestHba1c.value, i18n.language)}${
-                        latestHba1c.unit ?? '%'
-                      }${latestHba1cDelta !== null && latestHba1cDelta <= 0 ? ', improving versus the previous result.' : '.'}`
-                  : isArabic
-                    ? 'لا توجد نتائج HbA1c كافية حتى الآن لعرض اتجاه تاريخي.'
-                    : 'Not enough HbA1c results yet to show a historical trend.'}
-              </p>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
-            <div className="mb-5 flex items-start justify-between">
-              <div>
-                <h2 className="font-semibold text-slate-900">{localCopy.bloodPressure}</h2>
-                <p className="mt-0.5 text-xs text-slate-400">
-                  {isArabic ? 'أحدث القراءات · متابعة منزلية' : 'Recent readings · home monitoring'}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                  <span className="inline-block h-0.5 w-3 rounded bg-rose-500" />
-                  {isArabic ? 'انقباضي' : 'Systolic'}
-                </div>
-                <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                  <span className="inline-block h-0.5 w-3 rounded bg-blue-500" />
-                  {isArabic ? 'انبساطي' : 'Diastolic'}
-                </div>
-              </div>
-            </div>
-            <div className="h-40 rounded-xl bg-slate-50 p-4">
-              {/* One scale for both lines; dashed lines mark 130 and 85, the limits used for "within the controlled range" below.
-                  The latest reading is labelled to the left of its dot so it never runs into the 130/85 labels. */}
-              <svg
-                viewBox={`0 0 ${BP_CHART_BOX.width} ${BP_CHART_BOX.height}`}
-                className="h-full w-full"
-                direction="ltr"
-                role="img"
-                aria-label={localCopy.bloodPressure}
-              >
-                {[
-                  { y: systolicLimitY, value: BP_SYSTOLIC_LIMIT },
-                  { y: diastolicLimitY, value: BP_DIASTOLIC_LIMIT },
-                ].map((limit) => (
-                  <g key={limit.value}>
-                    <line
-                      x1={BP_CHART_BOX.padLeft}
-                      y1={limit.y}
-                      x2={BP_CHART_BOX.width - BP_CHART_BOX.padRight}
-                      y2={limit.y}
-                      stroke="#f59e0b"
-                      strokeDasharray="6 6"
-                      strokeWidth="2"
-                    />
-                    <text x={BP_CHART_BOX.width - BP_CHART_BOX.padRight + 8} y={limit.y + 7} fontSize="20" fill="#b45309">
-                      {formatLocaleDigits(limit.value, i18n.language)}
-                    </text>
-                  </g>
-                ))}
-                {systolicChartPath ? <path d={systolicChartPath} fill="none" stroke="#f43f5e" strokeWidth="3" /> : null}
-                {diastolicChartPath ? <path d={diastolicChartPath} fill="none" stroke="#3b82f6" strokeWidth="3" /> : null}
-                {systolicPoints.map((point, index) => (
-                  <circle key={`s${index}`} cx={point.x} cy={point.y} r="5" fill="#ffffff" stroke="#f43f5e" strokeWidth="3" />
-                ))}
-                {diastolicPoints.map((point, index) => (
-                  <circle key={`d${index}`} cx={point.x} cy={point.y} r="5" fill="#ffffff" stroke="#3b82f6" strokeWidth="3" />
-                ))}
-                {systolicPoints.length > 0 ? (
-                  <text
-                    x={systolicPoints[systolicPoints.length - 1].x - 10}
-                    y={systolicPoints[systolicPoints.length - 1].y - 12}
-                    fontSize="20"
-                    fontWeight="600"
-                    fill="#e11d48"
-                    textAnchor="end"
-                  >
-                    {formatLocaleDigits(systolicPoints[systolicPoints.length - 1].value, i18n.language)}
-                  </text>
-                ) : null}
-                {diastolicPoints.length > 0 ? (
-                  <text
-                    x={diastolicPoints[diastolicPoints.length - 1].x - 10}
-                    y={diastolicPoints[diastolicPoints.length - 1].y + 26}
-                    fontSize="20"
-                    fontWeight="600"
-                    fill="#2563eb"
-                    textAnchor="end"
-                  >
-                    {formatLocaleDigits(diastolicPoints[diastolicPoints.length - 1].value, i18n.language)}
-                  </text>
-                ) : null}
-              </svg>
-            </div>
-            <div className="mt-4 flex items-center justify-between border-t border-slate-50 pt-4">
-              {/* The line describes the latest reading, so with none there is nothing to say, and green is reserved for the controlled case. */}
-              {latestBloodPressure ? (
-                <span
-                  className={`text-xs font-semibold ${
-                    latestBloodPressure.systolic <= BP_SYSTOLIC_LIMIT && latestBloodPressure.diastolic <= BP_DIASTOLIC_LIMIT
-                      ? 'text-emerald-600'
-                      : 'text-amber-600'
-                  }`}
-                >
-                  {latestBloodPressure.systolic <= BP_SYSTOLIC_LIMIT && latestBloodPressure.diastolic <= BP_DIASTOLIC_LIMIT
-                    ? isArabic
-                      ? 'آخر قراءة ضمن النطاق المتحكم به'
-                      : 'Latest reading is within the controlled range'
-                    : isArabic
-                      ? 'آخر قراءة تحتاج متابعة'
-                      : 'Latest reading needs follow-up'}
-                </span>
-              ) : (
-                <span className="text-xs text-slate-400">
-                  {isArabic ? 'لا توجد قراءات ضغط دم مسجلة بعد.' : 'No blood pressure readings recorded yet.'}
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={() => setBpModalOpen(true)}
-                className="rounded-lg border border-teal-200 px-3 py-1.5 text-xs font-semibold text-teal-600 transition-colors hover:bg-teal-50"
-              >
-                {isArabic ? '+ إضافة قراءة' : '+ Add Reading'}
-              </button>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
-            <div className="mb-5 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-50">
-                  <Users className="h-4 w-4 text-slate-600" />
-                </div>
-                <h2 className="text-sm font-semibold text-slate-900">{localCopy.careTeamTitle}</h2>
-              </div>
-              <span className="text-xs text-slate-400">
-                {careTeamCountLabel(careTeam.length, i18n.language)}
-              </span>
-            </div>
-
+            }
+          />
+          <div className={ui.card}>
             {dashboardLoading ? (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <Skeleton className="h-40 w-full rounded-xl" />
-                <Skeleton className="h-40 w-full rounded-xl" />
-                <Skeleton className="h-40 w-full rounded-xl" />
+              <div className="space-y-2">
+                <Skeleton className="h-16 w-full rounded-xl" />
+                <Skeleton className="h-16 w-full rounded-xl" />
               </div>
-            ) : careTeam.length > 0 ? (
-              <>
-              {/* On a phone each doctor is a compact row (avatar beside the name); from sm up the cards sit three across as before. */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
-                {visibleCareTeam.map((member) => (
-                  <div
-                    key={member.doctorId}
-                    data-testid="care-team-member"
-                    className="rounded-xl border border-slate-100 p-3 transition-all hover:border-teal-200 hover:shadow-sm sm:p-4"
-                  >
-                    <div className="flex items-center gap-3 sm:mb-3 sm:flex-col sm:gap-0 sm:text-center">
-                      <div className="relative shrink-0 sm:mb-2">
-                        <div className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-slate-700 to-teal-600 text-sm font-bold text-white sm:h-12 sm:w-12">
-                          {member.doctorName
-                            .split(' ')
-                            .map((part) => part[0] ?? '')
-                            .join('')
-                            .slice(0, 2)
-                            .toUpperCase()}
-                        </div>
-                      </div>
-                      <div className="min-w-0 flex-1 sm:w-full sm:flex-none">
-                        <p className="truncate text-sm font-semibold text-slate-900 sm:whitespace-normal">{member.doctorName}</p>
-                        <span className="mt-0.5 block truncate text-xs font-medium text-teal-600 sm:whitespace-normal">
-                          {member.specialty ?? t('shared.careVisit')}
-                          {member.doctorCity ? (
-                            <span className="font-normal text-slate-400 sm:hidden">{` · ${member.doctorCity}`}</span>
-                          ) : null}
+            ) : recentMessages.length > 0 ? (
+              <div className="space-y-2">
+                {recentMessages.map((msg) => {
+                  const normalizedSubject = msg.subject?.trim().toLowerCase() ?? '';
+                  const messageTitle =
+                    !normalizedSubject || genericConversationSubjects.has(normalizedSubject)
+                      ? msg.senderName
+                      : msg.subject ?? msg.senderName;
+                  const messagePreview = getMessagePreviewText(msg.body || '').trim() || localCopy.noMessages;
+                  return (
+                    <button
+                      key={msg.id}
+                      type="button"
+                      onClick={() => navigate(`/patient/messages/${msg.conversationId}`)}
+                      className={`block w-full rounded-[14px] p-3 text-start transition ${
+                        !msg.isRead ? 'border border-sky-100 bg-[#F1F7FE] hover:bg-[#E8F3FD]' : 'bg-slate-50 hover:bg-slate-100'
+                      }`}
+                    >
+                      <span className="mb-0.5 flex items-center justify-between gap-2">
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          {!msg.isRead ? <span className="h-2 w-2 shrink-0 rounded-full bg-[#1E6FD9]" /> : null}
+                          <span className={`truncate text-sm ${!msg.isRead ? 'font-bold text-slate-900' : 'font-semibold text-slate-700'}`}>
+                            {messageTitle}
+                          </span>
                         </span>
-                        <p className="mt-0.5 hidden items-center gap-1 text-xs text-slate-400 sm:flex sm:justify-center">
-                          <MapPin className="h-3 w-3 shrink-0" />
-                          <span>{member.doctorCity || localCopy.locationPending}</span>
-                        </p>
-                        {member.nextAppointmentAt || member.lastAppointmentAt ? (
-                          <p className="mt-0.5 truncate text-xs text-slate-500 sm:hidden">
-                            {member.nextAppointmentAt ? (
-                              <>
-                                {localCopy.nextLabel}:{' '}
-                                <span className="font-medium text-teal-600">{formatCompactDate(member.nextAppointmentAt)}</span>
-                              </>
-                            ) : (
-                              <>
-                                {localCopy.lastLabel}:{' '}
-                                <span className="font-medium text-slate-600">{formatCompactDate(member.lastAppointmentAt!)}</span>
-                              </>
-                            )}
-                          </p>
-                        ) : null}
-                      </div>
-                    </div>
-                    {member.nextAppointmentAt || member.lastAppointmentAt ? (
-                      <p className="mb-3 hidden border-t border-slate-50 pt-2 text-center text-xs text-slate-500 sm:block">
-                        {member.nextAppointmentAt ? (
-                          <>
-                            {localCopy.nextLabel}:{' '}
-                            <span className="font-medium text-teal-600">
-                              {formatCompactDate(member.nextAppointmentAt)}
-                            </span>
-                          </>
-                        ) : (
-                          <>
-                            {localCopy.lastLabel}:{' '}
-                            <span className="font-medium text-slate-600">
-                              {formatCompactDate(member.lastAppointmentAt!)}
-                            </span>
-                          </>
-                        )}
-                      </p>
-                    ) : null}
-                    <div className="mt-3 grid grid-cols-2 gap-2 sm:mt-0">
-                      <button
-                        type="button"
-                        onClick={() => navigate(`/patient/messages?doctor=${member.doctorId}`)}
-                        className="flex items-center justify-center gap-1 rounded-lg bg-teal-600 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-teal-700"
-                      >
-                        <MessageSquare className="h-3 w-3" />
-                        {localCopy.messageShort}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => navigate(`/patient/appointments/book?doctor=${member.doctorId}`)}
-                        className="flex items-center justify-center gap-1 rounded-lg border border-slate-200 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50"
-                      >
-                        <Calendar className="h-3 w-3" />
-                        {localCopy.bookApptShort}
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                        <span className={`shrink-0 text-[13px] ${!msg.isRead ? 'font-semibold text-[#1E6FD9]' : 'text-slate-500'}`}>
+                          {formatRelativeTime(t, msg.sentAt)}
+                        </span>
+                      </span>
+                      <span className={`line-clamp-2 block text-sm ${!msg.isRead ? 'font-medium text-slate-700' : 'text-slate-600'}`}>
+                        <bdi>{messagePreview}</bdi>
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
-              {careTeam.length > CARE_TEAM_PREVIEW_COUNT ? (
+            ) : (
+              <div className="flex items-center gap-3.5">
+                {homeArt('chat', 48)}
+                <div>
+                  <b className="text-base text-slate-900">{t('patientUi.dashboard.noConversations', { defaultValue: 'No conversations yet' })}</b>
+                  <p className="text-sm leading-snug text-slate-600">
+                    {t('patientUi.dashboard.noConversationsBody', {
+                      defaultValue: 'Start a secure conversation with a doctor from your care team.',
+                    })}
+                  </p>
+                </div>
+              </div>
+            )}
+            {/* Website: same look as New message on the Messages page: white with a sky-blue edge (review 7A).
+                Phone app (Parnia's review #10): Home's secondary actions share one plain style. */}
+            <button
+              type="button"
+              onClick={() => navigate('/patient/messages')}
+              className={
+                appMode
+                  ? `${appointmentUi.btnSmallSecondary} mt-3 w-full`
+                  : 'mt-3 inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-[14px] border-[1.5px] border-[#8DBAF0] bg-white px-3.5 text-sm font-semibold text-[#1A5CB8] shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition hover:bg-[#F1F7FE] outline-none focus-visible:ring-[3px] focus-visible:ring-[#E3EFFD]'
+              }
+            >
+              <Plus className="h-[18px] w-[18px]" />
+              {localCopy.newMessage.replace('+ ', '')}
+            </button>
+          </div>
+
+          <SectionHeader
+            title={localCopy.careTeamTitle}
+            action={
+              careTeam.length > CARE_TEAM_PREVIEW_COUNT ? (
                 <button
                   type="button"
                   data-testid="care-team-toggle"
                   aria-expanded={showAllCareTeam}
                   onClick={() => setShowAllCareTeam((value) => !value)}
-                  className="mt-4 inline-flex w-full items-center justify-center gap-1 rounded-lg border border-slate-200 py-2 text-xs font-semibold text-teal-700 transition-colors hover:bg-slate-50"
+                  className={ui.link}
                 >
                   {showAllCareTeam
                     ? t('patient.dashboard.careTeamShowFewer')
                     : t('patient.dashboard.careTeamShowAll', { total: formatLocaleDigits(careTeam.length, i18n.language) })}
-                  <ChevronRight className={`h-3 w-3 transition-transform ${showAllCareTeam ? '-rotate-90' : 'rotate-90'}`} />
                 </button>
-              ) : null}
-              </>
-            ) : (
-              <div className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">{localCopy.noCareTeam}</div>
-            )}
-          </div>
-        </div>
-
-        <div className="space-y-6">
-          <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
-            <div className="mb-4 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-50">
-                  <Calendar className="h-4 w-4 text-teal-600" />
+              ) : careTeam.length > 0 ? (
+                <span className="text-[13px] text-slate-500">{careTeamCountLabel(careTeam.length, i18n.language)}</span>
+              ) : null
+            }
+          />
+          {dashboardLoading ? (
+            <div className="flex gap-3">
+              <Skeleton className="h-44 w-40 rounded-[20px]" />
+              <Skeleton className="h-44 w-40 rounded-[20px]" />
+            </div>
+          ) : (
+            <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-2 pt-0.5 [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
+              {visibleCareTeam.map((member) => (
+                <div
+                  key={member.doctorId}
+                  data-testid="care-team-member"
+                  className="grid w-[168px] shrink-0 justify-items-center gap-1 rounded-[20px] border border-slate-900/[0.04] bg-white px-2.5 py-4 text-center shadow-[0_1px_2px_rgba(15,23,42,0.05),0_6px_16px_-6px_rgba(15,23,42,0.10)]"
+                >
+                  <InitialsAvatar name={member.doctorName} seed={member.doctorId} />
+                  <b className="mt-1 line-clamp-2 text-sm leading-snug text-slate-900">{member.doctorName}</b>
+                  <span className="line-clamp-1 text-[13px] text-slate-600">{member.specialty ? specialtyLabel(t, i18n.language, member.specialty) : t('shared.careVisit')}</span>
+                  <span className="line-clamp-1 inline-flex items-center gap-1 text-[13px] text-slate-500">
+                    <MapPin className="h-3 w-3 shrink-0" />
+                    {member.doctorCity || localCopy.locationPending}
+                  </span>
+                  {member.nextAppointmentAt || member.lastAppointmentAt ? (
+                    <span className="text-[13px] text-slate-600">
+                      {member.nextAppointmentAt ? (
+                        <>
+                          {localCopy.nextLabel}:{' '}
+                          <span className="font-semibold text-teal-700">{formatCompactDate(member.nextAppointmentAt)}</span>
+                        </>
+                      ) : (
+                        <>
+                          {localCopy.lastLabel}:{' '}
+                          <span className="font-medium text-slate-700">{formatCompactDate(member.lastAppointmentAt!)}</span>
+                        </>
+                      )}
+                    </span>
+                  ) : null}
+                  <div className="mt-2 grid w-full gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/patient/messages?doctor=${member.doctorId}`)}
+                      aria-label={`${localCopy.messageShort} ${member.doctorName}`}
+                      className={appMode ? `${appointmentUi.btnSmallPrimary} whitespace-nowrap px-2` : 'inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[14px] bg-[#1E6FD9] px-2 text-sm font-semibold text-white transition hover:bg-[#1A5CB8]'}
+                    >
+                      <MessageSquare className="h-3.5 w-3.5" />
+                      {localCopy.messageShort}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/patient/appointments/book?doctor=${member.doctorId}`)}
+                      aria-label={`${localCopy.bookApptShort} ${member.doctorName}`}
+                      className={appMode ? `${appointmentUi.btnSmallSecondary} whitespace-nowrap px-2` : 'inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[14px] px-2 border border-teal-200 bg-white text-sm font-semibold text-teal-700 transition hover:bg-teal-50'}
+                    >
+                      <Calendar className="h-3.5 w-3.5" />
+                      {localCopy.bookApptShort}
+                    </button>
+                  </div>
                 </div>
-                <h2 className="text-sm font-semibold text-slate-900">{t('patient.dashboard.nextAppointment')}</h2>
+              ))}
+              <button
+                type="button"
+                onClick={startBooking}
+                className={`grid ${careTeam.length === 0 ? 'w-full' : 'w-[140px]'} shrink-0 content-center justify-items-center gap-1 rounded-[20px] border-[1.5px] border-dashed border-[#9CCFE6] bg-[#F1F8FC] px-2.5 py-4 text-center text-sm text-slate-900`}
+              >
+                <span className="mb-1">{homeArt('doctor', 56)}</span>
+                <b>{t('patientUi.dashboard.findDoctor', { defaultValue: 'Find a doctor' })}</b>
+                <span className="text-[13px] leading-snug text-slate-600">
+                  {careTeam.length > 0
+                    ? t('patientUi.dashboard.addAnother', { defaultValue: 'Add another' })
+                    : localCopy.noCareTeam}
+                </span>
+              </button>
+            </div>
+          )}
+
+          {/* App look: the box already says Insurance, so the same word is not shown twice above it. */}
+          {appLook.look ? null : <SectionHeader title={localCopy.insuranceTitle} />}
+          {/* Phone app (Parnia's review #9): with no insurance linked, one empty state with one button (no empty card, no bar) */}
+          {appMode && !dashboardLoading && !insurance ? (
+            <div className={`${ui.card} grid gap-3`}>
+              <div className="flex min-w-0 items-center gap-3">
+                {homeArt('shield', 48)}
+                <b className="min-w-0 flex-1 text-base text-slate-900">
+                  {t('patientUi.dashboard.addInsurance', { defaultValue: 'Add your insurance' })}
+                </b>
               </div>
-              <span className="rounded-lg bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-700">
-                {localCopy.nextDays.replace('{{count}}', formatLocaleDigits(nextAppointmentCountdown, i18n.language))}
-              </span>
+              <button
+                type="button"
+                onClick={() => navigate('/patient/insurance')}
+                className={`${appointmentUi.btnSmallSecondary} w-full`}
+              >
+                {localCopy.viewFullDetails.replace(/\s*[←→]\s*$/, '')}
+              </button>
             </div>
-
-            {dashboardLoading ? (
-              <Skeleton className="h-40 w-full rounded-xl" />
-            ) : nextAppointment ? (
-              <>
-                <div className="mb-4">
-                  <p className="text-lg font-bold text-slate-900">
-                    {new Date(nextAppointment.scheduledAt).toLocaleDateString(
-                      locale,
-                      dtOpts({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
-                    )}
-                  </p>
-                  <p className="mt-0.5 text-sm font-semibold text-teal-600">
-                    <Clock className="mr-1 inline h-3.5 w-3.5 rtl:mr-0 rtl:ml-1" />
-                    {new Date(nextAppointment.scheduledAt).toLocaleTimeString(
-                      locale,
-                      dtOpts({ hour: 'numeric', minute: '2-digit' })
-                    )}
-                  </p>
-                </div>
-
-                <div className="mb-4 flex items-center gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-slate-700 to-teal-600 text-sm font-bold text-white">
-                    {nextAppointment.doctorName
-                      .split(' ')
-                      .map((part) => part[0] ?? '')
-                      .join('')
-                      .slice(0, 2)
-                      .toUpperCase()}
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">{nextAppointment.doctorName}</p>
-                    <p className="text-xs font-medium text-teal-600">{nextAppointment.specialty ?? t('shared.careVisit')}</p>
-                    <p className="text-xs text-slate-400">{nextAppointment.doctorCity || (isArabic ? 'الموقع سيظهر قريباً' : 'Location available in appointment details')}</p>
-                  </div>
-                </div>
-
-                <div className="mb-4 space-y-1.5 text-xs text-slate-500">
-                  <div className="flex items-center gap-2">
-                    <MapPin className="h-3.5 w-3.5 text-slate-400" />
-                    {nextAppointment.doctorCity || profile?.city?.trim() || localCopy.dateLocation}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
-                    {insurance?.isActive
-                      ? isArabic
-                        ? 'يشمله التأمين'
-                        : 'Covered by insurance'
-                      : isArabic
-                        ? 'قد يتطلب موافقة مسبقة'
-                        : 'Coverage requires confirmation'}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowDirectionsModal(true)}
-                    className="rounded-lg border border-slate-200 py-2 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50"
-                  >
-                    {localCopy.directions}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowDetailsModal(true)}
-                    className="rounded-lg bg-teal-600 py-2 text-xs font-semibold text-white transition-colors hover:bg-teal-700"
-                  >
-                    {localCopy.details}
-                  </button>
-                </div>
-              </>
-            ) : (
-              <div className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">{t('patient.dashboard.noUpcomingBody')}</div>
-            )}
-          </div>
-
-          <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
-            <div className="mb-4 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50">
-                  <MessageSquare className="h-4 w-4 text-blue-600" />
-                </div>
-                <h2 className="text-sm font-semibold text-slate-900">{localCopy.messagesTitle}</h2>
-              </div>
-              <span className="rounded-lg bg-blue-50 px-2 py-1 text-xs font-bold text-blue-600">
-                {localCopy.newMessages.replace(
-                  '{{count}}',
-                  formatLocaleDigits(dashboardData?.unreadMessagesCount ?? 0, i18n.language)
-                )}
-              </span>
+          ) : (
+          <div className={ui.card}>
+            <div className="mb-3 flex items-center gap-3">
+              {homeArt('shield', 44)}
+              <b className="flex-1 text-[17px] text-slate-900">{localCopy.insuranceTitle}</b>
+              <StatusPill tone={insuranceState.tone} dot={insuranceState.tone !== 'grey'}>
+                {insuranceState.label}
+              </StatusPill>
             </div>
-
-            <div className="mb-4 space-y-2">
-              {dashboardLoading ? (
-                <>
-                  <Skeleton className="h-16 w-full rounded-xl" />
-                  <Skeleton className="h-16 w-full rounded-xl" />
-                </>
-              ) : recentMessages.length > 0 ? (
-                recentMessages.map((msg) => (
-                  (() => {
-                    const normalizedSubject = msg.subject?.trim().toLowerCase() ?? '';
-                    const messageTitle =
-                      !normalizedSubject || genericConversationSubjects.has(normalizedSubject)
-                        ? msg.senderName
-                        : msg.subject ?? msg.senderName;
-                    const messagePreview = getMessagePreviewText(msg.body || '').trim() || localCopy.noMessages;
-
-                    return (
-                      <div
-                        key={msg.id}
-                        className={`cursor-pointer rounded-xl p-3 transition-colors ${
-                          !msg.isRead
-                            ? 'bg-teal-50 border border-teal-100 hover:bg-teal-100'
-                            : 'bg-slate-50 hover:bg-slate-100'
-                        }`}
-                        onClick={() => navigate(`/patient/messages/${msg.conversationId}`)}
-                      >
-                        <div className="mb-0.5 flex items-center justify-between">
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            {!msg.isRead ? (
-                              <span className="h-2 w-2 shrink-0 rounded-full bg-teal-500" />
-                            ) : null}
-                            <p className={`truncate text-xs ${!msg.isRead ? 'font-bold text-slate-900' : 'font-semibold text-slate-700'}`}>
-                              {messageTitle}
-                            </p>
-                          </div>
-                          <span className={`ml-2 shrink-0 text-xs ${!msg.isRead ? 'font-semibold text-teal-600' : 'text-slate-400'}`}>
-                            {formatRelativeTime(t, msg.sentAt)}
-                          </span>
-                        </div>
-                        <p className={`line-clamp-2 text-xs ${!msg.isRead ? 'text-slate-700 font-medium' : 'text-slate-500'}`}>
-                          {messagePreview}
-                        </p>
-                      </div>
-                    );
-                  })()
-                ))
-              ) : (
-                <div className="rounded-xl bg-slate-50 p-4 text-xs text-slate-500">{localCopy.noMessages}</div>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => navigate('/patient/messages')}
-              className="w-full rounded-lg border border-teal-200 py-2 text-xs font-semibold text-teal-600 transition-colors hover:bg-teal-50"
+            {/* A smaller copy of the card on My Insurance: same colours, lettering and layout, fewer lines (review 8A). */}
+            <div
+              className="relative overflow-hidden rounded-[18px] p-4 text-white"
+              style={{
+                background:
+                  'radial-gradient(45% 65% at 100% 100%, rgba(34,211,238,0.7) 0%, rgba(34,211,238,0) 100%), linear-gradient(135deg, #1E3A5F 0%, #1D4ED8 100%)',
+                boxShadow: '0 12px 22px -14px rgba(30,58,95,0.6)',
+              }}
             >
-              {localCopy.newMessage}
-            </button>
-          </div>
-
-          <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
-            <div className="mb-4 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50">
-                  <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                </div>
-                <h2 className="text-sm font-semibold text-slate-900">{localCopy.insuranceTitle}</h2>
-              </div>
-              <span className="rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                {insurance?.isActive ? localCopy.insuranceActive : (isArabic ? 'منتهي' : 'Expired')}
-              </span>
-            </div>
-
-            <div className="mb-4 rounded-xl bg-gradient-to-br from-slate-800 to-teal-700 p-4">
-              <p className="text-sm font-bold text-white">
-                {insurance?.providerCompany
-                  ? insurance.providerCompany.toUpperCase()
-                  : (isArabic ? 'لا يوجد مزوّد تأمين' : 'No insurer on file')}
-              </p>
-              <p className="mt-0.5 text-xs text-teal-200">{insurance?.planName ?? (isArabic ? 'لا توجد خطة مرتبطة' : 'No linked plan yet')}</p>
-              <p className="mt-3 text-xs text-white/70">{profile?.full_name ?? user?.email ?? displayName}</p>
-              <p className="text-xs text-white/50">{insurance?.policyNumber ?? (isArabic ? 'رقم الوثيقة سيظهر هنا' : 'Policy number will appear here')}</p>
-            </div>
-
-            <div className="mb-3">
-              <div className="mb-1.5 flex justify-between text-xs">
-                <span className="text-slate-500">{localCopy.annualLimitUsed}</span>
-                <span className="font-semibold text-slate-700">
-                  {insurance && insurance.annualLimit !== null
-                    ? `AED ${Math.round(insurance.annualLimitUsed ?? 0).toLocaleString(locale)} / ${Math.round(
-                        insurance.annualLimit
-                      ).toLocaleString(locale)}`
-                    : (isArabic ? 'لا توجد بيانات حد سنوي' : 'No annual limit data')}
+              <div className="absolute -bottom-8 -end-8 h-32 w-32 rounded-full bg-white/10" aria-hidden="true" />
+              <div className="relative mb-3 flex items-start gap-2">
+                <span className="min-w-0 flex-1 text-sm font-bold leading-snug">
+                  {insurance?.providerCompany ?? (isArabic ? 'لا يوجد مزوّد تأمين' : 'No insurer on file')}
+                </span>
+                <span className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-white/20 text-[13px] font-bold">
+                  {insurance?.providerCompany?.charAt(0).toUpperCase() ?? 'C'}
                 </span>
               </div>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                <div className="h-full rounded-full bg-emerald-500" style={{ width: `${insuranceProgress}%` }} />
+              <div className="relative font-mono text-sm font-bold uppercase tracking-[0.16em]">
+                {profile?.full_name ?? user?.email ?? displayName}
               </div>
-              <p className="mt-1.5 text-xs font-medium text-emerald-600">
-                {insurance && insurance.remainingAmount !== null
-                  ? `AED ${Math.round(insurance.remainingAmount).toLocaleString(locale)} ${localCopy.remaining}`
-                  : (isArabic ? 'لا توجد قيمة متبقية متاحة' : 'No remaining value available')}
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => navigate('/patient/insurance')}
-              className="w-full text-center text-xs font-semibold text-teal-600 transition-colors hover:text-teal-700"
-            >
-              {localCopy.viewFullDetails}
-            </button>
-          </div>
-
-          <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
-            <h2 className="mb-3 text-sm font-semibold text-slate-900">{localCopy.quickActions}</h2>
-            <div className="grid grid-cols-2 gap-2.5">
-              {quickActions.map((action) => (
-                <button
-                  key={action.label}
-                  type="button"
-                  onClick={action.action}
-                  className={`flex flex-col items-center gap-2 rounded-xl py-4 text-xs font-semibold transition-colors ${action.colorClass}`}
-                >
-                  <action.icon className="h-5 w-5" />
-                  {action.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-teal-100 bg-white p-5 shadow-sm">
-            <div className="flex items-start gap-3">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-50">
-                <Lightbulb className="h-4 w-4 text-teal-600" />
+              <div className="relative mt-0.5 font-mono text-xs text-white/70">
+                {t('patient.insurance.member')}: {insurance?.memberId ?? insurance?.policyNumber ?? '—'}
               </div>
-              <div className="flex-1">
-                <p className="mb-1.5 text-xs font-bold uppercase tracking-wide text-teal-600">{localCopy.aiTipTitle}</p>
-                <p className="text-xs leading-relaxed text-slate-600">{aiTip}</p>
-                <div className="mt-3 flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => navigate('/patient/ai-chat')}
-                    className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-teal-700"
-                  >
+              <div className="relative mt-2.5 flex items-end justify-between gap-3">
+                <span className="min-w-0 text-[15px] font-bold text-amber-300">
+                  {insurance?.planName ?? (isArabic ? 'لا توجد خطة مرتبطة' : 'No linked plan yet')}
+                </span>
+                {insurance?.validUntil ? (
+                  <span className="shrink-0 text-end text-xs text-white/70">
+                    <span className="block">{t('patient.insurance.validUntil')}</span>
+                    <span className="block font-mono text-[13px] font-bold text-white">{formatCompactDate(insurance.validUntil)}</span>
+                  </span>
+                ) : null}
+              </div>
+            </div>
+            <div className="mb-2 mt-3.5 flex justify-between gap-2.5 text-sm text-slate-600">
+              <span>{localCopy.annualLimitUsed}</span>
+              <b className="text-slate-900">
+                {insurance && insurance.annualLimit !== null
+                  ? `AED ${formatLocaleGrouped(insurance.annualLimitUsed ?? 0, i18n.language)} / ${formatLocaleGrouped(
+                      insurance.annualLimit,
+                      i18n.language
+                    )}`
+                  : isArabic
+                    ? 'لا توجد بيانات حد سنوي'
+                    : 'No annual limit data'}
+              </b>
+            </div>
+            <div className="h-2 overflow-hidden rounded bg-slate-200">
+              <div className="h-full rounded bg-gradient-to-r from-[#1E3A5F] to-[#1D4ED8]" style={{ width: `${insuranceProgress}%` }} />
+            </div>
+            <p className="mt-1.5 text-sm text-slate-600">
+              {insurance && insurance.remainingAmount !== null
+                ? `AED ${formatLocaleGrouped(insurance.remainingAmount, i18n.language)} ${localCopy.remaining}`
+                : isArabic
+                  ? 'لا توجد قيمة متبقية متاحة'
+                  : 'No remaining value available'}
+            </p>
+            <div className="mt-3 flex justify-center border-t border-slate-100 pt-2">
+              <button type="button" onClick={() => navigate('/patient/insurance')} className={`${ui.btnGhost} px-1`}>
+                {localCopy.viewFullDetails.replace(/\s*[←→]\s*$/, '')}
+                <ArrowRight className="h-4 w-4 rtl:rotate-180" />
+              </button>
+            </div>
+          </div>
+          )}
+
+          <div className={`${ui.card} mt-6 border-[#D3ECF7]`}>
+            <div className="flex items-start gap-3.5">
+              {homeArt('bulb', 48)}
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-bold text-[#0A6A96]">{localCopy.aiTipTitle}</p>
+                <p className="mt-1 text-sm leading-relaxed text-slate-800">{aiTip}</p>
+                <div className="mt-3 flex items-center gap-2.5">
+                  <button type="button" onClick={() => navigate('/patient/ai-chat')} className={appMode ? appointmentUi.btnSmallPrimary : ui.btnSmallPrimary}>
                     {localCopy.askMore}
                   </button>
                   <button
                     type="button"
                     onClick={handleRefreshTip}
                     title={isArabic ? 'نصيحة أخرى' : 'Another tip'}
-                    className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+                    aria-label={isArabic ? 'نصيحة أخرى' : 'Another tip'}
+                    className="grid h-12 w-12 place-items-center rounded-[14px] text-[#0A6A96] transition hover:bg-[#EAF5FB]"
                   >
-                    <RefreshCw className="h-3.5 w-3.5" />
+                    <RefreshCw className="h-5 w-5" />
                   </button>
                 </div>
               </div>
@@ -1340,210 +1613,13 @@ export const PatientDashboard: React.FC = () => {
           </div>
         </div>
       </div>
-      {showDetailsModal && nextAppointment ? createPortal(
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 sheet-backdrop"
-          onClick={() => setShowDetailsModal(false)}
-        >
-          <div
-            className="bg-white rounded-xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto sheet-panel"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between p-5 border-b border-gray-200">
-              <div className="flex items-center gap-3">
-                <Calendar className="h-5 w-5 text-teal-600" />
-                <h2 className="text-lg font-semibold text-gray-900">
-                  {isArabic ? 'تفاصيل الموعد' : 'Appointment Details'}
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowDetailsModal(false)}
-                className="p-1 hover:bg-gray-100 rounded-lg transition-colors"
-              >
-                <X className="h-5 w-5 text-gray-500" />
-              </button>
-            </div>
 
-            <div className="p-5 space-y-4">
-              <div className="flex items-center gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-slate-700 to-teal-600 text-white font-semibold text-lg">
-                  {nextAppointment.doctorName.split(' ').map((p) => p[0] ?? '').join('').slice(0, 2).toUpperCase()}
-                </div>
-                <div>
-                  <p className="font-bold text-slate-900">{nextAppointment.doctorName}</p>
-                  <p className="text-sm text-teal-600">{nextAppointment.specialty ?? (isArabic ? 'زيارة رعاية' : 'Care Visit')}</p>
-                  <p className="text-xs text-slate-400 mt-0.5">{nextAppointment.doctorCity || (isArabic ? 'الموقع سيظهر قريباً' : 'Location available in appointment details')}</p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-lg bg-teal-50 border border-teal-100 p-3">
-                  <p className="text-xs text-teal-600 font-semibold uppercase tracking-wide mb-1">
-                    {isArabic ? 'التاريخ' : 'Date'}
-                  </p>
-                  <p className="text-sm font-bold text-slate-900">
-                    {new Date(nextAppointment.scheduledAt).toLocaleDateString(locale, dtOpts({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }))}
-                  </p>
-                </div>
-                <div className="rounded-lg bg-teal-50 border border-teal-100 p-3">
-                  <p className="text-xs text-teal-600 font-semibold uppercase tracking-wide mb-1">
-                    {isArabic ? 'الوقت' : 'Time'}
-                  </p>
-                  <p className="text-sm font-bold text-slate-900">
-                    {new Date(nextAppointment.scheduledAt).toLocaleTimeString(locale, dtOpts({ hour: 'numeric', minute: '2-digit' }))}
-                  </p>
-                </div>
-              </div>
-
-              <div className="rounded-lg border border-slate-200 bg-white p-3">
-                <p className="text-xs text-slate-500 font-semibold uppercase tracking-wide mb-1">
-                  {isArabic ? 'نوع الموعد' : 'Appointment Type'}
-                </p>
-                <p className="text-sm font-semibold text-slate-900">
-                  {nextAppointment.type === 'virtual'
-                    ? (isArabic ? '🎥 استشارة عن بُعد' : '🎥 Virtual Teleconsult')
-                    : (isArabic ? '🏥 حضوري' : '🏥 In-Person Visit')}
-                </p>
-              </div>
-
-              <div className="rounded-lg border border-slate-200 bg-white p-3">
-                <p className="text-xs text-slate-500 font-semibold uppercase tracking-wide mb-1">
-                  {isArabic ? 'التأمين' : 'Insurance'}
-                </p>
-                <p className="text-sm font-semibold text-slate-900">
-                  {insurance?.isActive
-                    ? (isArabic ? '✅ يشمله التأمين' : '✅ Covered by insurance')
-                    : (isArabic ? '⚠️ قد يتطلب موافقة مسبقة' : '⚠️ Coverage requires confirmation')}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex gap-3 px-5 pb-5">
-              <button
-                type="button"
-                onClick={() => setShowDetailsModal(false)}
-                className="flex-1 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-medium text-sm transition-colors"
-              >
-                {isArabic ? 'إغلاق' : 'Close'}
-              </button>
-              <button
-                type="button"
-                onClick={() => { navigate('/patient/appointments'); setShowDetailsModal(false); }}
-                className="flex-1 px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg font-medium text-sm transition-colors flex items-center justify-center gap-2"
-              >
-                <Calendar className="h-4 w-4" />
-                {isArabic ? 'عرض كل المواعيد' : 'View All Appointments'}
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body
-      ) : null}
-      {showDirectionsModal && nextAppointment ? createPortal(
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 sheet-backdrop"
-          onClick={() => { setShowDirectionsModal(false); setAddressCopied(false); }}
-        >
-          <div
-            className="bg-white rounded-xl shadow-xl w-full max-w-sm sheet-panel"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between p-5 border-b border-gray-200">
-              <div className="flex items-center gap-3">
-                <MapPin className="h-5 w-5 text-teal-600" />
-                <h2 className="text-lg font-semibold text-gray-900">
-                  {isArabic ? 'الاتجاهات' : 'Get Directions'}
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => { setShowDirectionsModal(false); setAddressCopied(false); }}
-                className="p-1 hover:bg-gray-100 rounded-lg transition-colors"
-              >
-                <X className="h-5 w-5 text-gray-500" />
-              </button>
-            </div>
-
-            <div className="p-5 space-y-5">
-              <div className="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
-                <MapPin className="h-5 w-5 text-teal-600 flex-shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-semibold text-slate-900 text-sm">{nextAppointment.doctorName}</p>
-                  <p className="text-sm text-slate-600 mt-0.5">
-                    {nextAppointment.doctorCity || profile?.city?.trim() || 'Dubai, UAE'}
-                  </p>
-                </div>
-              </div>
-
-              <div>
-                <p className="text-sm font-semibold text-gray-900 mb-3">
-                  {isArabic ? 'اختر تطبيق الملاحة' : 'Choose your navigation app'}
-                </p>
-                <div className="grid grid-cols-2 gap-3">
-                  {[
-                    {
-                      name: 'Google Maps',
-                      icon: <svg viewBox="0 0 24 24" className="w-6 h-6"><path fill="#4285F4" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" /></svg>,
-                      onClick: () => {
-                        const loc = nextAppointment.doctorCity || profile?.city?.trim() || 'Dubai, UAE';
-                        window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(loc)}`, '_blank', 'noopener,noreferrer');
-                      },
-                    },
-                    {
-                      name: 'Waze',
-                      icon: <svg viewBox="0 0 24 24" className="w-6 h-6"><path fill="#33CCFF" d="M20.54 6.63C19.08 3.24 15.79 1 12.06 1 6.56 1 2.06 5.5 2.06 11c0 2.12.67 4.08 1.8 5.69L2 22l5.5-1.73A9.94 9.94 0 0 0 12.06 21c5.5 0 9.94-4.5 9.94-10 0-1.61-.39-3.13-1.46-4.37z" /></svg>,
-                      onClick: () => {
-                        const loc = nextAppointment.doctorCity || profile?.city?.trim() || 'Dubai, UAE';
-                        window.open(`https://waze.com/ul?q=${encodeURIComponent(loc)}`, '_blank', 'noopener,noreferrer');
-                      },
-                    },
-                    {
-                      name: 'Apple Maps',
-                      icon: <svg viewBox="0 0 24 24" className="w-6 h-6"><path fill="#000000" d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z" /></svg>,
-                      onClick: () => {
-                        const loc = nextAppointment.doctorCity || profile?.city?.trim() || 'Dubai, UAE';
-                        window.open(`https://maps.apple.com/?q=${encodeURIComponent(loc)}`, '_blank', 'noopener,noreferrer');
-                      },
-                    },
-                    {
-                      name: addressCopied ? '✓ Copied!' : 'Copy Address',
-                      icon: <Copy className="w-6 h-6 text-slate-600" />,
-                      onClick: () => {
-                        const loc = nextAppointment.doctorCity || profile?.city?.trim() || 'Dubai, UAE';
-                        navigator.clipboard.writeText(loc).then(() => {
-                          setAddressCopied(true);
-                          window.setTimeout(() => setAddressCopied(false), 2000);
-                        });
-                      },
-                    },
-                  ].map((app) => (
-                    <button
-                      key={app.name}
-                      type="button"
-                      onClick={app.onClick}
-                      className="flex flex-col items-center gap-2 rounded-xl border border-gray-200 bg-white p-4 text-center text-sm font-medium text-gray-700 transition-all hover:border-teal-400 hover:bg-teal-50/40 hover:shadow-sm"
-                    >
-                      {app.icon}
-                      <span className="text-xs leading-tight">{app.name}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <div className="px-5 pb-5">
-              <button
-                type="button"
-                onClick={() => { setShowDirectionsModal(false); setAddressCopied(false); }}
-                className="w-full px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-medium transition-colors text-sm"
-              >
-                {isArabic ? 'إغلاق' : 'Close'}
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body
+      {directionsOpen && nextAppointment && nextAppointmentCity ? (
+        <DirectionsSheet
+          placeName={nextAppointment.doctorName}
+          address={nextAppointmentCity}
+          onClose={() => setDirectionsOpen(false)}
+        />
       ) : null}
       {/* QA-104: placed at the top level of the page, so an animated section can't trap the full-screen layer. */}
       {bpModalOpen ? createPortal(
@@ -1552,58 +1628,64 @@ export const PatientDashboard: React.FC = () => {
           onClick={closeBpModal}
         >
           <div
-            className="my-auto max-h-full w-full max-w-sm overflow-y-auto rounded-2xl bg-white p-6 shadow-xl sheet-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={`${bpFieldId}-title`}
+            className="my-auto max-h-full w-full max-w-sm overflow-y-auto rounded-3xl bg-white p-5 shadow-xl sheet-panel"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-5 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-50">
+                <div className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-rose-50">
                   <Heart className="h-4 w-4 text-rose-500" />
                 </div>
-                <h2 className="text-sm font-semibold text-slate-900">
-                  {isArabic ? 'إضافة قراءة ضغط الدم' : 'Add Blood Pressure Reading'}
+                <h2 id={`${bpFieldId}-title`} className="text-[17px] font-bold text-slate-900">
+                  {isArabic ? 'إضافة قراءة ضغط الدم' : 'Add blood pressure reading'}
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={closeBpModal}
-                className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+                aria-label={t('patientUi.close', { defaultValue: 'Close' })}
+                className="grid h-11 w-11 place-items-center rounded-full bg-slate-100 text-slate-900 transition hover:bg-slate-200"
               >
-                <X className="h-4 w-4" />
+                <X className="h-5 w-5" />
               </button>
             </div>
 
             <div className="space-y-4">
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                <label htmlFor={`${bpFieldId}-systolic`} className={`mb-1.5 block ${ui.fieldLabel}`}>
                   {isArabic ? 'الضغط الانقباضي (mmHg)' : 'Systolic (mmHg)'}
                 </label>
                 <input
+                  id={`${bpFieldId}-systolic`}
                   type="number"
                   min={60}
                   max={250}
                   placeholder={isArabic ? 'مثال: 120' : 'e.g. 120'}
                   value={bpSystolic}
                   onChange={(e) => setBpSystolic(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none transition-colors focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                  className={ui.input}
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                <label htmlFor={`${bpFieldId}-diastolic`} className={`mb-1.5 block ${ui.fieldLabel}`}>
                   {isArabic ? 'الضغط الانبساطي (mmHg)' : 'Diastolic (mmHg)'}
                 </label>
                 <input
+                  id={`${bpFieldId}-diastolic`}
                   type="number"
                   min={40}
                   max={150}
                   placeholder={isArabic ? 'مثال: 80' : 'e.g. 80'}
                   value={bpDiastolic}
                   onChange={(e) => setBpDiastolic(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 outline-none transition-colors focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                  className={ui.input}
                 />
               </div>
               {bpValidationError || bpSaveError ? (
-                <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700" role="alert">
+                <p className="rounded-[14px] bg-rose-50 px-3.5 py-2.5 text-[13px] font-medium text-rose-700" role="alert">
                   {bpValidationError === 'systolicRange'
                     ? isArabic
                       ? `أدخل ضغطاً انقباضياً بين ${formatLocaleDigits(BP_LIMITS.systolicMin, i18n.language)} و${formatLocaleDigits(BP_LIMITS.systolicMax, i18n.language)}.`
@@ -1627,7 +1709,7 @@ export const PatientDashboard: React.FC = () => {
               <button
                 type="button"
                 onClick={closeBpModal}
-                className="flex-1 rounded-lg border border-slate-200 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50"
+                className={`${ui.btnSecondary} flex-1`}
               >
                 {isArabic ? 'إلغاء' : 'Cancel'}
               </button>
@@ -1635,7 +1717,7 @@ export const PatientDashboard: React.FC = () => {
                 type="button"
                 onClick={handleBpSave}
                 disabled={!bpIsComplete || bpSaving}
-                className="flex-1 rounded-lg bg-teal-600 py-2 text-sm font-semibold text-white transition-colors hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className={`${appMode ? appointmentUi.btnPrimary : ui.btnPrimary} flex-1`}
               >
                 {bpSaving ? (isArabic ? 'جارٍ الحفظ...' : 'Saving...') : isArabic ? 'حفظ' : 'Save'}
               </button>
@@ -1644,46 +1726,6 @@ export const PatientDashboard: React.FC = () => {
         </div>,
         document.body
       ) : null}
-    </>
-  );
-};
-
-function StatCard({
-  icon,
-  iconBg,
-  label,
-  value,
-  badge,
-  badgeColor,
-  trend,
-  trendLabel,
-}: {
-  icon: React.ReactNode;
-  iconBg: string;
-  label: string;
-  value: string;
-  badge: string;
-  badgeColor: string;
-  trend: 'up' | 'down' | 'stable';
-  trendLabel: string;
-}) {
-  const TrendIcon = trend === 'up' ? TrendingUp : trend === 'down' ? TrendingDown : Minus;
-  const trendColor =
-    trend === 'down' ? 'text-emerald-600' : trend === 'up' ? 'text-teal-600' : 'text-slate-500';
-
-  return (
-    <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
-      <div className="mb-3 flex items-center justify-between">
-        <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${iconBg}`}>{icon}</div>
-        <span className={`rounded-lg px-2 py-1 text-xs font-semibold ${badgeColor}`}>{badge}</span>
-      </div>
-      <p className="mb-0.5 text-xl font-bold text-slate-900">{value}</p>
-      <p className="mb-2 text-xs font-medium text-slate-400">{label}</p>
-      <div className={`flex items-center gap-1 text-xs font-medium ${trendColor}`}>
-        <TrendIcon className="h-3 w-3" />
-        {trendLabel}
-      </div>
     </div>
   );
-}
-
+};

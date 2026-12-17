@@ -165,13 +165,31 @@ describe('PatientAIChat', () => {
 
     render(<PatientAIChat />);
 
-    expect(screen.getAllByText('CeenAiX AI').length).toBeGreaterThan(0);
-    expect(screen.getByText('Your Personal Health Assistant')).toBeInTheDocument();
+    expect(screen.getAllByText('Ask CeenAI').length).toBeGreaterThan(0);
+    expect(screen.getByText('Your personal health assistant')).toBeInTheDocument();
     expect(screen.getByText(/Hi Parnia!/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Attach file' })).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: /Explain my medications/i })
     ).toBeInTheDocument();
+  });
+
+  it('is dark by default and remembers the light / dark switch in this browser only', async () => {
+    window.localStorage.removeItem('ceenaix.askCeenai.theme');
+    useAuthMock.mockReturnValue({
+      user: { id: 'patient-1', email: 'parnia@example.com', user_metadata: {} },
+      profile: { first_name: 'Parnia', full_name: 'Parnia Karimi' },
+    } as never);
+
+    const { unmount } = render(<PatientAIChat />);
+    await userEvent.click(screen.getByRole('button', { name: 'Switch to light mode' }));
+    expect(screen.getByRole('button', { name: 'Switch to dark mode' })).toBeInTheDocument();
+    expect(window.localStorage.getItem('ceenaix.askCeenai.theme')).toBe('light');
+    unmount();
+
+    render(<PatientAIChat />);
+    expect(screen.getByRole('button', { name: 'Switch to dark mode' })).toBeInTheDocument();
+    window.localStorage.removeItem('ceenaix.askCeenai.theme');
   });
 
   it('asks for AI data consent before anything can be sent', () => {
@@ -504,5 +522,38 @@ describe('PatientAIChat', () => {
       )
     );
     expect(await screen.findByText('A fresh answer.')).toBeInTheDocument();
+  });
+
+  it('says plainly that Clear chat keeps the conversation in the chat history (QA-555)', async () => {
+    usePatientAiChatMock.mockReturnValue({
+      data: {
+        sessionId: 'session-1',
+        sessions: [
+          {
+            id: 'session-1',
+            startedAt: '2026-12-14T09:00:00Z',
+            lastMessageAt: '2026-12-14T09:00:00Z',
+            preview: 'Is my blood pressure OK?',
+          },
+        ],
+        messages: [
+          { id: 'm-1', role: 'user', content: 'Is my blood pressure OK?', createdAt: '2026-12-14T09:00:00Z', attachments: [] },
+        ],
+        contextSummary: null,
+        nextAppointment: null,
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    } as never);
+
+    render(<PatientAIChat />);
+    await userEvent.click(screen.getAllByRole('button', { name: 'Clear chat' })[0]);
+
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent(
+      'This starts a new chat. Your current conversation stays saved in your chat history.'
+    );
+    expect(dialog).not.toHaveTextContent('Clear this conversation?');
   });
 });

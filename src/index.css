@@ -8,6 +8,15 @@
  * headlines; DM Sans / DM Mono are used in numeric KPI blocks in the portals.
  * The stylesheets themselves are loaded from index.html.
  */
+/*
+ * Keep every text size exactly as designed on phones. Without this, iPhone (Safari and the app) enlarges text in
+ * wide boxes (a full-width button, a long sentence) more than text in narrow ones, so sizes look uneven.
+ */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 body {
   font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Tahoma, Arial, sans-serif;
 }
@@ -342,6 +351,25 @@ html[lang='ar'] body {
 }
 
 /*
+ * Phone app (iPhone): the page runs edge-to-edge, under the home bar at the bottom of the screen, so
+ * content scrolls under it instead of stopping above a separate strip. --safe-bottom is the height of that
+ * home-bar area (0 in a normal browser, and 0 while the keyboard is open, see src/lib/safe-area.ts).
+ * Things that must stay tappable (input bars, sheets, the menu, end of page) keep that much space free.
+ */
+:root {
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html.keyboard-open {
+  --safe-bottom: 0px;
+}
+
+/* Adds the home-bar space under a bar or panel; the element's own background fills it. */
+.safe-bottom.safe-bottom {
+  border-bottom: var(--safe-bottom) solid transparent;
+}
+
+/*
  * QA-101: on phones, pop-ups slide up from the bottom as a sheet (full width, rounded top, grab bar),
  * which feels native in the app. From the sm breakpoint up they stay centred as before.
  * Add "sheet-backdrop" to the dark full-screen layer and "sheet-panel" to the white box.
@@ -365,6 +393,11 @@ html[lang='ar'] body {
     overscroll-behavior: contain;
     border-radius: 1.25rem 1.25rem 0 0;
     animation: sheet-up 0.22s ease-out;
+  }
+
+  /* Sheets sit on the bottom edge on phones, so their white continues under the home bar. */
+  .sheet-backdrop.sheet-backdrop > * {
+    border-bottom: var(--safe-bottom) solid transparent;
   }
 
   .sheet-panel.sheet-panel::before {
@@ -408,4 +441,52 @@ body:has(.sheet-backdrop, [data-hide-chatbot]) .chatbot-fab {
   .sheet-panel.sheet-panel {
     animation: none;
   }
+}
+
+/* After a tap on a number/glance button, the list it filters fades in softly. */
+@keyframes list-reveal {
+  from {
+    opacity: 0.25;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.list-reveal {
+  animation: list-reveal 240ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .list-reveal {
+    animation: none;
+  }
+}
+
+/* My Health: the section heading lights up for a moment after a tap in "At a glance". */
+@keyframes section-flash {
+  0%,
+  35% {
+    box-shadow: inset 0 0 0 100vmax rgba(207, 230, 243, 1);
+  }
+  100% {
+    box-shadow: inset 0 0 0 100vmax rgba(207, 230, 243, 0);
+  }
+}
+
+.section-flash {
+  animation: section-flash 1.5s ease-out;
+}
+
+/* Patient text boxes: one drop-down chevron for every <select> (ui.select), 14px in from the end edge. */
+.field-chevron {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: 16px 16px;
+  background-position: right 14px center;
+}
+[dir='rtl'] .field-chevron {
+  background-position: left 14px center;
 }
