@@ -39,7 +39,6 @@ import {
   updateAdminUserRole,
   upsertAdminInsurancePlan,
   useAdminCompliance,
-  useAdminDiagnostics,
   useAdminInsurancePlans,
   useAdminOrganizations,
   useAdminSystemHealth,
@@ -64,7 +63,6 @@ import type {
   AdminDoctorLicenceGroup,
   AdminDoctorListRow,
   AdminComplianceData,
-  AdminDiagnosticsData,
   CreateOrganizationInput,
 } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
@@ -113,7 +111,6 @@ type AdminPage =
   | 'audit'
   | 'security'
   | 'system'
-  | 'diagnostics'
   | 'settings'
   | 'users'
   | 'clinics';
@@ -122,7 +119,6 @@ interface AdminContext {
   organizations: Organization[];
   compliance: AdminComplianceData | null;
   systemHealth: AdminSystemHealthPayload | null;
-  diagnostics: AdminDiagnosticsData | null;
   insurancePlans: InsurancePlan[];
   loading: boolean;
   error: string | null;
@@ -149,9 +145,6 @@ interface AdminNavSection {
   label: string;
   items: AdminNavItem[];
 }
-
-const formatNumber = (value: number | null | undefined) =>
-  typeof value === 'number' ? value.toLocaleString() : '0';
 
 const compactBadge = (value: number | undefined) => {
   if (typeof value !== 'number' || value <= 0) return undefined;
@@ -334,7 +327,6 @@ const useAdminContextValue = (): AdminContext => {
   const organizations = useAdminOrganizations();
   const compliance = useAdminCompliance();
   const systemHealth = useAdminSystemHealth();
-  const diagnostics = useAdminDiagnostics();
   const insurancePlans = useAdminInsurancePlans();
 
   const error =
@@ -342,7 +334,6 @@ const useAdminContextValue = (): AdminContext => {
       organizations.error,
       compliance.error,
       systemHealth.error,
-      diagnostics.error,
       insurancePlans.error,
     ].find(Boolean) ?? null;
 
@@ -350,13 +341,11 @@ const useAdminContextValue = (): AdminContext => {
     organizations: organizations.data ?? [],
     compliance: compliance.data ?? null,
     systemHealth: onlyFreshChecks(systemHealth.data ?? null),
-    diagnostics: diagnostics.data ?? null,
     insurancePlans: insurancePlans.data ?? [],
     loading:
       organizations.loading ||
       compliance.loading ||
       systemHealth.loading ||
-      diagnostics.loading ||
       insurancePlans.loading,
     error,
     refreshOrganizations: organizations.refetch,
@@ -370,7 +359,6 @@ const useAdminContextValue = (): AdminContext => {
       void organizations.refetch();
       void compliance.refetch();
       void systemHealth.refetch();
-      void diagnostics.refetch();
       void insurancePlans.refetch();
     },
   };
@@ -2727,42 +2715,6 @@ const SettingsView = () => {
   );
 };
 
-const DiagnosticsView = ({ context }: { context: AdminContext }) => {
-  const services = [
-    ...(context.systemHealth?.services ?? []),
-    ...(context.systemHealth?.integrations ?? []),
-    ...(context.systemHealth?.aiServices ?? []),
-  ];
-  return (
-    <div className="space-y-5">
-      <PageHeader title="Diagnostics" subtitle="Runtime diagnostics, feature flags, service checks" />
-      <div className="grid gap-4 md:grid-cols-4">
-        <KpiTile label="Feature Flags" value={formatNumber(context.diagnostics?.featureFlags.length)} icon={Settings} />
-        <KpiTile
-          label="Platform Settings"
-          value={formatNumber(context.diagnostics?.platformSettings.length)}
-          icon={Terminal}
-        />
-        <KpiTile label="Service Checks" value={formatNumber(services.length)} icon={Activity} />
-        <KpiTile
-          label="Degraded"
-          value={formatNumber(degradedServiceCount(context.systemHealth))}
-          icon={AlertTriangle}
-          iconTone="bg-amber-50 text-amber-600 ring-amber-100"
-        />
-      </div>
-      <Card>
-        <h2 className="mb-4 font-['Plus_Jakarta_Sans'] text-lg font-bold">Service health</h2>
-        <div className="grid gap-3 md:grid-cols-2">
-          {services.map((service) => (
-            <ServiceCard key={service.id} service={service} />
-          ))}
-        </div>
-      </Card>
-    </div>
-  );
-};
-
 /** Roles an admin can give on /admin/users (a user's own other role is added to their list). */
 const ADMIN_ROLE_OPTIONS: UserRole[] = [
   'patient',
@@ -3071,7 +3023,6 @@ const AdminBody = ({ page, context }: { page: AdminPage; context: AdminContext }
   if (page === 'security') return <SecurityView />;
   if (page === 'compliance' || page === 'audit') return <ComplianceView context={context} mode={page} />;
   if (page === 'revenue') return <RevenueView />;
-  if (page === 'diagnostics') return <DiagnosticsView context={context} />;
   if (page === 'users') return <UsersView />;
   if (page === 'clinics') return <ClinicsView />;
   return <SettingsView />;
@@ -3105,5 +3056,4 @@ export const AdminSecurity = () => <AdminRoute page="security" />;
 export const AdminSystemHealth = () => <AdminRoute page="system" />;
 export const AdminPlatformSettings = () => <AdminRoute page="settings" />;
 export const AdminUsers = () => <AdminRoute page="users" />;
-export const AdminDiagnostics = () => <AdminRoute page="diagnostics" />;
 export const AdminClinics = () => <AdminRoute page="clinics" />;
