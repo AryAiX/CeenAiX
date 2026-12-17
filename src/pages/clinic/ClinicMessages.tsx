@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next';
-import { Lock } from 'lucide-react';
 import { MessagesWorkspace } from '../../components/MessagesWorkspace';
 
 export default function ClinicMessages() {
@@ -16,12 +15,8 @@ export default function ClinicMessages() {
             {t('clinic.messages.subtitle', { defaultValue: 'Communication with doctors and patients' })}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-2 rounded-full border border-teal-100 bg-teal-50 px-3 py-2 text-xs font-bold text-teal-700">
-            <Lock className="h-4 w-4" />
-            {t('clinic.messages.encrypted', { defaultValue: 'Encrypted' })}
-          </span>
-        </div>
+        {/* QA-581 (A-013): no "Encrypted" badge. Messages travel over a secure connection but are
+            stored readable by the service, so the claim said more than is true (as pharmacy, QA-276). */}
       </div>
       <MessagesWorkspace role="clinic" />
     </div>

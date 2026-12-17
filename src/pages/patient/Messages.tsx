@@ -1,6 +1,5 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { MessageCircle } from 'lucide-react';
 import { MessagesWorkspace } from '../../components/MessagesWorkspace';
 
 export const PatientMessages: React.FC = () => {
@@ -15,10 +14,8 @@ export const PatientMessages: React.FC = () => {
           </h1>
           <p className="mt-2 text-[15px] text-slate-400">{t('patient.messages.subtitle')}</p>
         </div>
-        <div className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-teal-600 to-teal-700 px-6 py-3 text-white shadow-lg shadow-teal-500/30">
-          <MessageCircle className="h-4 w-4" />
-          <span className="text-[13px] font-bold">{t('patient.messages.encryptedBadge')}</span>
-        </div>
+        {/* QA-581 (A-013): no "End-to-end encrypted" badge. Messages are not end-to-end encrypted:
+            they travel over a secure connection but are stored readable by the service. */}
       </div>
       <MessagesWorkspace role="patient" />
     </>
