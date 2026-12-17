@@ -174,6 +174,33 @@ describe('PatientAIChat', () => {
     ).toBeInTheDocument();
   });
 
+  it('makes no "private and encrypted" claim under the chat box (QA-581)', () => {
+    usePatientAiChatMock.mockReturnValue({
+      data: {
+        sessionId: null,
+        sessions: [],
+        messages: [],
+        contextSummary: {
+          conditionsCount: 0,
+          allergiesCount: 0,
+          activeMedicationCount: 0,
+          recentAppointmentsCount: 0,
+          labResultCount: 0,
+        },
+        nextAppointment: null,
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    render(<PatientAIChat />);
+
+    expect(screen.getByRole('button', { name: 'Attach file' })).toBeInTheDocument();
+    // the chat goes to the AI provider, so "private and encrypted" said more than is true
+    expect(screen.queryByText(/encrypted/i)).not.toBeInTheDocument();
+  });
+
   it('asks for AI data consent before anything can be sent', () => {
     useAuthMock.mockReturnValue({
       user: { id: 'patient-1', email: 'parnia@example.com', user_metadata: {} },

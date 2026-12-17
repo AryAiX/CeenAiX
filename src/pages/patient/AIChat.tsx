@@ -12,7 +12,6 @@ import {
   RotateCcw,
   Send,
   Share2,
-  ShieldCheck,
   ThumbsDown,
   ThumbsUp,
   Trash2,
@@ -1314,10 +1313,8 @@ export const PatientAIChat: React.FC = () => {
                   </button>
                 </div>
 
-                <p className="mt-3 flex items-center justify-center gap-1 text-center text-xs text-white/20">
-                  <ShieldCheck className="h-3 w-3" />
-                  {t('patient.aiChat.encrypted')}
-                </p>
+                {/* QA-581 (A-013): no "private and encrypted" line. The chat is sent to the AI provider
+                    (see the consent line below), so the claim said more than is true. */}
                 {aiConsentGiven ? (
                   <p className="mt-1 text-center text-xs text-white/30" data-testid="ai-consent-status">
                     {t('ai.consent.sharedWithOpenAi')}{' '}
