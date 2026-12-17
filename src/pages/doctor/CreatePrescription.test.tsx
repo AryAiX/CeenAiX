@@ -175,3 +175,53 @@ describe('CreatePrescription after saving', () => {
     expect(supabase.from).not.toHaveBeenCalledWith('notifications');
   });
 });
+
+describe('CreatePrescription save error (QA-573)', () => {
+  it('shows the plain message, not the database text, when the save is refused', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(useDoctorPatients).mockReturnValue({
+      data: [patient('patient-1', 'Patient One', [])],
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    } as never);
+    vi.mocked(useMedicationCatalogSearch).mockReturnValue({
+      data: {
+        catalogMatches: [
+          {
+            id: 'catalog-1',
+            source: 'custom',
+            generic_name_en: 'amoxicillin',
+            brand_name_en: null,
+            display_name_ar: null,
+            strength: null,
+            enrichment_status: 'enriched',
+            displayNameEn: 'amoxicillin',
+            displayNameAr: null,
+          },
+        ],
+        pendingSuggestionMatches: [],
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    } as never);
+    const rawError = { message: 'new row violates row-level security policy for table "prescriptions"', code: '42501' };
+    vi.mocked(supabase.rpc).mockResolvedValue({ data: null, error: rawError } as never);
+
+    renderPage([patient('patient-1', 'Patient One', [])], '?patient=patient-1');
+
+    await userEvent.type(
+      screen.getByPlaceholderText(i18n.t('doctor.createPrescription.searchMedicationPlaceholder')),
+      'amox'
+    );
+    await userEvent.click(screen.getByRole('button', { name: /amoxicillin/i }));
+    await userEvent.click(screen.getByRole('button', { name: i18n.t('doctor.createPrescription.save') }));
+
+    expect(await screen.findByText(i18n.t('doctor.createPrescription.saveError'))).toBeInTheDocument();
+    expect(screen.queryByText(/row-level security/i)).not.toBeInTheDocument();
+    expect(consoleError).toHaveBeenCalledWith('create_doctor_prescription failed', rawError);
+    expect(supabase.rpc).not.toHaveBeenCalledWith('notify_patient_prescription_issued', expect.anything());
+    consoleError.mockRestore();
+  });
+});

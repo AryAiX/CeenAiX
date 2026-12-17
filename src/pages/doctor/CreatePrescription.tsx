@@ -1131,11 +1131,12 @@ export const CreatePrescription: React.FC = () => {
     );
 
     if (prescriptionError || typeof insertedPrescriptionId !== 'string') {
+      // QA-573: plain message for the doctor; the database's own text goes to the console.
+      if (prescriptionError) {
+        console.error('create_doctor_prescription failed', prescriptionError);
+      }
       setSaving(false);
-      setFeedback({
-        type: 'error',
-        message: prescriptionError?.message ?? t('doctor.createPrescription.saveError'),
-      });
+      setFeedback({ type: 'error', message: t('doctor.createPrescription.saveError') });
       return;
     }
 

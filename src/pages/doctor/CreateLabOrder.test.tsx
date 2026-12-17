@@ -84,7 +84,12 @@ describe('CreateLabOrder metadata persistence', () => {
   const fromMock = vi.mocked(supabase.from);
   const rpcMock = vi.mocked(supabase.rpc);
   /** The tests sent to create_doctor_lab_order (QA-143: one call saves the order and its tests). */
-  const savedItems = () => (rpcMock.mock.calls[0]?.[1] as { p_items: unknown[] } | undefined)?.p_items;
+  // Find the save call by name: with slow answers, a previous test's late follow-up call
+  // (notify) can land first in the list.
+  const savedItems = () =>
+    (rpcMock.mock.calls.find(([name]) => name === 'create_doctor_lab_order')?.[1] as
+      | { p_items: unknown[] }
+      | undefined)?.p_items;
 
   const labOrderBuilder = createSupabaseQueryBuilder({
     data: { id: 'lab-order-1' },
@@ -168,7 +173,7 @@ describe('CreateLabOrder metadata persistence', () => {
 
   const saveOrder = async (user: ReturnType<typeof userEvent.setup>) => {
     await user.click(screen.getByRole('button', { name: /save lab order/i }));
-    await waitFor(() => expect(rpcMock).toHaveBeenCalled());
+    await waitFor(() => expect(rpcMock).toHaveBeenCalledWith('create_doctor_lab_order', expect.anything()));
   };
 
   it('writes an authoritative LOINC code and specimen from a LOINC catalog selection', async () => {
@@ -194,6 +199,31 @@ describe('CreateLabOrder metadata persistence', () => {
         specimen_type: 'Blood',
       }),
     ]);
+  });
+
+  it('shows the plain save error, not the database text, when the save is refused (QA-573)', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const rawError = { message: 'new row violates row-level security policy for table "lab_orders"', code: '42501' };
+    rpcMock.mockResolvedValue({ data: null, error: rawError } as never);
+    const loinc = makeCatalog({
+      id: 'catalog-loinc',
+      source: 'loinc',
+      source_code: '58410-2',
+      display_name_en: 'Complete Blood Count',
+      specimen: 'Blood',
+    });
+    renderWithMatches([loinc]);
+    const user = userEvent.setup();
+
+    await selectPatient(user);
+    await user.type(screen.getByPlaceholderText(/search by test name/i), 'Complete');
+    await user.click(screen.getByRole('button', { name: /Complete Blood Count/i }));
+    await saveOrder(user);
+
+    expect(await screen.findByText(i18n.t('doctor.createLabOrder.saveError'))).toBeInTheDocument();
+    expect(screen.queryByText(/row-level security/i)).not.toBeInTheDocument();
+    expect(consoleError).toHaveBeenCalledWith('create_doctor_lab_order failed', rawError);
+    consoleError.mockRestore();
   });
 
   it('keeps a custom catalog code out of loinc_code', async () => {

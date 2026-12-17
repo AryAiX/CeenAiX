@@ -795,8 +795,12 @@ export const CreateLabOrder: React.FC = () => {
     });
 
     if (labOrderError || typeof insertedLabOrderId !== 'string') {
+      // QA-573: plain message for the doctor; the database's own text goes to the console.
+      if (labOrderError) {
+        console.error('create_doctor_lab_order failed', labOrderError);
+      }
       setSaving(false);
-      setFeedback({ type: 'error', message: labOrderError?.message ?? t('doctor.createLabOrder.saveError') });
+      setFeedback({ type: 'error', message: t('doctor.createLabOrder.saveError') });
       return;
     }
 
