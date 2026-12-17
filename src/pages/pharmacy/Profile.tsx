@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Plus, ShieldCheck, Store, Trash2, Upload, UserRound, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -74,6 +74,24 @@ export const PharmacyProfile = () => {
   const [editSaving, setEditSaving] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [editSuccess, setEditSuccess] = useState(false);
+  // QA-577: the "saved" message closes its dialog after 1.5 s. Those timers are cleared when
+  // the page closes, so they never run after it is gone (a test failed with "window is not defined").
+  const closeTimers = useRef<number[]>([]);
+  useEffect(() => {
+    const timers = closeTimers.current;
+    return () => {
+      timers.forEach((timer) => window.clearTimeout(timer));
+      timers.length = 0;
+    };
+  }, []);
+  const closeLater = (close: () => void) => {
+    const timer = window.setTimeout(() => {
+      const index = closeTimers.current.indexOf(timer);
+      if (index >= 0) closeTimers.current.splice(index, 1);
+      close();
+    }, 1500);
+    closeTimers.current.push(timer);
+  };
   const [editForm, setEditForm] = useState({
     display_name: '',
     address: '',
@@ -166,10 +184,10 @@ export const PharmacyProfile = () => {
       }
       setEditSuccess(true);
       void refetch();
-      setTimeout(() => {
+      closeLater(() => {
         setEditModalOpen(false);
         setEditSuccess(false);
-      }, 1500);
+      });
     } catch (err) {
       console.warn(`[pharmacy] profile save failed: ${err instanceof Error ? err.message : String(err)}`);
       setEditError(t('pharmacy.profile.errors.saveFailed', { defaultValue: 'Could not save the changes. Please try again.' }));
@@ -259,10 +277,10 @@ export const PharmacyProfile = () => {
       if (!added || added.length === 0) throw new Error('staff member not added (0 rows)');
       setStaffSuccess(true);
       void refetch();
-      setTimeout(() => {
+      closeLater(() => {
         setStaffModalOpen(false);
         setStaffSuccess(false);
-      }, 1500);
+      });
     } catch (err) {
       console.warn(`[pharmacy] add staff failed: ${err instanceof Error ? err.message : String(err)}`);
       setStaffError(t('pharmacy.profile.staffErrors.addFailed', { defaultValue: 'Could not add the staff member. Please try again.' }));

@@ -23,6 +23,8 @@ const setup = ({
   names = [] as { user_id: string; full_name: string }[],
   settings = {} as Record<string, unknown>,
   pending = [] as { id: string; invitation_status: string }[],
+  /** QA-575: answer the active-links query like the server, so its filters count. */
+  serverLikeLinks = false,
 } = {}) => {
   const appointmentQueries: MockSupabaseQueryBuilder<unknown>[] = [];
   let staffCalls = 0;
@@ -44,6 +46,9 @@ const setup = ({
     if (table === 'facility_staff') {
       staffCalls += 1;
       // 1: active links, 2: pending links, 3: every link's fees
+      if (staffCalls === 1 && serverLikeLinks) {
+        return createServerLikeBuilder(links as unknown as Record<string, unknown>[]) as unknown as MockSupabaseQueryBuilder<unknown>;
+      }
       return createSupabaseQueryBuilder({ data: staffCalls === 1 ? links : staffCalls === 2 ? pending : feeLinks ?? links, error: null });
     }
     if (table === 'user_profiles') return createSupabaseQueryBuilder({ data: names, error: null });
@@ -242,5 +247,26 @@ describe('ClinicDashboard in Arabic and layout (QA-237)', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Could not load the dashboard. Please try again.');
     expect(screen.queryByText(/permission denied/)).not.toBeInTheDocument();
+  });
+});
+
+describe('ClinicDashboard doctor count (QA-575)', () => {
+  it('counts approved doctor links only, as the admin Doctors list does', async () => {
+    const link = (id: string, invitation_status: string) => ({
+      id: `l-${id}`, doctor_user_id: id, is_available: true, is_active: true, consultation_fee: 300, invitation_status,
+    });
+    setup({
+      today: [visit('a', 'confirmed')],
+      links: [link('d1', 'accepted'), link('d2', 'active'), link('d3', 'pending')],
+      names: [
+        { user_id: 'd1', full_name: 'Ali One' },
+        { user_id: 'd2', full_name: 'Bea Two' },
+        { user_id: 'd3', full_name: 'Cid Three' },
+      ],
+      serverLikeLinks: true,
+    });
+    const tile = await screen.findByTestId('dashboard-kpi-doctors');
+    expect(within(tile).getByText('2')).toBeInTheDocument();
+    expect(screen.queryByText(/Cid Three/)).not.toBeInTheDocument();
   });
 });

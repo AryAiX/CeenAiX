@@ -143,33 +143,40 @@ describe('DhaLicenceDecisionForm messages (QA-482)', () => {
   });
 });
 
+const clinicOne = { subject_type: 'facility', subject_id: 'f1', display_name: 'Clinic One', dha_status: 'active', license_number: 'CL-1', license_expiry: '2027-03-31', dha_verification_evidence: 'y', dha_verified_at: '2026-11-30T21:30:00Z', dha_verified_by_name: 'Admin', badge_visible: true };
+
+/** Answers admin_list_clinic_licences_page like the server: search, then one page. */
+const answerClinicLicences = (clinics: Array<typeof clinicOne>) =>
+  rpc.mockImplementation(((name: string, args?: { p_search?: string | null; p_limit?: number; p_offset?: number }) => {
+    if (name !== 'admin_list_clinic_licences_page') return Promise.resolve({ data: null, error: { message: `unexpected ${name}` } });
+    const term = (args?.p_search ?? '').toLowerCase();
+    const chosen = clinics.filter((c) => !term || `${c.display_name} ${c.license_number}`.toLowerCase().includes(term));
+    const start = args?.p_offset ?? 0;
+    return Promise.resolve({ data: { total: chosen.length, rows: chosen.slice(start, start + (args?.p_limit ?? 50)) }, error: null });
+  }) as never);
+
 describe('DhaLicenceReviewPanel (QA-238, QA-481)', () => {
   const ORIGINAL_TZ = process.env.TZ;
   beforeEach(() => {
     process.env.TZ = 'America/New_York';
-    rpc.mockResolvedValue({
-      data: [
-        { subject_type: 'doctor', subject_id: 'd1', display_name: 'Dr Active', dha_status: 'active', license_number: 'DHA-1', license_expiry: '2999-01-01', dha_verification_evidence: 'x', dha_verified_at: '2026-11-30T10:00:00Z', dha_verified_by_name: 'Admin', badge_visible: true },
-        { subject_type: 'facility', subject_id: 'f1', display_name: 'Clinic One', dha_status: 'active', license_number: 'CL-1', license_expiry: '2027-03-31', dha_verification_evidence: 'y', dha_verified_at: '2026-11-30T21:30:00Z', dha_verified_by_name: 'Admin', badge_visible: true },
-      ],
-      error: null,
-    } as never);
+    rpc.mockReset();
+    answerClinicLicences([clinicOne]);
   });
   afterEach(() => {
     process.env.TZ = ORIGINAL_TZ;
   });
 
-  it('lists the real clinics from admin_list_dha_licences', async () => {
+  it('lists the real clinics from the clinic licence list', async () => {
     render(<DhaLicenceReviewPanel />);
     expect(await screen.findByText('Clinic One')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Clinic DHA licences' })).toBeInTheDocument();
   });
 
-  it('has no doctor tab and no doctors (the Doctors list covers them)', async () => {
+  it('has no doctor tab and never loads doctor licences (the Doctors list covers them)', async () => {
     render(<DhaLicenceReviewPanel />);
     await screen.findByText('Clinic One');
-    expect(screen.queryByText('Dr Active')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Doctors' })).not.toBeInTheDocument();
+    expect(rpc.mock.calls.filter(([name]) => name === 'admin_list_dha_licences')).toHaveLength(0);
   });
 
   it('shows the Dubai date of the check (it cut the UTC timestamp)', async () => {
@@ -179,5 +186,48 @@ describe('DhaLicenceReviewPanel (QA-238, QA-481)', () => {
     expect(row).toHaveTextContent('Admin · Dec 1, 2026');
     expect(row).toHaveTextContent('Mar 31, 2027');
     expect(row).not.toHaveTextContent('2026-11-30');
+  });
+});
+
+describe('DhaLicenceReviewPanel paging and search (QA-576)', () => {
+  const clinics = Array.from({ length: 60 }, (_, i) => ({
+    ...clinicOne,
+    subject_id: `f${i + 1}`,
+    display_name: `Clinic ${String(i + 1).padStart(2, '0')}`,
+    license_number: `CL-${i + 1}`,
+  }));
+
+  beforeEach(() => {
+    rpc.mockReset();
+    answerClinicLicences(clinics);
+  });
+
+  it('loads clinic licences 50 at a time with Show more, never every licence at once', async () => {
+    render(<DhaLicenceReviewPanel />);
+    expect(await screen.findByText('Showing 50 of 60 clinics')).toBeInTheDocument();
+    expect(screen.getByText('Clinic 50')).toBeInTheDocument();
+    expect(screen.queryByText('Clinic 51')).not.toBeInTheDocument();
+    expect(rpc).toHaveBeenCalledWith('admin_list_clinic_licences_page', { p_search: null, p_limit: 50, p_offset: 0 });
+    expect(rpc.mock.calls.filter(([name]) => name === 'admin_list_dha_licences')).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show more (10 left)' }));
+    expect(await screen.findByText('Clinic 60')).toBeInTheDocument();
+    expect(screen.getByText('Showing 60 of 60 clinics')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Show more/ })).not.toBeInTheDocument();
+  });
+
+  it('searches on the server, ignoring extra spaces, and offers Reset when nothing matches', async () => {
+    render(<DhaLicenceReviewPanel />);
+    await screen.findByText('Showing 50 of 60 clinics');
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search clinic licences' }), { target: { value: '  clinic   07 ' } });
+    expect(await screen.findByText('Showing 1 of 1 clinic')).toBeInTheDocument();
+    expect(rpc).toHaveBeenCalledWith('admin_list_clinic_licences_page', { p_search: 'clinic 07', p_limit: 50, p_offset: 0 });
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search clinic licences' }), { target: { value: 'nothing like this' } });
+    expect(await screen.findByText('No clinics match this search.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(await screen.findByText('Showing 50 of 60 clinics')).toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: 'Search clinic licences' })).toHaveValue('');
   });
 });
