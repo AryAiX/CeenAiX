@@ -53,7 +53,6 @@ interface AllergyFormState {
   allergen: string;
   severity: AllergySeverity;
   reaction: string;
-  confirmedByDoctor: boolean;
 }
 
 interface VaccinationFormState {
@@ -76,7 +75,6 @@ const initialAllergyForm: AllergyFormState = {
   allergen: '',
   severity: 'mild',
   reaction: '',
-  confirmedByDoctor: false,
 };
 
 const initialVaccinationForm: VaccinationFormState = {
@@ -441,7 +439,7 @@ export const PatientRecords: React.FC = () => {
       allergen: allergyForm.allergen.trim(),
       severity: allergyForm.severity,
       reaction: allergyForm.reaction.trim() || null,
-      confirmed_by_doctor: allergyForm.confirmedByDoctor,
+      // QA-584 (A-026): only a doctor can confirm an allergy; the patient's form has no such tick
     });
 
     setSubmittingForm(null);
@@ -558,7 +556,6 @@ export const PatientRecords: React.FC = () => {
           allergen: allergy.allergen,
           severity: allergy.severity,
           reaction: allergy.reaction ?? '',
-          confirmedByDoctor: allergy.confirmed_by_doctor,
         });
       }
     } else if (record.category === 'vaccination') {
@@ -604,7 +601,6 @@ export const PatientRecords: React.FC = () => {
           allergen: editAllergyForm.allergen.trim(),
           severity: editAllergyForm.severity,
           reaction: editAllergyForm.reaction.trim() || null,
-          confirmed_by_doctor: editAllergyForm.confirmedByDoctor,
         })
         .eq('id', record.id)
         .eq('patient_id', user.id);
@@ -998,20 +994,6 @@ export const PatientRecords: React.FC = () => {
                   className="w-full rounded-xl border border-gray-200 px-4 py-3 outline-none transition focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10"
                 />
               </label>
-              <label className="inline-flex items-center gap-3 rounded-xl border border-gray-200 px-4 py-3 text-sm font-medium text-gray-700 md:col-span-2">
-                <input
-                  type="checkbox"
-                  checked={allergyForm.confirmedByDoctor}
-                  onChange={(event) =>
-                    setAllergyForm((current) => ({
-                      ...current,
-                      confirmedByDoctor: event.target.checked,
-                    }))
-                  }
-                  className="h-4 w-4 rounded border-gray-300 text-amber-600 focus:ring-amber-500"
-                />
-                {t('patient.records.confirmAllergyDoctor')}
-              </label>
             </div>
             <div className="mt-6 flex flex-wrap gap-3">
               <button
@@ -1304,10 +1286,6 @@ export const PatientRecords: React.FC = () => {
                         <label className="block space-y-1 md:col-span-2">
                           <span className="text-xs font-semibold text-slate-700">{t('patient.records.reaction')}</span>
                           <textarea rows={3} value={editAllergyForm.reaction} onChange={(e) => setEditAllergyForm(prev => ({ ...prev, reaction: e.target.value }))} className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20" />
-                        </label>
-                        <label className="inline-flex items-center gap-2 md:col-span-2">
-                          <input type="checkbox" checked={editAllergyForm.confirmedByDoctor} onChange={(e) => setEditAllergyForm(prev => ({ ...prev, confirmedByDoctor: e.target.checked }))} className="h-4 w-4 rounded border-slate-300 text-amber-600" />
-                          <span className="text-sm text-slate-700">{t('patient.records.confirmedByDoctor')}</span>
                         </label>
                       </div>
                     ) : (

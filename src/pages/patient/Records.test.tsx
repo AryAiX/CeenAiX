@@ -169,4 +169,75 @@ describe('PatientRecords', () => {
 
     expect(screen.getByText('Condition added to your medical record.')).toBeInTheDocument();
   });
+
+  it('lets the patient add an allergy, but not mark it as doctor-confirmed (QA-584)', async () => {
+    const refetch = vi.fn();
+    const insertBuilder = createSupabaseQueryBuilder({ data: null, error: null });
+    usePatientRecordsMock.mockReturnValue({
+      data: { conditions: [], allergies: [], vaccinations: [] },
+      loading: false,
+      error: null,
+      refetch,
+    });
+    fromMock.mockImplementation(
+      ((table: string) => {
+        if (table === 'allergies') {
+          return insertBuilder;
+        }
+        throw new Error(`Unexpected table ${table}`);
+      }) as never
+    );
+
+    render(<PatientRecords />);
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Add allergy' }));
+    // only a doctor can confirm an allergy, so the patient's form has no such tick
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.queryByText('Mark this allergy as doctor-confirmed')).not.toBeInTheDocument();
+
+    await user.type(screen.getByRole('textbox', { name: 'Allergen' }), 'Penicillin');
+    await user.click(screen.getByRole('button', { name: 'Save allergy' }));
+
+    await waitFor(() => {
+      expect(insertBuilder.insert).toHaveBeenCalled();
+    });
+    const saved = vi.mocked(insertBuilder.insert).mock.calls[0][0] as Record<string, unknown>;
+    expect(saved).toMatchObject({ patient_id: 'patient-1', allergen: 'Penicillin' });
+    expect(saved).not.toHaveProperty('confirmed_by_doctor');
+  });
+
+  it('has no doctor-confirmed tick when the patient edits an allergy (QA-584)', async () => {
+    usePatientRecordsMock.mockReturnValue({
+      data: {
+        conditions: [],
+        allergies: [
+          {
+            id: 'allergy-1',
+            patient_id: 'patient-1',
+            allergen: 'Shellfish',
+            severity: 'moderate',
+            reaction: 'Hives',
+            confirmed_by_doctor: false,
+            is_deleted: false,
+            deleted_at: null,
+            created_at: '2026-03-01T00:00:00Z',
+            updated_at: '2026-03-01T00:00:00Z',
+          },
+        ],
+        vaccinations: [],
+      },
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    } as never);
+
+    render(<PatientRecords />);
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /edit/i }));
+    expect(screen.getByRole('textbox', { name: /Allergen/ })).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.queryByText('Confirmed by doctor')).not.toBeInTheDocument();
+  });
 });
