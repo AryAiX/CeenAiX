@@ -33,6 +33,18 @@ export function estimateDosesPerDay(frequency: string | null | undefined): numbe
   return null;
 }
 
+/**
+ * QA-586 (A-025): how many doses a day the patient marks one by one (1 to 4), the same count as
+ * the dose slots on the Medications schedule. Unknown or less-than-daily frequencies count as 1.
+ */
+export function markableDosesPerDay(frequency: string | null | undefined): number {
+  const perDay = estimateDosesPerDay(frequency) ?? 1;
+  if (perDay >= 4) return 4;
+  if (perDay >= 3) return 3;
+  if (perDay >= 2) return 2;
+  return 1;
+}
+
 /** Estimated calendar days of supply from quantity (units) ÷ doses per day, when both exist. */
 export function estimateDaysOfSupplyRemaining(
   quantity: number | null | undefined,
