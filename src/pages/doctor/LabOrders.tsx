@@ -552,7 +552,8 @@ export const DoctorLabOrders: React.FC = () => {
                         <Printer className="h-4 w-4" />
                         <span>{t('doctor.prescriptions.print.button')}</span>
                       </button>
-                      {labOrder.status === 'resulted' ? (
+                      {/* QA-574: the database accepts a review only once the lab has released the results. */}
+                      {labOrder.status === 'resulted' && labOrder.results_released_at ? (
                         <button
                           type="button"
                           onClick={() => void handleMarkReviewed(labOrder.id)}

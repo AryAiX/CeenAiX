@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../i18n';
 import { useDoctorLabOrders } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
+import { supabase } from '../../lib/supabase';
 import { downloadPrescriptionPdf, printPrescription } from '../../lib/prescription-print';
 import { DoctorLabOrders } from './LabOrders';
 
@@ -41,6 +42,7 @@ const order = (id: string, patientName: string, status: string, items: ReturnTyp
   appointment_id: null,
   status,
   ordered_at: '2026-11-19T08:00:00Z',
+  results_released_at: null as string | null,
   patientName,
   patientEmail: null,
   items,
@@ -260,3 +262,40 @@ describe('DoctorLabOrders opened from the dashboard (QA-180)', () => {
   });
 });
 
+
+describe('DoctorLabOrders Mark reviewed (QA-574)', () => {
+  const reviewButtons = async () => {
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(`^${i18n.t('doctor.labOrders.tabResults')}`) }));
+    return screen.findAllByRole('button', { name: i18n.t('doctor.labOrders.markReviewed') });
+  };
+
+  it('keeps Mark reviewed off until the lab has released the results', async () => {
+    vi.mocked(supabase.rpc).mockClear();
+    renderWith([
+      order('u1', 'Unreleased Patient', 'resulted', [labItem('x', 'HbA1c')]),
+    ]);
+    const [button] = await reviewButtons();
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('title', i18n.t('doctor.labOrders.markReviewedUnavailable'));
+    await userEvent.click(button);
+    expect(supabase.rpc).not.toHaveBeenCalled();
+  });
+
+  it('lets the doctor review results the lab has released', async () => {
+    vi.mocked(supabase.rpc).mockResolvedValue({ data: null, error: null } as never);
+    renderWith([
+      {
+        ...order('r1', 'Released Patient', 'resulted', [labItem('y', 'HbA1c')]),
+        results_released_at: '2026-11-19T10:00:00Z',
+      },
+    ]);
+    const [button] = await reviewButtons();
+    expect(button).toBeEnabled();
+    await userEvent.click(button);
+    expect(supabase.rpc).toHaveBeenCalledWith('doctor_review_lab_order', {
+      target_order_id: 'r1',
+      overall_comment: null,
+    });
+    expect(await screen.findByText(i18n.t('doctor.labOrders.reviewedSuccess'))).toBeInTheDocument();
+  });
+});
