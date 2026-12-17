@@ -12,6 +12,7 @@ import {
   AI_CONSENT_REQUIRED_MESSAGE,
   hasAiDataConsent,
 } from '../_shared/ai-consent.ts';
+import { appointmentIdsWithPatientVisibleNotes } from '../_shared/patient-visible-notes.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -966,7 +967,8 @@ async function loadPatientContext(
   }
 
   const prescriptionIds = (prescriptions ?? []).map((prescription) => prescription.id);
-  const appointmentIds = (appointments ?? []).map((appointment) => appointment.id);
+  // QA-582 (A-024): only notes of completed visits, like the patient's own access (no draft mid-consultation)
+  const noteAppointmentIds = appointmentIdsWithPatientVisibleNotes(appointments);
   const doctorIds = Array.from(new Set((appointments ?? []).map((appointment) => appointment.doctor_id)));
   const labOrderIds = (labOrders ?? []).map((labOrder) => labOrder.id);
 
@@ -983,11 +985,11 @@ async function loadPatientContext(
           .in('prescription_id', prescriptionIds)
           .order('created_at', { ascending: true })
       : Promise.resolve({ data: [], error: null }),
-    appointmentIds.length
+    noteAppointmentIds.length
       ? adminClient
           .from('consultation_notes')
           .select('appointment_id, assessment, plan, subjective')
-          .in('appointment_id', appointmentIds)
+          .in('appointment_id', noteAppointmentIds)
           .eq('is_deleted', false)
           .order('created_at', { ascending: false })
       : Promise.resolve({ data: [], error: null }),
