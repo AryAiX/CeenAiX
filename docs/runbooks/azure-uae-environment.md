@@ -80,6 +80,11 @@ bound to loopback on the VM and are never reachable from the Internet.
 - Edge Function secrets (for example `OPENAI_API_KEY`, LiveKit keys) are passed
   through `docker-compose.override.yml` from `.env`.
 - The VM's `~/.backup.env` holds a write-only SAS for the backup container.
+- Login token life: `JWT_EXPIRY=900` (15 minutes, QA-583 / A-012) in `/opt/supabase/.env`.
+  After changing it, recreate the auth and REST services (`docker compose up -d auth rest`)
+  so GoTrue and PostgREST pick it up. Existing tokens keep their old expiry until they are
+  renewed. Suspending a user also bans the login and removes its refresh tokens (QA-471),
+  so a suspended user cannot renew.
 
 ## Backups and recovery
 
