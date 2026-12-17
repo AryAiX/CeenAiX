@@ -76,6 +76,8 @@
     "medicationPlan": "Medication plan",
     "moreSuffix": "+ {{count}} more",
     "minutesUnit": "{{count}} minutes",
+    "minutesUnit_one": "{{count}} minute",
+    "minutesUnit_other": "{{count}} minutes",
     "windowOne": "{{count}} window",
     "windowMany": "{{count}} windows",
     "retry": "Retry",
