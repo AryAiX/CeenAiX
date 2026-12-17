@@ -91,18 +91,23 @@ export function useImagingStudies(
       return [];
     }
 
-    let query = supabase
+    if (role === 'patient') {
+      // QA-572: patients read their studies through this function, which leaves the
+      // report empty until radiology releases it (the table rule shows released only).
+      const { data, error } = await supabase.rpc('patient_list_imaging_studies');
+      if (error) {
+        throw error;
+      }
+      return ((data ?? []) as ImagingStudyRow[]).map(mapStudy);
+    }
+
+    const { data, error } = await supabase
       .from('lab_portal_imaging_studies')
       .select(
         'id, accession, patient_id, doctor_id, patient_name, doctor_name, clinic_name, modality, study_name, priority, status, room, scheduled_at, released_at, reviewed_at, findings, impression, recommendations, report_status, alerts, is_deleted'
       )
-      .eq('is_deleted', false);
-
-    query = role === 'doctor'
-      ? query.eq('doctor_id', userId)
-      : query.eq('patient_id', userId);
-
-    const { data, error } = await query
+      .eq('is_deleted', false)
+      .eq('doctor_id', userId)
       .order('scheduled_at', { ascending: false })
       .order('released_at', { ascending: false });
 
