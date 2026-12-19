@@ -288,6 +288,18 @@ everything:
    configured through function secrets (`AI_PROVIDER`, `AZURE_OPENAI_*`,
    `AZURE_SPEECH_*`). `OPENAI_API_KEY` is only a rollback path
    (`AI_PROVIDER=openai`).
+   - Resources: resource group `rg-ceenaix-uae-ai-prod` with
+     `oai-ceenaix-uae-prod` (deployment `gpt-4o`, version 2024-11-20, Global
+     Standard, 150K TPM, pay per token) and `spch-ceenaix-uae-prod` (Speech S0).
+     Global Standard stores data in the UAE but Microsoft may process requests
+     in other regions. Provisioned (regional) capacity was not chosen because of
+     cost.
+   - Content filter: custom policy `ceenaix-clinical` blocks hate, sexual,
+     violence and self-harm only at **high** severity (plus jailbreak and
+     protected text). The default policy blocked real clinical notes (for
+     example depression with suicidal thoughts, domestic-violence injuries).
+   - Rollback: `sudo /root/ai-rollback.sh` on the VM sets `AI_PROVIDER=openai`
+     and recreates only the `functions` container.
 6. **Realtime** is unused by CeenAiX and is left enabled to match upstream.
 7. **No reservation** has been purchased for this VM.
 

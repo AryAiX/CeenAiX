@@ -609,13 +609,13 @@
       },
       {
         "id": "ai",
-        "title": "AI features and sharing with OpenAI",
+        "title": "AI features and sharing with Microsoft",
         "items": [
-          "Who receives your data: CeenAiX AI features are powered by OpenAI, L.L.C., a company based in the United States. OpenAI processes the data on our behalf only to generate the AI response. It does not use the data to train its models, may keep it for up to 30 days to detect abuse, and then deletes it. Under its terms with us, OpenAI must keep the data confidential and secure and use it only to provide the service to CeenAiX, so it receives the same level of protection described in this policy.",
+          "Who receives your data: CeenAiX AI features use Microsoft Azure OpenAI and Azure AI Speech. Your data is stored in the UAE (Azure UAE North), but Microsoft may process AI requests in other regions. Microsoft uses the data only to provide the service to CeenAiX and does not use it to train AI models. Microsoft may keep prompts for up to 30 days to detect abuse, and then deletes them. Under its terms with us, Microsoft must keep the data confidential and secure.",
           "What is sent for the patient AI assistant: the messages you type and any files you attach; relevant parts of your CeenAiX health record (conditions, allergies, medications, appointments, lab results and consultation notes); and health details you shared with the assistant in earlier chats. For pre-visit forms, your answers are sent so an AI summary can be prepared for your doctor.",
-          "What is sent for the doctor consultation scribe: with the patient's consent, the consultation audio and transcript are sent to OpenAI so a draft clinical note can be written for the doctor to review.",
-          "Your permission: nothing is sent to OpenAI until you agree on the consent screen, which shows what is shared and with whom. Our servers refuse AI requests from accounts that have not agreed. You can withdraw permission at any time from the AI assistant screen; after that no new data is sent. If you do not agree, the rest of CeenAiX works as usual.",
-          "We do not sell your data or use it for advertising. Data sent to OpenAI is protected in transit with encryption.",
+          "What is sent for the doctor consultation scribe: with the patient's consent, the consultation audio and transcript are sent to Microsoft Azure so the audio can be transcribed and a draft clinical note written for the doctor to review.",
+          "Your permission: nothing is sent to the AI services until you agree on the consent screen, which shows what is shared and with whom. Our servers refuse AI requests from accounts that have not agreed. You can withdraw permission at any time from the AI assistant screen; after that no new data is sent. If you do not agree, the rest of CeenAiX works as usual.",
+          "We do not sell your data or use it for advertising. Data sent to Microsoft is protected in transit with encryption.",
           "AI output is labelled as AI-generated and links to the public health sources it is based on. It is general guidance and is not a diagnosis or a substitute for advice from your doctor. In an emergency, call 998 or your local emergency number."
         ]
       },
@@ -624,7 +624,7 @@
         "title": "Who we share information with",
         "items": [
           "Healthcare providers and organisations involved in your care on CeenAiX (doctors, clinics, pharmacies, laboratories, imaging centres and your insurer), only as needed for the services you use.",
-          "Service providers that run CeenAiX on our behalf under contract: Supabase (database, authentication and file storage), Vercel (website hosting), OpenAI (AI processing) and LiveKit (video consultations).",
+          "Service providers that run CeenAiX on our behalf under contract: Supabase (database, authentication and file storage), Vercel (website hosting), Microsoft (Azure OpenAI and Azure AI Speech for AI processing) and LiveKit (video consultations).",
           "Authorities, where the law requires us to, or to protect the safety of you or others."
         ]
       },
