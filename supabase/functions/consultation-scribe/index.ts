@@ -742,8 +742,8 @@ async function runNoteGeneration(args: {
   const outputLanguage = args.outputLanguage === 'ar' ? 'ar' : 'en';
   const languageInstruction =
     outputLanguage === 'ar'
-      ? 'Write all free-text fields in Modern Standard Arabic.'
-      : 'Write all free-text fields in English.';
+      ? 'Write every free-text field, including chief_complaint, in Modern Standard Arabic, translating from the transcript language when needed. Keep drug names, doses and ICD-10 codes as written.'
+      : 'Write every free-text field, including chief_complaint, in English, translating from the transcript language when needed.';
 
   const schema =
     '{"chief_complaint":"string","soap":{"subjective":"string","objective":"string","assessment":"string","plan":"string"},"symptoms":["string"],"medications":[{"name":"string","dosage":"string|null","frequency":"string|null","notes":"string|null"}],"diagnoses":[{"description":"string","icd10_code":"string|null"}],"follow_up":[{"action":"string","category":"lab_order|referral|appointment|other"}],"education_points":["string"]}';
