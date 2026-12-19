@@ -254,7 +254,7 @@ appointment_pre_visit_summaries
 
 ### AI Consultation Recording (Phase 2 — implemented)
 
-> Doctor Portal AI Scribe. Audio is captured in the Consultation Workspace, transcribed (Azure AI Speech), and turned into a reviewable SOAP note (GPT-4o on Azure OpenAI) via the `consultation-scribe` Edge Function. Consent and every recording event are logged immutably. Audio lives in the private `consultation-audio` Storage bucket (signed URLs only).
+> Doctor Portal AI Scribe. Audio is captured in the Consultation Workspace, transcribed (Azure AI Speech), and turned into a reviewable SOAP note (gpt-6.2-sol on Azure OpenAI) via the `consultation-scribe` Edge Function. Consent and every recording event are logged immutably. Audio lives in the private `consultation-audio` Storage bucket (signed URLs only).
 
 ```
 consultation_recordings

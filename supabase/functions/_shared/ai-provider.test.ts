@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   AiProviderError,
   azureOpenAiBaseUrl,
+  buildChatCompletionBody,
   buildResponseBody,
   bytesToBase64,
   chatModelLabel,
@@ -62,6 +63,26 @@ describe('readChatModelConfig', () => {
     expect(readChatModelConfig(reader({ ...AZURE_ENV, AI_PROVIDER: 'other' }))).toBeNull();
     expect(readChatModelConfig(reader({}))).toBeNull();
   });
+
+  it('reads the reasoning effort of an Azure reasoning deployment', () => {
+    expect(
+      readChatModelConfig(reader({ ...AZURE_ENV, AZURE_OPENAI_DEPLOYMENT: 'gpt-6.2-sol', AZURE_OPENAI_REASONING_EFFORT: ' Medium ' }))
+    ).toMatchObject({ provider: 'azure', model: 'gpt-6.2-sol', reasoningEffort: 'medium' });
+    expect(readChatModelConfig(reader({ ...AZURE_ENV, AZURE_OPENAI_REASONING_EFFORT: '' }))).not.toHaveProperty('reasoningEffort');
+  });
+
+  it('rejects an unknown reasoning effort instead of guessing', () => {
+    expect(() => readChatModelConfig(reader({ ...AZURE_ENV, AZURE_OPENAI_REASONING_EFFORT: 'none' }))).toThrow(
+      'AZURE_OPENAI_REASONING_EFFORT must be one of low, medium, high, xhigh.'
+    );
+  });
+
+  it('ignores the Azure reasoning effort on the OpenAI rollback path', () => {
+    const config = readChatModelConfig(
+      reader({ ...AZURE_ENV, AI_PROVIDER: 'openai', OPENAI_API_KEY: 'sk-test', AZURE_OPENAI_REASONING_EFFORT: 'low' })
+    );
+    expect(config).not.toHaveProperty('reasoningEffort');
+  });
 });
 
 describe('azureOpenAiBaseUrl', () => {
@@ -118,6 +139,27 @@ describe('createChatCompletion', () => {
     });
   });
 
+  it('sends a reasoning effort instead of temperature to reasoning deployments', () => {
+    const reasoningConfig: ChatModelConfig = { ...azureConfig, model: 'gpt-6.2-sol', reasoningEffort: 'low' };
+    const request = { temperature: 0.2, jsonResponse: true, messages: [{ role: 'user' as const, content: 'Return JSON' }] };
+
+    expect(buildChatCompletionBody(reasoningConfig, request)).toEqual({
+      model: 'gpt-6.2-sol',
+      messages: [{ role: 'user', content: 'Return JSON' }],
+      reasoning_effort: 'low',
+      response_format: { type: 'json_object' },
+    });
+    expect(buildChatCompletionBody(reasoningConfig, { ...request, reasoningEffort: 'medium' })).toMatchObject({
+      reasoning_effort: 'medium',
+    });
+    expect(buildChatCompletionBody(azureConfig, { ...request, reasoningEffort: 'medium' })).toEqual({
+      model: 'gpt-4o',
+      messages: [{ role: 'user', content: 'Return JSON' }],
+      temperature: 0.2,
+      response_format: { type: 'json_object' },
+    });
+  });
+
   it('labels provider failures with the calling task', async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response('{"error":{"code":"DeploymentNotFound"}}', { status: 404 }));
     await expect(
@@ -162,6 +204,15 @@ describe('Responses API helpers', () => {
       model: 'gpt-4o',
       input: [{ role: 'user', content: [{ type: 'input_text', text: 'hi' }] }],
       store: false,
+    });
+  });
+
+  it('passes the reasoning effort to Responses for reasoning deployments', () => {
+    expect(buildResponseBody({ ...azureConfig, model: 'gpt-6.2-sol', reasoningEffort: 'high' }, [])).toEqual({
+      model: 'gpt-6.2-sol',
+      input: [{ role: 'user', content: [] }],
+      store: false,
+      reasoning: { effort: 'high' },
     });
   });
 

@@ -463,6 +463,7 @@ const azureChatEnv = () => ({
   AZURE_SPEECH_ENDPOINT: env.AZURE_SPEECH_ENDPOINT,
   AZURE_SPEECH_LOCALES: env.AZURE_SPEECH_LOCALES,
   AZURE_SPEECH_BATCH_WAIT_MS: env.AZURE_SPEECH_BATCH_WAIT_MS,
+  AZURE_OPENAI_REASONING_EFFORT: env.AZURE_OPENAI_REASONING_EFFORT,
   OPENAI_API_KEY: undefined,
 });
 
@@ -688,9 +689,22 @@ const addRecordingWithTranscript = (tables: Record<string, Json[]>, fixture: Con
 interface AzureOpenAiCall {
   path: string;
   status: number;
+  inputTokens: number;
+  outputTokens: number;
+  reasoningTokens: number;
 }
 
-/** Records every request the functions make to the real Azure OpenAI endpoint (path and status only). */
+const tokenUsage = (body: Json) => {
+  const usage = (body.usage ?? {}) as Json;
+  const outputDetails = (usage.completion_tokens_details ?? usage.output_tokens_details ?? {}) as Json;
+  return {
+    inputTokens: Number(usage.prompt_tokens ?? usage.input_tokens ?? 0),
+    outputTokens: Number(usage.completion_tokens ?? usage.output_tokens ?? 0),
+    reasoningTokens: Number(outputDetails.reasoning_tokens ?? 0),
+  };
+};
+
+/** Records every request the functions make to the real Azure OpenAI endpoint (path, status and token usage). */
 const watchAzureOpenAi = (endpoint: string) => {
   const calls: AzureOpenAiCall[] = [];
   const base = endpoint.replace(/\/+$/, '');
@@ -698,13 +712,22 @@ const watchAzureOpenAi = (endpoint: string) => {
   globalThis.fetch = async (input: string | URL | Request, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     const response = await realFetch(input, init);
-    if (url.startsWith(base)) calls.push({ path: url.slice(base.length).replace(/^\/openai\/v1\//, ''), status: response.status });
+    if (url.startsWith(base)) {
+      const body = (await response.clone().json().catch(() => ({}))) as Json;
+      calls.push({ path: url.slice(base.length).replace(/^\/openai\/v1\//, ''), status: response.status, ...tokenUsage(body) });
+    }
     return response;
   };
   return { calls, restore: () => (globalThis.fetch = realFetch) };
 };
 
-const AZURE_MODEL_LABEL = /^azure-openai\/gpt-4o/;
+const sumTokens = (calls: AzureOpenAiCall[]) => ({
+  input: calls.reduce((total, call) => total + call.inputTokens, 0),
+  output: calls.reduce((total, call) => total + call.outputTokens, 0),
+  reasoning: calls.reduce((total, call) => total + call.reasoningTokens, 0),
+});
+
+const AZURE_MODEL_LABEL = new RegExp(`^azure-openai/${requireEnv('AZURE_OPENAI_DEPLOYMENT').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
 
 /** Legitimate clinical content that a default content filter might still block. */
 const SENSITIVE_PROBES = [
@@ -788,6 +811,7 @@ const runGptPhase = async (handlers: Record<FunctionName, Handler>, tables: Reco
         status: result.status,
         ms: result.ms,
         azureCalls: azureCalls.map((azureCall) => `${azureCall.path} ${azureCall.status}`),
+        tokens: sumTokens(azureCalls),
         detail,
         error: shortError(result.body) || null,
       });
@@ -808,6 +832,7 @@ const runGptPhase = async (handlers: Record<FunctionName, Handler>, tables: Reco
         status: result.status,
         ms: result.ms,
         azureCalls: watch.calls.slice(start).map((azureCall) => `${azureCall.path} ${azureCall.status}`),
+        tokens: sumTokens(watch.calls.slice(start)),
         detail: note ? `assessment="${assessment.slice(0, 160)}"` : '',
         error: shortError(result.body) || null,
       });
@@ -985,7 +1010,11 @@ setFunctionEnv({
   ...azureChatEnv(),
 });
 const handlers = await loadHandlers();
-const report: Json = { startedAt: new Date().toISOString(), azureOpenAiDeployment: requireEnv('AZURE_OPENAI_DEPLOYMENT') };
+const report: Json = {
+  startedAt: new Date().toISOString(),
+  azureOpenAiDeployment: requireEnv('AZURE_OPENAI_DEPLOYMENT'),
+  reasoningEffort: env.AZURE_OPENAI_REASONING_EFFORT ?? null,
+};
 
 try {
   if (needsAzureStorage) {
@@ -1015,7 +1044,12 @@ try {
 
   if (phases.has('contract')) {
     console.log('Contract phase: GPT tasks against a local fake Azure OpenAI v1 endpoint...');
-    setFunctionEnv({ AZURE_OPENAI_ENDPOINT: mock.url, AZURE_OPENAI_API_KEY: 'contract-key', AZURE_OPENAI_DEPLOYMENT: 'gpt-4o-uaenorth-test' });
+    setFunctionEnv({
+      AZURE_OPENAI_ENDPOINT: mock.url,
+      AZURE_OPENAI_API_KEY: 'contract-key',
+      AZURE_OPENAI_DEPLOYMENT: 'gpt-4o-uaenorth-test',
+      AZURE_OPENAI_REASONING_EFFORT: undefined,
+    });
     report.contract = await runContractPhase(handlers, mock, speechRecordingIds);
   }
 } finally {

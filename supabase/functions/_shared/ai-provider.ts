@@ -4,6 +4,9 @@
 //   AI_PROVIDER=azure    Azure OpenAI only: AZURE_OPENAI_ENDPOINT (resource endpoint, e.g.
 //                        https://<resource>.openai.azure.com), AZURE_OPENAI_API_KEY and
 //                        AZURE_OPENAI_DEPLOYMENT (deployment name; Global Standard or Provisioned alike).
+//                        AZURE_OPENAI_REASONING_EFFORT (low|medium|high|xhigh) marks the deployment as a
+//                        reasoning model: requests send that effort and never send temperature, which
+//                        reasoning models reject. Leave it unset for gpt-4o.
 //   AI_PROVIDER=openai   OpenAI public API only: OPENAI_API_KEY.
 //   unset                Azure when all three Azure settings exist, otherwise OpenAI when OPENAI_API_KEY exists.
 // An explicit AI_PROVIDER never falls back to the other provider, so a UAE deployment cannot silently
@@ -11,6 +14,9 @@
 
 export type EnvReader = (name: string) => string | undefined;
 export type AiProviderName = 'azure' | 'openai';
+export type ReasoningEffort = 'low' | 'medium' | 'high' | 'xhigh';
+
+const REASONING_EFFORTS: readonly ReasoningEffort[] = ['low', 'medium', 'high', 'xhigh'];
 
 export const OPENAI_CHAT_MODEL = 'gpt-4o';
 const OPENAI_BASE_URL = 'https://api.openai.com/v1';
@@ -22,7 +28,16 @@ export interface ChatModelConfig {
   headers: Record<string, string>;
   /** Model name for OpenAI, deployment name for Azure OpenAI. */
   model: string;
+  /** Set only for reasoning deployments; default effort for every request. */
+  reasoningEffort?: ReasoningEffort;
 }
+
+const readReasoningEffort = (env: EnvReader): ReasoningEffort | undefined => {
+  const value = env('AZURE_OPENAI_REASONING_EFFORT')?.trim().toLowerCase();
+  if (!value) return undefined;
+  if ((REASONING_EFFORTS as readonly string[]).includes(value)) return value as ReasoningEffort;
+  throw new Error(`AZURE_OPENAI_REASONING_EFFORT must be one of ${REASONING_EFFORTS.join(', ')}.`);
+};
 
 export const resolveAiProvider = (
   env: EnvReader,
@@ -51,7 +66,14 @@ export const readChatModelConfig = (env: EnvReader): ChatModelConfig | null => {
   });
 
   if (provider === 'azure' && endpoint && azureKey && deployment) {
-    return { provider, baseUrl: azureOpenAiBaseUrl(endpoint), headers: { 'api-key': azureKey }, model: deployment };
+    const reasoningEffort = readReasoningEffort(env);
+    return {
+      provider,
+      baseUrl: azureOpenAiBaseUrl(endpoint),
+      headers: { 'api-key': azureKey },
+      model: deployment,
+      ...(reasoningEffort ? { reasoningEffort } : {}),
+    };
   }
   if (provider === 'openai' && openAiKey) {
     return { provider, baseUrl: OPENAI_BASE_URL, headers: { Authorization: `Bearer ${openAiKey}` }, model: OPENAI_CHAT_MODEL };
@@ -84,8 +106,11 @@ export interface ChatMessage {
 
 export interface ChatCompletionRequest {
   messages: ChatMessage[];
+  /** Ignored for reasoning deployments. */
   temperature?: number;
   jsonResponse?: boolean;
+  /** Overrides the deployment's default effort; ignored for non-reasoning deployments. */
+  reasoningEffort?: ReasoningEffort;
 }
 
 export interface ChatCompletionResult {
@@ -125,7 +150,11 @@ const postJson = async (config: ChatModelConfig, path: string, body: unknown, op
 export const buildChatCompletionBody = (config: ChatModelConfig, request: ChatCompletionRequest) => ({
   model: config.model,
   messages: request.messages,
-  ...(typeof request.temperature === 'number' ? { temperature: request.temperature } : {}),
+  ...(config.reasoningEffort
+    ? { reasoning_effort: request.reasoningEffort ?? config.reasoningEffort }
+    : typeof request.temperature === 'number'
+      ? { temperature: request.temperature }
+      : {}),
   ...(request.jsonResponse ? { response_format: { type: 'json_object' } } : {}),
 });
 
@@ -156,6 +185,7 @@ export const buildResponseBody = (config: ChatModelConfig, content: ResponseInpu
   model: config.model,
   input: [{ role: 'user', content }],
   store: false,
+  ...(config.reasoningEffort ? { reasoning: { effort: config.reasoningEffort } } : {}),
 });
 
 export const extractResponseOutputText = (responseJson: Record<string, unknown>): string => {

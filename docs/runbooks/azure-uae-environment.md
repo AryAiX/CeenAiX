@@ -284,22 +284,29 @@ everything:
 3. **Region = UAE North.** UAE Central was not chosen (fewer SKUs).
 4. **Keys are self-generated** and differ from the Supabase Cloud keys. Anon and
    service-role JWTs are signed with the generated `JWT_SECRET` (HS256).
-5. **AI** runs on Azure OpenAI (gpt-4o) and Azure AI Speech in UAE North,
+5. **AI** runs on Azure OpenAI (gpt-6.2-sol) and Azure AI Speech in UAE North,
    configured through function secrets (`AI_PROVIDER`, `AZURE_OPENAI_*`,
    `AZURE_SPEECH_*`). `OPENAI_API_KEY` is only a rollback path
    (`AI_PROVIDER=openai`).
    - Resources: resource group `rg-ceenaix-uae-ai-prod` with
-     `oai-ceenaix-uae-prod` (deployment `gpt-4o`, version 2024-11-20, Global
-     Standard, 150K TPM, pay per token) and `spch-ceenaix-uae-prod` (Speech S0).
-     Global Standard stores data in the UAE but Microsoft may process requests
-     in other regions. Provisioned (regional) capacity was not chosen because of
-     cost.
+     `oai-ceenaix-uae-prod` and `spch-ceenaix-uae-prod` (Speech S0). The OpenAI
+     account has two Global Standard deployments, each 150K TPM, pay per token:
+     `gpt-6.2-sol` (version 2026-11-17, no auto-upgrade; live) and `gpt-4o`
+     (version 2024-11-20; kept for rollback). Global Standard stores data in the
+     UAE but Microsoft may process requests in other regions. Provisioned
+     (regional) capacity was not chosen because of cost.
+   - gpt-6.2-sol is a reasoning model: `AZURE_OPENAI_DEPLOYMENT=gpt-6.2-sol` and
+     `AZURE_OPENAI_REASONING_EFFORT=medium`. Live cues always use `low`.
    - Content filter: custom policy `ceenaix-clinical` blocks hate, sexual,
-     violence and self-harm only at **high** severity (plus jailbreak and
-     protected text). The default policy blocked real clinical notes (for
-     example depression with suicidal thoughts, domestic-violence injuries).
-   - Rollback: `sudo /root/ai-rollback.sh` on the VM sets `AI_PROVIDER=openai`
-     and recreates only the `functions` container.
+     violence and self-harm only at **high** severity; jailbreak and protected
+     material are annotate-only. The default policy blocked real clinical notes
+     (for example depression with suicidal thoughts, domestic-violence
+     injuries). Making the four harm categories non-blocking needs Microsoft's
+     modified content filtering approval.
+   - Rollback on the VM (each recreates only the `functions` container):
+     `sudo /root/ai-model-rollback.sh` puts the model back on `gpt-4o` (unsets
+     the reasoning effort); `sudo /root/ai-rollback.sh` sets
+     `AI_PROVIDER=openai`.
 6. **Realtime** is unused by CeenAiX and is left enabled to match upstream.
 7. **No reservation** has been purchased for this VM.
 

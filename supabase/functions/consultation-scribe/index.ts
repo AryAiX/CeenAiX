@@ -930,6 +930,8 @@ async function runLiveCues(args: {
     args.chat,
     {
       temperature: 0.2,
+      // Polled every 18 s during a live consultation, so keep reasoning minimal.
+      reasoningEffort: 'low',
       jsonResponse: true,
       messages: [
         {
