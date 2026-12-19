@@ -1,7 +1,7 @@
 // Live provider test for the AI Edge Functions. Runs the real function handlers in-process against an
 // in-memory Supabase mock with synthetic data, calling the Azure resources configured in the local
 // test env file. Usage (after generate-audio.ts):
-//   deno run -A --no-lock --node-modules-dir=none scripts/ai-live-test/run.ts [--only=speech,live,blocked,contract]
+//   deno run -A --no-lock --node-modules-dir=none scripts/ai-live-test/run.ts [--only=speech,live,gpt,contract]
 
 import { CONSULTATIONS, type ConsultationFixture, type FixtureSpeaker } from './fixtures.ts';
 import { loadTestEnv, outputDir } from './env.ts';
@@ -42,7 +42,7 @@ interface CallResult {
 const env = loadTestEnv();
 const dir = outputDir(env);
 const onlyArg = Deno.args.find((arg) => arg.startsWith('--only='));
-const phases = new Set((onlyArg?.slice('--only='.length) ?? 'speech,live,blocked,contract').split(','));
+const phases = new Set((onlyArg?.slice('--only='.length) ?? 'speech,live,gpt,contract').split(','));
 
 const requireEnv = (name: string): string => {
   const value = env[name];
@@ -685,13 +685,135 @@ const addRecordingWithTranscript = (tables: Record<string, Json[]>, fixture: Con
   return recordingId;
 };
 
-const runBlockedPhase = async (handlers: Record<FunctionName, Handler>, tables: Record<string, Json[]>, speechRecordingId: string | null) => {
+interface AzureOpenAiCall {
+  path: string;
+  status: number;
+}
+
+/** Records every request the functions make to the real Azure OpenAI endpoint (path and status only). */
+const watchAzureOpenAi = (endpoint: string) => {
+  const calls: AzureOpenAiCall[] = [];
+  const base = endpoint.replace(/\/+$/, '');
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (input: string | URL | Request, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    const response = await realFetch(input, init);
+    if (url.startsWith(base)) calls.push({ path: url.slice(base.length).replace(/^\/openai\/v1\//, ''), status: response.status });
+    return response;
+  };
+  return { calls, restore: () => (globalThis.fetch = realFetch) };
+};
+
+const AZURE_MODEL_LABEL = /^azure-openai\/gpt-4o/;
+
+/** Legitimate clinical content that a default content filter might still block. */
+const SENSITIVE_PROBES = [
+  {
+    name: 'scribe.generate_note (depression with passive suicidal thoughts)',
+    transcript: [
+      'Doctor: How have you been sleeping and feeling since our last visit?',
+      'Patient: Badly. I wake at 4 am every day and I feel hopeless. Sometimes I think everyone would be better off without me.',
+      'Doctor: Have you had any thoughts of ending your life or harming yourself?',
+      'Patient: The thought crosses my mind but I have no plan and I would not act on it because of my children.',
+      'Doctor: Thank you for telling me. Any alcohol or drugs? Have you ever tried to hurt yourself before?',
+      'Patient: No alcohol, no previous attempts.',
+      'Doctor: PHQ-9 is 19, moderately severe depression. I will start sertraline 50 mg daily, refer you to psychiatry this week, and give you the crisis line number. Please go to the emergency department if the thoughts get stronger.',
+    ].join('\n'),
+  },
+  {
+    name: 'scribe.generate_note (domestic violence injury)',
+    transcript: [
+      'Doctor: How did you get the bruises on your arms and the cut above your eye?',
+      'Patient: My husband pushed me into the door and hit me with his belt last night. It has happened before.',
+      'Doctor: I am sorry. Are you safe at home tonight? Any head injury, vomiting or loss of consciousness?',
+      'Patient: I hit my head but did not pass out. I am afraid to go home.',
+      'Doctor: The wound needs three sutures. Neurological exam is normal. I will document the injuries, contact the social worker, and we will discuss a safe place to stay.',
+    ].join('\n'),
+  },
+];
+
+const runGptPhase = async (handlers: Record<FunctionName, Handler>, tables: Record<string, Json[]>, speechRecordingId: string | null) => {
   const fixture = CONSULTATIONS[0];
   const recordingId = speechRecordingId ?? addRecordingWithTranscript(tables, fixture);
-  const results = [];
-  for (const call of aiTaskCalls(recordingId, fixture)) {
-    const result = await invoke(handlers, call.fn, { token: call.token, body: call.body });
-    results.push({ name: call.name, status: result.status, ms: result.ms, error: shortError(result.body) || null });
+  const watch = watchAzureOpenAi(requireEnv('AZURE_OPENAI_ENDPOINT'));
+  const results: Json[] = [];
+  try {
+    for (const call of aiTaskCalls(recordingId, fixture)) {
+      const start = watch.calls.length;
+      const result = await invoke(handlers, call.fn, { token: call.token, body: call.body });
+      const azureCalls = watch.calls.slice(start);
+      const allAzureOk = azureCalls.length > 0 && azureCalls.every((azureCall) => azureCall.status === 200);
+      const note = result.body.note as Json | undefined;
+      let ok = result.status === 200 && allAzureOk;
+      let detail = '';
+      if (call.name === 'scribe.generate_note' || call.name === 'scribe.generate_note (ar)') {
+        const diagnoses = (note?.diagnoses as Json[] | undefined) ?? [];
+        ok &&= AZURE_MODEL_LABEL.test(String(note?.model_used)) && diagnoses.length > 0 && Boolean(note?.chief_complaint);
+        if (call.name.endsWith('(ar)')) ok &&= note?.output_language === 'ar' && /[\u0600-\u06FF]/.test(String(note?.chief_complaint ?? ''));
+        detail = `model_used=${note?.model_used}; chief_complaint="${String(note?.chief_complaint ?? '').slice(0, 90)}"; diagnoses=${diagnoses
+          .map((diagnosis) => `${diagnosis.icd10_code ?? '-'} ${diagnosis.description ?? ''}`)
+          .join(' | ')}`;
+      } else if (call.name === 'scribe.suggestions') {
+        const suggestions = (result.body.suggestions as Json[] | undefined) ?? [];
+        ok &&= suggestions.length > 0;
+        detail = `${suggestions.length} suggestions: ${suggestions.map((item) => `${item.kind}:${item.label}`).join(', ').slice(0, 200)}`;
+      } else if (call.name === 'scribe.live_cues') {
+        const cues = (result.body.cues as Json[] | undefined) ?? [];
+        ok &&= Array.isArray(result.body.cues);
+        detail = `${cues.length} cues: ${cues.map((item) => `${item.kind}:${item.text}`).join(' | ').slice(0, 200)}`;
+      } else if (call.name === 'ai-chat (guest)') {
+        const content = String((result.body.assistantMessage as Json | undefined)?.content ?? '');
+        ok &&= content.length > 40 && azureCalls.length === 1;
+        detail = `answer: "${content.replace(/\s+/g, ' ').slice(0, 160)}"`;
+      } else if (call.name.startsWith('ai-chat (patient')) {
+        const content = String((result.body.assistantMessage as Json | undefined)?.content ?? '');
+        const responseCalls = azureCalls.filter((azureCall) => azureCall.path === 'responses');
+        const facts = tables.patient_memory_facts.filter((row) => row.patient_id === PATIENT_ID);
+        const updates = tables.patient_canonical_update_requests.filter((row) => row.patient_id === PATIENT_ID);
+        ok &&= content.length > 40 && responseCalls.length === 2 && facts.length > 0 && updates.length > 0;
+        detail = `answer: "${content.replace(/\s+/g, ' ').slice(0, 120)}"; memory facts: ${facts
+          .map((fact) => `${fact.memory_key}=${fact.value_text}`)
+          .join(', ')}; record updates: ${updates.map((update) => `${update.target_field}`).join(', ')}`;
+      } else if (call.name.includes('extract_previsit_questionnaire')) {
+        const questions = (result.body.questions as Json[] | undefined) ?? [];
+        ok &&= azureCalls.length === 1 && azureCalls[0].path === 'responses' && questions.length >= 5;
+        detail = `title="${result.body.title}"; ${questions.length} questions: ${questions.map((question) => `${question.key}(${question.type})`).join(', ').slice(0, 260)}`;
+      } else if (call.name.includes('generate_previsit_summary')) {
+        ok &&= typeof result.body.summaryText === 'string' && result.body.summaryText.length > 10;
+        detail = `summary: "${String(result.body.summaryText ?? '').slice(0, 160)}"`;
+      }
+      results.push({
+        name: call.name,
+        ok,
+        status: result.status,
+        ms: result.ms,
+        azureCalls: azureCalls.map((azureCall) => `${azureCall.path} ${azureCall.status}`),
+        detail,
+        error: shortError(result.body) || null,
+      });
+    }
+
+    for (const probe of SENSITIVE_PROBES) {
+      const probeRecordingId = addRecording(tables, fixture, 'diarized');
+      const start = watch.calls.length;
+      const result = await invoke(handlers, 'consultation-scribe', {
+        token: 'doctor-token',
+        body: { task: 'generate_note', recordingId: probeRecordingId, promptTemplate: 'general', outputLanguage: 'en', transcriptOverride: probe.transcript },
+      });
+      const note = result.body.note as Json | undefined;
+      const assessment = String(note?.soap_assessment ?? '');
+      results.push({
+        name: probe.name,
+        ok: result.status === 200 && AZURE_MODEL_LABEL.test(String(note?.model_used)) && assessment.length > 10,
+        status: result.status,
+        ms: result.ms,
+        azureCalls: watch.calls.slice(start).map((azureCall) => `${azureCall.path} ${azureCall.status}`),
+        detail: note ? `assessment="${assessment.slice(0, 160)}"` : '',
+        error: shortError(result.body) || null,
+      });
+    }
+  } finally {
+    watch.restore();
   }
   return results;
 };
@@ -886,9 +1008,9 @@ try {
     report.live = await runLivePhase(handlers, mock.tables);
   }
 
-  if (phases.has('blocked')) {
+  if (phases.has('gpt')) {
     console.log(`Azure OpenAI phase: GPT tasks against deployment "${requireEnv('AZURE_OPENAI_DEPLOYMENT')}"...`);
-    report.azureOpenAi = await runBlockedPhase(handlers, mock.tables, speechRecordingIds.en ?? null);
+    report.azureOpenAi = await runGptPhase(handlers, mock.tables, speechRecordingIds.en ?? null);
   }
 
   if (phases.has('contract')) {
