@@ -13,7 +13,7 @@ AI-native healthcare platform for the UAE market. Patients find doctors, book ap
 | Frontend | React 18 + TypeScript + Vite 5 + Tailwind CSS 3 |
 | Routing | React Router 7 |
 | Backend | Supabase (Postgres + Auth + Storage + Edge Functions + Realtime) |
-| AI | OpenAI GPT-4o (chat, clinical support, OCR), Whisper (transcription), text-embedding-3-small (search) |
+| AI | GPT-4o on Azure OpenAI in UAE North (chat, clinical support, OCR), Azure AI Speech in UAE North (transcription), text-embedding-3-small (search) |
 | Video | LiveKit (WebRTC SFU) — Phase 2 |
 | Payments | Stripe — Phase 2 |
 | Notifications | FCM (push), Twilio (SMS/OTP), Resend (email) |

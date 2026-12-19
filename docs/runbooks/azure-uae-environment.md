@@ -77,8 +77,9 @@ bound to loopback on the VM and are never reachable from the Internet.
   sender `CeenAiX <no-reply@mail.ceenaix.com>`). Previous Azure Communication
   Services settings are kept in `/opt/supabase/.env.bak-acs` as a fallback. Treat
   that file as sensitive.
-- Edge Function secrets (for example `OPENAI_API_KEY`, LiveKit keys) are passed
-  through `docker-compose.override.yml` from `.env`.
+- Edge Function secrets (for example the `AZURE_OPENAI_*` / `AZURE_SPEECH_*` AI
+  secrets, `SUPABASE_PUBLIC_URL`, LiveKit keys) are passed through
+  `docker-compose.override.yml` from `.env`.
 - The VM's `~/.backup.env` holds a write-only SAS for the backup container.
 
 ## Backups and recovery
@@ -283,8 +284,22 @@ everything:
 3. **Region = UAE North.** UAE Central was not chosen (fewer SKUs).
 4. **Keys are self-generated** and differ from the Supabase Cloud keys. Anon and
    service-role JWTs are signed with the generated `JWT_SECRET` (HS256).
-5. **OpenAI** uses the existing `OPENAI_API_KEY` as a function secret. No new
-   vendors.
+5. **AI** runs on Azure OpenAI (gpt-4o) and Azure AI Speech in UAE North,
+   configured through function secrets (`AI_PROVIDER`, `AZURE_OPENAI_*`,
+   `AZURE_SPEECH_*`). `OPENAI_API_KEY` is only a rollback path
+   (`AI_PROVIDER=openai`).
+   - Resources: resource group `rg-ceenaix-uae-ai-prod` with
+     `oai-ceenaix-uae-prod` (deployment `gpt-4o`, version 2024-11-20, Global
+     Standard, 150K TPM, pay per token) and `spch-ceenaix-uae-prod` (Speech S0).
+     Global Standard stores data in the UAE but Microsoft may process requests
+     in other regions. Provisioned (regional) capacity was not chosen because of
+     cost.
+   - Content filter: custom policy `ceenaix-clinical` blocks hate, sexual,
+     violence and self-harm only at **high** severity (plus jailbreak and
+     protected text). The default policy blocked real clinical notes (for
+     example depression with suicidal thoughts, domestic-violence injuries).
+   - Rollback: `sudo /root/ai-rollback.sh` on the VM sets `AI_PROVIDER=openai`
+     and recreates only the `functions` container.
 6. **Realtime** is unused by CeenAiX and is left enabled to match upstream.
 7. **No reservation** has been purchased for this VM.
 

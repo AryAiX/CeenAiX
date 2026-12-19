@@ -1320,7 +1320,7 @@ export const PatientAIChat: React.FC = () => {
                 </p>
                 {aiConsentGiven ? (
                   <p className="mt-1 text-center text-xs text-white/30" data-testid="ai-consent-status">
-                    {t('ai.consent.sharedWithOpenAi')}{' '}
+                    {t('ai.consent.sharedWithAiProvider')}{' '}
                     <button
                       type="button"
                       onClick={() => void withdrawAiDataConsent().catch(() => setSendError(t('ai.consent.saveError')))}
