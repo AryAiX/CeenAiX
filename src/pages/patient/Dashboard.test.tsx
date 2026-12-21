@@ -212,12 +212,12 @@ describe('PatientDashboard', () => {
           is_dispensed: false,
         },
       ];
-      tables.medication_logs = [];
+      tables.medication_dose_logs = [];
       mockDatabase();
       const from = vi.mocked(supabase.from).getMockImplementation()!;
       vi.mocked(supabase.from).mockImplementation(((table: string) => {
         const builder = from(table) as unknown as Record<string, unknown>;
-        if (table === 'medication_logs') {
+        if (table === 'medication_dose_logs') {
           builder.upsert = vi.fn(() =>
             Promise.resolve({ data: null, error: new Error(RAW) })
           );
@@ -236,6 +236,50 @@ describe('PatientDashboard', () => {
       } finally {
         process.off('unhandledRejection', unhandled);
       }
+    });
+
+    it('keeps a twice-daily medicine open until the second dose is marked (QA-586)', async () => {
+      await i18n.changeLanguage('en');
+      tables.prescriptions = [{ id: 'rx-1', status: 'active', prescribed_at: inDays(-10) }];
+      tables.prescription_items = [
+        {
+          id: 'item-2x',
+          prescription_id: 'rx-1',
+          medication_catalog_id: null,
+          medication_name: 'Twicemed',
+          medication_name_ar: null,
+          dosage: '500 mg',
+          frequency: 'Twice daily',
+          duration: '30 days',
+          frequency_code: null,
+          duration_code: null,
+          is_dispensed: false,
+        },
+      ];
+      tables.medication_dose_logs = [];
+      mockDatabase();
+      const from = vi.mocked(supabase.from).getMockImplementation()!;
+      const saved: Array<Record<string, unknown>> = [];
+      vi.mocked(supabase.from).mockImplementation(((table: string) => {
+        const builder = from(table) as unknown as Record<string, unknown>;
+        if (table === 'medication_dose_logs') {
+          builder.upsert = vi.fn((row: Record<string, unknown>) => {
+            saved.push(row);
+            return Promise.resolve({ data: null, error: null });
+          });
+        }
+        return builder;
+      }) as never);
+
+      renderDashboard();
+      await userEvent.click(await screen.findByRole('button', { name: /Mark dose 1 of 2/ }));
+      // the first dose alone does not mark the day: the second dose is still open
+      expect(await screen.findByRole('button', { name: /Mark dose 2 of 2/ })).toBeInTheDocument();
+      expect(saved[0]).toMatchObject({ prescription_item_id: 'item-2x', dose_number: 1 });
+
+      await userEvent.click(screen.getByRole('button', { name: /Mark dose 2 of 2/ }));
+      await waitFor(() => expect(screen.queryByRole('button', { name: /Mark dose/ })).not.toBeInTheDocument());
+      expect(saved[1]).toMatchObject({ prescription_item_id: 'item-2x', dose_number: 2 });
     });
   });
   describe('HbA1c trend wording (QA-539)', () => {

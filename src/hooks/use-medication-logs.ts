@@ -3,11 +3,16 @@ import { CLINIC_TIME_ZONE, calendarDayKeyInTimeZone } from '../lib/i18n-ui';
 import { supabase } from '../lib/supabase';
 
 export interface UseMedicationLogsResult {
-  takenItemIds: Set<string>;
-  takenByDate: Record<string, Set<string>>;
+  /** QA-586: dose numbers (1, 2, ...) marked taken, by UAE date and medicine. */
+  takenDosesByDate: Record<string, Record<string, Set<number>>>;
+  /** Dose numbers marked taken for a medicine on a date (default: today, UAE day). */
+  takenDoses: (prescriptionItemId: string, date?: string) => Set<number>;
+  /** True when every dose of the day is marked (dosesPerDay from markableDosesPerDay). */
+  isFullyTaken: (prescriptionItemId: string, dosesPerDay: number, date?: string) => boolean;
   loading: boolean;
   error: string | null;
-  markTaken: (prescriptionItemId: string) => Promise<void>;
+  /** Marks one dose (1-based) of today as taken. */
+  markTaken: (prescriptionItemId: string, doseNumber: number) => Promise<void>;
   clearError: () => void;
 }
 
@@ -26,16 +31,32 @@ export function lastSevenIsoDates(): string[] {
   return dates;
 }
 
+/** QA-586: true when doses 1..dosesPerDay of a medicine are all marked on that date. */
+export function allDosesMarked(
+  takenDosesByDate: Record<string, Record<string, Set<number>>>,
+  prescriptionItemId: string,
+  dosesPerDay: number,
+  date: string
+): boolean {
+  const marked = takenDosesByDate[date]?.[prescriptionItemId];
+  if (!marked) return false;
+  for (let dose = 1; dose <= Math.max(1, dosesPerDay); dose += 1) {
+    if (!marked.has(dose)) return false;
+  }
+  return true;
+}
+
+/** Today's date key (UAE calendar day). */
+export const todayMedicationDate = () => todayIsoDate();
+
 export function useMedicationLogs(userId: string | null | undefined): UseMedicationLogsResult {
-  const [takenItemIds, setTakenItemIds] = useState<Set<string>>(new Set());
-  const [takenByDate, setTakenByDate] = useState<Record<string, Set<string>>>({});
+  const [takenDosesByDate, setTakenDosesByDate] = useState<Record<string, Record<string, Set<number>>>>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!userId) {
-      setTakenItemIds(new Set());
-      setTakenByDate({});
+      setTakenDosesByDate({});
       return;
     }
 
@@ -44,10 +65,10 @@ export function useMedicationLogs(userId: string | null | undefined): UseMedicat
     setError(null);
 
     const loadLogs = async () => {
-      const today = todayIsoDate();
+      // QA-586 (A-025): one row per dose, so a missed second dose of the day stays visible.
       const { data, error: fetchError } = await supabase
-        .from('medication_logs')
-        .select('prescription_item_id, taken_date')
+        .from('medication_dose_logs')
+        .select('prescription_item_id, taken_date, dose_number')
         .eq('patient_id', userId)
         .gte('taken_date', lastSevenIsoDates()[0]);
 
@@ -58,15 +79,12 @@ export function useMedicationLogs(userId: string | null | undefined): UseMedicat
         return;
       }
 
-      const byDate: Record<string, Set<string>> = {};
-      for (const row of data ?? []) {
-        const date = row.taken_date;
-        const ids = byDate[date] ?? new Set<string>();
-        ids.add(row.prescription_item_id);
-        byDate[date] = ids;
+      const byDate: Record<string, Record<string, Set<number>>> = {};
+      for (const row of (data ?? []) as Array<{ prescription_item_id: string; taken_date: string; dose_number: number }>) {
+        const forDate = (byDate[row.taken_date] ??= {});
+        (forDate[row.prescription_item_id] ??= new Set<number>()).add(row.dose_number);
       }
-      setTakenByDate(byDate);
-      setTakenItemIds(byDate[today] ?? new Set());
+      setTakenDosesByDate(byDate);
       setLoading(false);
     };
 
@@ -82,19 +100,26 @@ export function useMedicationLogs(userId: string | null | undefined): UseMedicat
     };
   }, [userId]);
 
-  const markTaken = async (prescriptionItemId: string) => {
+  const takenDoses = (prescriptionItemId: string, date: string = todayIsoDate()) =>
+    takenDosesByDate[date]?.[prescriptionItemId] ?? new Set<number>();
+
+  const isFullyTaken = (prescriptionItemId: string, dosesPerDay: number, date: string = todayIsoDate()) =>
+    allDosesMarked(takenDosesByDate, prescriptionItemId, dosesPerDay, date);
+
+  const markTaken = async (prescriptionItemId: string, doseNumber: number) => {
     if (!userId) return;
     setError(null);
 
     const today = todayIsoDate();
-    const { error: upsertError } = await supabase.from('medication_logs').upsert(
+    const { error: upsertError } = await supabase.from('medication_dose_logs').upsert(
       {
         patient_id: userId,
         prescription_item_id: prescriptionItemId,
         taken_date: today,
+        dose_number: doseNumber,
         taken_at: new Date().toISOString(),
       },
-      { onConflict: 'patient_id,prescription_item_id,taken_date' }
+      { onConflict: 'patient_id,prescription_item_id,taken_date,dose_number' }
     );
 
     if (upsertError) {
@@ -102,17 +127,17 @@ export function useMedicationLogs(userId: string | null | undefined): UseMedicat
       throw upsertError;
     }
 
-    setTakenItemIds((prev) => new Set([...prev, prescriptionItemId]));
-    setTakenByDate((prev) => {
-      const nextForToday = new Set(prev[today] ?? []);
-      nextForToday.add(prescriptionItemId);
-      return { ...prev, [today]: nextForToday };
+    setTakenDosesByDate((prev) => {
+      const forToday = { ...(prev[today] ?? {}) };
+      forToday[prescriptionItemId] = new Set([...(forToday[prescriptionItemId] ?? []), doseNumber]);
+      return { ...prev, [today]: forToday };
     });
   };
 
   return {
-    takenItemIds,
-    takenByDate,
+    takenDosesByDate,
+    takenDoses,
+    isFullyTaken,
     loading,
     error,
     markTaken,
