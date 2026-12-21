@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabase';
-import { useQuery } from './use-query';
+import { queryCacheKey, useQuery } from './use-query';
 
 export type PatientVaultDocumentCategory =
   | 'lab-report'
@@ -104,7 +104,7 @@ export function usePatientDocumentVault(patientId: string | null | undefined) {
     }
 
     return ((data ?? []) as PatientVaultDocumentRow[]).map(mapDocument);
-  }, [patientId ?? '']);
+  }, [patientId ?? ''], { cacheKey: queryCacheKey('patient-document-vault', patientId) });
 }
 
 export async function uploadPatientDocument(input: UploadPatientDocumentInput): Promise<PatientVaultDocument> {

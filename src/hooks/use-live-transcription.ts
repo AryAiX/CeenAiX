@@ -7,6 +7,7 @@ export interface LiveTranscriptEntry {
   text: string;
   speaker: TranscriptSpeaker;
   sourceChannel: AudioInputChannel | null;
+  modelUsed: string | null;
 }
 
 export interface UseLiveTranscriptionResult {
@@ -27,9 +28,10 @@ const pickSupportedMimeType = (): string | undefined => {
 };
 
 /**
- * Near-real-time transcription for live mode. Whisper is a batch API, so we
- * record the shared stream in short, self-contained segments (each a complete
- * file) and transcribe them as they close, appending to a running transcript.
+ * Near-real-time transcription for live mode. The speech APIs take whole files,
+ * so we record the shared stream in short, self-contained segments (each a
+ * complete file) and transcribe them as they close, appending to a running
+ * transcript.
  */
 export function useLiveTranscription(input: {
   stream: MediaStream | null;
@@ -85,7 +87,13 @@ export function useLiveTranscription(input: {
           if (text) {
             setEntries((current) => [
               ...current,
-              { id: `${Date.now()}-${current.length}`, text, speaker: result.speaker, sourceChannel: null },
+              {
+                id: `${Date.now()}-${current.length}`,
+                text,
+                speaker: result.speaker,
+                sourceChannel: null,
+                modelUsed: result.modelUsed,
+              },
             ]);
           }
         } catch (err) {
@@ -132,6 +140,7 @@ export function useLiveTranscription(input: {
               text: result.text.trim(),
               speaker: speakerChannelMapRef.current[channel],
               sourceChannel: channel,
+              modelUsed: result.modelUsed,
             }))
             .filter((entry) => entry.text.length > 0),
         ]);
