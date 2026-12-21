@@ -251,6 +251,7 @@ export { ADMIN_DOCTOR_LICENCE_GROUPS, useAdminDoctorList, useAdminDoctorSummary 
 export type { AdminDoctorCounts, AdminDoctorLicenceGroup, AdminDoctorListRow } from './use-admin-doctors';
 export { ADMIN_LIST_PAGE_SIZE, normalizeAdminSearch, useAdminPagedList } from './use-admin-paged-list';
 export { useAdminClinicList, useAdminUnlinkedDoctorList } from './use-admin-clinic-lists';
+export { useAdminClinicLicenceList } from './use-admin-dha-licences';
 export { ADMIN_AUDIT_ACTIONS, useAdminAuditList } from './use-admin-audit';
 export { ADMIN_SECURITY_KINDS, useAdminSecurityList } from './use-admin-security';
 export { useAdminInsurerList } from './use-admin-insurers';

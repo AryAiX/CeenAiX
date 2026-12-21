@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { ShieldCheck, X } from 'lucide-react';
 import {
   recordDhaLicenceDecision,
-  useAdminDhaLicences,
+  toDhaLicenceRow,
+  useAdminClinicLicenceList,
   type DhaLicenceRow,
   type DhaLicenceSubjectType,
 } from '../../hooks/use-admin-dha-licences';
@@ -219,10 +220,20 @@ export function DhaLicenceDecisionForm({ target, onClose, onSaved }: DecisionFor
 export function DhaLicenceReviewPanel() {
   const { t, i18n } = useTranslation();
   const isPhone = useIsPhone();
-  const { data, loading, error, refetch } = useAdminDhaLicences();
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(search), 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+  // QA-576: clinic licences only, 50 at a time, searched on the server.
+  const list = useAdminClinicLicenceList(debouncedSearch);
+  const { loading, error, refetch } = list;
   const [target, setTarget] = useState<DhaLicenceTarget | null>(null);
 
-  const rows = (data ?? []).filter((row) => row.subjectType === 'facility');
+  const rows = list.rows.map(toDhaLicenceRow);
+  const left = Math.max(list.total - rows.length, 0);
+  const searching = debouncedSearch.trim() !== '';
   // QA-483: translated, Dubai dates in the page language, a plain error, phone cards.
   const date = (value: string | null) => (value ? formatClinicDate(value, i18n.language) : '—');
   const checked = (row: DhaLicenceRow) =>
@@ -271,6 +282,14 @@ export function DhaLicenceReviewPanel() {
         </div>
       </div>
       <p className="text-xs text-slate-500">{t('admin.portal.clinicLicences.note')}</p>
+      <input
+        type="search"
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+        aria-label={t('admin.portal.clinicLicences.searchLabel')}
+        placeholder={t('admin.portal.clinicLicences.searchPlaceholder')}
+        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-teal-500 sm:max-w-sm"
+      />
 
       {loading ? (
         <div className="space-y-2" aria-hidden="true">
@@ -286,7 +305,23 @@ export function DhaLicenceReviewPanel() {
           </button>
         </div>
       ) : rows.length === 0 ? (
-        <p className="text-sm text-slate-500">{t('admin.portal.clinicLicences.empty')}</p>
+        searching ? (
+          <div className="flex flex-wrap items-center gap-3 text-sm text-slate-500">
+            <span>{t('admin.portal.clinics.list.noMatch')}</span>
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setDebouncedSearch('');
+              }}
+              className="font-semibold text-teal-700 underline"
+            >
+              {t('admin.portal.doctors.list.reset')}
+            </button>
+          </div>
+        ) : (
+          <p className="text-sm text-slate-500">{t('admin.portal.clinicLicences.empty')}</p>
+        )
       ) : isPhone ? (
         <ul className="space-y-3">
           {rows.map((row) => (
@@ -349,6 +384,24 @@ export function DhaLicenceReviewPanel() {
           </table>
         </div>
       )}
+
+      {!loading && !error && rows.length > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
+          <span>{t('admin.portal.clinics.list.showing', { shown: rows.length, count: list.total })}</span>
+          {left > 0 ? (
+            <button
+              type="button"
+              onClick={list.loadMore}
+              disabled={list.loadingMore}
+              className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            >
+              {list.loadingMore
+                ? t('admin.portal.doctors.list.loadingMore')
+                : t('admin.portal.doctors.list.showMore', { count: left })}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
       {target ? (
         <DhaLicenceDecisionForm

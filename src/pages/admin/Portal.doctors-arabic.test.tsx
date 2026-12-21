@@ -89,8 +89,8 @@ const renderDoctors = async (doctors: AdminDoctorListRow[], { keepDirectory = fa
   if (!keepDirectory) vi.mocked(hooks.useAdminDoctorDirectory).mockReturnValue(queryResult([madeUpExample]) as never);
   rpcMock.mockImplementation(((name: string, args?: Record<string, unknown>) => {
     if (name === 'admin_list_doctors_page') return Promise.resolve(doctorsPageAnswer(doctors, args));
-    if (name === 'admin_list_dha_licences') {
-      return Promise.resolve(failPanel ? { data: null, error: { message: 'permission denied for function admin_list_dha_licences' } } : { data: [clinicLicence], error: null });
+    if (name === 'admin_list_clinic_licences_page') {
+      return Promise.resolve(failPanel ? { data: null, error: { message: 'permission denied for function admin_list_clinic_licences_page' } } : { data: { total: 1, rows: [clinicLicence] }, error: null });
     }
     return Promise.resolve({ data: null, error: null });
   }) as never);

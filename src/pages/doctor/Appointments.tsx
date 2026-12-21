@@ -1321,9 +1321,8 @@ export const DoctorAppointments: React.FC = () => {
                             <div>
                               <p className="mb-1 text-xs font-medium text-gray-500">{t('doctor.appointments.duration')}</p>
                               <p className="text-sm font-semibold text-gray-900">
-                                {t('shared.minutesUnit', {
-                                  count: formatLocaleDigits(appointment.duration_minutes, uiLang),
-                                })}
+                                {/* QA-578: a number, so the Arabic plural is chosen; digits follow the language. */}
+                                {t('shared.minutesUnit', { count: appointment.duration_minutes })}
                               </p>
                             </div>
 

@@ -94,6 +94,12 @@
     "medicationPlan": "خطة دواء",
     "moreSuffix": "+ {{count}} إضافية",
     "minutesUnit": "{{count}} دقيقة",
+    "minutesUnit_zero": "{{count}} دقيقة",
+    "minutesUnit_one": "دقيقة واحدة",
+    "minutesUnit_two": "دقيقتان",
+    "minutesUnit_few": "{{count}} دقائق",
+    "minutesUnit_many": "{{count}} دقيقة",
+    "minutesUnit_other": "{{count}} دقيقة",
     "windowOne": "{{count}} نافذة",
     "windowMany": "{{count}} نوافذ",
     "retry": "إعادة المحاولة",
@@ -3920,7 +3926,9 @@
         "shown": "ظاهرة",
         "hidden": "مخفية",
         "record": "تسجيل قرار",
-        "recordFor": "تسجيل قرار ترخيص لـ {{name}}"
+        "recordFor": "تسجيل قرار ترخيص لـ {{name}}",
+        "searchLabel": "البحث في تراخيص العيادات",
+        "searchPlaceholder": "ابحث باسم العيادة أو رقم الترخيص"
       },
       "orgs": {
         "status": {

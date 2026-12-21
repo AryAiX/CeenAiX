@@ -76,6 +76,8 @@
     "medicationPlan": "Medication plan",
     "moreSuffix": "+ {{count}} more",
     "minutesUnit": "{{count}} minutes",
+    "minutesUnit_one": "{{count}} minute",
+    "minutesUnit_other": "{{count}} minutes",
     "windowOne": "{{count}} window",
     "windowMany": "{{count}} windows",
     "retry": "Retry",
@@ -3722,7 +3724,9 @@
         "shown": "Shown",
         "hidden": "Hidden",
         "record": "Record decision",
-        "recordFor": "Record a licence decision for {{name}}"
+        "recordFor": "Record a licence decision for {{name}}",
+        "searchLabel": "Search clinic licences",
+        "searchPlaceholder": "Search by clinic name or licence number"
       },
       "orgs": {
         "status": {
