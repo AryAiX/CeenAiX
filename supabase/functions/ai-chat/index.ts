@@ -13,6 +13,12 @@ import {
   hasAiDataConsent,
 } from '../_shared/ai-consent.ts';
 import { appointmentIdsWithPatientVisibleNotes } from '../_shared/patient-visible-notes.ts';
+import {
+  createChatCompletion,
+  createResponseText,
+  readChatModelConfig,
+  type ChatModelConfig,
+} from '../_shared/ai-provider.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -218,11 +224,11 @@ const sanitizeIncomingAttachments = (attachments: unknown): AiChatFileAttachment
 };
 
 async function extractPatientMemoryFacts(args: {
-  openAiApiKey: string | null;
+  chat: ChatModelConfig | null;
   message: string;
   recentUserMessages: string[];
 }) {
-  if (!args.openAiApiKey) {
+  if (!args.chat) {
     return [] as ExtractedPatientMemoryFact[];
   }
 
@@ -240,38 +246,10 @@ async function extractPatientMemoryFacts(args: {
     `Current patient message: ${args.message}`,
   ].join('\n');
 
-  const response = await fetch('https://api.openai.com/v1/responses', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${args.openAiApiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model: 'gpt-4o',
-      input: [
-        {
-          role: 'user',
-          content: [{ type: 'input_text', text: prompt }],
-        },
-      ],
-    }),
-  });
-
-  if (!response.ok) {
-    return [] as ExtractedPatientMemoryFact[];
-  }
-
   try {
-    const responseJson = await response.json();
-    const outputText =
-      typeof responseJson.output_text === 'string'
-        ? responseJson.output_text
-        : Array.isArray(responseJson.output)
-          ? responseJson.output
-              .flatMap((item: { content?: Array<{ text?: string }> }) => item.content ?? [])
-              .map((item: { text?: string }) => item.text ?? '')
-              .join('\n')
-          : '';
+    const { text: outputText } = await createResponseText(args.chat, [{ type: 'input_text', text: prompt }], {
+      errorLabel: 'Patient memory extraction',
+    });
     const parsed = extractFirstJsonObject(outputText) as { facts?: unknown };
     const facts = Array.isArray(parsed.facts) ? parsed.facts : [];
 
@@ -466,12 +444,12 @@ async function loadCurrentCanonicalRecordState(
 }
 
 async function extractCanonicalUpdateCandidates(args: {
-  openAiApiKey: string | null;
+  chat: ChatModelConfig | null;
   message: string;
   recentUserMessages: string[];
   currentState: CurrentCanonicalRecordState;
 }) {
-  if (!args.openAiApiKey) {
+  if (!args.chat) {
     return [] as ExtractedCanonicalUpdateCandidate[];
   }
 
@@ -488,38 +466,10 @@ async function extractCanonicalUpdateCandidates(args: {
     `Current patient message: ${args.message}`,
   ].join('\n');
 
-  const response = await fetch('https://api.openai.com/v1/responses', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${args.openAiApiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model: 'gpt-4o',
-      input: [
-        {
-          role: 'user',
-          content: [{ type: 'input_text', text: prompt }],
-        },
-      ],
-    }),
-  });
-
-  if (!response.ok) {
-    return [] as ExtractedCanonicalUpdateCandidate[];
-  }
-
   try {
-    const responseJson = await response.json();
-    const outputText =
-      typeof responseJson.output_text === 'string'
-        ? responseJson.output_text
-        : Array.isArray(responseJson.output)
-          ? responseJson.output
-              .flatMap((item: { content?: Array<{ text?: string }> }) => item.content ?? [])
-              .map((item: { text?: string }) => item.text ?? '')
-              .join('\n')
-          : '';
+    const { text: outputText } = await createResponseText(args.chat, [{ type: 'input_text', text: prompt }], {
+      errorLabel: 'Canonical record update extraction',
+    });
     const parsed = extractFirstJsonObject(outputText) as { updates?: unknown };
     const updates = Array.isArray(parsed.updates) ? parsed.updates : [];
 
@@ -1206,16 +1156,16 @@ async function loadPatientContext(
 }
 
 async function createAssistantAnswer(args: {
-  openAiApiKey: string | null;
+  chat: ChatModelConfig | null;
   conversationMessages: Array<{ role: 'user' | 'assistant' | 'system'; content: string }>;
   patientContext: LoadedPatientContext | null;
   mode: 'chat' | 'previsit';
   userAttachments: AiChatFileAttachment[];
 }) {
-  if (!args.openAiApiKey) {
+  if (!args.chat) {
     return args.patientContext
-      ? `The AI backend is connected to your patient context, but the Supabase project is still missing the \`OPENAI_API_KEY\` secret. Once that secret is added, this chat will answer using your saved conditions, allergies, medications, appointments, and lab history.`
-      : 'The AI backend is not fully configured yet. Add the Supabase project secret `OPENAI_API_KEY` to enable AI responses.';
+      ? 'The AI backend is connected to your patient context, but the AI provider secrets (Azure OpenAI or `OPENAI_API_KEY`) are still missing. Once they are added, this chat will answer using your saved conditions, allergies, medications, appointments, and lab history.'
+      : 'The AI backend is not fully configured yet. Add the AI provider secrets (Azure OpenAI or `OPENAI_API_KEY`) to enable AI responses.';
   }
 
   const attachmentNote =
@@ -1253,29 +1203,14 @@ async function createAssistantAnswer(args: {
       : []),
   ];
 
-  const openAiResponse = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${args.openAiApiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model: 'gpt-4o',
-      temperature: 0.3,
-      messages,
-    }),
-  });
+  const { content } = await createChatCompletion(
+    args.chat,
+    { temperature: 0.3, messages },
+    { errorLabel: 'AI chat request' }
+  );
 
-  if (!openAiResponse.ok) {
-    const errorText = await openAiResponse.text();
-    throw new Error(`OpenAI request failed: ${errorText}`);
-  }
-
-  const responseJson = await openAiResponse.json();
-  const content = responseJson?.choices?.[0]?.message?.content;
-
-  if (typeof content !== 'string' || !content.trim()) {
-    throw new Error('OpenAI returned an empty response.');
+  if (!content?.trim()) {
+    throw new Error('The AI provider returned an empty response.');
   }
 
   return content.trim();
@@ -1290,7 +1225,7 @@ Deno.serve(async (request) => {
     const supabaseUrl = Deno.env.get('SUPABASE_URL');
     const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY');
     const supabaseServiceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-    const openAiApiKey = Deno.env.get('OPENAI_API_KEY') ?? null;
+    const chat = readChatModelConfig((name) => Deno.env.get(name));
 
     if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceRoleKey) {
       return json({ error: 'Supabase Edge Function environment is not configured correctly.' }, 500);
@@ -1426,7 +1361,7 @@ Deno.serve(async (request) => {
       : null;
     const [assistantContent, extractedMemoryFacts, extractedCanonicalUpdates] = await Promise.all([
       createAssistantAnswer({
-        openAiApiKey,
+        chat,
         conversationMessages,
         patientContext,
         mode,
@@ -1434,14 +1369,14 @@ Deno.serve(async (request) => {
       }),
       user
         ? extractPatientMemoryFacts({
-            openAiApiKey,
+            chat,
             message,
             recentUserMessages,
           })
         : Promise.resolve([]),
       user && currentCanonicalRecordState
         ? extractCanonicalUpdateCandidates({
-            openAiApiKey,
+            chat,
             message,
             recentUserMessages,
             currentState: currentCanonicalRecordState,
