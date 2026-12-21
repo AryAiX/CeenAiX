@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabase';
-import { useQuery } from './use-query';
+import { queryCacheKey, useQuery } from './use-query';
 
 export interface PatientDashboardAlert {
   id: string;
@@ -32,5 +32,5 @@ export function usePatientDashboardAlert(userId: string | null | undefined) {
       severity: row.severity,
       reaction: row.reaction ?? null,
     }));
-  }, [userId]);
+  }, [userId], { cacheKey: queryCacheKey('patient-dashboard-alert', userId) });
 }

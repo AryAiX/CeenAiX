@@ -81,6 +81,13 @@ const FREQUENCY_KEY: Record<string, string> = {
   'every 12 hours': 'every12Hours',
   'every 8 hours': 'every8Hours',
   'every 6 hours': 'every6Hours',
+  'once weekly': 'onceWeekly',
+  'once a week': 'onceWeekly',
+  weekly: 'onceWeekly',
+  'twice weekly': 'twiceWeekly',
+  'twice a week': 'twiceWeekly',
+  'every other day': 'everyOtherDay',
+  'at bedtime': 'atBedtime',
   'as needed': 'asNeeded',
   'as needed for pain': 'asNeededPain',
 };
@@ -93,24 +100,24 @@ function translateFrequency(t: TFunction, raw: string): string | null {
   return out === key ? null : out;
 }
 
-function translateDuration(t: TFunction, language: string, raw: string): string | null {
+function translateDuration(t: TFunction, raw: string): string | null {
   const trimmed = raw.trim();
   const days = trimmed.match(/^(\d+)\s*days?$/i);
   if (days) {
     const n = parseInt(days[1], 10);
-    return t('patient.dashboard.medDurationDays', {
-      count: formatLocaleDigits(n, language),
-    });
+    // A real number, so the right plural form is picked; Arabic digits are added by the i18n formatter.
+    return t('patient.dashboard.medDurationDays', { count: n });
   }
   const weeks = trimmed.match(/^(\d+)\s*weeks?$/i);
   if (weeks) {
     const n = parseInt(weeks[1], 10);
-    return t('patient.dashboard.medDurationWeeks', {
-      count: formatLocaleDigits(n, language),
-    });
+    return t('patient.dashboard.medDurationWeeks', { count: n });
   }
   return null;
 }
+
+/** "30 days" / "12 weeks" in the page language; anything else is returned as written. */
+export const localizeMedicationDuration = (t: TFunction, raw: string): string => translateDuration(t, raw) ?? raw;
 
 const normalizeAsciiDigits = (value: string) =>
   value
@@ -119,7 +126,8 @@ const normalizeAsciiDigits = (value: string) =>
     .replace(/،/g, ',');
 
 const localizeNumericToken = (value: string, language: string) => {
-  const normalized = normalizeAsciiDigits(value);
+  // "50,000" is one number: drop the thousands separators before reading it.
+  const normalized = normalizeAsciiDigits(value).replace(/,(?=\d{3})/g, '');
   const numericValue = Number.parseFloat(normalized);
 
   if (Number.isNaN(numericValue)) {
@@ -159,7 +167,7 @@ export function localizeMedicationDosageValue(
     return normalized;
   }
 
-  const digitsLocalized = normalized.replace(/\d+(?:\.\d+)?/g, (token) =>
+  const digitsLocalized = normalized.replace(/\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/g, (token) =>
     localizeNumericToken(token, language)
   );
 
@@ -205,7 +213,7 @@ export const formatMedicationDetailLine = (
   if (row.durationFromVocab) {
     parts.push(row.durationFromVocab);
   } else if (row.duration) {
-    parts.push(translateDuration(t, language, row.duration) ?? row.duration);
+    parts.push(translateDuration(t, row.duration) ?? row.duration);
   }
   if (parts.length > 0) {
     return parts.join(' • ');

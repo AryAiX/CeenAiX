@@ -77,8 +77,9 @@ bound to loopback on the VM and are never reachable from the Internet.
   sender `CeenAiX <no-reply@mail.ceenaix.com>`). Previous Azure Communication
   Services settings are kept in `/opt/supabase/.env.bak-acs` as a fallback. Treat
   that file as sensitive.
-- Edge Function secrets (for example `OPENAI_API_KEY`, LiveKit keys) are passed
-  through `docker-compose.override.yml` from `.env`.
+- Edge Function secrets (for example the `AZURE_OPENAI_*` / `AZURE_SPEECH_*` AI
+  secrets, `SUPABASE_PUBLIC_URL`, LiveKit keys) are passed through
+  `docker-compose.override.yml` from `.env`.
 - The VM's `~/.backup.env` holds a write-only SAS for the backup container.
 - Login token life: `JWT_EXPIRY=900` (15 minutes, QA-583 / A-012) in `/opt/supabase/.env`.
   After changing it, recreate the auth and REST services (`docker compose up -d auth rest`)
@@ -152,6 +153,45 @@ It moves code only. Secrets stay in `/opt/supabase/.env`.
 The web app is **not** served from this VM. `www.ceenaix.com` is the Vercel
 production deployment.
 
+## Video consultations (self-hosted LiveKit)
+
+Since 2026-12-18, production telemedicine uses a self-hosted LiveKit server in UAE
+North instead of LiveKit Cloud, so consultation audio and video stay in the UAE.
+Dev (`dev.ceenaix.com`) still uses LiveKit Cloud. No recording or egress runs.
+
+| Item | Value |
+| --- | --- |
+| Resource group | `rg-ceenaix-uae-livekit` (separate from the Supabase VM) |
+| VM | `vm-ceenaix-livekit-uae`, `Standard_D2as_v7` (2 vCPU, 8 GB), Ubuntu 24.04 LTS, Trusted Launch |
+| Signal hostname | `ceenaix-livekit-uae.uaenorth.cloudapp.azure.com` → `40.123.205.52` (`pip-ceenaix-livekit-uae`) |
+| TURN hostname | `ceenaix-turn-uae.uaenorth.cloudapp.azure.com` → `40.123.227.33` (`pip-ceenaix-turn-uae`, secondary IP config on the same NIC) |
+| Stack directory | `/opt/livekit` (`docker-compose.yaml`, `livekit.yaml`, `caddy.yaml`; root-only) |
+| Images | `livekit/livekit-server:v1.13.11`, `livekit/caddyl4:v2.11.3`, host networking, `restart: always` |
+| SSH | `ssh -i ~/.ssh/ceenaix_livekit_vm azureuser@40.123.205.52` (no standing SSH rule; add a temporary NSG rule for your IP and remove it afterwards) |
+
+Inbound NSG rules (`nsg-ceenaix-livekit-uae`): TCP **80** (ACME) and **443**
+(signal over WSS and TURN/TLS), TCP **7881** (WebRTC over TCP), UDP **3478**
+(TURN/UDP), UDP **50000–60000** (WebRTC media). Port 7880 (LiveKit HTTP) is not exposed.
+
+- Caddy obtains and renews Let's Encrypt certificates for both hostnames and routes
+  port 443 by SNI: the signal hostname goes to LiveKit on `localhost:7880`, the TURN
+  hostname goes to the embedded TURN server on `localhost:5349`. LiveKit hands clients
+  `turns:<turn hostname>:443`, so the TURN hostname needs its own name and certificate.
+- LiveKit media binds to `10.30.0.4` only (`rtc.ips.includes`), so media candidates
+  always use `40.123.205.52`.
+- Unattended security upgrades are on, with automatic reboot at 23:00 UTC (03:00 UAE)
+  when a patch needs it. The containers start again after a reboot.
+- The Supabase VM's `/opt/supabase/.env` sets `LIVEKIT_URL`, `LIVEKIT_API_KEY`
+  and `LIVEKIT_API_SECRET`; the API key and secret match the `keys:` entry in
+  `/opt/livekit/livekit.yaml`. After editing them, recreate only the functions
+  container: `cd /opt/supabase && sudo docker compose up -d --no-deps functions`.
+- **Rollback to LiveKit Cloud:** on the Supabase VM run `sudo /root/livekit-rollback.sh`.
+  It restores the saved Cloud values from `/root/livekit-cloud-rollback-*.env` and
+  recreates the functions container. Calls already in progress keep their current server;
+  new joins use Cloud.
+- Single VM, no failover. If it is down, video calls fail until it is back or you roll back.
+  Resize the VM (for example to `Standard_D4as_v7`) if CPU stays high during busy clinics.
+
 ## Release pipeline (GitHub Actions → Release)
 
 Workflow: [`.github/workflows/deploy.yml`](../../.github/workflows/deploy.yml).
@@ -213,7 +253,10 @@ everything:
 - Audio and transcript residency is a separate compliance decision. Options to
   evaluate: an in-region transcription provider, a configurable retention purge
   (default 90-day audio is not yet implemented), and a BAA/DPA review.
-- This runbook covers data and API residency only. Track AI residency separately
+- Video consultation media runs through the self-hosted LiveKit server in UAE North
+  (see Video consultations). The server queries a public STUN server only at
+  startup to discover its own public IP; no media goes through it.
+- This runbook covers data, API and video residency only. Track AI residency separately
   alongside the DHA/NABIDH compliance work.
 
 ## Known issues and follow-ups (as of 2026-12-07)
@@ -246,8 +289,29 @@ everything:
 3. **Region = UAE North.** UAE Central was not chosen (fewer SKUs).
 4. **Keys are self-generated** and differ from the Supabase Cloud keys. Anon and
    service-role JWTs are signed with the generated `JWT_SECRET` (HS256).
-5. **OpenAI** uses the existing `OPENAI_API_KEY` as a function secret. No new
-   vendors.
+5. **AI** runs on Azure OpenAI (gpt-6.2-sol) and Azure AI Speech in UAE North,
+   configured through function secrets (`AI_PROVIDER`, `AZURE_OPENAI_*`,
+   `AZURE_SPEECH_*`). `OPENAI_API_KEY` is only a rollback path
+   (`AI_PROVIDER=openai`).
+   - Resources: resource group `rg-ceenaix-uae-ai-prod` with
+     `oai-ceenaix-uae-prod` and `spch-ceenaix-uae-prod` (Speech S0). The OpenAI
+     account has two Global Standard deployments, each 150K TPM, pay per token:
+     `gpt-6.2-sol` (version 2026-11-17, no auto-upgrade; live) and `gpt-4o`
+     (version 2024-11-20; kept for rollback). Global Standard stores data in the
+     UAE but Microsoft may process requests in other regions. Provisioned
+     (regional) capacity was not chosen because of cost.
+   - gpt-6.2-sol is a reasoning model: `AZURE_OPENAI_DEPLOYMENT=gpt-6.2-sol` and
+     `AZURE_OPENAI_REASONING_EFFORT=medium`. Live cues always use `low`.
+   - Content filter: custom policy `ceenaix-clinical` blocks hate, sexual,
+     violence and self-harm only at **high** severity; jailbreak and protected
+     material are annotate-only. The default policy blocked real clinical notes
+     (for example depression with suicidal thoughts, domestic-violence
+     injuries). Making the four harm categories non-blocking needs Microsoft's
+     modified content filtering approval.
+   - Rollback on the VM (each recreates only the `functions` container):
+     `sudo /root/ai-model-rollback.sh` puts the model back on `gpt-4o` (unsets
+     the reasoning effort); `sudo /root/ai-rollback.sh` sets
+     `AI_PROVIDER=openai`.
 6. **Realtime** is unused by CeenAiX and is left enabled to match upstream.
 7. **No reservation** has been purchased for this VM.
 

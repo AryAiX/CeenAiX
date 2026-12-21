@@ -4,6 +4,7 @@ import {
   FunctionsRelayError,
 } from '@supabase/supabase-js';
 import i18n from 'i18next';
+import { convertAudioBlobToWav } from './audio-wav';
 import { supabase } from './supabase';
 import type {
   AiClinicalNote,
@@ -363,6 +364,23 @@ export interface ScribeTranscribeResult {
   languageDetected: string | null;
 }
 
+/** Azure batch transcription outlasts one request; the function asks the client to call again. */
+interface ScribeTranscribePending {
+  status: 'processing';
+  retryAfterMs?: number;
+}
+
+const TRANSCRIPTION_POLL_LIMIT_MS = 15 * 60 * 1000;
+const DEFAULT_TRANSCRIPTION_RETRY_MS = 5000;
+
+const isTranscriptionPending = (value: unknown): value is ScribeTranscribePending =>
+  Boolean(value && typeof value === 'object' && (value as { status?: unknown }).status === 'processing');
+
+const transcriptionRetryDelay = (pending: ScribeTranscribePending) =>
+  typeof pending.retryAfterMs === 'number'
+    ? Math.min(15000, Math.max(1000, pending.retryAfterMs))
+    : DEFAULT_TRANSCRIPTION_RETRY_MS;
+
 export interface ScribeGenerateNoteResult {
   note: AiClinicalNote;
 }
@@ -431,7 +449,7 @@ export async function transcribeConsultation(input: {
   audioChannelCount?: number | null;
   scribeInputMode?: ConsultationScribeInputMode | null;
 }): Promise<ScribeTranscribeResult> {
-  const result = await invokeScribe<ScribeTranscribeResult>({
+  const body = {
     task: 'transcribe',
     recordingId: input.recordingId,
     speakerChannelMap: input.speakerChannelMap ?? null,
@@ -439,7 +457,22 @@ export async function transcribeConsultation(input: {
     speakerReferencePaths: input.speakerReferencePaths ?? null,
     audioChannelCount: input.audioChannelCount ?? null,
     scribeInputMode: input.scribeInputMode ?? null,
-  });
+  };
+  const startedAt = Date.now();
+  let response = await invokeScribe<ScribeTranscribeResult | ScribeTranscribePending>(body);
+  while (isTranscriptionPending(response)) {
+    if (Date.now() - startedAt > TRANSCRIPTION_POLL_LIMIT_MS) {
+      throw new Error(
+        i18n.t('ai.errors.transcriptionTimeout', {
+          defaultValue: 'Transcription is taking longer than expected. Please try again in a few minutes.',
+        })
+      );
+    }
+    const delayMs = transcriptionRetryDelay(response);
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+    response = await invokeScribe<ScribeTranscribeResult | ScribeTranscribePending>(body);
+  }
+  const result = response;
   return {
     ...result,
     transcript: {
@@ -488,7 +521,7 @@ export async function extractSmartSuggestions(input: {
 }
 
 // ---------------------------------------------------------------------------
-// Live mode (near-real-time chunked Whisper + live cues)
+// Live mode (near-real-time chunked transcription + live cues)
 // ---------------------------------------------------------------------------
 
 const VALID_CUE_KINDS: ReadonlySet<LiveCueKind> = new Set(['question', 'red_flag', 'reminder']);
@@ -514,11 +547,14 @@ export interface LiveChunkResult {
   text: string;
   language: string | null;
   speaker: TranscriptSpeaker;
+  modelUsed: string | null;
 }
 
 /**
- * Send a single self-contained audio segment to the scribe Edge Function for a
- * Whisper pass. Used by live mode to build a near-real-time transcript.
+ * Send a single self-contained audio segment to the scribe Edge Function for
+ * transcription. Used by live mode to build a near-real-time transcript. Segments
+ * are sent as 16 kHz mono WAV when the browser can decode them, because Azure
+ * Speech's real-time API does not accept WebM.
  */
 export async function transcribeLiveChunk(input: {
   recordingId: string;
@@ -534,8 +570,8 @@ export async function transcribeLiveChunk(input: {
   if (input.sourceChannel) {
     formData.append('sourceChannel', input.sourceChannel);
   }
-  const extension = audioExtensionForMimeType(input.blob.type);
-  formData.append('audio', input.blob, `chunk.${extension}`);
+  const audio = (await convertAudioBlobToWav(input.blob)) ?? input.blob;
+  formData.append('audio', audio, `chunk.${audioExtensionForMimeType(audio.type)}`);
 
   const { data, error } = await supabase.functions.invoke('consultation-scribe', { body: formData });
   if (error) {
@@ -546,6 +582,7 @@ export async function transcribeLiveChunk(input: {
     text: typeof payload.text === 'string' ? payload.text : '',
     language: typeof payload.language === 'string' ? payload.language : null,
     speaker: VALID_SPEAKERS.has(payload.speaker as TranscriptSpeaker) ? (payload.speaker as TranscriptSpeaker) : 'unknown',
+    modelUsed: typeof payload.modelUsed === 'string' ? payload.modelUsed : null,
   };
 }
 
