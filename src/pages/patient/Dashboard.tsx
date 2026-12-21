@@ -63,6 +63,7 @@ import { BOOKING_PATH } from '../../lib/booking-draft';
 import { profileCompletion } from '../../lib/profile-completion';
 import { careTeamCountLabel } from '../../lib/care-team-count';
 import { formatMedicationDetailLine, normalizeMedicationDosageValue } from '../../lib/medication-display';
+import { markableDosesPerDay } from '../../lib/medication-schedule';
 import { DEFAULT_CARE_CONVERSATION_SUBJECT, getMessagePreviewText } from '../../lib/messaging';
 
 // QA-010 chart settings. The right padding leaves room for the reference-line labels.
@@ -135,7 +136,8 @@ export const PatientDashboard: React.FC = () => {
   } = usePatientDashboard(user?.id, i18n.language);
 
   const {
-    takenItemIds,
+    takenDoses,
+    isFullyTaken,
     error: medicationLogError,
     markTaken: markMedicationTaken,
   } = useMedicationLogs(user?.id);
@@ -148,10 +150,10 @@ export const PatientDashboard: React.FC = () => {
 
   // QA-538: a failed save shows a plain message; the raw error goes to the console only, and nothing is left unhandled.
   const [markTakenFailed, setMarkTakenFailed] = useState(false);
-  const handleMarkTaken = async (medicationId: string) => {
+  const handleMarkTaken = async (medicationId: string, doseNumber: number) => {
     setMarkTakenFailed(false);
     try {
-      await markMedicationTaken(medicationId);
+      await markMedicationTaken(medicationId, doseNumber);
     } catch {
       setMarkTakenFailed(true);
     }
@@ -414,8 +416,10 @@ export const PatientDashboard: React.FC = () => {
         : healthScoreValue >= 60
           ? { label: localCopy.scoreFair, className: 'text-amber-600' }
           : { label: localCopy.scoreAttention, className: 'text-rose-600' };
-  // Taken means marked taken today, not dispensed.
-  const takenCount = medications.filter((medication) => takenItemIds.has(medication.id)).length;
+  // Taken means marked taken today, not dispensed. QA-586 (A-025): every dose of the day, not just one.
+  const takenCount = medications.filter((medication) =>
+    isFullyTaken(medication.id, markableDosesPerDay(medication.frequency))
+  ).length;
   const insuranceProgress =
     insurance?.annualLimit && insurance.annualLimit > 0
       ? Math.min(100, Math.round(((insurance.annualLimitUsed ?? 0) / insurance.annualLimit) * 100))
@@ -1224,8 +1228,13 @@ export const PatientDashboard: React.FC = () => {
             ) : medications.length > 0 ? (
               <div className="mt-3 divide-y divide-slate-100">
                 {displayedMedications.map((medication) => {
-                  // Taken means marked taken today, not dispensed.
-                  const isTaken = takenItemIds.has(medication.id);
+                  // Taken means marked taken today, not dispensed. QA-586 (A-025): each dose is its own mark,
+                  // so a twice-daily medicine stays open until the second dose is marked too.
+                  const dosesPerDay = markableDosesPerDay(medication.frequency);
+                  const markedDoses = takenDoses(medication.id);
+                  let nextDose = 1;
+                  while (markedDoses.has(nextDose)) nextDose += 1;
+                  const isTaken = nextDose > dosesPerDay;
                   return (
                     <div key={medication.id} className="flex items-center gap-3 py-3">
                       {homeArt('capsule', 44)}
@@ -1251,7 +1260,16 @@ export const PatientDashboard: React.FC = () => {
                       ) : (
                         <button
                           type="button"
-                          onClick={() => void handleMarkTaken(medication.id)}
+                          onClick={() => void handleMarkTaken(medication.id, nextDose)}
+                          aria-label={
+                            dosesPerDay > 1
+                              ? t('patient.dashboard.markDoseTakenLabel', {
+                                  dose: formatLocaleDigits(nextDose, i18n.language),
+                                  total: formatLocaleDigits(dosesPerDay, i18n.language),
+                                  name: medication.medicationName,
+                                })
+                              : undefined
+                          }
                           // Website: Medications lighter golden amber, same as Mark taken on the Medications page (rezhina 2026-12-07, option I).
                           // Phone app (Parnia's review #10): one action colour on Home (teal); the section colour stays on the picture.
                           className={
@@ -1261,7 +1279,14 @@ export const PatientDashboard: React.FC = () => {
                           }
                         >
                           <CheckCircle2 className="h-4 w-4" />
-                          {isArabic ? 'سجّل التناول' : 'Mark taken'}
+                          {dosesPerDay > 1
+                            ? t('patient.dashboard.markDoseTaken', {
+                                dose: formatLocaleDigits(nextDose, i18n.language),
+                                total: formatLocaleDigits(dosesPerDay, i18n.language),
+                              })
+                            : isArabic
+                              ? 'سجّل التناول'
+                              : 'Mark taken'}
                         </button>
                       )}
                     </div>
