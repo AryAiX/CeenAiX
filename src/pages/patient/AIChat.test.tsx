@@ -219,7 +219,8 @@ describe('PatientAIChat', () => {
     render(<PatientAIChat />);
 
     const consent = screen.getByTestId('ai-data-consent');
-    expect(consent).toHaveTextContent(/OpenAI, L\.L\.C\./);
+    expect(consent).toHaveTextContent(/Microsoft Azure OpenAI/);
+    expect(consent).toHaveTextContent(/stored in the UAE/);
     expect(consent).toHaveTextContent(/conditions, allergies, medications/);
     expect(screen.getByRole('button', { name: /I agree, turn on the AI assistant/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Attach file' })).toBeDisabled();

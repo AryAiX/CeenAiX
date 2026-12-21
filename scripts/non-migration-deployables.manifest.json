@@ -72,9 +72,11 @@
         "--no-verify-jwt"
       ],
       "requiredSecrets": [
-        "OPENAI_API_KEY"
+        "AZURE_OPENAI_ENDPOINT",
+        "AZURE_OPENAI_API_KEY",
+        "AZURE_OPENAI_DEPLOYMENT"
       ],
-      "notes": "Authenticated patient AI chat and retrieval-backed guidance."
+      "notes": "Authenticated patient AI chat and retrieval-backed guidance. Azure OpenAI in UAE North by default; optional secrets: AZURE_OPENAI_REASONING_EFFORT (set for reasoning deployments such as gpt-6.2-sol), AI_PROVIDER (azure|openai), OPENAI_API_KEY (only used when AI_PROVIDER=openai or Azure is not configured)."
     },
     {
       "id": "supabase-edge-function-ai-document-analyze",
@@ -89,9 +91,11 @@
         "--no-verify-jwt"
       ],
       "requiredSecrets": [
-        "OPENAI_API_KEY"
+        "AZURE_OPENAI_ENDPOINT",
+        "AZURE_OPENAI_API_KEY",
+        "AZURE_OPENAI_DEPLOYMENT"
       ],
-      "notes": "Doctor questionnaire PDF extraction and patient pre-visit summary generation."
+      "notes": "Doctor questionnaire PDF extraction and patient pre-visit summary generation. Azure OpenAI in UAE North by default; optional secrets: AZURE_OPENAI_REASONING_EFFORT (set for reasoning deployments such as gpt-6.2-sol), AI_PROVIDER (azure|openai), OPENAI_API_KEY (only used when AI_PROVIDER=openai or Azure is not configured)."
     },
     {
       "id": "supabase-edge-function-medication-enrich",
@@ -121,9 +125,14 @@
         "--no-verify-jwt"
       ],
       "requiredSecrets": [
-        "OPENAI_API_KEY"
+        "AZURE_OPENAI_ENDPOINT",
+        "AZURE_OPENAI_API_KEY",
+        "AZURE_OPENAI_DEPLOYMENT",
+        "AZURE_SPEECH_KEY",
+        "AZURE_SPEECH_REGION",
+        "SUPABASE_PUBLIC_URL"
       ],
-      "notes": "Doctor AI Scribe: Whisper transcription, GPT-4o SOAP note generation, and smart-suggestion extraction for consultation recordings."
+      "notes": "Doctor AI Scribe: Azure AI Speech transcription (batch with diarization for recordings, short-audio for live chunks), Azure OpenAI SOAP note generation, and smart-suggestion extraction for consultation recordings. SUPABASE_PUBLIC_URL must be the public API origin so Azure Speech can download signed audio URLs. Optional secrets: AZURE_OPENAI_REASONING_EFFORT (reasoning deployments; live cues always use low), AZURE_SPEECH_ENDPOINT, AZURE_SPEECH_LOCALES (default en-US,ar-AE), AZURE_SPEECH_BATCH_WAIT_MS (default 40000), AI_PROVIDER, OPENAI_API_KEY (Whisper and OpenAI fallback when AI_PROVIDER=openai)."
     },
     {
       "id": "supabase-edge-function-telemedicine-token",

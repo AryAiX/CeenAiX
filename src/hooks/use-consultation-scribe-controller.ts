@@ -308,7 +308,7 @@ export function useConsultationScribeController(input: {
       if (mode === 'live') {
         // Live mode already built a transcript from streamed chunks; give the
         // final segment a moment to land, persist the transcript, then generate
-        // the note from that text instead of re-running Whisper on the full file.
+        // the note from that text instead of re-transcribing the full file.
         await new Promise((resolve) => setTimeout(resolve, 1500));
         const entries = liveEntriesRef.current;
         const fullText = entries
@@ -326,7 +326,12 @@ export function useConsultationScribeController(input: {
           confidence: 1,
         }));
         if (fullText) {
-          await actions.saveTranscriptText({ recordingId: recording.id, fullText, segments });
+          await actions.saveTranscriptText({
+            recordingId: recording.id,
+            fullText,
+            segments,
+            modelUsed: entries.find((entry) => entry.modelUsed)?.modelUsed ?? null,
+          });
         }
         setIsGenerating(true);
         await generateClinicalNote({

@@ -773,7 +773,7 @@ export const PatientAIChat: React.FC = () => {
   // sun / moon switch to a light look. Light styles are the `ailt:` classes (tailwind.config.js), active under `.ai-lt`.
   const consentStatus = aiConsentGiven ? (
     <>
-      {t('ai.consent.sharedWithOpenAi')}{' '}
+      {t('ai.consent.sharedWithAiProvider')}{' '}
       <button
         type="button"
         onClick={() => void withdrawAiDataConsent().catch(() => setSendError(t('ai.consent.saveError')))}
@@ -1352,7 +1352,7 @@ export const PatientAIChat: React.FC = () => {
                   </div>
                 ) : null}
 
-                {/* Phone: the OpenAI permission line sits at the end of the page, so the bottom bar stays small. */}
+                {/* Phone: the AI-provider permission line sits at the end of the page, so the bottom bar stays small. */}
                 {aiConsentGiven && !loading && !isSending ? (
                   <p className="mx-auto mb-1 mt-[18px] max-w-[560px] text-center text-[13px] leading-normal text-white/45 sm:hidden ailt:text-slate-500" data-testid="ai-consent-status-phone">
                     {consentStatus}
