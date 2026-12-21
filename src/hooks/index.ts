@@ -80,8 +80,6 @@ export { usePublicLaboratories } from './use-public-laboratories';
 export { useDoctorBookingAvailability } from './use-doctor-booking-availability';
 export { useSpecializations, useDoctorSpecializationIds } from './use-specializations';
 export { useDoctorPreVisitTemplates, usePatientPreVisitAssessments, usePreVisitAssessment } from './use-pre-visit';
-export { useLabDashboard, useLabOrderActions, useLabOrderDetail } from './use-lab-dashboard';
-export type { LabDashboardData, LabWorklistItem, LabOrderActions, LabOrderDetail } from './use-lab-dashboard';
 export {
   LAB_CRITICAL_NOTIFIED_TO_MAX_LENGTH,
   LAB_CRITICAL_VALUE_NOT_SAVED_MESSAGE,
@@ -273,17 +271,6 @@ export {
   useSettingsStub,
   useImagingStudiesStub,
   usePatientInsuranceStub,
-  useAdminMetricsStub,
-  useAdminComplianceStub,
-  useAdminSystemHealthStub,
-  useAdminOrganizationsStub,
-  useAdminUsersStub,
-  useAdminDiagnosticsStub,
-  useAdminAiAnalyticsStub,
-  useLabDashboardStub,
-  useLabReferralsStub,
-  useLabResultEntryStub,
-  useLabRadiologyStub,
   usePharmacyDashboardStub,
   usePharmacyDispensingStub,
   usePharmacyInventoryStub,
@@ -296,17 +283,6 @@ export type {
   SettingsStub,
   ImagingStudyStub,
   PatientInsuranceStub,
-  AdminMetricsStub,
-  AdminComplianceStub,
-  AdminSystemHealthStub,
-  AdminOrganizationsStub,
-  AdminUsersStub,
-  AdminDiagnosticsStub,
-  AdminAiAnalyticsStub,
-  LabDashboardStub,
-  LabReferralsStub,
-  LabResultEntryStub,
-  LabRadiologyStub,
   PharmacyDashboardStub,
   PharmacyQueueItem,
   PharmacyStockAlert,
