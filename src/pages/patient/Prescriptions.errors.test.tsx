@@ -36,7 +36,7 @@ vi.mock('../../hooks/use-medication-change-requests', async (importOriginal) => 
   return { latestMedicationChangeBy: actual.latestMedicationChangeBy, usePatientMedicationChanges: vi.fn() };
 });
 
-const RAW = 'permission denied for table medication_logs (42501)';
+const RAW = 'permission denied for table medication_dose_logs (42501)';
 
 const prescription = (overrides: Record<string, unknown> = {}) => ({
   id: 'prescription-1',
@@ -80,7 +80,7 @@ function setPrescriptions(data: unknown[], error: string | null = null) {
 type BuilderPatch = (table: string, builder: Record<string, unknown>) => void;
 
 function renderPage(tables: PatientTables = {}, patch?: BuilderPatch) {
-  mockPatientDatabase({ medication_logs: [], patient_reported_medications: [], ...tables });
+  mockPatientDatabase({ medication_dose_logs: [], patient_reported_medications: [], ...tables });
   if (patch) {
     const base = vi.mocked(supabase.from).getMockImplementation()!;
     vi.mocked(supabase.from).mockImplementation(((table: string) => {
@@ -172,7 +172,7 @@ describe('PatientPrescriptions plain error messages (QA-548, A-007)', () => {
     const base = vi.mocked(supabase.from).getMockImplementation()!;
     vi.mocked(supabase.from).mockImplementation(((table: string) => {
       const builder = base(table) as unknown as Record<string, unknown>;
-      if (table === 'medication_logs') {
+      if (table === 'medication_dose_logs') {
         builder.upsert = vi.fn(() => Promise.resolve({ data: null, error: Object.assign(new Error(RAW), { code: '42501' }) }));
       }
       return builder;
@@ -180,7 +180,7 @@ describe('PatientPrescriptions plain error messages (QA-548, A-007)', () => {
     const user = userEvent.setup();
 
     await user.click(await screen.findByRole('tab', { name: /Today's Schedule/i }));
-    await user.click((await screen.findAllByRole('button', { name: /Mark today's doses taken/ }))[0]);
+    await user.click((await screen.findAllByRole('button', { name: /^Mark taken$/ }))[0]);
 
     const alert = await screen.findByText('Could not save that medication update.');
     expect(alert).toBeInTheDocument();
@@ -189,10 +189,48 @@ describe('PatientPrescriptions plain error messages (QA-548, A-007)', () => {
 
   it('shows a plain message when the taken-dose marks cannot load', async () => {
     setPrescriptions([prescription()]);
-    renderPage({ medication_logs: { data: null, error: { message: RAW } } });
+    renderPage({ medication_dose_logs: { data: null, error: { message: RAW } } });
 
     expect(await screen.findByText('Your medicine marks could not be loaded. Please try again.')).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent('permission denied');
+  });
+});
+
+describe("Today's schedule: one mark per dose (QA-586, A-025)", () => {
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    await i18n.changeLanguage('en');
+    vi.mocked(useAuth).mockReturnValue({ user: { id: 'patient-1' } } as never);
+    vi.mocked(usePatientPrimaryInsurance).mockReturnValue({ data: null, loading: false, error: null, refetch: vi.fn() } as never);
+    vi.mocked(usePatientDashboardAlert).mockReturnValue({ data: [], loading: false, error: null, refetch: vi.fn() } as never);
+    vi.mocked(usePatientMedicationChanges).mockReturnValue({ data: [], loading: false, error: null, refetch: vi.fn() });
+  });
+
+  it('marks the morning dose of a twice-daily medicine and leaves the evening dose open', async () => {
+    const twice = prescription({
+      items: [{ ...prescription().items[0], id: 'item-2x', medication_name: 'Metformin', frequency: 'Twice daily', instructions: null }],
+    });
+    setPrescriptions([twice]);
+    const saved: Array<Record<string, unknown>> = [];
+    renderPage({}, (table, builder) => {
+      if (table === 'medication_dose_logs') {
+        builder.upsert = vi.fn((row: Record<string, unknown>) => {
+          saved.push(row);
+          return Promise.resolve({ data: null, error: null });
+        });
+      }
+    });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('tab', { name: /Today's Schedule/i }));
+    const buttons = await screen.findAllByRole('button', { name: /^Mark taken$/ });
+    expect(buttons).toHaveLength(2);
+    await user.click(buttons[0]);
+
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]).toMatchObject({ prescription_item_id: 'item-2x', dose_number: 1 });
+    // the evening dose is still open
+    expect(screen.getAllByRole('button', { name: /^Mark taken$/ })).toHaveLength(1);
   });
 });
 
@@ -231,7 +269,7 @@ describe('PatientPrescriptions reported medications errors (QA-549)', () => {
     expect(screen.queryByText('No medications reported yet')).not.toBeInTheDocument();
     expect(document.body).not.toHaveTextContent('permission denied');
 
-    mockPatientDatabase({ medication_logs: [], patient_reported_medications: [reportedMed] });
+    mockPatientDatabase({ medication_dose_logs: [], patient_reported_medications: [reportedMed] });
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByText(/Vitamin D/)).toBeInTheDocument();
