@@ -1840,7 +1840,7 @@
         "Health details you told the assistant in earlier chats."
       ],
       "whoTitle": "Who it is sent to",
-      "who": "OpenAI, L.L.C. (United States), our AI provider. It receives this information through CeenAiX servers only to write the answer. OpenAI does not use it to train its models, may keep it for up to 30 days to detect abuse, and then deletes it. We do not sell your information or use it for advertising.",
+      "who": "Microsoft Azure OpenAI, our AI provider. It receives this information through CeenAiX servers only to write the answer. Your data is stored in the UAE, but Microsoft may process AI requests in other regions. Microsoft does not use it to train AI models, may keep it for up to 30 days to detect abuse, and then deletes it. We do not sell your information or use it for advertising.",
       "choiceTitle": "Your choice",
       "choice": "Nothing is sent until you agree. You can withdraw at any time from the AI assistant screen. If you do not agree, the AI assistant stays off and the rest of CeenAiX works as usual.",
       "privacyLink": "Read how we handle AI data in our Privacy Policy",
@@ -1848,7 +1848,7 @@
       "decline": "Not now",
       "saving": "Saving…",
       "saveError": "We could not save your choice. Check your connection and try again.",
-      "sharedWithOpenAi": "You allowed your messages and health information to be shared with OpenAI to answer you.",
+      "sharedWithAiProvider": "You allowed your messages and health information to be shared with our AI provider, Microsoft Azure, to answer you.",
       "withdraw": "Withdraw permission"
     },
     "sources": {
@@ -2562,8 +2562,8 @@
       "consent": {
         "title": "Patient Consent Required",
         "subtitle": "Confirm consent before microphone setup and recording for the consultation with {{name}}.",
-        "informed": "I have informed the patient that this consultation will be recorded for clinical documentation, and that the audio and transcript are sent to our AI provider, OpenAI, L.L.C. (USA), to draft the note.",
-        "verbal": "The patient has given verbal consent to record and to have the recording processed by OpenAI.",
+        "informed": "I have informed the patient that this consultation will be recorded for clinical documentation, and that the audio and transcript are sent to our AI provider, Microsoft Azure (data stored in the UAE; may be processed in other regions), to transcribe it and draft the note.",
+        "verbal": "The patient has given verbal consent to record and to have the recording processed by Microsoft Azure AI.",
         "signatureTitle": "Optional: patient signature",
         "signatureHint": "Ask the patient to sign on the tablet.",
         "clearSignature": "Clear signature",
