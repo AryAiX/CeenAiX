@@ -11,6 +11,6 @@ describe('care team count (QA-013)', () => {
     expect(careTeamCountLabel(1, 'ar')).toBe('طبيب واحد');
     expect(careTeamCountLabel(2, 'ar')).toBe('طبيبان');
     expect(careTeamCountLabel(8, 'ar')).toBe('٨ أطباء');
-    expect(careTeamCountLabel(12, 'ar')).toBe('١٢ طبيبًا');
+    expect(careTeamCountLabel(12, 'ar')).toBe('١٢ طبيباً');
   });
 });

@@ -1,4 +1,5 @@
 import i18n, { type TFunction } from 'i18next';
+import type { PatientVisitBucket } from './patient-visit-state';
 
 export const CLINIC_TIME_ZONE = 'Asia/Dubai';
 
@@ -62,10 +63,36 @@ export const appointmentStatusLabel = (t: TFunction, status: string) => {
   return label === key ? status.replace(/_/g, ' ') : label;
 };
 
+/**
+ * Patient pages: a visit that is happening now reads "جارٍ الآن" in Arabic.
+ * Every other status, and all English, is the same as `appointmentStatusLabel`.
+ */
+export const patientAppointmentStatusLabel = (t: TFunction, status: string) =>
+  status === 'in_progress' ? t('patient.appointments.statusInProgress') : appointmentStatusLabel(t, status);
+
+/** The status word a patient sees for a visit: a past visit nobody checked in reads "Missed", not "Scheduled". */
+export const patientVisitStatusLabel = (t: TFunction, bucket: PatientVisitBucket, status: string) =>
+  bucket === 'missed'
+    ? t('patient.appointments.statusMissed')
+    : bucket === 'completed'
+      ? appointmentStatusLabel(t, 'completed')
+      : patientAppointmentStatusLabel(t, status);
+
 export const preVisitStatusLabel = (t: TFunction, status: string) => {
   const key = `shared.preVisitStatus.${status}`;
   const label = t(key);
   return label === key ? status : label;
+};
+
+/**
+ * Patient pages call the form "استمارة ما قبل الزيارة" (a feminine word) in
+ * Arabic, so its status words have their own keys. English is the same as
+ * `preVisitStatusLabel`.
+ */
+export const patientPreVisitStatusLabel = (t: TFunction, status: string) => {
+  const key = `patient.preVisit.status.${status}`;
+  const label = t(key);
+  return label === key ? preVisitStatusLabel(t, status) : label;
 };
 
 export const prescriptionStatusLabel = (t: TFunction, status: string) => {
@@ -78,6 +105,15 @@ export const labOrderStatusLabel = (t: TFunction, status: string) => {
   const key = `shared.labOrderStatus.${status}`;
   const label = t(key);
   return label === key ? status.replace(/_/g, ' ') : label;
+};
+
+/** Plan words saved as lowercase codes ("comprehensive", "premium") shown as real words in the UI language. */
+export const planWordLabel = (t: TFunction, value: string) => {
+  const code = value.trim().toLowerCase().replace(/[\s-]+/g, '_');
+  const key = `patientUi.insurance.planWords.${code}`;
+  const label = t(key);
+  if (label !== key) return label;
+  return /^[a-z]/.test(value) ? value.charAt(0).toUpperCase() + value.slice(1) : value;
 };
 
 export const calendarWeekdayShort = (t: TFunction) =>
@@ -124,6 +160,13 @@ export const appointmentPickerLabel = (language: string, scheduledAt: string): s
   }
 };
 
+/** Percent sign in the UI language: "٪" after Arabic digits (٣٣٪), "%" in English. */
+export const localePercentSign = (language: string): string => (usesArabicEasternNumerals(language) ? '٪' : '%');
+
+/** A lab or measurement unit in the UI language: only "%" changes (to "٪" in Arabic). */
+export const localeUnit = (unit: string, language: string): string =>
+  unit.trim() === '%' ? localePercentSign(language) : unit;
+
 /** Format integers for display (calendar day numbers, counts in JSX, etc.) */
 export const formatLocaleDigits = (value: number, language: string): string => {
   if (!usesArabicEasternNumerals(language)) {
@@ -135,6 +178,12 @@ export const formatLocaleDigits = (value: number, language: string): string => {
     return String(value);
   }
 };
+
+/** Whole numbers with thousands separators: "12,500" in English, "١٢٬٥٠٠" in Arabic. */
+export const formatLocaleGrouped = (value: number, language: string): string =>
+  usesArabicEasternNumerals(language)
+    ? formatLocaleDigits(Math.round(value), language)
+    : Math.round(value).toLocaleString('en-US');
 
 /**
  * QA-159: money in the UI language, e.g. "AED 300" in English and "٣٠٠ د.إ.‏" in Arabic.
@@ -186,6 +235,19 @@ const WESTERN_TO_ARABIC_INDIC: Record<string, string> = {
   '7': '٧',
   '8': '٨',
   '9': '٩',
+};
+
+/**
+ * Any text with numbers in it ("6.8", "8:00", "4.0 - 5.6"): Eastern Arabic-Indic digits in Arabic,
+ * unchanged in English. "%" becomes "٪"; other letters, units and symbols are left as they are.
+ */
+export const formatLocaleNumberText = (text: string, language: string): string => {
+  if (!usesArabicEasternNumerals(language)) return text;
+  return text
+    .replace(/(\d),(?=\d{3}(?!\d))/g, '$1٬')
+    .replace(/(\d)\.(?=\d)/g, '$1٫')
+    .replace(/[0-9]/g, (d) => WESTERN_TO_ARABIC_INDIC[d] ?? d)
+    .replace(/%/g, '٪');
 };
 
 /** Phone strings: keep + and spacing; map ASCII digits to Eastern Arabic-Indic in Arabic UI */
