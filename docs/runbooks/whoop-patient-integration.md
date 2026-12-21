@@ -1,0 +1,87 @@
+# WHOOP for patients (B-M09, QA-589 – QA-593)
+
+Patients can connect their WHOOP account on **My Health** and see their latest recovery, sleep,
+strain, resting heart rate and HRV, plus the last 7 days. Patients only, behind the
+`whoop_integration` feature flag (off by default). Approved by Tooraj on 21 Dec 2026.
+
+## How it works
+
+| Part | Where | What it does |
+|---|---|---|
+| Database (QA-589) | `supabase/migrations/20261221000001_patient_whoop_connections.sql` | `patient_whoop_connections` (one row per connected patient; tokens in **Supabase Vault**, encrypted), `patient_whoop_oauth_states` (one-time OAuth states, 10 minutes), feature flag `whoop_integration`, token functions for the service role only, `whoop_connection_status()` for the signed-in patient. Browsers cannot read either table. |
+| Edge Function (QA-590, QA-591) | `supabase/functions/whoop` (logic in `_shared/whoop.ts`) | `start` → WHOOP sign-in URL; `complete` → swaps the code for tokens (works without a sign-in from the phone app's in-app browser: the one-time state names the patient); `data` → reads the last 7 days **live** from WHOOP; `disconnect` → revokes the token at WHOOP, then deletes it. |
+| Page (QA-592) | `src/components/patient-ui/WhoopSection.tsx` on My Health, `src/pages/patient/WhoopCallback.tsx` at `/whoop/callback` | Consent window before connecting, the numbers as WHOOP reports them, Disconnect with a confirm step. |
+
+**WHOOP data is never stored.** WHOOP's API terms (section 4.2) forbid building databases or permanent
+copies of WHOOP data, so only the connection and its tokens are kept. Every visit reads WHOOP again
+(`Cache-Control: no-store`). The data is not shown to doctors, clinics or Ask CeenAI.
+
+## Rules from WHOOP's API terms (checked 21 Dec 2026, effective 6 Oct 2026)
+
+- No medical advice or medical-device use (3.1): numbers are shown as WHOOP reports them, with no "good / bad" labels.
+- No AI / ML training with WHOOP data (4.2). Ask CeenAI never receives it.
+- Encrypt in transit and at rest (2.4). Report a security incident to `security-notifications@whoop.com` within **48 hours**.
+- No WHOOP logo, and no public statement or press release about WHOOP, without WHOOP's written OK (5.1, 5.2).
+- HIPAA / PHI clause (1.8): Tooraj / Parnia to confirm it does not apply to us.
+- New apps start at **10 connected members**; ask WHOOP for more in the developer dashboard.
+
+## 1. Create the WHOOP developer apps (AryAiX shared account, not a personal one)
+
+In the WHOOP Developer Dashboard (linked from https://developer.whoop.com), signed in with the AryAiX shared
+account, create an AryAiX **Team** if asked, then **two apps**: dev and prod (each app has its own 10-member limit).
+
+- Scopes: `offline`, `read:recovery`, `read:cycles`, `read:sleep` (nothing else).
+- Redirect URL: the web app's `/whoop/callback`, exactly as it will be set in `WHOOP_REDIRECT_URI`:
+  - prod: `https://<production web app host>/whoop/callback` (for example `https://www.ceenaix.com/whoop/callback`);
+  - dev: the dev web app host + `/whoop/callback`.
+- No webhooks are needed (nothing is stored).
+- Keep the client secret in the password manager. **Never paste it in chat, tickets or code.**
+
+## 2. Set the secrets
+
+| Environment | Where | Variables |
+|---|---|---|
+| Dev (Supabase Cloud `lgfaucsfiyxvmsghnpey`) | Supabase dashboard → Edge Functions → Secrets | `WHOOP_CLIENT_ID`, `WHOOP_CLIENT_SECRET`, `WHOOP_REDIRECT_URI` (dev app) |
+| Prod (self-hosted, Azure UAE) | `/opt/supabase/.env` on the VM, passed to the functions container by `infra/azure-uae/docker-compose.override.yml` | same three (prod app) |
+
+Prod, on the VM: add the three lines to `/opt/supabase/.env`, make sure the deployed
+`docker-compose.override.yml` has the `WHOOP_*` lines (QA-593), then recreate the functions container so it reads them:
+`docker compose -f docker-compose.yml -f docker-compose.override.yml up -d functions`.
+
+Until all three are set the function answers `not_configured` and the page shows "WHOOP isn't available right now".
+
+## 3. Deploy order
+
+1. Migration `20261221000001_patient_whoop_connections` (dev: `qa-589-dev.sql`; prod: with the release).
+   It needs Supabase Vault (`vault.create_secret`); `qa-589-dev-check.sql` shows `vault_ready`.
+2. Edge Function `whoop` (listed in `scripts/non-migration-deployables.manifest.json`; the Azure deploy copies it).
+3. The web app (My Health box + `/whoop/callback`). No new phone app build is needed.
+4. Turn the flag on only when steps 1–3 and the secrets are in place.
+
+## 4. Turn the feature on or off
+
+The admin portal has no flag screen yet, so use SQL (dev first):
+
+```sql
+UPDATE public.feature_flags SET is_enabled = true  WHERE key = 'whoop_integration';  -- on
+UPDATE public.feature_flags SET is_enabled = false WHERE key = 'whoop_integration';  -- off
+```
+
+With the flag off, nobody can connect and no data is read; a patient who is already connected still
+sees the box with only a Disconnect button.
+
+## 5. Check it (dev)
+
+1. Sign in as `patient-portal-abud@test.com` with a test WHOOP account. Never use real patient data.
+2. My Health → WHOOP → Connect WHOOP → tick "I agree" → Continue → allow on WHOOP → back on My Health with numbers.
+3. Phone app: same; WHOOP opens in the in-app browser, the return page says "WHOOP connected"; close it and My Health shows the numbers.
+4. Disconnect → confirm → the box offers Connect again. In WHOOP's own app the CeenAiX access is gone.
+5. Read-only check: `SELECT patient_id, connected_at FROM public.patient_whoop_connections;` (no tokens in the table)
+   and the audit rows: `SELECT action, new_value, created_at FROM public.audit_logs WHERE table_name = 'patient_whoop_connections' ORDER BY created_at DESC LIMIT 10;`
+
+## Known limits
+
+- Deleting the CeenAiX account deletes the connection and its tokens, but does not call WHOOP's revoke;
+  the patient can remove CeenAiX in the WHOOP app. (Disconnect first to revoke.)
+- No live heart rate: WHOOP's API does not offer it.
+- The consent text is a draft until Parnia sends the approved EN / AR wording.
