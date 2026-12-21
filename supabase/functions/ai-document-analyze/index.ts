@@ -4,6 +4,13 @@ import {
   AI_CONSENT_REQUIRED_MESSAGE,
   hasAiDataConsent,
 } from '../_shared/ai-consent.ts';
+import {
+  createChatCompletion,
+  createResponseText,
+  readChatModelConfig,
+  toDataUrl,
+  type ChatModelConfig,
+} from '../_shared/ai-provider.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -198,38 +205,8 @@ const normalizeExtractedQuestionnaire = (value: unknown) => {
   };
 };
 
-async function uploadOpenAiFile(openAiApiKey: string, bytes: ArrayBuffer, fileName: string, mimeType: string) {
-  const formData = new FormData();
-  formData.append('purpose', 'user_data');
-  formData.append('file', new Blob([bytes], { type: mimeType }), fileName);
-
-  const response = await fetch('https://api.openai.com/v1/files', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${openAiApiKey}`,
-    },
-    body: formData,
-  });
-
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`OpenAI file upload failed: ${errorText}`);
-  }
-
-  return await response.json();
-}
-
-async function deleteOpenAiFile(openAiApiKey: string, fileId: string) {
-  await fetch(`https://api.openai.com/v1/files/${fileId}`, {
-    method: 'DELETE',
-    headers: {
-      Authorization: `Bearer ${openAiApiKey}`,
-    },
-  });
-}
-
 async function extractQuestionnaireFromPdf(args: {
-  openAiApiKey: string;
+  chat: ChatModelConfig;
   adminClient: ReturnType<typeof createClient>;
   bucket: string;
   path: string;
@@ -241,70 +218,29 @@ async function extractQuestionnaireFromPdf(args: {
     throw error;
   }
 
-  const fileBytes = await data.arrayBuffer();
-  const uploadedFile = await uploadOpenAiFile(args.openAiApiKey, fileBytes, args.fileName, data.type || 'application/pdf');
+  const fileBytes = new Uint8Array(await data.arrayBuffer());
+  const prompt = [
+    'Convert this doctor-provided pre-visit questionnaire into structured JSON for CeenAiX.',
+    'Return only JSON with this shape:',
+    '{"title":"string","description":"string|null","extractionNotes":["string"],"questions":[{"key":"string","label":"string","helpText":"string|null","type":"short_text|long_text|single_select|multi_select|boolean|number|date","required":true,"options":[{"label":"string","value":"string"}],"displayOrder":0,"autofillSource":"profile.full_name|profile.date_of_birth|profile.gender|profile.address|patient.blood_type|patient.emergency_contact|medical_conditions.active|allergies.active|prescriptions.active|null","memoryKey":"string|null","aiInstructions":"string|null"}]}',
+    'Use concise, patient-friendly labels.',
+    'If the source material is long, keep the questionnaire focused to the most clinically useful questions for a pre-visit intake.',
+    'If the PDF includes checkboxes or options, convert them into structured options.',
+    'For non-canonical repeated questions, infer a stable snake_case memoryKey so semantically similar questions can reuse prior patient answers.',
+    'Examples: "How long have you had this pain?" and "Duration of symptoms" should both map to "symptom_duration".',
+    'Keep clinically different concepts separate, such as current pain severity vs worst pain severity, or family history vs personal history.',
+  ].join('\n');
 
-  try {
-    const prompt = [
-      'Convert this doctor-provided pre-visit questionnaire into structured JSON for CeenAiX.',
-      'Return only JSON with this shape:',
-      '{"title":"string","description":"string|null","extractionNotes":["string"],"questions":[{"key":"string","label":"string","helpText":"string|null","type":"short_text|long_text|single_select|multi_select|boolean|number|date","required":true,"options":[{"label":"string","value":"string"}],"displayOrder":0,"autofillSource":"profile.full_name|profile.date_of_birth|profile.gender|profile.address|patient.blood_type|patient.emergency_contact|medical_conditions.active|allergies.active|prescriptions.active|null","memoryKey":"string|null","aiInstructions":"string|null"}]}',
-      'Use concise, patient-friendly labels.',
-      'If the source material is long, keep the questionnaire focused to the most clinically useful questions for a pre-visit intake.',
-      'If the PDF includes checkboxes or options, convert them into structured options.',
-      'For non-canonical repeated questions, infer a stable snake_case memoryKey so semantically similar questions can reuse prior patient answers.',
-      'Examples: "How long have you had this pain?" and "Duration of symptoms" should both map to "symptom_duration".',
-      'Keep clinically different concepts separate, such as current pain severity vs worst pain severity, or family history vs personal history.',
-    ].join('\n');
+  const { text: outputText } = await createResponseText(
+    args.chat,
+    [
+      { type: 'input_file', filename: args.fileName, file_data: toDataUrl(fileBytes, data.type || 'application/pdf') },
+      { type: 'input_text', text: prompt },
+    ],
+    { errorLabel: 'Questionnaire extraction' }
+  );
 
-    const response = await fetch('https://api.openai.com/v1/responses', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${args.openAiApiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: 'gpt-4o',
-        input: [
-          {
-            role: 'user',
-            content: [
-              {
-                type: 'input_file',
-                file_id: uploadedFile.id,
-              },
-              {
-                type: 'input_text',
-                text: prompt,
-              },
-            ],
-          },
-        ],
-      }),
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`OpenAI questionnaire extraction failed: ${errorText}`);
-    }
-
-    const responseJson = await response.json();
-    const outputText =
-      typeof responseJson.output_text === 'string'
-        ? responseJson.output_text
-        : Array.isArray(responseJson.output)
-          ? responseJson.output
-              .flatMap((item: { content?: Array<{ text?: string }> }) => item.content ?? [])
-              .map((item: { text?: string }) => item.text ?? '')
-              .join('\n')
-          : '';
-
-    return normalizeExtractedQuestionnaire(extractFirstJsonObject(outputText));
-  } finally {
-    if (uploadedFile?.id) {
-      await deleteOpenAiFile(args.openAiApiKey, uploadedFile.id);
-    }
-  }
+  return normalizeExtractedQuestionnaire(extractFirstJsonObject(outputText));
 }
 
 async function loadPatientHistoryContext(
@@ -382,7 +318,7 @@ async function loadPatientHistoryContext(
 }
 
 async function generatePreVisitSummary(args: {
-  openAiApiKey: string;
+  chat: ChatModelConfig;
   adminClient: ReturnType<typeof createClient>;
   appointmentLabel: string;
   templateTitle: string;
@@ -400,18 +336,11 @@ async function generatePreVisitSummary(args: {
       return `- ${answer.questionLabel ?? answer.questionKey ?? 'Question'}: ${answerValue}`;
     }) ?? [];
 
-  const response = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${args.openAiApiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model: 'gpt-4o',
+  const { content } = await createChatCompletion(
+    args.chat,
+    {
       temperature: 0.2,
-      response_format: {
-        type: 'json_object',
-      },
+      jsonResponse: true,
       messages: [
         {
           role: 'system',
@@ -432,19 +361,12 @@ async function generatePreVisitSummary(args: {
           ].join('\n\n'),
         },
       ],
-    }),
-  });
+    },
+    { errorLabel: 'Pre-visit summary generation' }
+  );
 
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`OpenAI pre-visit summary generation failed: ${errorText}`);
-  }
-
-  const responseJson = await response.json();
-  const content = responseJson?.choices?.[0]?.message?.content;
-
-  if (typeof content !== 'string' || !content.trim()) {
-    throw new Error('OpenAI returned an empty pre-visit summary.');
+  if (!content?.trim()) {
+    throw new Error('The AI provider returned an empty pre-visit summary.');
   }
 
   const parsed = JSON.parse(content) as {
@@ -480,14 +402,17 @@ Deno.serve(async (request) => {
     const supabaseUrl = Deno.env.get('SUPABASE_URL');
     const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY');
     const supabaseServiceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-    const openAiApiKey = Deno.env.get('OPENAI_API_KEY');
+    const chat = readChatModelConfig((name) => Deno.env.get(name));
 
     if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceRoleKey) {
       return json({ error: 'Supabase Edge Function environment is not configured correctly.' }, 500);
     }
 
-    if (!openAiApiKey) {
-      return json({ error: 'OPENAI_API_KEY is not configured for ai-document-analyze.' }, 500);
+    if (!chat) {
+      return json(
+        { error: 'The AI provider is not configured for ai-document-analyze. Set the Azure OpenAI secrets or OPENAI_API_KEY.' },
+        500
+      );
     }
 
     const authHeader = request.headers.get('Authorization') ?? '';
@@ -524,7 +449,7 @@ Deno.serve(async (request) => {
       }
 
       const extraction = await extractQuestionnaireFromPdf({
-        openAiApiKey,
+        chat,
         adminClient,
         bucket: body.bucket,
         path: body.path,
@@ -548,7 +473,7 @@ Deno.serve(async (request) => {
       }
 
       const summary = await generatePreVisitSummary({
-        openAiApiKey,
+        chat,
         adminClient,
         appointmentLabel: body.appointmentLabel,
         templateTitle: body.templateTitle,
