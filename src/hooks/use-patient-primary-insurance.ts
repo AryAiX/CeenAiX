@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabase';
-import { useQuery } from './use-query';
+import { queryCacheKey, useQuery } from './use-query';
 
 /** Primary (or first) insurance row for dashboard / medications cost KPIs. */
 export interface PatientPrimaryInsurance {
@@ -68,5 +68,5 @@ export function usePatientPrimaryInsurance(userId: string | null | undefined) {
       policyNumber: row.policy_number,
       isPrimary: row.is_primary,
     };
-  }, [userId]);
+  }, [userId], { cacheKey: queryCacheKey('patient-primary-insurance', userId) });
 }

@@ -243,7 +243,13 @@ export async function uploadAiChatAttachment(userId: string, file: File): Promis
   });
 
   if (error) {
-    throw error;
+    // QA-556: the patient sees a plain message; the storage error only goes to the console.
+    console.error('[ai] attachment upload failed:', error);
+    throw new Error(
+      i18n.t('ai.errors.attachmentUploadFailed', {
+        defaultValue: 'Your file could not be uploaded. Please try again.',
+      })
+    );
   }
 
   return {
