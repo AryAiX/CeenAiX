@@ -1,6 +1,6 @@
 import i18n from 'i18next';
 import type { Notification } from '../types';
-import { useQuery } from './use-query';
+import { queryCacheKey, useQuery } from './use-query';
 import { supabase } from '../lib/supabase';
 
 const careTeamFallback = () => i18n.t('messaging.careTeamFallback', { defaultValue: 'Care team' });
@@ -211,5 +211,5 @@ export function usePatientNotifications(userId: string | null | undefined) {
       notifications: (notifications ?? []) as Notification[],
       derivedNotifications: cappedDerived,
     };
-  }, [userId ?? '']);
+  }, [userId ?? ''], { cacheKey: queryCacheKey('patient-notifications', userId) });
 }

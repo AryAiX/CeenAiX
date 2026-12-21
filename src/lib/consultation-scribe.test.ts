@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { convertAudioBlobToWav } from './audio-wav';
 import { supabase } from './supabase';
 import {
   audioExtensionForMimeType,
@@ -20,7 +21,12 @@ import {
   REVERSED_SPEAKER_CHANNEL_MAP,
   speakerChannelMapToPreference,
   transcribeConsultation,
+  transcribeLiveChunk,
 } from './consultation-scribe';
+
+vi.mock('./audio-wav', () => ({
+  convertAudioBlobToWav: vi.fn(),
+}));
 
 vi.mock('./supabase', () => ({
   supabase: {
@@ -139,6 +145,88 @@ describe('transcribeConsultation', () => {
         },
       }),
     });
+  });
+
+  it('calls the scribe again while batch transcription is still processing', async () => {
+    vi.useFakeTimers();
+    try {
+      const invokeMock = vi.mocked(supabase.functions.invoke);
+      invokeMock
+        .mockResolvedValueOnce({ data: { status: 'processing', retryAfterMs: 5000 }, error: null })
+        .mockResolvedValueOnce({ data: { status: 'processing' }, error: null })
+        .mockResolvedValueOnce({
+          data: {
+            transcript: { id: 'transcript-1', recording_id: 'recording-1', full_text: 'Doctor: Hello', segments: [] },
+            durationSeconds: 82,
+            languageDetected: 'ar-AE',
+          },
+          error: null,
+        });
+
+      const pending = transcribeConsultation({ recordingId: 'recording-1' });
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(invokeMock).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(5000);
+
+      await expect(pending).resolves.toMatchObject({ durationSeconds: 82, languageDetected: 'ar-AE' });
+      expect(invokeMock).toHaveBeenCalledTimes(3);
+      expect(invokeMock.mock.calls[2]).toEqual(invokeMock.mock.calls[0]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('gives up after the polling limit', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(supabase.functions.invoke).mockResolvedValue({
+        data: { status: 'processing', retryAfterMs: 15000 },
+        error: null,
+      });
+
+      const pending = transcribeConsultation({ recordingId: 'recording-1' });
+      const assertion = expect(pending).rejects.toThrow('Transcription is taking longer than expected');
+      await vi.advanceTimersByTimeAsync(16 * 60 * 1000);
+      await assertion;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('transcribeLiveChunk', () => {
+  const invokeLiveChunk = async (blob: Blob) => {
+    vi.mocked(supabase.functions.invoke).mockResolvedValue({
+      data: { text: 'Any allergies?', language: 'en-US', speaker: 'doctor', modelUsed: 'azure-speech-short-audio' },
+      error: null,
+    });
+    const result = await transcribeLiveChunk({ recordingId: 'recording-1', blob, sourceChannel: 'left' });
+    const body = vi.mocked(supabase.functions.invoke).mock.calls[0][1]?.body as FormData;
+    return { result, audio: body.get('audio') as File, body };
+  };
+
+  it('sends a WAV conversion of the recorder segment', async () => {
+    const wav = new Blob(['RIFF'], { type: 'audio/wav' });
+    vi.mocked(convertAudioBlobToWav).mockResolvedValue(wav);
+
+    const { result, audio, body } = await invokeLiveChunk(new Blob(['webm'], { type: 'audio/webm;codecs=opus' }));
+
+    expect(body.get('recordingId')).toBe('recording-1');
+    expect(body.get('sourceChannel')).toBe('left');
+    expect(audio.name).toBe('chunk.wav');
+    expect(audio.type).toBe('audio/wav');
+    expect(result).toEqual({
+      text: 'Any allergies?',
+      language: 'en-US',
+      speaker: 'doctor',
+      modelUsed: 'azure-speech-short-audio',
+    });
+  });
+
+  it('falls back to the original segment when the browser cannot decode it', async () => {
+    vi.mocked(convertAudioBlobToWav).mockResolvedValue(null);
+    const { audio } = await invokeLiveChunk(new Blob(['webm'], { type: 'audio/webm' }));
+    expect(audio.name).toBe('chunk.webm');
   });
 });
 

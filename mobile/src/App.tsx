@@ -1,7 +1,7 @@
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as Linking from 'expo-linking';
 import * as SplashScreen from 'expo-splash-screen';
-import { StatusBar } from 'expo-status-bar';
+import { StatusBar, setStatusBarStyle } from 'expo-status-bar';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, BackHandler, Platform, StyleSheet, View } from 'react-native';
@@ -12,13 +12,20 @@ import { RELOCK_AFTER_MS, START_PATH, USER_AGENT_SUFFIX, WEB_URL } from './confi
 import { IN_WEBVIEW_SCHEMES, SYSTEM_SCHEMES, deepLinkToWebUrl, isPortalUrl, isSignedInArea } from './links';
 import { saveAndShareFile } from './save-file';
 import { parseSaveFileMessage } from './save-file-message';
-import { parseStatusBarMessage } from './status-bar-message';
+import { isDarkStrip, parseBottomBarMessage, parseStatusBarMessage } from './status-bar-message';
 import { StatusScreen } from './StatusScreen';
 import { strings } from './strings';
 
 void SplashScreen.preventAutoHideAsync();
 
 const BACKGROUND = '#ffffff';
+
+/**
+ * iPhone: the page runs edge-to-edge under the home bar, so content scrolls under it instead of stopping
+ * above a separate strip; the page keeps its input bars, sheets and menu clear of it. Android keeps the
+ * bottom edge, painted in the page's bottom colour.
+ */
+const BOTTOM_EDGES = Platform.OS === 'ios' ? ([] as const) : (['bottom'] as const);
 
 /** Hosts whose links should open the matching native app (Maps, Waze, WhatsApp) rather than a browser sheet. */
 const APP_LINK_HOSTS = ['maps.apple.com', 'waze.com', 'wa.me', 'api.whatsapp.com'];
@@ -36,13 +43,16 @@ const BOOTSTRAP_SCRIPT = `
       meta.setAttribute('name', 'viewport');
       document.head.appendChild(meta);
     }
-    meta.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1');
+    meta.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover');
   });
 })();
 true;
 `;
 
 /** iOS reports these when a navigation is cancelled on purpose; they are not connection failures. */
+/** Asks the portal to send both strip colours again (see src/lib/app-status-bar.ts), so a colour sent while the app was still starting is not lost. */
+const RESEND_BARS_SCRIPT = `try { window.dispatchEvent(new Event('ceenaix:resend-bars')); } catch (e) {} true;`;
+
 const IGNORED_ERROR_CODES = new Set([-999, 102]);
 
 function openOutside(url: string): void {
@@ -75,6 +85,8 @@ export function App(): React.ReactElement | null {
   const [covered, setCovered] = useState(false);
   // Colour of the strip behind the clock; the portal dims it while a sheet or the menu is open (QA-102).
   const [topInsetColor, setTopInsetColor] = useState(BACKGROUND);
+  // Colour of the strip behind the home bar; the portal sends the colour at the bottom of the page.
+  const [bottomInsetColor, setBottomInsetColor] = useState(BACKGROUND);
   const currentUrl = useRef('');
   const canGoBack = useRef(false);
   const backgroundedAt = useRef<number | null>(null);
@@ -157,7 +169,15 @@ export function App(): React.ReactElement | null {
     if (!isPortalUrl(url)) return;
     const statusBarColor = parseStatusBarMessage(data);
     if (statusBarColor !== undefined) {
-      setTopInsetColor(statusBarColor ?? BACKGROUND);
+      const strip = statusBarColor ?? BACKGROUND;
+      setTopInsetColor(strip);
+      // Switch the clock colour right away, together with the strip, so it is never dark on dark for a moment.
+      setStatusBarStyle(isDarkStrip(strip) ? 'light' : 'dark', false);
+      return;
+    }
+    const bottomBarColor = parseBottomBarMessage(data);
+    if (bottomBarColor !== undefined) {
+      setBottomInsetColor(bottomBarColor);
       return;
     }
     const request = parseSaveFileMessage(data);
@@ -168,6 +188,7 @@ export function App(): React.ReactElement | null {
   const onNavigationStateChange = useCallback((state: WebViewNavigation) => {
     currentUrl.current = state.url;
     canGoBack.current = state.canGoBack;
+    if (!state.loading) webRef.current?.injectJavaScript(RESEND_BARS_SCRIPT);
   }, []);
 
   const retry = useCallback(() => {
@@ -180,10 +201,11 @@ export function App(): React.ReactElement | null {
 
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
-      {/* The top strip (behind the clock) gets its own colour so it can dim with the page's sheets and menu (QA-102); the bottom stays white. */}
+      {/* Light clock and battery on a dark strip (app dark mode), dark ones otherwise. */}
+      <StatusBar style={isDarkStrip(topInsetColor) ? 'light' : 'dark'} />
+      {/* The top strip (behind the clock) gets its own colour so it can dim with the page's sheets and menu (QA-102); on iPhone the page runs under the home bar (BOTTOM_EDGES); elsewhere the bottom strip takes the colour at the bottom of the page. */}
       <SafeAreaView style={[styles.root, { backgroundColor: topInsetColor }]} edges={['top']}>
-        <SafeAreaView style={styles.root} edges={['bottom']}>
+        <SafeAreaView style={[styles.root, { backgroundColor: bottomInsetColor }]} edges={BOTTOM_EDGES}>
           <WebView<object>
             key={webKey}
             ref={webRef}
@@ -193,7 +215,10 @@ export function App(): React.ReactElement | null {
             injectedJavaScriptBeforeContentLoaded={BOOTSTRAP_SCRIPT}
             onShouldStartLoadWithRequest={onShouldStartLoadWithRequest}
             onNavigationStateChange={onNavigationStateChange}
-            onLoadStart={() => setTopInsetColor(BACKGROUND)}
+            onLoadStart={() => {
+              setTopInsetColor(BACKGROUND);
+              setBottomInsetColor(BACKGROUND);
+            }}
             onMessage={onMessage}
             onOpenWindow={({ nativeEvent }) => {
               const { targetUrl } = nativeEvent;
@@ -203,7 +228,10 @@ export function App(): React.ReactElement | null {
                 openOutside(targetUrl);
               }
             }}
-            onLoadEnd={hideSplash}
+            onLoadEnd={() => {
+              hideSplash();
+              webRef.current?.injectJavaScript(RESEND_BARS_SCRIPT);
+            }}
             onError={({ nativeEvent }) => {
               hideSplash();
               if (!IGNORED_ERROR_CODES.has(nativeEvent.code)) setLoadFailed(true);
