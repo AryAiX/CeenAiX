@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -32,11 +32,14 @@ import {
   Users,
   X,
   type LucideIcon,
+  Moon,
+  Sun,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth-context';
 import { useDoctorPortalChrome, useDoctorClinicMembership } from '../hooks';
 import { usePatientDashboardAlert } from '../hooks/use-patient-dashboard-alert';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import { stripEmoji } from '../lib/strip-emoji';
 import { supabase } from '../lib/supabase';
 import {
   CLINIC_TIME_ZONE,
@@ -46,6 +49,15 @@ import {
   resolveLocale,
 } from '../lib/i18n-ui';
 import { NOTIFICATIONS_CHANGED_EVENT } from '../lib/notification-events';
+import { setAppDarkMode, setAppUnreadMessages, setPatientPortal, useAppLook } from '../lib/app-look';
+import { safePortalActionPath } from '../lib/notification-links';
+import { AppTabBar, APP_MENU_PATH } from './app-shell/AppTabBar';
+import { appTabForPath } from './app-shell/app-tab-path';
+import { AppArtDefs } from './app-shell/AppArt';
+import { APP_DIAL_SMALL } from './app-shell/app-art-data';
+
+/** The Menu page (app look) asks the shell to show the log out question with this event. */
+export const APP_LOGOUT_REQUEST_EVENT = 'ceenaix:request-logout';
 
 type PortalRole = 'patient' | 'doctor';
 
@@ -72,6 +84,8 @@ interface PortalNavItem {
   badge?: number;
   disabled?: boolean;
   action?: () => void;
+  /** Patient side menu (option B, 2026-12): icon colour = that section's own colour. */
+  hue?: string;
 }
 
 const isActivePath = (pathname: string, href?: string) => {
@@ -112,6 +126,9 @@ export const PortalShell = ({
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [portalMenuOpen, setPortalMenuOpen] = useState(false);
   const [patientMenuOpen, setPatientMenuOpen] = useState(false);
+  // Phone menu: the row just tapped. It takes the blue highlight at once, before the next page has finished
+  // drawing, so the old page's row no longer stays blue next to a grey tapped row (review item 14).
+  const [patientMenuTapHref, setPatientMenuTapHref] = useState<string | null>(null);
   const [patientSidebarCollapsed, setPatientSidebarCollapsed] = useState(false);
   const [doctorSidebarCollapsed, setDoctorSidebarCollapsed] = useState(false);
   const [patientAlertDismissed, setPatientAlertDismissed] = useState(false);
@@ -123,6 +140,8 @@ export const PortalShell = ({
     action_url: string | null;
   } | null>(null);
   const [toastVisible, setToastVisible] = useState(false);
+  // QA-565 (A-004): the toast is patient-only; its stored link is followed only when it is a /patient/... path.
+  const toastActionPath = safePortalActionPath('patient', toastNotification?.action_url);
   const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
@@ -132,6 +151,98 @@ export const PortalShell = ({
     setPatientMenuOpen(false);
     setPatientAlertDismissed(false);
   }, [location.pathname]);
+
+  // A newly opened page starts at its top. The patient pages scroll inside <main>, which kept the last page's
+  // position, so a page opened from the menu could appear half-way down with its title hidden (review item 12).
+  const patientMainRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    patientMainRef.current?.scrollTo({ top: 0 });
+  }, [location.pathname]);
+
+  // App look: only inside the phone app, and only for patients. The website is not changed.
+  const appLook = useAppLook();
+  // Website look: on for the patient portal only; doctor, clinic and other portals keep today's look.
+  useLayoutEffect(() => {
+    setPatientPortal(role === 'patient');
+    return () => setPatientPortal(false);
+  }, [role]);
+  const appMode = role === 'patient' && appLook.app;
+  // Website look: the app's styles on the website's own layout (top bar and side menu stay where they are).
+  const lookMode = role === 'patient' && appLook.look;
+  const siteChrome = lookMode ? 'cx-chrome' : '';
+  // Website look: one light / dark switch for the whole site, in the top bar (it replaces the one on Ask CeenAI).
+  const siteThemeButton =
+    lookMode && !appMode ? (
+      <button
+        type="button"
+        onClick={() => setAppDarkMode(!appLook.dark)}
+        title={appLook.dark ? t('patient.aiChat.lightMode') : t('patient.aiChat.darkMode')}
+        aria-label={appLook.dark ? t('patient.aiChat.switchToLight') : t('patient.aiChat.switchToDark')}
+        data-testid="site-theme-toggle"
+        className="group rounded-lg p-2 text-slate-600 transition-colors hover:bg-cyan-50 hover:text-cyan-600"
+      >
+        {appLook.dark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+      </button>
+    ) : null;
+  useEffect(() => {
+    if (!appMode) return;
+    const ask = () => setShowLogoutConfirm(true);
+    window.addEventListener(APP_LOGOUT_REQUEST_EVENT, ask);
+    return () => window.removeEventListener(APP_LOGOUT_REQUEST_EVENT, ask);
+  }, [appMode]);
+  useEffect(() => {
+    if (appMode) setAppUnreadMessages(unreadMessagesCount);
+  }, [appMode, unreadMessagesCount]);
+  // App look: the trail of pages from the open tab down to this page, each with its place in the phone's history.
+  // Going to a page that is already in the trail returns to it (the pages after it drop off), so the back arrow
+  // always goes up one step and can never bounce between two pages (for example a conversation and its list).
+  const appTrailRef = useRef<Array<{ key: string; idx: number | null }>>([]);
+  useEffect(() => {
+    if (!appMode) {
+      appTrailRef.current = [];
+      return;
+    }
+    const key = location.pathname + location.search;
+    const rawIdx = (window.history.state as { idx?: number } | null)?.idx;
+    const entry = { key, idx: typeof rawIdx === 'number' ? rawIdx : null };
+    const roots = ['/patient/dashboard', '/patient/appointments', '/patient/ai-chat', APP_MENU_PATH];
+    if (roots.includes(location.pathname)) {
+      appTrailRef.current = [entry];
+      return;
+    }
+    const trail = appTrailRef.current;
+    const at = trail.findIndex((item) => item.key === key);
+    appTrailRef.current = at >= 0 ? [...trail.slice(0, at), entry] : [...trail, entry];
+  }, [appMode, location.pathname, location.search]);
+
+  // App look: the top row shows the page's name, so a page title saying the same thing is hidden (not removed:
+  // screen readers still get one title from the top row). Pages load their content late, so this watches for it.
+  const appTopTitleRef = useRef('');
+  const [appPageHeading, setAppPageHeading] = useState('');
+  useEffect(() => {
+    const main = patientMainRef.current;
+    if (!appMode || !main) return;
+    const isHome = location.pathname === '/patient/dashboard';
+    const mark = () => {
+      // The page's own big title (for example "My Medications") moves up into the top row.
+      const keepOwn = isHome || location.pathname.startsWith('/patient/appointments/book');
+      // A page that opens a part of itself as its own screen (a Settings section) marks that name with data-app-title.
+      const own = keepOwn
+        ? null
+        : (main.querySelector<HTMLElement>('[data-app-title]') ?? main.querySelector<HTMLElement>('h1.cx-page-title'));
+      const ownText = (own?.textContent ?? '').trim();
+      setAppPageHeading(ownText);
+      const wanted = ownText || appTopTitleRef.current.trim();
+      main.querySelectorAll('h1, [data-app-title], .cx-title-dup').forEach((heading) => {
+        const same = !isHome && wanted !== '' && (heading === own || (heading.textContent ?? '').trim() === wanted);
+        heading.classList.toggle('cx-title-dup', same);
+      });
+    };
+    mark();
+    const observer = new MutationObserver(mark);
+    observer.observe(main, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-app-title'] });
+    return () => observer.disconnect();
+  }, [appMode, location.pathname, location.search, i18n.language]);
 
   useEffect(() => {
     if (!patientMenuOpen) {
@@ -148,18 +259,33 @@ export const PortalShell = ({
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [patientMenuOpen]);
 
+  // Unread count for the bell: the same notifications the Notifications page lists (dismissed ones are left out,
+  // review item 8). Read again on every page change, so marking things read there shows on the bell straight away.
+  // On the Notifications page itself the bell stays clear, as before (opening the page clears the dot).
+  const onNotificationsPage = location.pathname.startsWith('/patient/notifications');
   useEffect(() => {
     if (role !== 'patient' || !user?.id) return;
-
-    // Fetch initial unread count
+    if (onNotificationsPage) {
+      setUnreadNotificationsCount(0);
+      return;
+    }
+    let cancelled = false;
     void supabase
       .from('notifications')
       .select('id', { count: 'exact', head: true })
       .eq('user_id', user.id)
       .eq('is_read', false)
+      .eq('is_deleted', false)
       .then(({ count }) => {
-        setUnreadNotificationsCount(count ?? 0);
+        if (!cancelled) setUnreadNotificationsCount(count ?? 0);
       });
+    return () => {
+      cancelled = true;
+    };
+  }, [role, user?.id, location.pathname, onNotificationsPage]);
+
+  useEffect(() => {
+    if (role !== 'patient' || !user?.id) return;
 
     // Subscribe to real-time new notifications
     const channel = supabase
@@ -289,21 +415,21 @@ export const PortalShell = ({
 
   if (role === 'patient') {
     const patientNavItems: PortalNavItem[] = [
-      { id: 'dashboard', label: t('nav.dashboard'), icon: LayoutDashboard, href: '/patient/dashboard' },
-      { id: 'appointments', label: t('nav.appointments'), icon: Calendar, href: '/patient/appointments' },
-      { id: 'my-health', label: t('nav.myHealth'), icon: Heart, href: '/patient/records' },
-      { id: 'medications', label: t('nav.medications'), icon: Pill, href: '/patient/prescriptions' },
-      { id: 'lab-results', label: t('nav.labResults'), icon: Activity, href: '/patient/lab-results' },
-      { id: 'imaging', label: t('nav.imagingScans'), icon: Scan, href: '/patient/imaging' },
-      { id: 'documents', label: t('nav.documents'), icon: FolderOpen, href: '/patient/documents' },
-      { id: 'messages', label: t('nav.messages'), icon: MessageSquare, href: '/patient/messages', badge: unreadMessagesCount > 0 ? unreadMessagesCount : undefined },
-      { id: 'ai-assistant', label: t('nav.aiAssistant'), icon: Bot, href: '/patient/ai-chat' },
-      { id: 'insurance', label: t('nav.insurance'), icon: ShieldCheck, href: '/patient/insurance' },
+      { id: 'dashboard', label: t('nav.dashboard'), icon: LayoutDashboard, href: '/patient/dashboard', hue: '#0A6A96' },
+      { id: 'appointments', label: t('nav.appointments'), icon: Calendar, href: '/patient/appointments', hue: '#0F766E' },
+      { id: 'my-health', label: t('nav.myHealth'), icon: Heart, href: '/patient/records', hue: '#0A6A96' },
+      { id: 'medications', label: t('nav.medications'), icon: Pill, href: '/patient/prescriptions', hue: '#B45309' },
+      { id: 'lab-results', label: t('nav.labResults'), icon: Activity, href: '/patient/lab-results', hue: '#6E3FD8' },
+      { id: 'imaging', label: t('nav.imagingScans'), icon: Scan, href: '/patient/imaging', hue: '#3F4FD6' },
+      { id: 'documents', label: t('nav.documents'), icon: FolderOpen, href: '/patient/documents', hue: '#0A6A96' },
+      { id: 'messages', label: t('nav.messages'), icon: MessageSquare, href: '/patient/messages', badge: unreadMessagesCount > 0 ? unreadMessagesCount : undefined, hue: '#1E6FD9' },
+      { id: 'ai-assistant', label: t('nav.aiAssistant'), icon: Bot, href: '/patient/ai-chat', hue: '#0078A8' },
+      { id: 'insurance', label: t('nav.insurance'), icon: ShieldCheck, href: '/patient/insurance', hue: '#1E3A5F' },
     ];
 
     const patientBottomItems: PortalNavItem[] = [
-      { id: 'profile', label: t('nav.profile'), icon: UserCircle2, href: '/patient/profile' },
-      { id: 'settings', label: t('nav.settings'), icon: Settings, href: '/patient/settings' },
+      { id: 'profile', label: t('nav.profile'), icon: UserCircle2, href: '/patient/profile', hue: '#475569' },
+      { id: 'settings', label: t('nav.settings'), icon: Settings, href: '/patient/settings', hue: '#475569' },
       { id: 'signout', label: t('nav.logOut'), icon: LogOut, action: () => setShowLogoutConfirm(true) },
     ];
 
@@ -316,51 +442,68 @@ export const PortalShell = ({
       { id: 'admin', label: t('auth.roleAccess.roles.admin.title'), icon: Settings, href: '/admin/dashboard' },
     ];
 
-    const renderPatientNavItem = (item: PortalNavItem, compact = false) => {
+    /*
+     * Patient side menu redesign (2026-12, rezhina option B): one row size everywhere (44 high, 14px, 20px icons),
+     * icons in their section's colour, the live cyan-to-blue gradient for the selected page (unchanged), plain grey
+     * hover. No gaps between groups (rezhina 12-07: rows evenly spaced). In Arabic the document is already rtl, so rows are not reversed again.
+     */
+    const patientActiveRowClass = `${isArabic ? 'bg-gradient-to-l' : 'bg-gradient-to-r'} from-cyan-600 to-blue-600 text-white shadow-md shadow-cyan-500/20`;
+    // No colour transition on menu rows: the gradient (a background image) switches at once, so a fading text colour
+    // showed a dark half-faded row and an empty old row for a moment on every click (rezhina 12-07: "strain on the eye").
+    const patientRowBase = 'flex min-h-11 w-full items-center gap-3 rounded-[10px] text-start text-sm font-medium leading-5';
+
+    const renderPatientNavItem = (item: PortalNavItem) => {
       const Icon = item.icon;
       const active = isActivePath(location.pathname, item.href);
-      const sharedClass = compact ? 'px-3.5 py-2.5 text-[13px]' : 'px-4 py-3 text-sm';
-      const alignmentClass = isArabic ? 'flex-row-reverse' : '';
       const isSignOut = item.id === 'signout';
+      const collapsed = patientSidebarCollapsed;
 
       return (
-        <button
-          key={item.id}
-          type="button"
-          onClick={() => {
-            if (item.disabled) {
-              return;
-            }
+        <Fragment key={item.id}>
+          <button
+            type="button"
+            onClick={() => {
+              if (item.disabled) {
+                return;
+              }
 
-            item.action?.();
+              item.action?.();
 
-            if (item.href) {
-              navigate(item.href);
-            }
-          }}
-          disabled={item.disabled}
-          className={`flex w-full items-center gap-3 rounded-lg transition-all duration-300 ${alignmentClass} ${sharedClass} ${
-            item.disabled
-              ? 'cursor-not-allowed text-slate-400'
-              : active
-                ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-md shadow-cyan-500/20'
-                : isSignOut
-                  ? 'text-slate-500 hover:bg-red-50 hover:text-red-600'
-                  : compact
-                    ? 'text-slate-500 hover:bg-slate-50 hover:text-slate-700'
-                    : 'text-gray-700 hover:bg-gradient-to-r hover:from-cyan-50 hover:to-blue-50 hover:text-cyan-700'
-          }`}
-        >
-          <Icon className={`${compact ? 'h-[18px] w-[18px]' : 'h-5 w-5'} shrink-0`} />
-          {!patientSidebarCollapsed ? (
-            <span className={`flex-1 font-medium ${isArabic ? 'text-right' : 'text-left'}`}>{item.label}</span>
-          ) : null}
-          {!patientSidebarCollapsed && item.badge ? (
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-xs font-bold text-white">
-              {item.badge}
-            </span>
-          ) : null}
-        </button>
+              if (item.href) {
+                navigate(item.href);
+              }
+            }}
+            disabled={item.disabled}
+            title={collapsed ? item.label : undefined}
+            aria-label={collapsed ? item.label : undefined}
+            aria-current={active ? 'page' : undefined}
+            className={`group relative ${patientRowBase} ${collapsed ? 'justify-center px-0' : 'px-3'} ${
+              item.disabled
+                ? 'cursor-not-allowed text-slate-400'
+                : active
+                  ? patientActiveRowClass
+                  : isSignOut
+                    ? 'text-slate-700 hover:bg-red-50 hover:text-red-600'
+                    : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+            }`}
+          >
+            <Icon
+              className={`h-5 w-5 shrink-0 ${active ? 'text-white' : isSignOut ? 'text-slate-500 group-hover:text-red-600' : ''}`}
+              style={!active && item.hue ? ({ color: item.hue, '--cx-hue': item.hue } as React.CSSProperties) : undefined}
+            />
+            {!collapsed ? <span className="min-w-0 flex-1 truncate">{item.label}</span> : null}
+            {!collapsed && item.badge ? (
+              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-xs font-bold text-white">
+                {formatLocaleDigits(item.badge, i18n.language)}
+              </span>
+            ) : null}
+            {collapsed && item.badge ? (
+              <span
+                className={`absolute start-[calc(50%+6px)] top-2.5 h-2 w-2 rounded-full bg-red-500 ring-2 ${active ? 'ring-blue-600' : 'ring-white'}`}
+              />
+            ) : null}
+          </button>
+        </Fragment>
       );
     };
 
@@ -372,41 +515,104 @@ export const PortalShell = ({
         ? t('nav.notifications')
         : 'CeenAiX');
 
+    // App look: the top row shows the page's own name instead of the logo (Home keeps the logo). A page opened
+    // from Menu or from another page gets a back arrow beside its name.
+    const appTab = appTabForPath(location.pathname);
+    const appIsHome = location.pathname === '/patient/dashboard';
+    const appIsAi = location.pathname.startsWith('/patient/ai-chat');
+    const appTopTitle = appIsAi
+      ? t('patient.aiChat.heroBrand')
+      : location.pathname === APP_MENU_PATH
+        ? t('nav.menu')
+        : appPageHeading || patientPageTitle;
+    appTopTitleRef.current = appIsHome ? '' : appIsAi ? t('patient.aiChat.heroBrand') : location.pathname === APP_MENU_PATH ? t('nav.menu') : patientPageTitle;
+    const appTabRoots = ['/patient/dashboard', '/patient/appointments', '/patient/ai-chat', APP_MENU_PATH];
+    // Booking and an open conversation already have their own back button, so no second arrow there.
+    const appOwnBack =
+      location.pathname.startsWith('/patient/appointments/book') || /^\/patient\/messages\/.+/.test(location.pathname);
+    const appShowBack = appMode && !appTabRoots.includes(location.pathname) && !appOwnBack;
+    const appGoBack = () => {
+      // Back goes to the page this one was opened from (see appTrailRef), by stepping the phone's own history back
+      // to exactly that page, so the Android back button and the iPhone swipe stay in step with the arrow.
+      const trail = appTrailRef.current;
+      const parent = trail.length > 1 ? trail[trail.length - 2] : null;
+      const idx = (window.history.state as { idx?: number } | null)?.idx;
+      if (parent) {
+        if (typeof idx === 'number' && typeof parent.idx === 'number' && parent.idx < idx) {
+          const from = window.location.pathname + window.location.search;
+          navigate(parent.idx - idx);
+          // Some embedded browsers ignore a history step (it is silently dropped). If the page did not move,
+          // open the parent page directly so the arrow always works.
+          window.setTimeout(() => {
+            if (window.location.pathname + window.location.search === from) navigate(parent.key, { replace: true });
+          }, 280);
+        } else navigate(parent.key, { replace: true });
+        return;
+      }
+      // Opened directly (no earlier page): an open Settings section goes to the Settings list, others to their tab.
+      if (location.pathname === '/patient/settings' && location.search.includes('section=')) {
+        navigate('/patient/settings');
+        return;
+      }
+      if (/^\/patient\/appointments\/.+/.test(location.pathname)) {
+        navigate('/patient/appointments');
+        return;
+      }
+      navigate(appTab === 'appointments' ? '/patient/appointments' : appTab === 'menu' ? APP_MENU_PATH : '/patient/dashboard');
+    };
+
     const renderPatientMobileMenuRow = (item: PortalNavItem) => {
       const Icon = item.icon;
-      const active = isActivePath(location.pathname, item.href);
+      const active = patientMenuTapHref ? patientMenuTapHref === item.href : isActivePath(location.pathname, item.href);
 
       return (
-        <button
-          key={item.id}
-          type="button"
-          onClick={() => {
-            setPatientMenuOpen(false);
-            if (item.href) {
-              navigate(item.href);
-            }
-          }}
-          aria-current={active ? 'page' : undefined}
-          className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-start text-sm font-medium transition-colors ${
-            active
-              ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-md shadow-cyan-500/20'
-              : 'text-gray-700 hover:bg-slate-50'
-          }`}
-        >
-          <Icon className="h-5 w-5 shrink-0" />
-          <span className="min-w-0 flex-1 truncate">{item.label}</span>
-          {item.badge ? (
-            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-xs font-bold text-white">
-              {item.badge}
-            </span>
-          ) : null}
-        </button>
+        <Fragment key={item.id}>
+          <button
+            type="button"
+            onClick={() => {
+              const href = item.href;
+              if (!href) {
+                setPatientMenuOpen(false);
+                return;
+              }
+              setPatientMenuTapHref(href);
+              // Let the browser paint the new highlight first, then close the menu and open the page.
+              window.requestAnimationFrame(() => {
+                window.setTimeout(() => {
+                  setPatientMenuOpen(false);
+                  navigate(href);
+                }, 0);
+              });
+            }}
+            aria-current={active ? 'page' : undefined}
+            className={`${patientRowBase} px-3 ${active ? patientActiveRowClass : 'text-slate-700 hover:bg-slate-100'}`}
+          >
+            <Icon
+              className={`h-5 w-5 shrink-0 ${active ? 'text-white' : ''}`}
+              style={!active && item.hue ? ({ color: item.hue, '--cx-hue': item.hue } as React.CSSProperties) : undefined}
+            />
+            <span className="min-w-0 flex-1 truncate">{item.label}</span>
+            {item.badge ? (
+              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-xs font-bold text-white">
+                {formatLocaleDigits(item.badge, i18n.language)}
+              </span>
+            ) : null}
+          </button>
+        </Fragment>
       );
     };
 
     return (
-      <div className="h-screen bg-gray-50 flex flex-col overflow-hidden">
-        <div className="z-50 hidden flex-shrink-0 border-b border-cyan-100 bg-white px-3 py-3 shadow-sm shadow-cyan-500/5 sm:px-6 sm:py-4 lg:block">
+      // No grey iPhone tap flash: it showed on buttons as soon as a finger touched them, also when the touch
+      // was the start of a scroll (review item 34). A real tap still shows the button's own pressed colour.
+      <div
+        className={`h-screen bg-gray-50 flex flex-col overflow-hidden [-webkit-tap-highlight-color:transparent] ${
+          lookMode ? `cx-app-page ${appIsAi ? 'cx-app-page-ai' : ''}` : ''
+        }`}
+        data-app-tab={appMode ? (appTab ?? 'none') : undefined}
+      >
+        {lookMode ? <AppArtDefs /> : null}
+        <div className={`z-50 hidden flex-shrink-0 border-b border-cyan-100 bg-white px-3 py-3 shadow-sm shadow-cyan-500/5 sm:px-6 sm:py-4 lg:block ${siteChrome}`}>
           <div className={`flex items-center justify-between gap-2 sm:gap-4 ${isArabic ? 'flex-row-reverse' : ''}`}>
             <div className={`flex min-w-0 items-center gap-2 ${isArabic ? 'flex-row-reverse' : ''}`}>
               <button
@@ -434,14 +640,14 @@ export const PortalShell = ({
                 onClick={() => navigate('/patient/dashboard')}
                 className={`flex min-w-0 items-center gap-3 ${isArabic ? 'flex-row-reverse' : ''}`}
               >
-                <img
-                  src="/ChatGPT_Image_Feb_27,_2026,_11_29_01_AM.png"
-                  alt="CeenAiX"
-                  className="h-10 w-10 object-contain transition-transform duration-300 hover:scale-110"
-                />
-                <h1 className="hidden bg-gradient-to-r from-cyan-600 to-blue-600 bg-clip-text text-xl font-bold text-transparent sm:block">
-                  CeenAiX
-                </h1>
+                {/* Patient redesign (2026-12, rezhina option B): desktop uses the phone's mark + wordmark, larger, with the tagline as real text. */}
+                <img src="/ceenaix-logo-mark.png" alt="" className="h-[38px] w-[38px] shrink-0" />
+                <span className={`flex flex-col ${isArabic ? 'items-end' : 'items-start'}`}>
+                  <img src="/ceenaix-logo-word.png" alt="CeenAiX" className="h-[22px] w-auto" />
+                  <span className="mt-0.5 whitespace-nowrap text-[11px] font-medium leading-none tracking-[0.02em] text-slate-500">
+                    {t('nav.brandTagline', { defaultValue: 'AI That Sees Health' })}
+                  </span>
+                </span>
               </button>
             </div>
 
@@ -496,6 +702,8 @@ export const PortalShell = ({
 
               <LanguageSwitcher dense />
 
+              {siteThemeButton}
+
               <button
                 type="button"
                 onClick={() => {
@@ -509,7 +717,9 @@ export const PortalShell = ({
                 <Bell className="h-5 w-5 text-slate-600 transition-colors duration-300 group-hover:text-cyan-600" />
                 {unreadNotificationsCount > 0 ? (
                   <span className="absolute -end-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
-                    {unreadNotificationsCount > 9 ? '9+' : unreadNotificationsCount}
+                    {unreadNotificationsCount > 9
+                      ? `${formatLocaleDigits(9, i18n.language)}+`
+                      : formatLocaleDigits(unreadNotificationsCount, i18n.language)}
                   </span>
                 ) : null}
               </button>
@@ -533,25 +743,71 @@ export const PortalShell = ({
           </div>
         </div>
 
-        <div className="flex h-14 shrink-0 items-center gap-2 border-b border-cyan-100 bg-white px-3 lg:hidden">
+        <div className={`flex h-14 shrink-0 items-center gap-2 border-b border-cyan-100 bg-white px-3 lg:hidden ${appMode ? 'cx-app-top' : siteChrome}`}>
+          {appShowBack ? (
+            <button
+              type="button"
+              onClick={appGoBack}
+              aria-label={t('nav.goBack')}
+              title={t('nav.goBack')}
+              data-testid="app-back-button"
+              className="-me-1 grid h-10 w-10 shrink-0 place-items-center rounded-full text-slate-700 transition-colors active:bg-slate-900/5"
+            >
+              <ChevronLeft className="h-6 w-6 rtl:rotate-180" />
+            </button>
+          ) : null}
           <button
             type="button"
-            onClick={() => setPatientMenuOpen(true)}
+            onClick={() => {
+              setPatientMenuTapHref(null);
+              setPatientMenuOpen(true);
+            }}
             aria-label={t('nav.openMenu')}
             data-testid="patient-menu-button"
-            className="relative rounded-lg p-2 text-slate-600 transition-colors hover:bg-slate-50"
+            className={`relative rounded-lg p-2 text-slate-600 transition-colors hover:bg-slate-50 ${appMode ? 'hidden' : ''}`}
           >
             <Menu className="h-5 w-5" />
             {unreadMessagesCount > 0 ? (
               <span className="absolute end-1.5 top-1.5 h-2 w-2 rounded-full bg-red-500" />
             ) : null}
           </button>
-          <p
-            data-testid="patient-page-title"
-            className="min-w-0 flex-1 truncate text-base font-semibold text-slate-900"
-          >
-            {patientPageTitle}
-          </p>
+          {/* Patient redesign (2026-12): phones show the CeenAiX logo here; each page keeps its own big title. */}
+          <div className="flex min-w-0 flex-1 items-center">
+            <button
+              type="button"
+              onClick={() => navigate('/patient/dashboard')}
+              aria-label={t('nav.dashboard', { defaultValue: 'Dashboard' })}
+              title={t('nav.dashboard', { defaultValue: 'Dashboard' })}
+              data-testid="patient-topbar-logo"
+              className={`inline-flex shrink-0 items-center gap-[7px] rounded-lg py-1 outline-none focus-visible:ring-[3px] focus-visible:ring-teal-200 ${
+                appMode && !appIsHome ? 'hidden' : ''
+              } ${appMode ? 'ms-1' : ''}`}
+            >
+              <img src="/ceenaix-logo-mark.png" alt="" className="h-[30px] w-[30px] shrink-0" />
+              <img src="/ceenaix-logo-word.png" alt="CeenAiX" className="h-5 w-auto" />
+            </button>
+            {appMode && !appIsHome ? (
+              <p
+                data-testid="app-top-title"
+                className={`cx-app-top-title flex min-w-0 items-center ${appIsAi ? 'gap-2' : 'gap-2.5'} text-[22px] font-bold leading-7 tracking-[-0.01em] text-slate-900 ${
+                  appShowBack ? '' : 'ms-1.5'
+                }`}
+              >
+                {appIsAi ? (
+                  <span aria-hidden="true" className="shrink-0 max-[389px]:hidden [&>svg]:block [&>svg]:h-8 [&>svg]:w-8" dangerouslySetInnerHTML={{ __html: APP_DIAL_SMALL }} />
+                ) : null}
+                {appIsAi ? (
+                  // Parnia's review #22: the app header keeps the dial and the name only (no subtitle line)
+                  <span className="block min-w-0 truncate">{appTopTitle}</span>
+                ) : (
+                  <span className="truncate">{appTopTitle}</span>
+                )}
+              </p>
+            ) : null}
+            <p data-testid="patient-page-title" className="sr-only">
+              {patientPageTitle}
+            </p>
+          </div>
           {/* On phones the AI Assistant lives here instead of a floating button, which covered buttons such as Mark Taken (QA-108). */}
           <button
             type="button"
@@ -560,31 +816,43 @@ export const PortalShell = ({
             title={t('nav.aiAssistant')}
             data-testid="patient-ai-button"
             aria-current={location.pathname === '/patient/ai-chat' ? 'page' : undefined}
-            className={`rounded-lg p-2 transition-colors ${
+            className={`${appMode ? 'hidden ' : ''}rounded-lg p-2 transition-colors ${
               location.pathname === '/patient/ai-chat'
                 ? 'bg-cyan-50 text-cyan-600'
                 : 'text-slate-600 hover:bg-cyan-50 hover:text-cyan-600'
             }`}
           >
-            <Bot className="h-5 w-5" />
+            {lookMode ? (
+              <span aria-hidden="true" className="block [&>svg]:block [&>svg]:h-7 [&>svg]:w-7" dangerouslySetInnerHTML={{ __html: APP_DIAL_SMALL }} />
+            ) : (
+              <Bot className="h-5 w-5" />
+            )}
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              navigate('/patient/notifications');
-              setUnreadNotificationsCount(0);
-            }}
-            aria-label={t('nav.notifications')}
-            title={t('nav.notifications')}
-            className="group relative rounded-lg p-2 transition-all duration-300 hover:bg-gradient-to-r hover:from-cyan-50 hover:to-blue-50"
-          >
-            <Bell className="h-5 w-5 text-slate-600 transition-colors duration-300 group-hover:text-cyan-600" />
-            {unreadNotificationsCount > 0 ? (
-              <span className="absolute -end-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
-                {unreadNotificationsCount > 9 ? '9+' : unreadNotificationsCount}
-              </span>
-            ) : null}
-          </button>
+          {/* App look, Ask CeenAI: the page's own Chats button is shown here beside the bell (AIChat.tsx fills this). */}
+          {appMode ? <span id="cx-app-top-tools" data-testid="app-top-tools" className="cx-app-top-tools flex shrink-0 items-center empty:hidden" /> : null}
+          {siteThemeButton}
+          {/* Parnia's review #14 (phone app only): no bell on the Notifications page itself */}
+          {appMode && onNotificationsPage ? null : (
+            <button
+              type="button"
+              onClick={() => {
+                navigate('/patient/notifications');
+                setUnreadNotificationsCount(0);
+              }}
+              aria-label={t('nav.notifications')}
+              title={t('nav.notifications')}
+              className="cx-app-bell group relative rounded-lg p-2 transition-all duration-300 hover:bg-gradient-to-r hover:from-cyan-50 hover:to-blue-50"
+            >
+              <Bell className="h-5 w-5 text-slate-600 transition-colors duration-300 group-hover:text-cyan-600" />
+              {unreadNotificationsCount > 0 ? (
+                <span className="absolute -end-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
+                  {unreadNotificationsCount > 9
+                    ? `${formatLocaleDigits(9, i18n.language)}+`
+                    : formatLocaleDigits(unreadNotificationsCount, i18n.language)}
+                </span>
+              ) : null}
+            </button>
+          )}
         </div>
 
         {patientMenuOpen ? (
@@ -595,9 +863,9 @@ export const PortalShell = ({
               aria-modal="true"
               aria-label={t('nav.menu')}
               data-testid="patient-mobile-menu"
-              className="absolute inset-y-0 start-0 flex w-[85%] max-w-xs flex-col bg-white shadow-xl"
+              className={`safe-bottom absolute inset-y-0 start-0 flex w-[85%] max-w-xs flex-col bg-white shadow-xl ${siteChrome}`}
             >
-              <div className="flex items-center gap-2 border-b border-gray-200 p-4">
+              <div className="flex items-center gap-2 border-b border-gray-200 py-3.5 pe-3 ps-4">
                 <button
                   type="button"
                   onClick={() => {
@@ -610,8 +878,8 @@ export const PortalShell = ({
                     {getInitials(accountDisplayName)}
                   </div>
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold text-slate-800">{accountDisplayName}</span>
-                    <span className="block truncate text-xs text-slate-500">{t('header.patient')}</span>
+                    <span className="block truncate text-base font-semibold text-slate-800">{accountDisplayName}</span>
+                    <span className="block truncate text-[13px] text-slate-500">{t('header.patient')}</span>
                   </span>
                 </button>
                 <button
@@ -619,26 +887,26 @@ export const PortalShell = ({
                   autoFocus
                   onClick={() => setPatientMenuOpen(false)}
                   aria-label={t('shared.close')}
-                  className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                  className="flex h-10 w-10 items-center justify-center rounded-[10px] text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
                 >
                   <X className="h-5 w-5" />
                 </button>
               </div>
 
-              <div className="flex-1 overflow-y-auto px-3 py-3">
-                <nav className="space-y-1">{patientNavItems.map((item) => renderPatientMobileMenuRow(item))}</nav>
-                <div className="my-3 border-t border-gray-200" />
-                <nav className="space-y-1">
+              <div className="flex-1 overflow-y-auto px-3 py-2.5">
+                <nav className="space-y-0.5">{patientNavItems.map((item) => renderPatientMobileMenuRow(item))}</nav>
+                <div className="mx-1 my-2 border-t border-gray-200" />
+                <nav className="space-y-0.5">
                   {patientBottomItems
                     .filter((item) => item.id === 'profile' || item.id === 'settings')
                     .map((item) => renderPatientMobileMenuRow(item))}
                 </nav>
               </div>
 
-              <div className="border-t border-gray-200 p-3">
-                <div className="flex items-center justify-between gap-3 px-1">
+              <div className="border-t border-gray-200 px-3 pb-2.5 pt-2">
+                <div className="flex min-h-11 items-center justify-between gap-3 px-3">
                   <span className="text-sm font-medium text-slate-700">{t('nav.language')}</span>
-                  <LanguageSwitcher dense />
+                  <LanguageSwitcher size="menu" />
                 </div>
                 <button
                   type="button"
@@ -646,9 +914,9 @@ export const PortalShell = ({
                     setPatientMenuOpen(false);
                     setShowLogoutConfirm(true);
                   }}
-                  className="mt-2 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-start text-sm font-medium text-slate-500 transition-colors hover:bg-red-50 hover:text-red-600"
+                  className={`group ${patientRowBase} px-3 text-slate-700 hover:bg-red-50 hover:text-red-600`}
                 >
-                  <LogOut className="h-5 w-5 shrink-0" />
+                  <LogOut className="h-5 w-5 shrink-0 text-slate-500 group-hover:text-red-600" />
                   <span>{t('nav.logOut')}</span>
                 </button>
               </div>
@@ -658,33 +926,34 @@ export const PortalShell = ({
 
         <div className="flex flex-1 overflow-hidden">
           <div
-            className={`hidden flex-shrink-0 flex-col overflow-hidden border-r border-gray-200 bg-white transition-all duration-300 lg:flex ${
+            className={`hidden flex-shrink-0 flex-col overflow-hidden border-e border-slate-200 bg-white transition-all duration-300 lg:flex ${siteChrome} ${
               patientSidebarCollapsed ? 'w-20' : 'w-60'
             }`}
           >
-            <div className="flex-1 overflow-y-auto py-6">
-              <nav className="space-y-1 px-3">{patientNavItems.map((item) => renderPatientNavItem(item))}</nav>
+            <div className="flex-1 overflow-y-auto py-4">
+              <nav className="space-y-0.5 px-3">{patientNavItems.map((item) => renderPatientNavItem(item))}</nav>
             </div>
 
-            <div className="border-t border-gray-200">
-              <nav className="space-y-1 px-3 py-3">
-                {patientBottomItems.map((item) => renderPatientNavItem(item, true))}
+            <div className="border-t border-slate-200">
+              <nav className="space-y-0.5 px-3 py-2">
+                {patientBottomItems.map((item) => renderPatientNavItem(item))}
               </nav>
 
-              <div className="border-t border-gray-200 p-3">
+              <div className="border-t border-slate-200 px-3 py-2">
                 <button
                   type="button"
                   onClick={() => setPatientSidebarCollapsed((current) => !current)}
-                  className={`flex w-full items-center justify-center rounded-lg px-4 py-3 text-gray-600 transition-colors hover:bg-gray-100 ${isArabic ? 'flex-row-reverse' : ''}`}
+                  title={patientSidebarCollapsed ? t('portalShell.expand', { defaultValue: 'Expand' }) : undefined}
+                  aria-label={patientSidebarCollapsed ? t('portalShell.expandSidebar', { defaultValue: 'Expand sidebar' }) : undefined}
+                  aria-expanded={!patientSidebarCollapsed}
+                  className={`${patientRowBase} ${patientSidebarCollapsed ? 'justify-center px-0' : 'px-3'} text-slate-500 hover:bg-slate-100 hover:text-slate-700`}
                 >
                   {patientSidebarCollapsed ? (
-                    <ChevronRight className={`h-5 w-5 ${isArabic ? 'rotate-180' : ''}`} />
+                    <ChevronRight className={`h-5 w-5 shrink-0 ${isArabic ? 'rotate-180' : ''}`} />
                   ) : (
                     <>
-                      <ChevronLeft className={`h-5 w-5 ${isArabic ? 'rotate-180' : ''}`} />
-                      <span className={`${isArabic ? 'mr-2' : 'ml-2'} text-sm font-medium`}>
-                        {t('nav.collapse')}
-                      </span>
+                      <ChevronLeft className={`h-5 w-5 shrink-0 ${isArabic ? 'rotate-180' : ''}`} />
+                      <span className="min-w-0 flex-1 truncate">{t('nav.collapse')}</span>
                     </>
                   )}
                 </button>
@@ -692,7 +961,7 @@ export const PortalShell = ({
             </div>
           </div>
 
-          <main className="min-w-0 flex-1 overflow-y-auto">
+          <main ref={patientMainRef} className="min-w-0 flex-1 overflow-y-auto">
             {showPatientDashboardAlert ? (
               <div
                 className={`flex items-center justify-between border-b border-red-100 bg-red-50 px-6 py-2.5 ${
@@ -701,11 +970,13 @@ export const PortalShell = ({
               >
                 <div className={`flex items-center gap-2.5 text-sm text-red-700 ${isArabic ? 'flex-row-reverse' : ''}`}>
                   <AlertTriangle className="h-4 w-4 shrink-0" />
-                  <span className="font-medium">{isArabic ? 'تنبيه حساسية:' : 'Allergy Alert:'}</span>
+                  <span className="font-medium">{isArabic ? 'تنبيه حساسية:' : 'Allergy alert:'}</span>
                   <span className="text-red-600">
-                    {(patientDashboardAlerts ?? [])
-                      .map((alert) => (alert.reaction ? `${alert.allergen} (${alert.reaction})` : alert.allergen))
-                      .join(' · ')}
+                    <bdi>
+                      {(patientDashboardAlerts ?? [])
+                        .map((alert) => (alert.reaction ? `${alert.allergen} (${alert.reaction})` : alert.allergen))
+                        .join(' · ')}
+                    </bdi>
                   </span>
                 </div>
                 <button
@@ -722,16 +993,25 @@ export const PortalShell = ({
               <div className="h-full">{children}</div>
             ) : (
               <div
-                className={contentClassName ?? 'mx-auto w-full max-w-[1320px] space-y-6 px-4 py-4 sm:px-6 sm:py-6'}
+                data-cx-page={lookMode ? location.pathname.split('/')[2] ?? '' : undefined}
+                className={
+                  contentClassName ??
+                  'cx-app-content mx-auto w-full max-w-[1320px] space-y-6 px-4 py-4 pb-[calc(1rem+var(--safe-bottom))] sm:px-6 sm:py-6 sm:pb-[calc(1.5rem+var(--safe-bottom))]'
+                }
               >
                 {children}
               </div>
             )}
           </main>
         </div>
+        {appMode ? (
+          <div className="lg:hidden">
+            <AppTabBar dark={appLook.dark} />
+          </div>
+        ) : null}
         {toastNotification && (
           <div
-            className={`fixed bottom-6 right-6 z-[100] w-full max-w-sm transition-all duration-300 ${
+            className={`fixed bottom-[calc(1.5rem+var(--safe-bottom))] end-6 z-[100] w-full max-w-sm transition-all duration-300 ${
               toastVisible ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'
             }`}
           >
@@ -741,7 +1021,7 @@ export const PortalShell = ({
                   <Bell className="h-5 w-5 text-white" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="whitespace-pre-line text-sm font-bold text-slate-900">{toastNotification.title}</p>
+                  <p className="whitespace-pre-line text-sm font-bold text-slate-900">{stripEmoji(toastNotification.title)}</p>
                   {toastNotification.body ? (
                     <p className="mt-0.5 line-clamp-2 whitespace-pre-line text-xs text-slate-500">{toastNotification.body}</p>
                   ) : null}
@@ -757,17 +1037,17 @@ export const PortalShell = ({
                   <X className="h-4 w-4" />
                 </button>
               </div>
-              {toastNotification.action_url ? (
+              {toastActionPath ? (
                 <button
                   type="button"
                   onClick={() => {
-                    navigate(toastNotification.action_url!);
+                    navigate(toastActionPath);
                     setToastVisible(false);
                     setTimeout(() => setToastNotification(null), 300);
                   }}
-                  className="w-full border-t border-slate-100 px-4 py-2.5 text-left text-xs font-semibold text-cyan-600 transition hover:bg-cyan-50"
+                  className="w-full border-t border-slate-100 px-4 py-2.5 text-start text-xs font-semibold text-cyan-600 transition hover:bg-cyan-50"
                 >
-                  View details →
+                  {t('shared.viewDetails')}
                 </button>
               ) : null}
               <div className="h-1 bg-slate-100">

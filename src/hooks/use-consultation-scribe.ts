@@ -65,6 +65,7 @@ export interface ConsultationScribeActions {
     recordingId: string;
     fullText: string;
     segments: TranscriptSegment[];
+    modelUsed?: string | null;
   }) => Promise<void>;
   markNoteApproved: (input: {
     recordingId: string;
@@ -311,7 +312,7 @@ export function useConsultationScribe(
         recording_id: input.recordingId,
         full_text: input.fullText,
         segments: input.segments,
-        model_used: 'whisper-1-live',
+        model_used: `${input.modelUsed ?? 'whisper-1'}-live`,
       };
       const operation = existing
         ? supabase.from('consultation_transcripts').update(payload).eq('id', existing.id)
