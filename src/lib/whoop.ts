@@ -1,0 +1,131 @@
+import { supabase } from './supabase';
+
+/**
+ * QA-592 (B-M09): patient side of WHOOP. The `whoop` Edge Function (QA-590 / QA-591) holds the tokens
+ * and reads WHOOP live; nothing from WHOOP is stored. The page is shown only when the
+ * `whoop_integration` feature flag is on for a patient (whoop_connection_status, QA-589).
+ */
+
+export interface WhoopStatus {
+  enabled: boolean;
+  connected: boolean;
+  connectedAt: string | null;
+}
+
+export type WhoopScoreState = 'SCORED' | 'PENDING_SCORE' | 'UNSCORABLE';
+
+export interface WhoopDay {
+  cycleId: string;
+  start: string;
+  end: string | null;
+  timezoneOffset: string | null;
+  scoreState: WhoopScoreState;
+  strain: number | null;
+  averageHeartRate: number | null;
+  maxHeartRate: number | null;
+  recovery: {
+    scoreState: WhoopScoreState;
+    recoveryScore: number | null;
+    restingHeartRate: number | null;
+    hrvMs: number | null;
+    calibrating: boolean;
+  } | null;
+  sleep: {
+    scoreState: WhoopScoreState;
+    start: string;
+    end: string;
+    performancePercent: number | null;
+    asleepMs: number | null;
+  } | null;
+}
+
+/** Error codes the page has words for (patient.whoop.errors.*); anything else is "generic". */
+export const WHOOP_ERROR_CODES = [
+  'reconnect_needed',
+  'not_connected',
+  'not_available',
+  'not_configured',
+  'invalid_state',
+  'cancelled',
+  'busy',
+  'generic',
+] as const;
+export type WhoopErrorCode = (typeof WHOOP_ERROR_CODES)[number];
+
+export class WhoopClientError extends Error {
+  constructor(readonly code: WhoopErrorCode, message: string = code) {
+    super(message);
+  }
+}
+
+const toKnownCode = (code: unknown): WhoopErrorCode =>
+  typeof code === 'string' && (WHOOP_ERROR_CODES as readonly string[]).includes(code) ? (code as WhoopErrorCode) : 'generic';
+
+export const whoopErrorCode = (error: unknown): WhoopErrorCode =>
+  error instanceof WhoopClientError ? error.code : 'generic';
+
+interface FunctionErrorWithContext {
+  context?: { json?: () => Promise<unknown> };
+}
+
+const invokeWhoop = async <T>(body: Record<string, unknown>): Promise<T> => {
+  const { data, error } = await supabase.functions.invoke('whoop', { body });
+  if (error) {
+    let code: WhoopErrorCode = 'generic';
+    try {
+      const payload = (await (error as FunctionErrorWithContext).context?.json?.()) as { code?: string } | undefined;
+      code = toKnownCode(payload?.code);
+    } catch {
+      code = 'generic';
+    }
+    throw new WhoopClientError(code, error.message);
+  }
+  const result = data as (T & { success?: boolean; code?: string }) | null;
+  if (!result || result.success !== true) throw new WhoopClientError(toKnownCode(result?.code));
+  return result;
+};
+
+export const getWhoopStatus = async (): Promise<WhoopStatus> => {
+  const { data, error } = await supabase.rpc('whoop_connection_status');
+  if (error) throw error;
+  const row = (Array.isArray(data) ? data[0] : data) as
+    | { enabled?: boolean; connected?: boolean; connected_at?: string | null }
+    | null
+    | undefined;
+  return {
+    enabled: row?.enabled === true,
+    connected: row?.connected === true,
+    connectedAt: row?.connected_at ?? null,
+  };
+};
+
+/** Sends the browser to WHOOP's sign-in page. In the phone app this opens the in-app browser. */
+export const startWhoopConnect = async (
+  returnPath: string,
+  assign: (url: string) => void = (url) => window.location.assign(url),
+): Promise<void> => {
+  const { url } = await invokeWhoop<{ url: string }>({ action: 'start', returnPath });
+  if (typeof url !== 'string' || !url.startsWith('https://')) throw new WhoopClientError('generic');
+  assign(url);
+};
+
+/** Finishes the connection on the WHOOP return page (?code&state, or ?error when the patient said no). */
+export const completeWhoopConnect = async (params: URLSearchParams): Promise<{ returnPath: string }> => {
+  if (params.get('error')) {
+    throw new WhoopClientError(params.get('error') === 'access_denied' ? 'cancelled' : 'generic');
+  }
+  const code = params.get('code') ?? '';
+  const state = params.get('state') ?? '';
+  if (!code || !state) throw new WhoopClientError('invalid_state');
+  const { returnPath } = await invokeWhoop<{ returnPath?: string }>({ action: 'complete', code, state });
+  return { returnPath: typeof returnPath === 'string' && returnPath.startsWith('/patient') ? returnPath : '/patient/records' };
+};
+
+export const loadWhoopDays = async (): Promise<WhoopDay[]> => {
+  const { days } = await invokeWhoop<{ days?: WhoopDay[] }>({ action: 'data' });
+  return Array.isArray(days) ? days : [];
+};
+
+export const disconnectWhoop = async (): Promise<void> => {
+  await invokeWhoop<{ disconnected?: boolean }>({ action: 'disconnect' });
+};

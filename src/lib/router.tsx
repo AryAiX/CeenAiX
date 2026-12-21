@@ -38,6 +38,7 @@ import { PatientImaging } from '../pages/patient/Imaging';
 import { PatientInsurance } from '../pages/patient/Insurance';
 import { PatientDocuments } from '../pages/patient/Documents';
 import { PatientAppMenu } from '../pages/patient/AppMenu';
+import { WhoopCallback } from '../pages/patient/WhoopCallback';
 import { DoctorDashboard } from '../pages/doctor/Dashboard';
 import { DoctorAppointments } from '../pages/doctor/Appointments';
 import { DoctorAppointmentDetail } from '../pages/doctor/AppointmentDetail';
@@ -177,6 +178,11 @@ export const router = createBrowserRouter([
   {
     path: '/auth/uae-pass/callback',
     element: <UaePassCallback />,
+  },
+  {
+    // QA-592: WHOOP returns here; public because the phone app's in-app browser has no sign-in (QA-591).
+    path: '/whoop/callback',
+    element: <WhoopCallback />,
   },
   {
     path: '/auth/onboarding',
