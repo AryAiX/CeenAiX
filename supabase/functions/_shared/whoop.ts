@@ -9,13 +9,15 @@
 //
 // Actions (POST, JSON body, the patient's own sign-in in the Authorization header):
 //   { action: 'start', returnPath? }    -> { url }  WHOOP sign-in page; a one-time state is stored
-//   { action: 'complete', code, state } -> { returnPath }  after WHOOP sends the patient back
+//   { action: 'complete', code, state } -> { returnPath }  after WHOOP sends the patient back; works
+//                                          without a sign-in (phone app, QA-591): the state names the patient
 //   { action: 'data' }                  -> { days }  last 7 days, read live from WHOOP, not stored
 //   { action: 'disconnect' }            -> { disconnected, revoked }  revoke at WHOOP, then delete
 //
 // Rules (Tooraj 21 Dec 2026, WHOOP API terms):
-//   * The patient id always comes from the verified sign-in, never from the request body, so tokens
-//     are only used for the caller's own WHOOP account. Tokens never leave the server.
+//   * The patient id always comes from the verified sign-in (or, for 'complete', from the one-time
+//     state stored for that signed-in patient by 'start'), never from the request body, so tokens
+//     are only used for the patient's own WHOOP account. Tokens never leave the server.
 //   * WHOOP data is never stored (terms 4.2): every 'data' call reads WHOOP and returns only the
 //     numbers the page shows; responses are Cache-Control: no-store.
 //   * Feature flag and patient role are checked by the database functions (QA-589). Disconnect
@@ -419,8 +421,12 @@ export const createWhoopHandler = (deps: WhoopHandlerDeps) => {
     }
 
     const authHeader = req.headers.get('Authorization') ?? '';
-    const patientId = authHeader.startsWith('Bearer ') ? await deps.getUserId(authHeader).catch(() => null) : null;
-    if (!patientId) return fail('unauthorized', 401);
+    const signedInId = authHeader.startsWith('Bearer ') ? await deps.getUserId(authHeader).catch(() => null) : null;
+    // QA-591: 'complete' may come without a sign-in. In the phone app WHOOP opens in the system's
+    // in-app browser, which does not share the app's sign-in; there the one-time state (random,
+    // 10 minutes, stored for the patient who pressed Connect) identifies the patient.
+    if (!signedInId && action !== 'complete') return fail('unauthorized', 401);
+    const patientId = signedInId ?? '';
 
     const config = deps.config;
 
@@ -458,15 +464,16 @@ export const createWhoopHandler = (deps: WhoopHandlerDeps) => {
         const { data, error } = await deps.rpc('whoop_consume_state', { p_state: state });
         if (error) throw new WhoopFlowError('server_error', 500, `whoop_consume_state: ${error.message ?? ''}`);
         const row = asRecord(Array.isArray(data) ? data[0] : data);
-        // The state must exist, be fresh, and belong to the signed-in patient.
-        if (!row || row.patient_id !== patientId) return fail('invalid_state', 400);
+        const statePatientId = asText(row?.patient_id);
+        // The state must exist and be fresh; when someone is signed in, it must be their own.
+        if (!row || !statePatientId || (signedInId && statePatientId !== signedInId)) return fail('invalid_state', 400);
 
         const tokens = await postToken(config, {
           grant_type: 'authorization_code',
           code,
           redirect_uri: config.redirectUri,
         });
-        await saveTokens(patientId, tokens);
+        await saveTokens(statePatientId, tokens);
         return json({ success: true, returnPath: asText(row.return_path) ?? '/patient/settings' });
       }
 

@@ -323,6 +323,36 @@ describe('WHOOP Edge Function: connect', () => {
     });
   });
 
+  it('complete works without a sign-in (phone app browser): the state names the patient', async () => {
+    const { call, db } = setup();
+    await call({ action: 'start', returnPath: '/patient/records' });
+    const { body } = await call({ action: 'complete', code: 'c', state: 'random-state-0123456789' }, { auth: null });
+    expect(body).toEqual({ success: true, returnPath: '/patient/records' });
+    expect(db.state.calls.find((c) => c.fn === 'whoop_save_tokens')?.args.p_patient_id).toBe(PATIENT);
+  });
+
+  it('complete without a sign-in still needs a valid, unused state', async () => {
+    const { call, whoop, db } = setup();
+    await call({ action: 'start' });
+    expect((await call({ action: 'complete', code: 'c', state: 'guessed-state-1234' }, { auth: null })).body).toMatchObject({
+      code: 'invalid_state',
+    });
+    expect((await call({ action: 'complete', code: 'c', state: 'random-state-0123456789' }, { auth: null })).body.success).toBe(true);
+    expect((await call({ action: 'complete', code: 'c', state: 'random-state-0123456789' }, { auth: null })).body).toMatchObject({
+      code: 'invalid_state',
+    });
+    expect(whoop.calls.filter((c) => c.url.pathname === '/oauth/oauth2/token')).toHaveLength(1);
+    expect(db.state.calls.filter((c) => c.fn === 'whoop_save_tokens')).toHaveLength(1);
+  });
+
+  it('only complete works without a sign-in', async () => {
+    const { call, db } = setup({ db: { tokens: validTokens() } });
+    for (const action of ['start', 'data', 'disconnect']) {
+      expect((await call({ action }, { auth: null })).response.status).toBe(401);
+    }
+    expect(db.state.calls).toEqual([]);
+  });
+
   it('complete refuses a state that is unknown, used, or started by another patient', async () => {
     const { call, db, whoop } = setup();
     db.state.states.set('state-of-other-patient', { patientId: OTHER, returnPath: '/patient/settings' });
