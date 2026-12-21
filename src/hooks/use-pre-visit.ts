@@ -11,7 +11,7 @@ import {
 } from '../lib/pre-visit';
 import i18n from 'i18next';
 import { resolvePatientMemoryFacts } from '../lib/patient-memory';
-import { useQuery } from './use-query';
+import { queryCacheKey, useQuery } from './use-query';
 
 const doctorFallback = () => i18n.t('shared.doctor', { defaultValue: 'Doctor' });
 
@@ -352,7 +352,7 @@ export function usePatientPreVisitAssessments(patientUserId: string | null | und
         snapshot: parseTemplateSnapshot(assessment.template_snapshot),
       };
     });
-  }, [patientUserId ?? '']);
+  }, [patientUserId ?? ''], { cacheKey: queryCacheKey('patient-pre-visit', patientUserId) });
 }
 
 export function usePreVisitAssessment(assessmentId: string | null | undefined) {

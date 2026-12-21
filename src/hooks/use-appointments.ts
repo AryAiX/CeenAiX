@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabase';
-import { useQuery } from './use-query';
+import { queryCacheKey, useQuery } from './use-query';
 import type { Appointment, AppointmentStatus } from '../types';
 
 interface UseAppointmentsOptions {
@@ -33,5 +33,5 @@ export function useAppointments({ role, userId, status }: UseAppointmentsOptions
     const { data, error } = await query;
     if (error) throw error;
     return data ?? [];
-  }, [role, userId, status]);
+  }, [role, userId, status], { cacheKey: queryCacheKey('appointments', userId, role, status ?? null) });
 }

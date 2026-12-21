@@ -157,18 +157,18 @@ describe('PatientPrescriptions', () => {
     await waitFor(() => {
       expect(screen.getByText(/Across 1 active care plan/)).toBeInTheDocument();
     });
-    expect(screen.getAllByText('Active Medications').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Active medications').length).toBeGreaterThan(0);
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: /Losartan/ })).toBeInTheDocument();
     });
     expect(screen.getAllByText('Metformin').length).toBeGreaterThan(0);
 
     const user = userEvent.setup();
-    expect(screen.queryByText('Prescription History')).not.toBeInTheDocument();
+    expect(screen.queryByText('Prescription history')).not.toBeInTheDocument();
     expect(screen.queryByText('Vitamin D3')).not.toBeInTheDocument();
 
     await user.click(
-      await screen.findByRole('button', {
+      await screen.findByRole('tab', {
         name: /Past Medications/i,
       })
     );
@@ -237,7 +237,7 @@ describe('PatientPrescriptions', () => {
     renderWithRouter(<PatientPrescriptions />);
 
     const user = userEvent.setup();
-    const expand = await waitFor(() => screen.getAllByRole('button', { name: 'Show actions' })[0]);
+    const expand = await waitFor(() => screen.getAllByRole('button', { name: 'Show details and actions' })[0]);
     await user.click(expand);
     const followUps = await waitFor(() => screen.getAllByRole('button', { name: 'Mark for refill follow-up' }));
     expect(followUps.length).toBeGreaterThan(0);
@@ -316,18 +316,18 @@ describe('PatientPrescriptions', () => {
     renderWithRouter(<PatientPrescriptions />);
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole('button', { name: /Today's Schedule/i }));
+    await user.click(await screen.findByRole('tab', { name: /Today's Schedule/i }));
     expect((await screen.findAllByText(/not marked yet today/i)).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Suggested dose|Scheduled for/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Needs dose-level confirmation|Scheduled/i).length).toBeGreaterThan(0);
 
-    await user.click(screen.getByRole('button', { name: /Reminders/i }));
-    expect(await screen.findByText('Active Reminders')).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: /Reminders/i }));
+    expect(await screen.findByText('Active reminders')).toBeInTheDocument();
     expect(screen.getAllByText(/This reminder is inferred/i).length).toBeGreaterThan(0);
 
-    await user.click(screen.getByRole('button', { name: /Costs & Coverage/i }));
-    expect(await screen.findByText('Coverage Breakdown')).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: /Costs & Coverage/i }));
+    expect(await screen.findByText('Coverage breakdown')).toBeInTheDocument();
     expect(screen.getAllByText(/With Enhanced Care/i).length).toBeGreaterThan(0);
-    expect(screen.getByText('Medication Coverage Table')).toBeInTheDocument();
+    expect(screen.getByText('Medication coverage table')).toBeInTheDocument();
   });
 
   it('confirms a pickup for the prescription and shows a plain message if it is refused (QA-256)', async () => {
@@ -377,11 +377,14 @@ describe('PatientPrescriptions', () => {
 
     renderWithRouter(<PatientPrescriptions />);
 
-    await userEvent.click(await screen.findByRole('button', { name: /Mark as Picked Up/ }));
+    // Medicine cards are compact; pickup sits under "Show details and actions".
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Show details and actions' }))[0]);
+    await userEvent.click(await screen.findByRole('button', { name: /Mark as picked up/ }));
 
     expect(markPatientPrescriptionPickedUp).toHaveBeenCalledWith('prescription-1');
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Could not mark this prescription as picked up.');
+    // The page may show more than one alert (QA-549: the reported-medications list has its own), so find this one by its text.
+    const alert = (await screen.findByText('Could not mark this prescription as picked up.')).closest('[role="alert"]');
+    expect(alert).not.toBeNull();
     expect(alert).not.toHaveTextContent('Nothing from this prescription is ready for pickup.');
     warn.mockRestore();
   });

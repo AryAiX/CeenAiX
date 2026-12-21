@@ -1,5 +1,5 @@
 import { supabase } from '../lib/supabase';
-import { useQuery } from './use-query';
+import { queryCacheKey, useQuery } from './use-query';
 
 export type ImagingStudyStatus =
   | 'ordered'
@@ -111,7 +111,7 @@ export function useImagingStudies(
     }
 
     return ((data ?? []) as ImagingStudyRow[]).map(mapStudy);
-  }, [userId ?? '', role]);
+  }, [userId ?? '', role], { cacheKey: queryCacheKey('imaging-studies', userId, role) });
 }
 
 export async function markDoctorImagingStudyReviewed(studyId: string): Promise<void> {
