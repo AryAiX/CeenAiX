@@ -13,7 +13,6 @@ import {
   Download,
   Info,
   Loader2,
-  Lock,
   Moon,
   Paperclip,
   Plus,
@@ -1472,10 +1471,8 @@ export const PatientAIChat: React.FC = () => {
                   </button>
                 </div>
 
-                <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-[13px] text-white/45 ailt:text-slate-500">
-                  <Lock className="h-[13px] w-[13px] shrink-0" aria-hidden />
-                  {t('patient.aiChat.encrypted')}
-                </p>
+                {/* QA-581 (A-013): no "private and encrypted" line. The chat is sent to the AI provider
+                    (see the consent line below), so the claim said more than is true. */}
                 {aiConsentGiven ? (
                   <p className="mt-0.5 hidden text-center text-[13px] leading-normal text-white/45 sm:block ailt:text-slate-500" data-testid="ai-consent-status">
                     {consentStatus}
