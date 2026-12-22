@@ -154,11 +154,11 @@
       "consent": {
         "title": "Connect WHOOP",
         "intro": "Before you connect, please read how CeenAiX uses your WHOOP data.",
-        "what": "We read your recovery, sleep, strain, resting heart rate and HRV from WHOOP.",
-        "who": "Only you see it in CeenAiX. It is not shared with your doctors, clinics or Ask CeenAI.",
-        "storage": "We read it from WHOOP each time you open My Health and don't keep a copy.",
-        "stop": "You can disconnect at any time. We then ask WHOOP to remove our access.",
-        "agree": "I agree to connect my WHOOP account to CeenAiX",
+        "what": "We read your recovery, sleep, strain, resting heart rate and heart rate variability (HRV) from WHOOP.",
+        "who": "Only you see this data in CeenAiX. It is not shared with your doctors, clinics or Ask CeenAI.",
+        "storage": "We read it from WHOOP each time you open My Health and do not keep a copy. We store only the secure key that keeps your account connected.",
+        "stop": "Connecting is optional. You can disconnect at any time in My Health. We then delete the key and ask WHOOP to remove our access.",
+        "agree": "I agree to connect my WHOOP account and to CeenAiX reading and showing me this data as described above.",
         "continue": "Continue to WHOOP"
       },
       "errors": {

@@ -4,6 +4,7 @@ import {
   buildWhoopDays,
   createWhoopHandler,
   readWhoopConfig,
+  WHOOP_CONSENT_VERSION,
   type RpcResult,
   type WhoopConfig,
 } from '../../supabase/functions/_shared/whoop.ts';
@@ -14,6 +15,8 @@ import {
 const PATIENT = 'e1000000-0000-0000-0000-000000000001';
 const OTHER = 'e1000000-0000-0000-0000-000000000002';
 const NOW = Date.parse('2026-12-21T08:00:00.000Z');
+/** QA-597: what the page sends when the patient ticks "I agree". */
+const CONSENT = { version: WHOOP_CONSENT_VERSION, language: 'en' };
 
 const config: WhoopConfig = {
   clientId: 'client-id',
@@ -34,16 +37,25 @@ const createFakeDb = (opts: { flag?: boolean; tokens?: Stored | null; claimWins?
     tokens: opts.tokens ?? null,
     claimWins: opts.claimWins ?? true,
     states: new Map<string, { patientId: string; returnPath: string }>(),
+    consents: [] as Array<{ patientId: string; version: string; language: string }>,
     calls: [] as Array<{ fn: string; args: Record<string, unknown> }>,
     onClaimLost: null as null | (() => void),
+    /** Makes the next database call throw, like an unexpected library error. */
+    onUnexpected: null as null | (() => void),
   };
   const rpc = async (fn: string, args: Record<string, unknown>): Promise<RpcResult> => {
     state.calls.push({ fn, args });
+    state.onUnexpected?.();
     switch (fn) {
       case 'whoop_feature_enabled':
         return { data: state.flag, error: null };
-      case 'whoop_begin_connect':
+      case 'whoop_begin_connect_with_consent':
         if (!state.flag) return { data: null, error: { code: 'P0001', message: 'WHOOP is not available.' } };
+        state.consents.push({
+          patientId: String(args.p_patient_id),
+          version: String(args.p_consent_version),
+          language: String(args.p_consent_language),
+        });
         state.states.set(String(args.p_state), {
           patientId: String(args.p_patient_id),
           returnPath: (args.p_return_path as string) ?? '/patient/settings',
@@ -269,22 +281,55 @@ describe('WHOOP Edge Function: requests', () => {
 describe('WHOOP Edge Function: connect', () => {
   it('start stores a state for the signed-in patient (never a patient id from the body) and returns the WHOOP URL', async () => {
     const { call, db } = setup();
-    const { body, response } = await call({ action: 'start', returnPath: '/patient/records', patientId: OTHER });
+    const { body, response } = await call({ action: 'start', returnPath: '/patient/records', patientId: OTHER, consent: CONSENT });
     expect(response.status).toBe(200);
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     expect(db.state.calls).toEqual([
       {
-        fn: 'whoop_begin_connect',
-        args: { p_patient_id: PATIENT, p_state: 'random-state-0123456789', p_return_path: '/patient/records' },
+        fn: 'whoop_begin_connect_with_consent',
+        args: {
+          p_patient_id: PATIENT,
+          p_state: 'random-state-0123456789',
+          p_return_path: '/patient/records',
+          p_consent_version: WHOOP_CONSENT_VERSION,
+          p_consent_language: 'en',
+        },
       },
     ]);
     const url = new URL(body.url);
     expect(url.searchParams.get('state')).toBe('random-state-0123456789');
   });
 
+  it('start records the consent (patient, language, text version) in the same database call (QA-597)', async () => {
+    const { call, db } = setup();
+    await call({ action: 'start', returnPath: '/patient/records', consent: { version: WHOOP_CONSENT_VERSION, language: 'ar' } });
+    expect(db.state.consents).toEqual([{ patientId: PATIENT, version: WHOOP_CONSENT_VERSION, language: 'ar' }]);
+    expect(db.state.calls.map((c) => c.fn)).toEqual(['whoop_begin_connect_with_consent']);
+  });
+
+  it('start without consent to the current text sends nobody to WHOOP and records nothing (QA-597)', async () => {
+    const { call, db } = setup();
+    for (const consent of [
+      undefined,
+      null,
+      'yes',
+      {},
+      { version: WHOOP_CONSENT_VERSION },
+      { version: 'whoop-consent-draft', language: 'en' },
+      { version: WHOOP_CONSENT_VERSION, language: 'fr' },
+      { version: WHOOP_CONSENT_VERSION, language: 7 },
+    ]) {
+      const { body, response } = await call({ action: 'start', returnPath: '/patient/records', consent });
+      expect(response.status).toBe(400);
+      expect(body).toEqual({ success: false, code: 'consent_required' });
+    }
+    expect(db.state.calls).toEqual([]);
+    expect(db.state.consents).toEqual([]);
+  });
+
   it('start is refused when the feature is off or the account is not a patient', async () => {
     const { call } = setup({ db: { flag: false } });
-    const { body, response } = await call({ action: 'start' });
+    const { body, response } = await call({ action: 'start', consent: CONSENT });
     expect(response.status).toBe(403);
     expect(body).toEqual({ success: false, code: 'not_available' });
   });
@@ -300,7 +345,7 @@ describe('WHOOP Edge Function: connect', () => {
 
   it('complete swaps the code for tokens, saves them for this patient and returns only the return path', async () => {
     const { call, db, whoop } = setup();
-    await call({ action: 'start', returnPath: '/patient/records' });
+    await call({ action: 'start', returnPath: '/patient/records', consent: CONSENT });
     const { body, text } = await call({ action: 'complete', code: ' the-code ', state: 'random-state-0123456789' });
 
     expect(body).toEqual({ success: true, returnPath: '/patient/records' });
@@ -325,7 +370,7 @@ describe('WHOOP Edge Function: connect', () => {
 
   it('complete works without a sign-in (phone app browser): the state names the patient', async () => {
     const { call, db } = setup();
-    await call({ action: 'start', returnPath: '/patient/records' });
+    await call({ action: 'start', returnPath: '/patient/records', consent: CONSENT });
     const { body } = await call({ action: 'complete', code: 'c', state: 'random-state-0123456789' }, { auth: null });
     expect(body).toEqual({ success: true, returnPath: '/patient/records' });
     expect(db.state.calls.find((c) => c.fn === 'whoop_save_tokens')?.args.p_patient_id).toBe(PATIENT);
@@ -333,7 +378,7 @@ describe('WHOOP Edge Function: connect', () => {
 
   it('complete without a sign-in still needs a valid, unused state', async () => {
     const { call, whoop, db } = setup();
-    await call({ action: 'start' });
+    await call({ action: 'start', consent: CONSENT });
     expect((await call({ action: 'complete', code: 'c', state: 'guessed-state-1234' }, { auth: null })).body).toMatchObject({
       code: 'invalid_state',
     });
@@ -368,7 +413,7 @@ describe('WHOOP Edge Function: connect', () => {
     const { call, db } = setup({
       whoop: { 'POST /oauth/oauth2/token': () => jsonResponse({ access_token: 'a', expires_in: 3600 }) },
     });
-    await call({ action: 'start' });
+    await call({ action: 'start', consent: CONSENT });
     const { body, response } = await call({ action: 'complete', code: 'c', state: 'random-state-0123456789' });
     expect(response.status).toBe(502);
     expect(body).toEqual({ success: false, code: 'whoop_unreachable' });
@@ -377,7 +422,7 @@ describe('WHOOP Edge Function: connect', () => {
 
   it('complete reports reconnect when WHOOP refuses the code', async () => {
     const { call } = setup({ whoop: { 'POST /oauth/oauth2/token': () => jsonResponse({ error: 'invalid_grant' }, 400) } });
-    await call({ action: 'start' });
+    await call({ action: 'start', consent: CONSENT });
     expect((await call({ action: 'complete', code: 'c', state: 'random-state-0123456789' })).body).toMatchObject({
       code: 'reconnect_needed',
     });
@@ -521,6 +566,18 @@ describe('WHOOP Edge Function: data', () => {
     expect(response.status).toBe(409);
     expect(body).toEqual({ success: false, code: 'reconnect_needed' });
     expect(JSON.stringify(log.mock.calls)).not.toMatch(/refresh-old|access-old|client-secret/);
+  });
+
+  it('logs only the kind of an unexpected error, never its message (QA-597)', async () => {
+    const { call, log, db } = setup({ db: { tokens: validTokens() } });
+    db.state.onUnexpected = () => {
+      throw new TypeError('recovery_score 67, resting_heart_rate 54, refresh-old');
+    };
+    const { body, response } = await call({ action: 'data' });
+    expect(response.status).toBe(500);
+    expect(body).toEqual({ success: false, code: 'server_error' });
+    expect(log).toHaveBeenCalledWith('whoop data: unexpected error', 'TypeError');
+    expect(JSON.stringify(log.mock.calls)).not.toMatch(/recovery_score|resting_heart_rate|refresh-old/);
   });
 
   it('shows a plain code (no WHOOP details) when WHOOP is down', async () => {

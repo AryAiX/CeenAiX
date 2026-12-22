@@ -12,6 +12,7 @@ import {
   getWhoopStatus,
   loadWhoopDays,
   startWhoopConnect,
+  whoopConsentLanguage,
   whoopErrorCode,
   type WhoopDay,
   type WhoopErrorCode,
@@ -111,7 +112,7 @@ export const WhoopSection = ({ assign }: { assign?: (url: string) => void }) => 
     setStarting(true);
     setStartError(null);
     try {
-      await startWhoopConnect(RETURN_PATH, assign);
+      await startWhoopConnect(RETURN_PATH, whoopConsentLanguage(language), assign);
     } catch (error) {
       console.error('WHOOP connect could not start', error);
       setStartError(whoopErrorCode(error));
@@ -323,7 +324,7 @@ export const WhoopSection = ({ assign }: { assign?: (url: string) => void }) => 
           }
         >
           <div className="space-y-3 pb-3 text-sm text-slate-700">
-            {/* Draft wording until Parnia sends the approved EN / AR consent text (Tooraj, 21 Dec 2026). */}
+            {/* Parnia's approved EN / AR text (22 Dec 2026). Changing it needs a new WHOOP_CONSENT_VERSION. */}
             <p>{t('patient.whoop.consent.intro')}</p>
             <ul className="list-disc space-y-1.5 ps-5">
               <li>{t('patient.whoop.consent.what')}</li>

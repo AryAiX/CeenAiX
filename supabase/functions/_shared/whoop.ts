@@ -3,12 +3,15 @@
 //
 // Configuration (Edge Function env). Until the three are set the function answers "not_configured":
 //   WHOOP_CLIENT_ID, WHOOP_CLIENT_SECRET  from the WHOOP Developer Dashboard (AryAiX shared account)
-//   WHOOP_REDIRECT_URI                    the portal's /patient/whoop/callback URL, registered in
+//   WHOOP_REDIRECT_URI                    the portal's /whoop/callback URL, registered in
 //                                         the WHOOP app exactly as written here
 // Optional: WHOOP_API_BASE (default https://api.prod.whoop.com).
 //
 // Actions (POST, JSON body, the patient's own sign-in in the Authorization header):
-//   { action: 'start', returnPath? }    -> { url }  WHOOP sign-in page; a one-time state is stored
+//   { action: 'start', returnPath?, consent: { version, language } }
+//                                       -> { url }  WHOOP sign-in page; a one-time state is stored and
+//                                          the patient's consent (time, language, text version) is
+//                                          recorded in the same database call (QA-597)
 //   { action: 'complete', code, state } -> { returnPath }  after WHOOP sends the patient back; works
 //                                          without a sign-in (phone app, QA-591): the state names the patient
 //   { action: 'data' }                  -> { days }  last 7 days, read live from WHOOP, not stored
@@ -35,6 +38,14 @@ export type EnvReader = (name: string) => string | undefined;
 
 export const WHOOP_SCOPES = 'offline read:recovery read:cycles read:sleep';
 export const WHOOP_DAYS = 7;
+
+/**
+ * QA-597: version of the consent text the patient agrees to (Parnia's EN / AR text, 22 Dec 2026).
+ * Change it whenever patient.whoop.consent.* changes; src/lib/whoop.ts sends the same value and
+ * src/lib/whoop-consent.test.ts ties it to the exact words.
+ */
+export const WHOOP_CONSENT_VERSION = 'whoop-consent-2026-12-22';
+export const WHOOP_CONSENT_LANGUAGES = ['en', 'ar'] as const;
 
 export const readWhoopConfig = (env: EnvReader): WhoopConfig | null => {
   const clientId = env('WHOOP_CLIENT_ID')?.trim();
@@ -226,6 +237,7 @@ export type WhoopErrorCode =
   | 'not_available'
   | 'invalid_state'
   | 'invalid_code'
+  | 'consent_required'
   | 'not_connected'
   | 'reconnect_needed'
   | 'busy'
@@ -247,6 +259,15 @@ interface StoredTokens {
 }
 
 const REFRESH_MARGIN_MS = 60_000;
+
+/**
+ * QA-597: what may go into a log line about an error. Our own flow errors carry our own words
+ * (status codes, step names); anything else gives only its kind, because its message can quote
+ * WHOOP's reply (a JSON parse error shows part of the body) and WHOOP values or tokens must never
+ * reach the logs.
+ */
+const logSafeDetail = (error: unknown): string =>
+  error instanceof WhoopFlowError ? error.message : error instanceof Error ? error.name : typeof error;
 
 export const createWhoopHandler = (deps: WhoopHandlerDeps) => {
   const now = deps.now ?? (() => Date.now());
@@ -387,7 +408,7 @@ export const createWhoopHandler = (deps: WhoopHandlerDeps) => {
     } catch (error) {
       // Not connected, or no usable token: nothing to revoke, but the connection is still deleted.
       if (!(error instanceof WhoopFlowError && error.code === 'not_connected')) {
-        log('whoop: no usable token to revoke', error instanceof Error ? error.message : error);
+        log('whoop: no usable token to revoke', logSafeDetail(error));
       }
       return false;
     }
@@ -400,7 +421,7 @@ export const createWhoopHandler = (deps: WhoopHandlerDeps) => {
       log('whoop: revoke refused', response.status);
       return false;
     } catch (error) {
-      log('whoop: revoke failed', String(error));
+      log('whoop: revoke failed', logSafeDetail(error));
       return false;
     }
   };
@@ -442,15 +463,27 @@ export const createWhoopHandler = (deps: WhoopHandlerDeps) => {
       if (!config) return fail('not_configured', 503);
 
       if (action === 'start') {
+        // QA-597: no WHOOP sign-in without the patient's consent to the current text.
+        const consent = asRecord(body.consent);
+        const consentLanguage = consent?.language;
+        if (
+          consent?.version !== WHOOP_CONSENT_VERSION ||
+          typeof consentLanguage !== 'string' ||
+          !(WHOOP_CONSENT_LANGUAGES as readonly string[]).includes(consentLanguage)
+        ) {
+          return fail('consent_required', 400);
+        }
         const state = deps.randomState();
-        const { error } = await deps.rpc('whoop_begin_connect', {
+        const { error } = await deps.rpc('whoop_begin_connect_with_consent', {
           p_patient_id: patientId,
           p_state: state,
           p_return_path: typeof body.returnPath === 'string' ? body.returnPath : null,
+          p_consent_version: WHOOP_CONSENT_VERSION,
+          p_consent_language: consentLanguage,
         });
         if (error) {
           if (error.code === 'P0001' || error.code === '42501') return fail('not_available', 403);
-          throw new WhoopFlowError('server_error', 500, `whoop_begin_connect: ${error.message ?? ''}`);
+          throw new WhoopFlowError('server_error', 500, `whoop_begin_connect_with_consent: ${error.message ?? ''}`);
         }
         return json({ success: true, url: buildWhoopAuthorizeUrl(config, state) });
       }
@@ -488,7 +521,7 @@ export const createWhoopHandler = (deps: WhoopHandlerDeps) => {
         if (error.status >= 500 || error.code === 'reconnect_needed') log(`whoop ${String(action)}: ${error.message}`);
         return fail(error.code, error.status);
       }
-      log(`whoop ${String(action)}: unexpected error`, error instanceof Error ? error.message : error);
+      log(`whoop ${String(action)}: unexpected error`, logSafeDetail(error));
       return fail('server_error', 500);
     }
   };

@@ -99,12 +99,31 @@ export const getWhoopStatus = async (): Promise<WhoopStatus> => {
   };
 };
 
-/** Sends the browser to WHOOP's sign-in page. In the phone app this opens the in-app browser. */
+/**
+ * QA-597: version of the consent text in patient.whoop.consent.* (Parnia's EN / AR text, 22 Dec 2026).
+ * Must equal WHOOP_CONSENT_VERSION in supabase/functions/_shared/whoop.ts; change both whenever the
+ * consent words change (src/lib/whoop-consent.test.ts checks the words and the match).
+ */
+export const WHOOP_CONSENT_VERSION = 'whoop-consent-2026-12-22';
+
+/** The consent language as the database stores it: the page shows Arabic or English. */
+export const whoopConsentLanguage = (language: string | undefined): 'en' | 'ar' =>
+  language?.toLowerCase().startsWith('ar') ? 'ar' : 'en';
+
+/**
+ * Sends the browser to WHOOP's sign-in page. In the phone app this opens the in-app browser.
+ * The server records the patient's consent (time, language, text version) before it answers.
+ */
 export const startWhoopConnect = async (
   returnPath: string,
+  consentLanguage: 'en' | 'ar',
   assign: (url: string) => void = (url) => window.location.assign(url),
 ): Promise<void> => {
-  const { url } = await invokeWhoop<{ url: string }>({ action: 'start', returnPath });
+  const { url } = await invokeWhoop<{ url: string }>({
+    action: 'start',
+    returnPath,
+    consent: { version: WHOOP_CONSENT_VERSION, language: consentLanguage },
+  });
   if (typeof url !== 'string' || !url.startsWith('https://')) throw new WhoopClientError('generic');
   assign(url);
 };
@@ -128,4 +147,19 @@ export const loadWhoopDays = async (): Promise<WhoopDay[]> => {
 
 export const disconnectWhoop = async (): Promise<void> => {
   await invokeWhoop<{ disconnected?: boolean }>({ action: 'disconnect' });
+};
+
+/**
+ * QA-597: before a patient deletes their CeenAiX account, ask WHOOP to remove our access. Deleting
+ * the account already deletes the stored key; this also revokes it at WHOOP. It never blocks the
+ * deletion: when WHOOP or the function cannot be reached, the key is still deleted with the account.
+ */
+export const revokeWhoopBeforeAccountDeletion = async (): Promise<void> => {
+  try {
+    const status = await getWhoopStatus();
+    if (!status.connected) return;
+    await disconnectWhoop();
+  } catch (error) {
+    console.error('WHOOP revoke before account deletion failed', error instanceof Error ? error.name : typeof error);
+  }
 };

@@ -110,16 +110,21 @@ describe('WhoopSection', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Connect WHOOP' });
     expect(within(dialog).getByText(/not shared with your doctors, clinics or Ask CeenAI/)).toBeInTheDocument();
-    expect(within(dialog).getByText(/don't keep a copy/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/do not keep a copy\. We store only the secure key/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/^Connecting is optional\./)).toBeInTheDocument();
     const continueButton = within(dialog).getByRole('button', { name: 'Continue to WHOOP' });
     expect(continueButton).toBeDisabled();
+    // QA-597: the box starts unticked.
+    expect(within(dialog).getByRole('checkbox', { name: /I agree/ })).not.toBeChecked();
 
     await userEvent.click(within(dialog).getByRole('checkbox', { name: /I agree/ }));
     expect(continueButton).toBeEnabled();
     await userEvent.click(continueButton);
 
     await waitFor(() => expect(assign).toHaveBeenCalledWith('https://api.prod.whoop.com/oauth/oauth2/auth?state=x'));
-    expect(invokeMock).toHaveBeenCalledWith('whoop', { body: { action: 'start', returnPath: '/patient/records' } });
+    expect(invokeMock).toHaveBeenCalledWith('whoop', {
+      body: { action: 'start', returnPath: '/patient/records', consent: { version: 'whoop-consent-2026-12-22', language: 'en' } },
+    });
   });
 
   it('shows a plain message when WHOOP cannot be opened', async () => {
@@ -259,8 +264,20 @@ describe('WhoopSection', () => {
       await i18n.changeLanguage('ar');
       render(<WhoopSection assign={vi.fn()} />);
       await userEvent.click(await screen.findByRole('button', { name: 'ربط WHOOP' }));
-      expect(await screen.findByRole('dialog', { name: 'ربط WHOOP' })).toHaveTextContent('لا تتم مشاركتها مع أطبائك');
+      const dialog = await screen.findByRole('dialog', { name: 'ربط WHOOP' });
+      expect(dialog).toHaveTextContent('لا تتم مشاركتها مع أطبائك');
       expect(physicalClasses(document.body)).toEqual([]);
+
+      // QA-597: the consent is recorded as Arabic.
+      const agree = within(dialog).getByRole('checkbox', { name: /أوافق على ربط حسابي في WHOOP/ });
+      expect(agree).not.toBeChecked();
+      await userEvent.click(agree);
+      await userEvent.click(within(dialog).getByRole('button', { name: 'المتابعة إلى WHOOP' }));
+      await waitFor(() =>
+        expect(invokeMock).toHaveBeenCalledWith('whoop', {
+          body: { action: 'start', returnPath: '/patient/records', consent: { version: 'whoop-consent-2026-12-22', language: 'ar' } },
+        }),
+      );
     });
   });
 });
