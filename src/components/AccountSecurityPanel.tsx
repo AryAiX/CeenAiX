@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth-context';
 import { FORM_FIELD_LIMITS } from '../lib/form-field-limits';
 import { supabase } from '../lib/supabase';
+import { revokeWhoopBeforeAccountDeletion } from '../lib/whoop';
 
 const DELETE_TOKEN = 'DELETE';
 
@@ -72,6 +73,8 @@ const useAccountSecurityForm = () => {
     }
 
     setIsDeletingAccount(true);
+    // QA-597: a connected WHOOP is revoked at WHOOP first; never blocks the deletion.
+    await revokeWhoopBeforeAccountDeletion();
     const { error } = await supabase.rpc('delete_current_user_account');
 
     if (error) {
