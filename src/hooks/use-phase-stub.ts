@@ -49,64 +49,6 @@ export interface PatientInsuranceStub {
   claims: Array<{ id: string; status: string; amount: number }>;
 }
 
-export interface AdminMetricsStub {
-  platformHealth: {
-    uptimePercent: number;
-    activeIncidents: number;
-  };
-  pendingApprovals: number;
-  aiUsage30d: number;
-}
-
-export interface AdminComplianceStub {
-  auditEvents: number;
-  openIncidents: number;
-  nextReportDue: string | null;
-}
-
-export interface AdminSystemHealthStub {
-  services: Array<{ id: string; name: string; status: 'healthy' | 'degraded' | 'down' }>;
-  integrations: Array<{ id: string; name: string; status: 'healthy' | 'degraded' | 'down' }>;
-}
-
-export interface AdminOrganizationsStub {
-  tenants: Array<{ id: string; name: string; seats: number }>;
-}
-
-export interface AdminUsersStub {
-  total: number;
-  byRole: Record<string, number>;
-}
-
-export interface AdminDiagnosticsStub {
-  queues: Array<{ id: string; name: string; depth: number }>;
-  featureFlags: Array<{ id: string; name: string; enabled: boolean }>;
-}
-
-export interface AdminAiAnalyticsStub {
-  sessions30d: number;
-  flaggedOutputs30d: number;
-  savedActions30d: number;
-}
-
-export interface LabDashboardStub {
-  pendingOrders: number;
-  inProgressOrders: number;
-  completedToday: number;
-}
-
-export interface LabReferralsStub {
-  incomingByPriority: Array<{ priority: 'stat' | 'routine' | 'scheduled'; count: number }>;
-}
-
-export interface LabResultEntryStub {
-  drafts: Array<{ id: string; labOrderId: string; status: 'draft' | 'ready_to_sign' }>;
-}
-
-export interface LabRadiologyStub {
-  worklist: Array<{ id: string; patientName: string; modality: string }>;
-}
-
 export interface PharmacyQueueItem {
   id: string;
   patientName: string;
@@ -247,69 +189,6 @@ export const usePatientInsuranceStub = (userId: string | null | undefined) =>
     emptyAsync<PatientInsuranceStub>({ plans: [], claims: [] }),
     [userId ?? '']
   );
-
-export const useAdminMetricsStub = () =>
-  useQuery<AdminMetricsStub>(
-    emptyAsync<AdminMetricsStub>({
-      platformHealth: { uptimePercent: 100, activeIncidents: 0 },
-      pendingApprovals: 0,
-      aiUsage30d: 0,
-    }),
-    []
-  );
-
-export const useAdminComplianceStub = () =>
-  useQuery<AdminComplianceStub>(
-    emptyAsync<AdminComplianceStub>({
-      auditEvents: 0,
-      openIncidents: 0,
-      nextReportDue: null,
-    }),
-    []
-  );
-
-export const useAdminSystemHealthStub = () =>
-  useQuery<AdminSystemHealthStub>(
-    emptyAsync<AdminSystemHealthStub>({ services: [], integrations: [] }),
-    []
-  );
-
-export const useAdminOrganizationsStub = () =>
-  useQuery<AdminOrganizationsStub>(emptyAsync<AdminOrganizationsStub>({ tenants: [] }), []);
-
-export const useAdminUsersStub = () =>
-  useQuery<AdminUsersStub>(emptyAsync<AdminUsersStub>({ total: 0, byRole: {} }), []);
-
-export const useAdminDiagnosticsStub = () =>
-  useQuery<AdminDiagnosticsStub>(
-    emptyAsync<AdminDiagnosticsStub>({ queues: [], featureFlags: [] }),
-    []
-  );
-
-export const useAdminAiAnalyticsStub = () =>
-  useQuery<AdminAiAnalyticsStub>(
-    emptyAsync<AdminAiAnalyticsStub>({
-      sessions30d: 0,
-      flaggedOutputs30d: 0,
-      savedActions30d: 0,
-    }),
-    []
-  );
-
-export const useLabDashboardStub = () =>
-  useQuery<LabDashboardStub>(
-    emptyAsync<LabDashboardStub>({ pendingOrders: 0, inProgressOrders: 0, completedToday: 0 }),
-    []
-  );
-
-export const useLabReferralsStub = () =>
-  useQuery<LabReferralsStub>(emptyAsync<LabReferralsStub>({ incomingByPriority: [] }), []);
-
-export const useLabResultEntryStub = () =>
-  useQuery<LabResultEntryStub>(emptyAsync<LabResultEntryStub>({ drafts: [] }), []);
-
-export const useLabRadiologyStub = () =>
-  useQuery<LabRadiologyStub>(emptyAsync<LabRadiologyStub>({ worklist: [] }), []);
 
 const PHARMACY_DASHBOARD_SAMPLE: PharmacyDashboardStub = {
   pendingPrescriptions: 14,

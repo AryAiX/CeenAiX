@@ -1283,7 +1283,10 @@ export const PortalShell = ({
   };
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#F8FAFC]">
+    // QA-580: "relative" here and on <main>, as in the clinic frame (QA-245), keeps hidden screen-reader
+    // labels (sr-only, position absolute) inside the frame and the scrolling area, so they can never
+    // make the page itself taller (a second scroll bar and an empty white area at the bottom).
+    <div className="relative flex h-screen overflow-hidden bg-[#F8FAFC]">
       <aside className={`${doctorSidebarCollapsed ? 'w-[72px]' : 'w-[260px]'} hidden bg-[#0A1628] flex-col transition-all duration-300 shadow-2xl lg:flex`}>
         <div className="flex h-[72px] items-center justify-between border-b border-white/[0.06] px-6">
           {!doctorSidebarCollapsed ? (
@@ -1571,7 +1574,7 @@ export const PortalShell = ({
           })}
         </nav>
 
-        <main className="min-w-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">{children}</main>
+        <main className="relative min-w-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">{children}</main>
       </div>
       {showLogoutConfirm ? (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-[200] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">

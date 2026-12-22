@@ -76,6 +76,8 @@
     "medicationPlan": "Medication plan",
     "moreSuffix": "+ {{count}} more",
     "minutesUnit": "{{count}} minutes",
+    "minutesUnit_one": "{{count}} minute",
+    "minutesUnit_other": "{{count}} minutes",
     "windowOne": "{{count}} window",
     "windowMany": "{{count}} windows",
     "retry": "Retry",
@@ -202,6 +204,8 @@
       "statUnread": "Unread",
       "loadError": "Your home page could not be loaded. Please try again.",
       "tryAgain": "Try again",
+      "markDoseTaken": "Mark dose {{dose}} of {{total}}",
+      "markDoseTakenLabel": "Mark dose {{dose}} of {{total}} of {{name}} taken",
       "markTakenError": "We could not save that you took this medicine. Please try again.",
       "medicationLogsLoadError": "Today's medicine marks could not be loaded. Please try again.",
       "quickActions": "Quick actions",
@@ -672,6 +676,7 @@
       "pharmacyStatusPickedUpBody": "You have collected this medication. Take it as prescribed.",
       "markPickedUp": "Mark as picked up",
       "pickedUpThanks": "Picked Up — Thank you!",
+      "markDoseTaken": "Mark taken",
       "markTodayTaken": "Mark today's doses taken",
       "takenTodayLabel": "Taken today ✓",
       "medsTakenPill": "{{taken}} / {{total}} medicines taken today",
@@ -1890,6 +1895,23 @@
       "attachmentTooLarge": "Attachments must be 10 MB or smaller.",
       "attachmentUploadFailed": "Your file could not be uploaded. Please try again.",
       "scribeConsentRequired": "Record the patient's consent before using the AI Scribe for this consultation."
+    },
+    "contentFiltered": {
+      "scribe": "The AI couldn't complete this request because of Microsoft's content restrictions.",
+      "noteBlockedTitle": "AI note not available",
+      "noteBlocked": "The AI couldn't draft this note because of Microsoft's content restrictions. Your full transcript is saved below; please write the note yourself.",
+      "noteRegenerateBlocked": "The AI couldn't re-draft this note because of Microsoft's content restrictions. Your current note and the full transcript are unchanged.",
+      "noteColumnEmpty": "There is no AI draft for this consultation. Write the note in the SOAP editor; the full transcript is shown beside it.",
+      "writeNoteYourself": "Write the note yourself",
+      "transcriptHeading": "Full consultation transcript",
+      "transcriptMissing": "The transcript hasn't loaded yet. Refresh the page if it doesn't appear.",
+      "suggestionsBlocked": "Smart suggestions aren't available for this consultation because of Microsoft's content restrictions.",
+      "cuesBlocked": "AI cues are paused for the rest of this session because of Microsoft's content restrictions. Recording and the live transcript continue.",
+      "chatReplyTitle": "The assistant can't answer this message",
+      "chatReply": "An automatic content safety filter stopped the assistant's reply to this message. Your message is saved.",
+      "chatReplySafety": "If this is urgent or about your safety, contact your doctor now, or call 998 (ambulance) or 999 (police) in the UAE.",
+      "document": "AI analysis isn't available for this document because of Microsoft's content restrictions.",
+      "documentQuestionnaire": "AI analysis isn't available for this document because of Microsoft's content restrictions. Your PDF is uploaded and attached to this questionnaire; please add the questions yourself."
     },
     "consent": {
       "title": "Allow CeenAiX AI to use your health information?",
@@ -3417,50 +3439,6 @@
     }
   },
   "admin": {
-    "dashboard": {
-      "title": "Admin dashboard",
-      "subtitle": "The super-admin cockpit will surface platform health, approvals, insurance, and AI analytics once Phase 3 activates.",
-      "featureHealthTitle": "Platform health",
-      "featureHealthBody": "Realtime uptime, error budgets, and regional performance.",
-      "featureApprovalsTitle": "Clinician approvals",
-      "featureApprovalsBody": "Doctor onboarding queue with license and credential checks.",
-      "featureInsightsTitle": "AI & care insights",
-      "featureInsightsBody": "Usage, satisfaction, and outcomes across the patient and doctor portals.",
-      "actionHome": "Back to homepage"
-    },
-    "compliance": {
-      "title": "Compliance",
-      "subtitle": "DOH, DHA, and MOH compliance reporting once audit exports are activated.",
-      "featureAuditTitle": "Audit log explorer",
-      "featureAuditBody": "Immutable audit trail for every PHI access.",
-      "featureReportsTitle": "Regulator reports",
-      "featureReportsBody": "Pre-built DOH/DHA packages with exportable evidence.",
-      "featureIncidentsTitle": "Incident register",
-      "featureIncidentsBody": "Track privacy incidents and remediation workflow.",
-      "actionBack": "Back to admin"
-    },
-    "systemHealth": {
-      "title": "System health",
-      "subtitle": "Live observability into Supabase, edge functions, and third-party integrations.",
-      "featureServicesTitle": "Service status",
-      "featureServicesBody": "Health of database, auth, storage, and edge functions.",
-      "featureLatencyTitle": "Latency trends",
-      "featureLatencyBody": "Regional latency histograms and P95/P99 alerts.",
-      "featureIntegrationsTitle": "Integration uptime",
-      "featureIntegrationsBody": "DOH, DHA, insurance, and payments reachability.",
-      "actionBack": "Back to admin"
-    },
-    "organizations": {
-      "title": "Organizations",
-      "subtitle": "Hospital and clinic tenancy management for the platform.",
-      "featureTenantsTitle": "Tenants",
-      "featureTenantsBody": "Provision clinics, assign super-users, and configure branding.",
-      "featureAgreementsTitle": "Agreements",
-      "featureAgreementsBody": "BAA and contracting status per organization.",
-      "featureBillingTitle": "Billing & usage",
-      "featureBillingBody": "Seat consumption, consult volume, and invoice status.",
-      "actionBack": "Back to admin"
-    },
     "clinics": {
       "title": "Clinics",
       "subtitle": "Onboard clinic tenants, manage status, and link standalone doctors.",
@@ -3507,39 +3485,6 @@
       "fieldLicense": "DHA license number",
       "fieldAdminName": "Clinic admin name",
       "fieldAdminEmail": "Clinic admin email"
-    },
-    "users": {
-      "title": "Users",
-      "subtitle": "Global user directory with role, status, and onboarding progress.",
-      "featureDirectoryTitle": "Directory",
-      "featureDirectoryBody": "Search by role, organization, and onboarding status.",
-      "featureRolesTitle": "Role management",
-      "featureRolesBody": "Assign or revoke doctor, nurse, pharmacy, lab, and admin roles.",
-      "featureImpersonationTitle": "Safe impersonation",
-      "featureImpersonationBody": "Audit-logged support impersonation with automatic revert.",
-      "actionBack": "Back to admin"
-    },
-    "diagnostics": {
-      "title": "Diagnostics",
-      "subtitle": "Diagnostic tooling for platform operators and SREs.",
-      "featureJobsTitle": "Background jobs",
-      "featureJobsBody": "Queue health for AI workers, reminders, and report generation.",
-      "featureLogsTitle": "Log search",
-      "featureLogsBody": "Centralised search across frontend, edge functions, and database logs.",
-      "featureFeatureFlagsTitle": "Feature flags",
-      "featureFeatureFlagsBody": "Toggle MVP, Phase 2, and Phase 3 features per environment.",
-      "actionBack": "Back to admin"
-    },
-    "aiAnalytics": {
-      "title": "AI analytics",
-      "subtitle": "Model usage, safety signals, and outcome metrics for every AI surface.",
-      "featureUsageTitle": "Usage",
-      "featureUsageBody": "Sessions per model, feature, and region.",
-      "featureSafetyTitle": "Safety",
-      "featureSafetyBody": "Flagged outputs, user reports, and incident trends.",
-      "featureOutcomesTitle": "Outcomes",
-      "featureOutcomesBody": "Correlation between AI guidance and clinician decisions.",
-      "actionBack": "Back to admin"
     },
     "portal": {
       "roles": {
@@ -3783,7 +3728,9 @@
         "shown": "Shown",
         "hidden": "Hidden",
         "record": "Record decision",
-        "recordFor": "Record a licence decision for {{name}}"
+        "recordFor": "Record a licence decision for {{name}}",
+        "searchLabel": "Search clinic licences",
+        "searchPlaceholder": "Search by clinic name or licence number"
       },
       "orgs": {
         "status": {
@@ -4382,93 +4329,12 @@
     }
   },
   "lab": {
-    "dashboard": {
-      "title": "Laboratory dashboard",
-      "subtitle": "A unified workspace for pathologists and lab technicians once the lab role is activated.",
-      "eyebrow": "Lab portal",
-      "featureQueueTitle": "Orders queue",
-      "featureQueueBody": "Incoming lab orders sorted by STAT, routine, and in-progress.",
-      "featureResultsTitle": "Results entry",
-      "featureResultsBody": "Structured entry with reference ranges and auto-flagging.",
-      "featureQualityTitle": "Quality control",
-      "featureQualityBody": "Instrument calibration and QC review workflow.",
-      "actionBack": "Back to homepage",
-      "kpiPending": "Pending orders",
-      "kpiInProgress": "In progress",
-      "kpiCompletedToday": "Completed today",
-      "kpiStat": "STAT queue",
-      "errorPrefix": "Failed to load dashboard:",
-      "worklistHeading": "Active worklist",
-      "worklistCountLabel": "open orders",
-      "worklistCta": "Open result entry",
-      "worklistEmpty": "No active orders right now.",
-      "anonPatient": "Unnamed patient",
-      "untitledTest": "Unspecified panel",
-      "testsLabel": "tests",
-      "qualityHeading": "Quality & turnaround",
-      "turnaroundLabel": "Active tests in queue",
-      "collectedLabel": "Samples collected",
-      "criticalLabel": "STAT orders open"
-    },
     "status": {
       "ordered": "Ordered",
       "collected": "Collected",
       "processing": "Processing",
       "resulted": "Resulted",
       "reviewed": "Reviewed"
-    },
-    "referrals": {
-      "title": "Lab referrals",
-      "subtitle": "Review referrals coming in from clinics across the UAE.",
-      "featureFilterTitle": "Smart filters",
-      "featureFilterBody": "Filter by clinic, doctor, panel, and priority.",
-      "featurePatientTitle": "Patient readiness",
-      "featurePatientBody": "Check fasting, prior results, and pre-collection notes.",
-      "featureSlaTitle": "SLA tracking",
-      "featureSlaBody": "Track turn-around time commitments per test panel.",
-      "actionBack": "Back to lab",
-      "kpiIncoming": "Incoming referrals",
-      "kpiDoctors": "Referring clinicians",
-      "kpiSla": "SLA watch list",
-      "tableHeading": "Referral pipeline",
-      "tableCountLabel": "orders in scope",
-      "tableCta": "Open dashboard",
-      "tableEmpty": "No referrals received yet.",
-      "anonDoctor": "Unknown clinician"
-    },
-    "resultEntry": {
-      "title": "Result entry",
-      "subtitle": "Enter verified results with double-entry validation and reference ranges.",
-      "featureStructuredTitle": "Structured input",
-      "featureStructuredBody": "Units, reference ranges, and validation per test code.",
-      "featureFlagTitle": "Abnormal flagging",
-      "featureFlagBody": "Automatic flagging with override-with-reason audit trail.",
-      "featureSignTitle": "Dual signature",
-      "featureSignBody": "Technician and pathologist review before release.",
-      "actionBack": "Back to lab",
-      "kpiAwaiting": "Awaiting entry",
-      "kpiProcessing": "In progress",
-      "kpiReleasedToday": "Released today",
-      "queueHeading": "Entry queue",
-      "queueCountLabel": "orders in progress",
-      "queueCta": "Start next order",
-      "queueEmpty": "Nothing to enter. Great work!",
-      "pendingLabel": "pending",
-      "resultedLabel": "resulted"
-    },
-    "radiology": {
-      "title": "Radiology workspace",
-      "subtitle": "DICOM review, reporting, and peer-review for MRI, CT, X-ray, and ultrasound.",
-      "featureWorklistTitle": "Worklist",
-      "featureWorklistBody": "Prioritised studies awaiting radiologist reporting.",
-      "featureViewerTitle": "DICOM viewer",
-      "featureViewerBody": "Multi-planar reconstruction with AI overlays.",
-      "featureReportsTitle": "Reporting",
-      "featureReportsBody": "Structured report templates with peer-review handoff.",
-      "actionBack": "Back to lab",
-      "kpiStudiesOpen": "Active studies",
-      "kpiPending": "Pending reads",
-      "kpiReported": "Reported today"
     },
     "critical": {
       "notifyTitle": "Record that the doctor was told",

@@ -13,13 +13,13 @@ import {
   Download,
   Info,
   Loader2,
-  Lock,
   Moon,
   Paperclip,
   Plus,
   RotateCcw,
   Send,
   Share2,
+  ShieldAlert,
   Sun,
   ThumbsDown,
   ThumbsUp,
@@ -40,6 +40,7 @@ import {
   removeAiChatAttachments,
   uploadAiChatAttachment,
 } from '../../lib/ai';
+import { AiChatReplyBlockedError, isAiChatReplyBlocked } from '../../lib/ai-content-filter';
 import {
   type AiChatFeedbackRating,
   buildAiChatTranscript,
@@ -516,6 +517,7 @@ export const PatientAIChat: React.FC = () => {
     let uploadedAttachments: AiChatFileAttachment[] = [];
     let invokeSucceeded = false;
     const attachmentsBeforeSend = pendingFiles;
+    const optimisticUserMessageId = `temp-user-${Date.now()}`;
     try {
       setSendError(null);
       setIsSending(true);
@@ -526,7 +528,7 @@ export const PatientAIChat: React.FC = () => {
           : [];
 
       const optimisticUserMessage: ChatMessage = {
-        id: `temp-user-${Date.now()}`,
+        id: optimisticUserMessageId,
         role: 'user',
         content: nextMessage,
         createdAt: new Date().toISOString(),
@@ -576,6 +578,24 @@ export const PatientAIChat: React.FC = () => {
 
       await refetchCanonicalUpdates();
     } catch (sendFailure) {
+      if (sendFailure instanceof AiChatReplyBlockedError) {
+        // The message and its attachments are saved; only the AI reply was blocked.
+        const turn = sendFailure.turn;
+        setMessages((currentMessages) =>
+          currentMessages.map((message) =>
+            message.id === optimisticUserMessageId
+              ? turn
+                ? { ...message, ...turn.userMessage }
+                : { ...message, attachments: [...message.attachments, { type: 'ai_reply_blocked', reason: 'content_filtered' }] }
+              : message
+          )
+        );
+        if (turn) {
+          setSelectedSessionId(turn.sessionId);
+          await refetch();
+        }
+        return;
+      }
       setSendError(sendFailure instanceof Error ? sendFailure.message : t('patient.aiChat.sendError'));
       setMessages((currentMessages) =>
         currentMessages.filter((message) => !message.id.startsWith('temp-user-'))
@@ -1334,6 +1354,20 @@ export const PatientAIChat: React.FC = () => {
                           {message.content}
                         </p>
                         <p className="mt-1 text-[13px] text-white/45 ailt:text-slate-500">{formatTimestamp(message.createdAt, lang)}</p>
+                        {isAiChatReplyBlocked(message.attachments) ? (
+                          <div
+                            role="status"
+                            data-testid="ai-reply-blocked"
+                            className="mt-2.5 w-full rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-start text-sm text-amber-100 ailt:border-amber-200 ailt:bg-amber-50 ailt:text-amber-900"
+                          >
+                            <p className="flex items-center gap-2 font-semibold">
+                              <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden />
+                              {t('ai.contentFiltered.chatReplyTitle')}
+                            </p>
+                            <p className="mt-1.5 leading-relaxed">{t('ai.contentFiltered.chatReply')}</p>
+                            <p className="mt-1.5 font-semibold leading-relaxed">{t('ai.contentFiltered.chatReplySafety')}</p>
+                          </div>
+                        ) : null}
                       </div>
                     );
                   })}
@@ -1472,10 +1506,8 @@ export const PatientAIChat: React.FC = () => {
                   </button>
                 </div>
 
-                <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-[13px] text-white/45 ailt:text-slate-500">
-                  <Lock className="h-[13px] w-[13px] shrink-0" aria-hidden />
-                  {t('patient.aiChat.encrypted')}
-                </p>
+                {/* QA-581 (A-013): no "private and encrypted" line. The chat is sent to the AI provider
+                    (see the consent line below), so the claim said more than is true. */}
                 {aiConsentGiven ? (
                   <p className="mt-0.5 hidden text-center text-[13px] leading-normal text-white/45 sm:block ailt:text-slate-500" data-testid="ai-consent-status">
                     {consentStatus}

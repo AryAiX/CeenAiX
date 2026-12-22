@@ -62,7 +62,6 @@ import {
   AdminAudit,
   AdminCompliance,
   AdminDashboard,
-  AdminDiagnostics,
   AdminDoctors,
   AdminInsurance,
   AdminIntegrations,
@@ -488,10 +487,9 @@ export const router = createBrowserRouter([
     ),
   },
   {
+    // QA-588 (A-015): the old Diagnostics page is retired; its address opens System Health.
     path: '/admin/diagnostics',
-    element: (
-      <ProtectedRoute allowedRoles={['super_admin']}>{withLayout(<AdminDiagnostics />)}</ProtectedRoute>
-    ),
+    element: <Navigate to="/admin/system-health" replace />,
   },
   {
     path: '/admin/ai-analytics',

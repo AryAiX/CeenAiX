@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, HelpCircle, Info, Loader2, Radio, X } from 'lucide-react';
+import { AlertTriangle, HelpCircle, Info, Loader2, Radio, ShieldAlert, X } from 'lucide-react';
 import type { LiveCueKind } from '../../types';
 import type { ConsultationScribeController } from '../../hooks/use-consultation-scribe-controller';
 
@@ -91,10 +91,21 @@ export function LiveSessionPanel({ controller }: LiveSessionPanelProps) {
           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
             {t('doctor.consultationScribe.live.cues')}
           </p>
-          {controller.liveCues.length === 0 ? (
-            <p className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-400">
-              {t('doctor.consultationScribe.live.cuesEmpty')}
+          {controller.cuesBlocked ? (
+            <p
+              data-testid="live-cues-blocked"
+              className="mb-2 flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+            >
+              <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden />
+              {t('ai.contentFiltered.cuesBlocked')}
             </p>
+          ) : null}
+          {controller.liveCues.length === 0 ? (
+            controller.cuesBlocked ? null : (
+              <p className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-400">
+                {t('doctor.consultationScribe.live.cuesEmpty')}
+              </p>
+            )
           ) : (
             <div className="space-y-2">
               {controller.liveCues.map((cue) => (

@@ -491,3 +491,27 @@ describe('PharmacyProfile on a phone and right to left (QA-297)', () => {
     expect(screen.getByText('DHA-P-1').tagName).toBe('BDI');
   });
 });
+
+describe('PharmacyProfile closing timers (QA-577)', () => {
+  it('clears the 1.5 s "saved" timer when the page closes, so it never runs afterwards', async () => {
+    const user = userEvent.setup();
+    const profiles = createSupabaseQueryBuilder({ data: [{ organization_id: ORG }], error: null });
+    vi.mocked(supabase.from).mockReturnValue(profiles as never);
+    const setTimeoutSpy = vi.spyOn(window, 'setTimeout');
+    const clearTimeoutSpy = vi.spyOn(window, 'clearTimeout');
+    showProfile();
+    const { unmount } = renderPage();
+    await user.click(screen.getByRole('button', { name: 'Edit pharmacy details' }));
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }));
+    expect(await screen.findByText(i18n.t('pharmacy.profile.detailsSaved', { defaultValue: 'Changes saved.' }))).toBeInTheDocument();
+
+    const closeTimerIndex = setTimeoutSpy.mock.calls.findIndex(([, delay]) => delay === 1500);
+    expect(closeTimerIndex).toBeGreaterThanOrEqual(0);
+    const closeTimer = setTimeoutSpy.mock.results[closeTimerIndex].value;
+
+    unmount();
+    expect(clearTimeoutSpy).toHaveBeenCalledWith(closeTimer);
+    setTimeoutSpy.mockRestore();
+    clearTimeoutSpy.mockRestore();
+  });
+});

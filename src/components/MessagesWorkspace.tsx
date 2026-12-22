@@ -9,7 +9,6 @@ import {
   ChevronRight,
   ClipboardList,
   FileText,
-  Lock,
   Mail,
   MessageSquare,
   MessageSquarePlus,
@@ -1329,10 +1328,6 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
                       <span>{working ? t(`${namespace}.sending`) : t(`${namespace}.send`)}</span>
                     </button>
                   </div>
-                  <p className="mt-2 flex items-center justify-center gap-1.5 text-[13px] text-slate-500 lg:hidden">
-                    <Lock className="h-3.5 w-3.5" aria-hidden />
-                    {t('patient.messages.encryptedBadge')}
-                  </p>
                 </form>
               </>
             ) : (

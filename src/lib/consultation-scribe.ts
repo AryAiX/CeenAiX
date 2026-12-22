@@ -4,6 +4,7 @@ import {
   FunctionsRelayError,
 } from '@supabase/supabase-js';
 import i18n from 'i18next';
+import { AiContentFilteredError, readContentFilteredBody } from './ai-content-filter';
 import { convertAudioBlobToWav } from './audio-wav';
 import { supabase } from './supabase';
 import type {
@@ -429,6 +430,13 @@ const getFriendlyScribeError = async (error: unknown): Promise<string> => {
 async function invokeScribe<T>(body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke('consultation-scribe', { body });
   if (error) {
+    if (await readContentFilteredBody(error)) {
+      throw new AiContentFilteredError(
+        i18n.t('ai.contentFiltered.scribe', {
+          defaultValue: "The AI couldn't complete this request because of Microsoft's content restrictions.",
+        })
+      );
+    }
     throw new Error(await getFriendlyScribeError(error));
   }
   if (!data || typeof data !== 'object') {

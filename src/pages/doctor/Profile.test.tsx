@@ -9,6 +9,8 @@ import {
   useDoctorSpecializationIds,
   useSpecializations,
 } from '../../hooks';
+import { extractPreVisitQuestionnaire, uploadPreVisitTemplateSource } from '../../lib/ai';
+import { AiContentFilteredError } from '../../lib/ai-content-filter';
 import { useAuth } from '../../lib/auth-context';
 import type { DoctorPreVisitTemplateRecord } from '../../lib/pre-visit';
 import { supabase } from '../../lib/supabase';
@@ -198,6 +200,37 @@ describe('DoctorProfile pre-visit template (QA-166)', () => {
     const keys = payload.p_questions.map((question) => question.question_key);
     expect(keys).toEqual(['symptoms', 'question_3', 'question_4']);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it.each([
+    [
+      'en',
+      "AI analysis isn't available for this document because of Microsoft's content restrictions. Your PDF is uploaded and attached to this questionnaire; please add the questions yourself.",
+    ],
+    [
+      'ar',
+      'تحليل الذكاء الاصطناعي غير متاح لهذا المستند بسبب قيود المحتوى لدى Microsoft. تم رفع ملف PDF وإرفاقه بهذا الاستبيان؛ يرجى إضافة الأسئلة بنفسك.',
+    ],
+  ])('keeps a blocked PDF attached and says AI analysis is unavailable (%s)', async (lang, message) => {
+    await i18n.changeLanguage(lang);
+    withTemplates([template('live-1', 'Live intake', 'published', true)]);
+    vi.mocked(uploadPreVisitTemplateSource).mockResolvedValue({
+      bucket: 'documents',
+      path: 'doc-1/pre-visit/abc-intake.pdf',
+      fileName: 'intake.pdf',
+      mimeType: 'application/pdf',
+      size: 4,
+    });
+    vi.mocked(extractPreVisitQuestionnaire).mockReset().mockRejectedValue(new AiContentFilteredError('blocked'));
+    const { container } = renderPage();
+
+    const input = container.querySelector('input[type="file"][accept="application/pdf"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File(['%PDF'], 'intake.pdf', { type: 'application/pdf' })] } });
+
+    await waitFor(() => expect(screen.getByText(message)).toBeInTheDocument());
+    expect(extractPreVisitQuestionnaire).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('intake.pdf')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Live intake')).toBeInTheDocument();
   });
 
   it('shows the error and no success message when the save fails', async () => {

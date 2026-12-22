@@ -197,12 +197,22 @@ export const extractResponseOutputText = (responseJson: Record<string, unknown>)
     .join('\n');
 };
 
+/** A Responses API reply the output filter cut off: `incomplete` with reason `content_filter`, or a failed `content_filter` error. */
+const isFilteredResponse = (responseJson: Record<string, unknown>): boolean => {
+  const incomplete = responseJson.incomplete_details as { reason?: unknown } | null | undefined;
+  const failure = responseJson.error as { code?: unknown } | null | undefined;
+  return incomplete?.reason === 'content_filter' || failure?.code === 'content_filter';
+};
+
 export const createResponseText = async (
   config: ChatModelConfig,
   content: ResponseInputPart[],
   options: RequestOptions
 ): Promise<{ text: string; modelUsed: string }> => {
   const responseJson = await postJson(config, '/responses', buildResponseBody(config, content), options);
+  if (isFilteredResponse(responseJson)) {
+    throw new AiProviderError(`${options.errorLabel} was blocked by the AI provider content filter.`, 200, 'content_filtered');
+  }
   return { text: extractResponseOutputText(responseJson), modelUsed: chatModelLabel(config, responseJson.model) };
 };
 

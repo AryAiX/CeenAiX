@@ -18,7 +18,12 @@ import {
 } from 'lucide-react';
 import { Skeleton } from '../../components/Skeleton';
 import { useConsultationScribeController } from '../../hooks/use-consultation-scribe-controller';
-import { AiScribePanel, LiveSessionPanel, RecordingControlBar } from '../../components/consultation';
+import {
+  AiScribePanel,
+  BlockedNoteTranscript,
+  LiveSessionPanel,
+  RecordingControlBar,
+} from '../../components/consultation';
 import type { AppliedSoap } from '../../components/consultation';
 import { LabTestNameDisplay } from '../../components/LabTestNameDisplay';
 import { useDoctorAppointmentDetail, useQuery } from '../../hooks';
@@ -157,6 +162,8 @@ export const DoctorAppointmentDetail: React.FC = () => {
   const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoSaveIdleTimer = useRef<number | null>(null);
   const noteSavedTimer = useRef<number | null>(null);
+  const manualNoteRef = useRef<HTMLDivElement | null>(null);
+  const [manualNoteScrollPending, setManualNoteScrollPending] = useState(false);
   const [updatingAppointment, setUpdatingAppointment] = useState(false);
   const [reviewingAssessment, setReviewingAssessment] = useState(false);
   const [showCancelModal, setShowCancelModal] = useState(false);
@@ -220,6 +227,22 @@ export const DoctorAppointmentDetail: React.FC = () => {
     },
     [data, user?.id, scribe, t, refetch, notePersister]
   );
+
+  const openManualNote = useCallback(() => {
+    setWorkspaceTab('workspace');
+    setManualNoteScrollPending(true);
+  }, []);
+
+  // A block that just happened in this session takes the doctor to the transcript and the SOAP editor.
+  useEffect(() => {
+    if (scribe.noteBlocked && scribe.feedback?.type === 'warning') openManualNote();
+  }, [scribe.noteBlocked, scribe.feedback, openManualNote]);
+
+  useEffect(() => {
+    if (!manualNoteScrollPending || workspaceTab !== 'workspace' || !manualNoteRef.current) return;
+    manualNoteRef.current.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    setManualNoteScrollPending(false);
+  }, [manualNoteScrollPending, workspaceTab, scribe.noteBlocked]);
 
   useEffect(() => {
     if (!data || hasHydratedNote) {
@@ -487,7 +510,9 @@ export const DoctorAppointmentDetail: React.FC = () => {
             className={`rounded-2xl border px-4 py-3 text-sm ${
               scribe.feedback.type === 'success'
                 ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                : 'border-red-200 bg-red-50 text-red-700'
+                : scribe.feedback.type === 'warning'
+                  ? 'border-amber-200 bg-amber-50 text-amber-900'
+                  : 'border-red-200 bg-red-50 text-red-700'
             }`}
           >
             {scribe.feedback.message}
@@ -991,6 +1016,12 @@ export const DoctorAppointmentDetail: React.FC = () => {
             </div>
           </section>
 
+          {scribe.noteBlocked ? (
+            <div ref={manualNoteRef} className="scroll-mt-6">
+              <BlockedNoteTranscript transcript={scribe.data?.transcript ?? null} />
+            </div>
+          ) : null}
+
           <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="mb-5 flex items-center justify-between gap-3">
               <div>
@@ -1105,6 +1136,7 @@ export const DoctorAppointmentDetail: React.FC = () => {
             }
             onApplySoap={applySoapFromScribe}
             onApproveAndSave={approveAndSaveFromScribe}
+            onWriteNoteManually={openManualNote}
           />
         )}
       </div>

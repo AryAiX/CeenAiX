@@ -166,7 +166,9 @@ export default function ClinicDashboard() {
         .from('facility_staff')
         .select('id, doctor_user_id, is_available, is_active, consultation_fee, invitation_status')
         .eq('facility_id', facilityId)
-        .eq('is_active', true);
+        .eq('is_active', true)
+        // QA-575: approved links only, the same rule as the admin Doctors list and booking.
+        .in('invitation_status', ['accepted', 'active']);
 
       if (staffError) throw staffError;
 

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { isAiContentFilteredError } from '../lib/ai-content-filter';
 import {
   extractSmartSuggestions,
   fetchLiveCues,
@@ -45,7 +47,13 @@ export interface ScribeRegenerateInput {
   transcriptOverride: string | null;
 }
 
-export type ScribeFeedback = { type: 'success' | 'error'; message: string } | null;
+export type ScribeFeedback = { type: 'success' | 'warning' | 'error'; message: string } | null;
+
+/** Set by consultation-scribe when the AI content filter blocked the last note draft for this recording. */
+const NOTE_GENERATION_BLOCK_KEY = 'noteGenerationBlocked';
+
+const recordingNoteWasBlocked = (recording: ConsultationRecording | null | undefined): boolean =>
+  Boolean(recording?.metadata?.[NOTE_GENERATION_BLOCK_KEY]);
 
 export interface ConsultationScribeController {
   recorder: ReturnType<typeof useAudioRecorder>;
@@ -56,6 +64,10 @@ export interface ConsultationScribeController {
   isTranscribing: boolean;
   isGenerating: boolean;
   isLoadingSuggestions: boolean;
+  /** The AI content filter blocked the note draft and there is no AI note; the doctor writes it. */
+  noteBlocked: boolean;
+  suggestionsBlocked: boolean;
+  cuesBlocked: boolean;
   feedback: ScribeFeedback;
   setFeedback: (feedback: ScribeFeedback) => void;
   startRecording: (consent: ScribeConsentInput) => Promise<void>;
@@ -92,6 +104,7 @@ export function useConsultationScribeController(input: {
   patientId: string | null | undefined;
   clinicId: string | null;
 }): ConsultationScribeController {
+  const { t } = useTranslation('common');
   const recorder = useAudioRecorder();
   const { data, loading, refetch, actions } = useConsultationScribe(input.doctorId, input.appointmentId);
 
@@ -110,6 +123,9 @@ export function useConsultationScribeController(input: {
   );
   const [scribeInputMode, setScribeInputMode] = useState<ConsultationScribeInputMode>('voice_context');
   const [speakerReferenceSamples, setSpeakerReferenceSamples] = useState<SpeakerReferenceSamples>({});
+  const [noteBlockedNow, setNoteBlockedNow] = useState(false);
+  const [suggestionsBlocked, setSuggestionsBlocked] = useState(false);
+  const [cuesBlocked, setCuesBlocked] = useState(false);
 
   const setSpeakerChannelMap = useCallback((map: SpeakerChannelMap) => {
     setSpeakerChannelMapState(map);
@@ -126,10 +142,25 @@ export function useConsultationScribeController(input: {
     setSpeakerReferenceSamples({});
     setLiveCues([]);
     setDismissedCues(new Set());
+    setNoteBlockedNow(false);
+    setSuggestionsBlocked(false);
+    setCuesBlocked(false);
   }, [input.appointmentId]);
 
   const currentRecording = activeRecording ?? data?.recording ?? null;
   const stereoInputAvailable = (recorder.channelCount ?? 0) >= 2;
+  const noteBlocked = !data?.note && (noteBlockedNow || recordingNoteWasBlocked(data?.recording));
+
+  const reportNoteBlocked = useCallback(
+    (hadNote: boolean) => {
+      if (!hadNote) setNoteBlockedNow(true);
+      setFeedback({
+        type: 'warning',
+        message: hadNote ? t('ai.contentFiltered.noteRegenerateBlocked') : t('ai.contentFiltered.noteBlocked'),
+      });
+    },
+    [t]
+  );
 
   const live = useLiveTranscription({
     stream: recorder.stream,
@@ -147,7 +178,8 @@ export function useConsultationScribeController(input: {
 
   // Poll the live-cue engine while a live session is actively recording.
   useEffect(() => {
-    if (mode !== 'live' || recorder.status !== 'recording' || !currentRecording?.id) {
+    // Every poll resends the whole transcript, so once the content filter blocks a cue it would block the rest.
+    if (mode !== 'live' || recorder.status !== 'recording' || !currentRecording?.id || cuesBlocked) {
       return;
     }
     const recordingId = currentRecording.id;
@@ -158,8 +190,9 @@ export function useConsultationScribeController(input: {
       try {
         const result = await fetchLiveCues({ recordingId, transcript, speakerChannelMap });
         if (!cancelled) setLiveCues(result.cues);
-      } catch {
-        // Cues are best-effort; ignore failures.
+      } catch (error) {
+        // Cues are best-effort; other failures are ignored.
+        if (!cancelled && isAiContentFilteredError(error)) setCuesBlocked(true);
       }
     };
     const interval = setInterval(() => void tick(), 18000);
@@ -167,7 +200,7 @@ export function useConsultationScribeController(input: {
       cancelled = true;
       clearInterval(interval);
     };
-  }, [mode, recorder.status, currentRecording?.id, speakerChannelMap]);
+  }, [mode, recorder.status, currentRecording?.id, speakerChannelMap, cuesBlocked]);
   const isProcessing = isTranscribing || isGenerating;
 
   const setSpeakerReferenceSample = useCallback((speaker: SpeakerChannelRole, sample: AudioSetupSampleResult) => {
@@ -187,6 +220,9 @@ export function useConsultationScribeController(input: {
         return;
       }
       setFeedback(null);
+      setNoteBlockedNow(false);
+      setSuggestionsBlocked(false);
+      setCuesBlocked(false);
       const captureInfo = await recorder.start();
       // recorder.start updates its own status; bail if it failed to acquire mic.
       // We read the latest status via a microtask since state updates are async.
@@ -366,13 +402,17 @@ export function useConsultationScribeController(input: {
       setIsTranscribing(false);
       setIsGenerating(false);
       refetch();
+      if (isAiContentFilteredError(error)) {
+        reportNoteBlocked(false);
+        return;
+      }
       setFeedback({
         type: 'error',
         message: error instanceof Error ? error.message : 'Processing failed. You can retry from the AI Scribe tab.',
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [actions, currentRecording, input.doctorId, recorder, refetch, mode, speakerChannelMap, scribeInputMode, speakerReferenceSamples]);
+  }, [actions, currentRecording, input.doctorId, recorder, refetch, mode, speakerChannelMap, scribeInputMode, speakerReferenceSamples, reportNoteBlocked]);
 
   const retryProcessing = useCallback(async () => {
     const recording = currentRecording;
@@ -391,13 +431,18 @@ export function useConsultationScribeController(input: {
     } catch (error) {
       setIsTranscribing(false);
       setIsGenerating(false);
+      if (isAiContentFilteredError(error)) {
+        refetch();
+        reportNoteBlocked(false);
+        return;
+      }
       setFeedback({
         type: 'error',
         message: error instanceof Error ? error.message : 'Processing failed. Please try again.',
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentRecording, refetch]);
+  }, [currentRecording, refetch, reportNoteBlocked]);
 
   const discard = useCallback(async () => {
     const recording = currentRecording;
@@ -441,6 +486,11 @@ export function useConsultationScribeController(input: {
         refetch();
         setFeedback({ type: 'success', message: 'Clinical note re-generated.' });
       } catch (error) {
+        if (isAiContentFilteredError(error)) {
+          refetch();
+          reportNoteBlocked(Boolean(data?.note));
+          return;
+        }
         setFeedback({
           type: 'error',
           message: error instanceof Error ? error.message : 'Re-generation failed.',
@@ -449,7 +499,7 @@ export function useConsultationScribeController(input: {
         setIsGenerating(false);
       }
     },
-    [currentRecording, refetch]
+    [currentRecording, refetch, reportNoteBlocked, data?.note]
   );
 
   const fetchSuggestionsFor = useCallback(async (recordingId: string) => {
@@ -457,8 +507,10 @@ export function useConsultationScribeController(input: {
     try {
       const result = await extractSmartSuggestions({ recordingId });
       setSuggestions(result.suggestions);
-    } catch {
-      // Suggestions are non-critical; ignore failures silently.
+      setSuggestionsBlocked(false);
+    } catch (error) {
+      // Suggestions are non-critical; only a content-filter block gets a notice.
+      if (isAiContentFilteredError(error)) setSuggestionsBlocked(true);
     } finally {
       setIsLoadingSuggestions(false);
     }
@@ -529,6 +581,9 @@ export function useConsultationScribeController(input: {
     isTranscribing,
     isGenerating,
     isLoadingSuggestions,
+    noteBlocked,
+    suggestionsBlocked,
+    cuesBlocked,
     feedback,
     setFeedback,
     startRecording,

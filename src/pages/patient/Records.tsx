@@ -48,7 +48,6 @@ interface AllergyFormState {
   allergen: string;
   severity: AllergySeverity;
   reaction: string;
-  confirmedByDoctor: boolean;
 }
 
 interface VaccinationFormState {
@@ -71,7 +70,6 @@ const initialAllergyForm: AllergyFormState = {
   allergen: '',
   severity: 'mild',
   reaction: '',
-  confirmedByDoctor: false,
 };
 
 const initialVaccinationForm: VaccinationFormState = {
@@ -475,7 +473,7 @@ export const PatientRecords: React.FC = () => {
       allergen: allergyForm.allergen.trim(),
       severity: allergyForm.severity,
       reaction: allergyForm.reaction.trim() || null,
-      confirmed_by_doctor: allergyForm.confirmedByDoctor,
+      // QA-584 (A-026): only a doctor can confirm an allergy; the patient's form has no such tick
     });
 
     setSubmittingForm(null);
@@ -608,7 +606,6 @@ export const PatientRecords: React.FC = () => {
         allergen: allergy.allergen,
         severity: allergy.severity,
         reaction: allergy.reaction ?? '',
-        confirmedByDoctor: allergy.confirmed_by_doctor,
       };
       setAllergyForm(next);
       snapshot = JSON.stringify(next);
@@ -656,7 +653,6 @@ export const PatientRecords: React.FC = () => {
           allergen: allergyForm.allergen.trim(),
           severity: allergyForm.severity,
           reaction: allergyForm.reaction.trim() || null,
-          confirmed_by_doctor: allergyForm.confirmedByDoctor,
         })
         .eq('id', recordId)
         .eq('patient_id', user.id));
@@ -869,15 +865,6 @@ export const PatientRecords: React.FC = () => {
               onChange={(event) => setAllergyForm((current) => ({ ...current, reaction: event.target.value }))}
               className={ui.textarea}
             />
-          </label>
-          <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-700 md:col-span-2">
-            <input
-              type="checkbox"
-              checked={allergyForm.confirmedByDoctor}
-              onChange={(event) => setAllergyForm((current) => ({ ...current, confirmedByDoctor: event.target.checked }))}
-              className="h-[18px] w-[18px] shrink-0 accent-[#0A6A96]"
-            />
-            {t('patient.records.confirmAllergyDoctor')}
           </label>
         </>
       );

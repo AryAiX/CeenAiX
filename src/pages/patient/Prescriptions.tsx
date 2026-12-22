@@ -24,7 +24,12 @@ import { BOX, EmptyBox, LineMark, MINI_LABEL, MedicineFormIcon, Note, SectionTab
 import { medicineFormOf, plain } from '../../components/patient-ui/section-helpers';
 import { initialsOf, medicationsUi as mui, medicationsGoldUi as goldUi, ui, type StatusTone } from '../../components/patient-ui/ui';
 import { StatusPill } from '../../components/patient-ui/ui-parts';
-import { lastSevenIsoDates, useMedicationLogs } from '../../hooks/use-medication-logs';
+import {
+  allDosesMarked,
+  lastSevenIsoDates,
+  todayMedicationDate,
+  useMedicationLogs,
+} from '../../hooks/use-medication-logs';
 import {
   assignPatientPrescriptionPharmacy,
   getPatientPrescriptionPharmacyContact,
@@ -45,6 +50,7 @@ import { supabase } from '../../lib/supabase';
 import {
   estimateDaysOfSupplyRemaining,
   estimateDosesPerDay,
+  markableDosesPerDay,
   isRefillDueSoon,
   isUrgentRefill,
   supplyBarPercent,
@@ -139,7 +145,8 @@ function inferDoseSlots(item: PrescriptionItem): DoseSlotKey[] {
   // unstructured to parse — the per-day estimator now returns null in that
   // case to keep "days of supply" honest, but the dosing-slot grid still
   // needs a baseline so the row renders.
-  const count = estimateDosesPerDay(item.frequency) ?? 1;
+  // QA-586: the same dose count the patient marks one by one (1 to 4)
+  const count = markableDosesPerDay(item.frequency);
 
   if (/(bed|night|nocte|sleep|evening|pm)/i.test(f) && count <= 1) {
     return ['bedtime'];
@@ -244,8 +251,9 @@ export const PatientPrescriptions: React.FC = () => {
     [medicationChanges, reportedMeds]
   );
   const {
-    takenItemIds,
-    takenByDate,
+    takenDosesByDate,
+    takenDoses,
+    isFullyTaken,
     error: medicationLogError,
     markTaken: markMedicationTaken,
     clearError: clearMedicationLogError,
@@ -380,11 +388,13 @@ export const PatientPrescriptions: React.FC = () => {
 
   // Taken today used to be a fixed 0, "adherence" was the share of dispensed medicines, and the weekly bars were invented.
   const { totalMedsToday, takenMedsToday, weeklyDays, weeklyMarked, weeklySlots, weeklyMarkedPercent, fullyMarkedDays } = useMemo(() => {
-    const activeIds = activeLineItems.map((row) => row.item.id);
-    const activeCount = activeIds.length;
+    // QA-586 (A-025): a medicine counts as taken on a day only when every dose of that day is marked.
+    const active = activeLineItems.map((row) => ({ id: row.item.id, perDay: markableDosesPerDay(row.item.frequency) }));
+    const activeCount = active.length;
+    const takenOn = (date: string) =>
+      active.filter((med) => allDosesMarked(takenDosesByDate, med.id, med.perDay, date)).length;
     const weeklyDays = lastSevenIsoDates().map((date) => {
-      const markedIds = takenByDate[date];
-      const marked = markedIds ? activeIds.filter((id) => markedIds.has(id)).length : 0;
+      const marked = takenOn(date);
       return {
         date,
         marked,
@@ -395,14 +405,14 @@ export const PatientPrescriptions: React.FC = () => {
     const weeklySlots = activeCount * 7;
     return {
       totalMedsToday: activeCount,
-      takenMedsToday: activeIds.filter((id) => takenItemIds.has(id)).length,
+      takenMedsToday: takenOn(todayMedicationDate()),
       weeklyDays,
       weeklyMarked,
       weeklySlots,
       weeklyMarkedPercent: weeklySlots > 0 ? Math.round((weeklyMarked / weeklySlots) * 100) : 0,
       fullyMarkedDays: weeklyDays.filter((day) => activeCount > 0 && day.marked === activeCount).length,
     };
-  }, [activeLineItems, takenItemIds, takenByDate]);
+  }, [activeLineItems, takenDosesByDate]);
 
   const activeLinesWithDays: ActiveLineWithDays[] = useMemo(
     () =>
@@ -635,8 +645,8 @@ export const PatientPrescriptions: React.FC = () => {
     if (!user?.id) return;
     setActionError(null);
     try {
-      await markMedicationTaken(itemId);
-      void doseIndex;
+      // QA-586 (A-025): each dose is its own mark (dose 1 = first slot of the day)
+      await markMedicationTaken(itemId, doseIndex + 1);
     } catch (err) {
       console.error('[PatientMedications] mark taken failed:', err);
       // The hook keeps the raw save error; this page shows its own plain message instead.
@@ -827,7 +837,7 @@ export const PatientPrescriptions: React.FC = () => {
           : `${digits(q)} ${t('patient.prescriptions.qtyUnit')}`;
     const slotCount = Math.max(1, estimateDosesPerDay(item.frequency) ?? 1);
     const slotNames = inferDoseSlots(item);
-    const markedOrDispensed = item.is_dispensed || takenItemIds.has(item.id);
+    const markedOrDispensed = item.is_dispensed || isFullyTaken(item.id, markableDosesPerDay(item.frequency));
     const ph = pharmacyState(rx);
     const pickedUp = rx.pharmacyStatus === 'picked_up' || pickedUpIds.has(rx.id);
     const detailLine =
@@ -1139,7 +1149,7 @@ export const PatientPrescriptions: React.FC = () => {
             </div>
             <div className={`${BOX} divide-y divide-slate-100`}>
               {block.doses.map(({ row, doseIndex }) => {
-                const isTaken = takenItemIds.has(row.item.id);
+                const isTaken = takenDoses(row.item.id).has(doseIndex + 1);
                 const [clock, meridiem] = clockParts(block.time);
                 return (
                   <div
@@ -1183,7 +1193,8 @@ export const PatientPrescriptions: React.FC = () => {
                           onClick={() => void handleMarkScheduleTaken(row.item.id, doseIndex)}
                           className={goldUi.btnSmallPrimary}
                         >
-                          {t('patient.prescriptions.markTodayTaken')}
+                          {/* QA-586: each row is one dose, so it marks that dose only */}
+                          {t('patient.prescriptions.markDoseTaken')}
                         </button>
                       )}
                     </span>

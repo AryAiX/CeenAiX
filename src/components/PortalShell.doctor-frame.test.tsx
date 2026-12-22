@@ -178,3 +178,20 @@ describe('Doctor sidebar and top bar in Arabic (QA-188)', () => {
     expect(collapse.querySelector('svg')?.getAttribute('class')).toContain('rtl:rotate-180');
   });
 });
+
+describe('Doctor frame single scroll bar (QA-580)', () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('en');
+    chrome();
+    vi.mocked(useDoctorClinicMembership).mockReturnValue({ data: null } as never);
+    auth({}, null);
+  });
+
+  it('keeps hidden labels inside the frame and the scrolling page area, like the clinic frame', () => {
+    const { container } = renderAt('/doctor/dashboard');
+    // sr-only labels are position: absolute; without a positioned box around them the browser places
+    // them against the whole page, which can grow the page (second scroll bar + empty white area)
+    expect(container.firstElementChild).toHaveClass('relative', 'h-screen', 'overflow-hidden');
+    expect(screen.getByRole('main')).toHaveClass('relative', 'overflow-y-auto');
+  });
+});
