@@ -4,6 +4,12 @@ import {
   FunctionsRelayError,
 } from '@supabase/supabase-js';
 import i18n from 'i18next';
+import {
+  AiChatReplyBlockedError,
+  AiContentFilteredError,
+  readBlockedChatTurn,
+  readContentFilteredBody,
+} from './ai-content-filter';
 import { supabase } from './supabase';
 import type { PreVisitAnswerDraft, PreVisitTemplateQuestionDraft } from './pre-visit';
 
@@ -53,7 +59,13 @@ export interface AiChatAssistantMetadata {
   nextAppointmentLabel: string | null;
 }
 
-export type AiChatStoredAttachment = AiChatFileAttachment | AiChatAssistantMetadata;
+/** Saved on a patient message whose AI reply the provider's content filter blocked. */
+export interface AiChatReplyBlockedMarker {
+  type: 'ai_reply_blocked';
+  reason: 'content_filtered';
+}
+
+export type AiChatStoredAttachment = AiChatFileAttachment | AiChatAssistantMetadata | AiChatReplyBlockedMarker;
 
 export interface AiChatResponsePayload {
   sessionId: string;
@@ -123,6 +135,16 @@ export async function invokeAiChat(input: {
   });
 
   if (error) {
+    const blocked = await readContentFilteredBody(error);
+    if (blocked) {
+      throw new AiChatReplyBlockedError(
+        i18n.t('ai.contentFiltered.chatReply', {
+          defaultValue:
+            "An automatic content safety filter stopped the assistant's reply to this message. Your message is saved.",
+        }),
+        readBlockedChatTurn(blocked)
+      );
+    }
     throw new Error(await getFriendlyAiChatErrorMessage(error));
   }
 
@@ -205,6 +227,13 @@ async function invokeAiDocumentAnalyze<T>(input: Record<string, unknown>): Promi
   });
 
   if (error) {
+    if (await readContentFilteredBody(error)) {
+      throw new AiContentFilteredError(
+        i18n.t('ai.contentFiltered.document', {
+          defaultValue: "AI analysis isn't available for this document because of Microsoft's content restrictions.",
+        })
+      );
+    }
     throw new Error(await getFriendlyAiDocumentErrorMessage(error));
   }
 
