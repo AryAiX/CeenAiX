@@ -10,7 +10,7 @@ strain, resting heart rate and HRV, plus the last 7 days. Patients only, behind 
 |---|---|---|
 | Database (QA-589) | `supabase/migrations/20261221000001_patient_whoop_connections.sql` | `patient_whoop_connections` (one row per connected patient; tokens in **Supabase Vault**, encrypted), `patient_whoop_oauth_states` (one-time OAuth states, 10 minutes), feature flag `whoop_integration`, token functions for the service role only, `whoop_connection_status()` for the signed-in patient. Browsers cannot read either table. |
 | Edge Function (QA-590, QA-591) | `supabase/functions/whoop` (logic in `_shared/whoop.ts`) | `start` → WHOOP sign-in URL; `complete` → swaps the code for tokens (works without a sign-in from the phone app's in-app browser: the one-time state names the patient); `data` → reads the last 7 days **live** from WHOOP; `disconnect` → revokes the token at WHOOP, then deletes it. |
-| Consent record (QA-597) | `supabase/migrations/20261222000597_patient_whoop_consents.sql` | `patient_whoop_consents`: one row per consent with the time, language (`en` / `ar`) and consent text version. `start` stores it together with the one-time state (`whoop_begin_connect_with_consent`), so there is no WHOOP sign-in without a consent record. Kept after a disconnect, removed with the account. Service role only. |
+| Consent record (QA-597) | `supabase/migrations/20261222000003_patient_whoop_consents.sql` | `patient_whoop_consents`: one row per consent with the time, language (`en` / `ar`) and consent text version. `start` stores it together with the one-time state (`whoop_begin_connect_with_consent`), so there is no WHOOP sign-in without a consent record. Kept after a disconnect, removed with the account. Service role only. |
 | Page (QA-592) | `src/components/patient-ui/WhoopSection.tsx` on My Health, `src/pages/patient/WhoopCallback.tsx` at `/whoop/callback` | Consent window before connecting, the numbers as WHOOP reports them, Disconnect with a confirm step. |
 
 **WHOOP data is never stored.** WHOOP's API terms (section 4.2) forbid building databases or permanent
@@ -66,7 +66,7 @@ Until all three are set the function answers `not_configured` and the page shows
 
 1. Migration `20261221000001_patient_whoop_connections` (dev: `qa-589-dev.sql`; prod: with the release).
    It needs Supabase Vault (`vault.create_secret`); `qa-589-dev-check.sql` shows `vault_ready`.
-   Then `20261222000597_patient_whoop_consents` (QA-597, consent record); run it **before** deploying
+   Then `20261222000003_patient_whoop_consents` (QA-597, consent record); run it **before** deploying
    the QA-597 Edge Function, which calls `whoop_begin_connect_with_consent`.
 2. Edge Function `whoop` (listed in `scripts/non-migration-deployables.manifest.json`; the Azure deploy copies it).
 3. The web app (My Health box + `/whoop/callback`). No new phone app build is needed.

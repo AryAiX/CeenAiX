@@ -1,4 +1,4 @@
--- Behaviour test for 20261222000597_patient_whoop_consents.sql (QA-597, B-M09).
+-- Behaviour test for 20261222000003_patient_whoop_consents.sql (QA-597, B-M09).
 -- Run as the migration owner (postgres) in a database with the migrations applied:
 --   psql -v ON_ERROR_STOP=1 -f supabase/tests/patient_whoop_consents.sql
 -- Everything runs in one transaction and is rolled back. Any failed check raises an exception.
