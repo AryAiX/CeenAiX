@@ -36,6 +36,7 @@ import {
 } from '../../lib/i18n-ui';
 import { useAuth } from '../../lib/auth-context';
 import { extractPreVisitQuestionnaire, uploadPreVisitTemplateSource } from '../../lib/ai';
+import { isAiContentFilteredError } from '../../lib/ai-content-filter';
 import {
   getPrimaryAndSecondarySpecializations,
   getSelectedSpecializations,
@@ -402,12 +403,13 @@ export const DoctorProfile: React.FC = () => {
       return;
     }
 
+    let uploadedFile: Awaited<ReturnType<typeof uploadPreVisitTemplateSource>> | null = null;
     try {
       setTemplateErrorMessage(null);
       setTemplateSuccessMessage(null);
       setTemplateExtracting(true);
 
-      const uploadedFile = await uploadPreVisitTemplateSource(user.id, sourceFile);
+      uploadedFile = await uploadPreVisitTemplateSource(user.id, sourceFile);
       const extractedDraft = await extractPreVisitQuestionnaire({
         bucket: 'documents',
         path: uploadedFile.path,
@@ -430,7 +432,20 @@ export const DoctorProfile: React.FC = () => {
       });
       setTemplateDirty(true);
       setTemplateSuccessMessage(t('doctor.profile.template.extracted'));
-    } catch {
+    } catch (extractError) {
+      if (isAiContentFilteredError(extractError) && uploadedFile) {
+        // Keep the uploaded PDF attached to the current draft so the doctor can write the questions.
+        const source = uploadedFile;
+        setTemplateDraft((current) => ({
+          ...current,
+          sourceBucket: 'documents',
+          sourcePath: source.path,
+          sourceFileName: source.fileName,
+        }));
+        setTemplateDirty(true);
+        setTemplateErrorMessage(t('ai.contentFiltered.documentQuestionnaire'));
+        return;
+      }
       setTemplateErrorMessage(t('doctor.profile.template.errExtract'));
     } finally {
       setTemplateExtracting(false);

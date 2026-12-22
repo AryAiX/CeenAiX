@@ -1832,6 +1832,23 @@
       "attachmentUploadFailed": "Your file could not be uploaded. Please try again.",
       "scribeConsentRequired": "Record the patient's consent before using the AI Scribe for this consultation."
     },
+    "contentFiltered": {
+      "scribe": "The AI couldn't complete this request because of Microsoft's content restrictions.",
+      "noteBlockedTitle": "AI note not available",
+      "noteBlocked": "The AI couldn't draft this note because of Microsoft's content restrictions. Your full transcript is saved below; please write the note yourself.",
+      "noteRegenerateBlocked": "The AI couldn't re-draft this note because of Microsoft's content restrictions. Your current note and the full transcript are unchanged.",
+      "noteColumnEmpty": "There is no AI draft for this consultation. Write the note in the SOAP editor; the full transcript is shown beside it.",
+      "writeNoteYourself": "Write the note yourself",
+      "transcriptHeading": "Full consultation transcript",
+      "transcriptMissing": "The transcript hasn't loaded yet. Refresh the page if it doesn't appear.",
+      "suggestionsBlocked": "Smart suggestions aren't available for this consultation because of Microsoft's content restrictions.",
+      "cuesBlocked": "AI cues are paused for the rest of this session because of Microsoft's content restrictions. Recording and the live transcript continue.",
+      "chatReplyTitle": "The assistant can't answer this message",
+      "chatReply": "An automatic content safety filter stopped the assistant's reply to this message. Your message is saved.",
+      "chatReplySafety": "If this is urgent or about your safety, contact your doctor now, or call 998 (ambulance) or 999 (police) in the UAE.",
+      "document": "AI analysis isn't available for this document because of Microsoft's content restrictions.",
+      "documentQuestionnaire": "AI analysis isn't available for this document because of Microsoft's content restrictions. Your PDF is uploaded and attached to this questionnaire; please add the questions yourself."
+    },
     "consent": {
       "title": "Allow CeenAiX AI to use your health information?",
       "intro": "The AI assistant answers your questions using an AI service from another company. Before anything is sent, here is exactly what is shared and with whom.",

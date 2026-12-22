@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import i18n from 'i18next';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePatientDashboard, usePatientPreVisitAssessments } from '../../hooks';
 import { usePatientAiChat } from '../../hooks/use-patient-ai-chat';
 import { useQuery } from '../../hooks/use-query';
@@ -14,6 +15,7 @@ import {
 } from '../../lib/ai-chat-actions';
 import { useAuth } from '../../lib/auth-context';
 import { AI_DATA_CONSENT_VERSION } from '../../lib/ai-consent';
+import { AiChatReplyBlockedError } from '../../lib/ai-content-filter';
 import { PatientAIChat } from './AIChat';
 
 vi.mock('../../components/Navigation', () => ({
@@ -360,6 +362,79 @@ describe('PatientAIChat', () => {
     // its session list so the brand-new session shows up in the sidebar.
     await waitFor(() => {
       expect(refetch).toHaveBeenCalled();
+    });
+  });
+
+  describe('when the AI content filter blocks the reply', () => {
+    const blockedTurn = {
+      sessionId: 'session-blocked',
+      userMessage: {
+        id: '4b0e6d6c-1111-4f2b-9a77-1d5e0f9c0a01',
+        createdAt: '2026-12-21T10:00:00Z',
+        attachments: [{ type: 'ai_reply_blocked' as const, reason: 'content_filtered' as const }],
+      },
+    };
+
+    beforeEach(() => {
+      usePatientAiChatMock.mockReturnValue({
+        data: {
+          sessionId: null,
+          sessions: [],
+          messages: [],
+          contextSummary: {
+            conditionsCount: 0,
+            allergiesCount: 0,
+            activeMedicationCount: 0,
+            recentAppointmentsCount: 0,
+            labResultCount: 0,
+          },
+          nextAppointment: null,
+        },
+        loading: false,
+        error: null,
+        refetch: vi.fn(),
+      });
+      invokeAiChatMock.mockRejectedValue(new AiChatReplyBlockedError('blocked', blockedTurn));
+    });
+
+    afterEach(async () => {
+      await i18n.changeLanguage('en');
+    });
+
+    it('keeps the patient message and shows the safety notice instead of a reply', async () => {
+      render(<PatientAIChat />);
+      const user = userEvent.setup();
+      const input = screen.getByPlaceholderText(/Ask about your health/i);
+      await user.type(input, 'A question the filter blocks');
+      await user.click(screen.getByRole('button', { name: 'Send' }));
+
+      const notice = await screen.findByTestId('ai-reply-blocked');
+      expect(notice).toHaveTextContent("The assistant can't answer this message");
+      expect(notice).toHaveTextContent(
+        "An automatic content safety filter stopped the assistant's reply to this message. Your message is saved."
+      );
+      expect(notice).toHaveTextContent(
+        'If this is urgent or about your safety, contact your doctor now, or call 998 (ambulance) or 999 (police) in the UAE.'
+      );
+      expect(screen.getByText('A question the filter blocks')).toBeInTheDocument();
+      expect(input).toHaveValue('');
+      expect(invokeAiChatMock).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText('Unable to send your question right now.')).not.toBeInTheDocument();
+    });
+
+    it('shows the notice in Arabic', async () => {
+      await i18n.changeLanguage('ar');
+      const { container } = render(<PatientAIChat />);
+      const textarea = container.querySelector('textarea');
+      expect(textarea).not.toBeNull();
+      fireEvent.change(textarea as HTMLTextAreaElement, { target: { value: 'سؤال' } });
+      fireEvent.submit((textarea as HTMLTextAreaElement).closest('form') as HTMLFormElement);
+
+      const notice = await screen.findByTestId('ai-reply-blocked');
+      expect(notice).toHaveTextContent('لا يستطيع المساعد الرد على هذه الرسالة');
+      expect(notice).toHaveTextContent('رسالتك محفوظة');
+      expect(notice).toHaveTextContent('998 (الإسعاف) أو 999 (الشرطة)');
+      expect(screen.getByText('سؤال')).toBeInTheDocument();
     });
   });
 

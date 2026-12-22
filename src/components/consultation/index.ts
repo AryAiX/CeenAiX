@@ -4,6 +4,7 @@ export { LiveSessionPanel } from './LiveSessionPanel';
 export { AiScribePanel } from './AiScribePanel';
 export type { AppliedSoap } from './AiScribePanel';
 export { TranscriptPanel } from './TranscriptPanel';
+export { BlockedNoteTranscript } from './BlockedNoteTranscript';
 export { SmartSuggestions } from './SmartSuggestions';
 export { WaveformVisualizer } from './WaveformVisualizer';
 export { SignaturePad } from './SignaturePad';

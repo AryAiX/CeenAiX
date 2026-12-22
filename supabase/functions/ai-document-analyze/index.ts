@@ -5,6 +5,12 @@ import {
   hasAiDataConsent,
 } from '../_shared/ai-consent.ts';
 import {
+  AI_CONTENT_FILTERED_STATUS,
+  contentFilteredBody,
+  contentFilteredLogLine,
+  isContentFilteredError,
+} from '../_shared/ai-content-filter.ts';
+import {
   createChatCompletion,
   createResponseText,
   readChatModelConfig,
@@ -398,6 +404,7 @@ Deno.serve(async (request) => {
     return new Response('ok', { headers: corsHeaders });
   }
 
+  let task: TaskType | null = null;
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL');
     const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY');
@@ -441,7 +448,7 @@ Deno.serve(async (request) => {
     }
 
     const body = (await request.json()) as RequestBody;
-    const task = body.task as TaskType | undefined;
+    task = (body.task as TaskType | undefined) ?? null;
 
     if (task === 'extract_previsit_questionnaire') {
       if (!body.bucket || !body.path || !body.fileName) {
@@ -486,6 +493,10 @@ Deno.serve(async (request) => {
 
     return json({ error: 'Unsupported ai-document-analyze task.' }, 400);
   } catch (error) {
+    if (isContentFilteredError(error)) {
+      console.warn(contentFilteredLogLine('ai-document-analyze', task ?? 'unknown'));
+      return json(contentFilteredBody({ task }), AI_CONTENT_FILTERED_STATUS);
+    }
     const message = error instanceof Error ? error.message : 'Unknown ai-document-analyze failure.';
     return json({ error: message }, 500);
   }

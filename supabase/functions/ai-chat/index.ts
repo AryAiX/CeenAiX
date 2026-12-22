@@ -12,6 +12,14 @@ import {
   AI_CONSENT_REQUIRED_MESSAGE,
   hasAiDataConsent,
 } from '../_shared/ai-consent.ts';
+import {
+  AI_CONTENT_FILTERED_STATUS,
+  AI_REPLY_BLOCKED_ATTACHMENT,
+  contentFilteredBody,
+  contentFilteredLogLine,
+  historyForModel,
+  isContentFilteredError,
+} from '../_shared/ai-content-filter.ts';
 import { appointmentIdsWithPatientVisibleNotes } from '../_shared/patient-visible-notes.ts';
 import {
   createChatCompletion,
@@ -1319,7 +1327,7 @@ Deno.serve(async (request) => {
         content: message,
         attachments: incomingAttachments,
       })
-      .select('id')
+      .select('id, created_at')
       .single();
 
     if (insertUserMessageError) {
@@ -1328,7 +1336,7 @@ Deno.serve(async (request) => {
 
     const { data: storedMessages, error: historyError } = await adminClient
       .from('ai_chat_messages')
-      .select('role, content')
+      .select('role, content, attachments')
       .eq('session_id', sessionId)
       .order('created_at', { ascending: true });
 
@@ -1336,20 +1344,19 @@ Deno.serve(async (request) => {
       throw historyError;
     }
 
-    const conversationMessages =
-      storedMessages
-        ?.filter((storedMessage) => storedMessage.role === 'user' || storedMessage.role === 'assistant')
-        .slice(-12)
-        .map((storedMessage) => ({
-          role: storedMessage.role,
-          content: storedMessage.content,
-        })) ?? [];
+    const modelHistory = historyForModel(storedMessages ?? []);
+    const conversationMessages = modelHistory
+      .filter((storedMessage) => storedMessage.role === 'user' || storedMessage.role === 'assistant')
+      .slice(-12)
+      .map((storedMessage) => ({
+        role: storedMessage.role,
+        content: storedMessage.content,
+      }));
 
-    const recentUserMessages =
-      storedMessages
-        ?.filter((storedMessage) => storedMessage.role === 'user')
-        .slice(-4)
-        .map((storedMessage) => storedMessage.content) ?? [];
+    const recentUserMessages = modelHistory
+      .filter((storedMessage) => storedMessage.role === 'user')
+      .slice(-4)
+      .map((storedMessage) => storedMessage.content);
 
     const currentCanonicalRecordState = user ? await loadCurrentCanonicalRecordState(adminClient, user.id) : null;
     const patientContext = user
@@ -1359,7 +1366,7 @@ Deno.serve(async (request) => {
           appointmentId: body.appointmentId ?? null,
         })
       : null;
-    const [assistantContent, extractedMemoryFacts, extractedCanonicalUpdates] = await Promise.all([
+    const answers = await Promise.all([
       createAssistantAnswer({
         chat,
         conversationMessages,
@@ -1382,7 +1389,30 @@ Deno.serve(async (request) => {
             currentState: currentCanonicalRecordState,
           })
         : Promise.resolve([]),
-    ]);
+    ]).catch((error: unknown) => {
+      if (isContentFilteredError(error)) return null;
+      throw error;
+    });
+
+    if (!answers) {
+      console.warn(contentFilteredLogLine('ai-chat', mode, { sessionId }));
+      const blockedAttachments = [...incomingAttachments, AI_REPLY_BLOCKED_ATTACHMENT];
+      const { error: markBlockedError } = await adminClient
+        .from('ai_chat_messages')
+        .update({ attachments: blockedAttachments })
+        .eq('id', userMessage.id);
+      if (markBlockedError) {
+        console.error('Unable to mark the blocked chat message', markBlockedError.code);
+      }
+      return json(
+        contentFilteredBody({
+          sessionId,
+          userMessage: { id: userMessage.id, createdAt: userMessage.created_at, attachments: blockedAttachments },
+        }),
+        AI_CONTENT_FILTERED_STATUS
+      );
+    }
+    const [assistantContent, extractedMemoryFacts, extractedCanonicalUpdates] = answers;
 
     const { data: assistantMessage, error: insertAssistantError } = await adminClient
       .from('ai_chat_messages')

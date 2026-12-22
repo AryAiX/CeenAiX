@@ -1,4 +1,11 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.49.8';
+import {
+  AI_CONTENT_FILTERED_CODE,
+  AI_CONTENT_FILTERED_STATUS,
+  contentFilteredBody,
+  contentFilteredLogLine,
+  isContentFilteredError,
+} from '../_shared/ai-content-filter.ts';
 import { createChatCompletion, readChatModelConfig, type ChatModelConfig } from '../_shared/ai-provider.ts';
 import {
   deleteBatchTranscription,
@@ -212,6 +219,8 @@ interface SpeechJob {
 }
 
 const PENDING_SPEECH_JOBS_KEY = 'pendingSpeechJobs';
+/** Set while the last note draft was blocked by the AI content filter; the UI reads it after a reload. */
+const NOTE_GENERATION_BLOCK_KEY = 'noteGenerationBlocked';
 const SIGNED_AUDIO_URL_TTL_SECONDS = 60 * 60;
 const BATCH_POLL_INTERVAL_MS = 3000;
 const TRANSCRIPTION_RETRY_AFTER_MS = 5000;
@@ -826,7 +835,10 @@ async function runNoteGeneration(args: {
 
   await args.adminClient
     .from('consultation_recordings')
-    .update({ status: 'ready' })
+    .update({
+      status: 'ready',
+      metadata: mergeRecordingMetadata(recording.metadata, { [NOTE_GENERATION_BLOCK_KEY]: null }),
+    })
     .eq('id', recording.id);
 
   await logAudit(args.adminClient, {
@@ -838,6 +850,39 @@ async function runNoteGeneration(args: {
   });
 
   return { note };
+}
+
+/**
+ * The content filter stopped the note before anything was written: the transcript and any earlier note
+ * are untouched. The recording leaves `processing` so it is not stuck, and the block is kept on it.
+ */
+async function recordBlockedNoteGeneration(args: {
+  adminClient: SupabaseClientLike;
+  recording: Record<string, unknown>;
+  actorId: string;
+  promptTemplate: string;
+  outputLanguage: string;
+  ip: string | null;
+}) {
+  const recording = args.recording;
+  await args.adminClient
+    .from('consultation_recordings')
+    .update({
+      ...(recording.status === 'processing' ? { status: 'ready' } : {}),
+      metadata: mergeRecordingMetadata(recording.metadata, {
+        [NOTE_GENERATION_BLOCK_KEY]: { reason: AI_CONTENT_FILTERED_CODE, blockedAt: new Date().toISOString() },
+      }),
+    })
+    .eq('id', recording.id);
+
+  await logAudit(args.adminClient, {
+    recordingId: recording.id as string,
+    appointmentId: recording.appointment_id as string,
+    actorId: args.actorId,
+    action: 'note_generation_blocked',
+    metadata: { reason: AI_CONTENT_FILTERED_CODE, promptTemplate: args.promptTemplate, outputLanguage: args.outputLanguage },
+    ip: args.ip,
+  });
 }
 
 async function runSuggestions(args: {
@@ -968,6 +1013,8 @@ Deno.serve(async (request) => {
     return new Response('ok', { headers: corsHeaders });
   }
 
+  let task: TaskType | null = null;
+  let recordingIdForLog: string | null = null;
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL');
     const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY');
@@ -1063,6 +1110,8 @@ Deno.serve(async (request) => {
     if (!recording) {
       return json({ error: 'Recording not found or you are not the treating doctor.' }, 403);
     }
+    task = body.task ?? null;
+    recordingIdForLog = recording.id as string;
     const refusal = await refuseWithoutConsent(recording, String(body.task ?? ''));
     if (refusal) return refusal;
 
@@ -1130,17 +1179,26 @@ Deno.serve(async (request) => {
     }
 
     if (body.task === 'generate_note') {
-      const result = await runNoteGeneration({
-        chat,
-        adminClient,
-        recording,
-        promptTemplate: typeof body.promptTemplate === 'string' ? body.promptTemplate : 'general',
-        outputLanguage: typeof body.outputLanguage === 'string' ? body.outputLanguage : 'en',
-        customInstructions: typeof body.customInstructions === 'string' ? body.customInstructions : null,
-        transcriptOverride: typeof body.transcriptOverride === 'string' ? body.transcriptOverride : null,
-        actorId: doctorId,
-      });
-      return json(result);
+      const promptTemplate = typeof body.promptTemplate === 'string' ? body.promptTemplate : 'general';
+      const outputLanguage = typeof body.outputLanguage === 'string' ? body.outputLanguage : 'en';
+      try {
+        const result = await runNoteGeneration({
+          chat,
+          adminClient,
+          recording,
+          promptTemplate,
+          outputLanguage,
+          customInstructions: typeof body.customInstructions === 'string' ? body.customInstructions : null,
+          transcriptOverride: typeof body.transcriptOverride === 'string' ? body.transcriptOverride : null,
+          actorId: doctorId,
+        });
+        return json(result);
+      } catch (error) {
+        if (!isContentFilteredError(error)) throw error;
+        console.warn(contentFilteredLogLine('consultation-scribe', 'generate_note', { recordingId: recordingIdForLog }));
+        await recordBlockedNoteGeneration({ adminClient, recording, actorId: doctorId, promptTemplate, outputLanguage, ip });
+        return json(contentFilteredBody({ task: 'generate_note' }), AI_CONTENT_FILTERED_STATUS);
+      }
     }
 
     if (body.task === 'suggestions') {
@@ -1150,6 +1208,10 @@ Deno.serve(async (request) => {
 
     return json({ error: 'Unsupported consultation-scribe task.' }, 400);
   } catch (error) {
+    if (isContentFilteredError(error)) {
+      console.warn(contentFilteredLogLine('consultation-scribe', task ?? 'unknown', { recordingId: recordingIdForLog }));
+      return json(contentFilteredBody({ task }), AI_CONTENT_FILTERED_STATUS);
+    }
     const message = error instanceof Error ? error.message : 'Unknown consultation-scribe failure.';
     return json({ error: message }, 500);
   }
