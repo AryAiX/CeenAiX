@@ -5559,6 +5559,15 @@
     }
   },
   "pharmacy": {
+    "liveQueue": {
+      "newPrescriptions_zero": "لا توجد وصفات جديدة",
+      "newPrescriptions_one": "وصفة جديدة واحدة",
+      "newPrescriptions_two": "وصفتان جديدتان",
+      "newPrescriptions_few": "{{count}} وصفات جديدة",
+      "newPrescriptions_many": "{{count}} وصفة جديدة",
+      "newPrescriptions_other": "{{count}} وصفة جديدة",
+      "refresh": "تحديث"
+    },
     "queue": {},
     "dashboard": {
       "title": "لوحة تحكم الصيدلية",

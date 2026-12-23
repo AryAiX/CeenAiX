@@ -20,6 +20,14 @@ vi.mock('../../components/OpsShell', () => ({
   ),
 }));
 vi.mock('../../hooks', () => ({ usePharmacyPrescriptionQueue: vi.fn(), usePharmacyUnreadMessages: vi.fn() }));
+// QA-602: the live new-prescriptions count (Supabase Realtime) is set by each test
+const liveQueue = vi.hoisted(() => ({ newCount: 0, organizationIds: [] as unknown[] }));
+vi.mock('../../hooks/use-pharmacy-live-queue', () => ({
+  usePharmacyLiveQueue: (organizationId: unknown) => {
+    liveQueue.organizationIds.push(organizationId);
+    return { newCount: liveQueue.newCount };
+  },
+}));
 
 import { usePharmacyPrescriptionQueue, usePharmacyUnreadMessages } from '../../hooks';
 import { PharmacyDashboard } from './Dashboard';
@@ -86,6 +94,8 @@ const kpi = (label: string) => text(screen.getByText(label).closest('a'));
 
 beforeEach(() => {
   vi.clearAllMocks();
+  liveQueue.newCount = 0;
+  liveQueue.organizationIds.length = 0;
   vi.mocked(usePharmacyUnreadMessages).mockReturnValue(0);
   vi.useFakeTimers({ toFake: ['Date'] });
   // 30 Nov 2026 01:00 in Dubai; still 29 Nov in New York and UTC.
@@ -314,5 +324,24 @@ describe('PharmacyDashboard on a phone and right to left (QA-306)', () => {
     expect(await screen.findByTestId('dispensed-row')).toBeInTheDocument();
     const classes = Array.from(container.querySelectorAll('[class]')).map((el) => el.getAttribute('class') ?? '');
     expect(classes.filter((c) => /(^|\s)(border-l|text-left|ml-|mr-|pl-|pr-)/.test(c))).toEqual([]);
+  });
+});
+
+describe('PharmacyDashboard new prescriptions, live (QA-602, B-P04)', () => {
+  it("listens for the pharmacy's new prescriptions and offers Refresh", () => {
+    liveQueue.newCount = 3;
+    showDashboard();
+    renderPage();
+    expect(liveQueue.organizationIds).toContain('org-1');
+    const banner = screen.getByTestId('pharmacy-new-prescriptions');
+    expect(banner).toHaveTextContent('3 new prescriptions');
+    screen.getByRole('button', { name: 'Refresh' }).click();
+    expect(vi.mocked(usePharmacyPrescriptionQueue).mock.results[0].value.refetch).toHaveBeenCalled();
+  });
+
+  it('shows no banner when nothing new arrived', () => {
+    showDashboard();
+    renderPage();
+    expect(screen.queryByTestId('pharmacy-new-prescriptions')).toBeNull();
   });
 });
