@@ -1366,6 +1366,13 @@
       "noShow": "No-show",
       "noActions": "No actions available",
       "empty": "No appointments found.",
+      "showing_one": "Showing {{shown}} of {{count}} visit",
+      "showing_other": "Showing {{shown}} of {{count}} visits",
+      "showMore_one": "Show more ({{count}} left)",
+      "showMore_other": "Show more ({{count}} left)",
+      "loadingMore": "Loading…",
+      "noMatch": "No visits match these filters.",
+      "resetFilters": "Reset filters",
       "statusErrors": {
         "noLongerPossible": "This change is no longer possible for this appointment. The list has been refreshed.",
         "notAllowed": "Only clinic admins and managers can change appointments.",

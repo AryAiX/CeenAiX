@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../lib/auth-context';
@@ -7,17 +7,15 @@ import { createPortal } from 'react-dom';
 import { Plus, Search, Calendar, Clock, Check, DollarSign, Phone } from 'lucide-react';
 import {
   clinicDateKey,
-  clinicTodayKey,
-  clinicWallTimeToUtcIso,
   formatClinicDate,
   formatClinicTime,
 } from '../../lib/clinic-booking-time';
-import ClinicBookAppointmentModal, { type ClinicBookedAppointment, type ClinicBookingDoctor } from './ClinicBookAppointmentModal';
-import { appointmentTypeForReason, doctorFilterOptions, isBookableClinicDoctor, visitReasonLabel } from '../../lib/clinic-booking';
+import ClinicBookAppointmentModal, { type ClinicBookingDoctor } from './ClinicBookAppointmentModal';
+import { CLINIC_APPOINTMENT_REASONS, doctorFilterOptions, isBookableClinicDoctor, visitReasonLabel } from '../../lib/clinic-booking';
 import { estimatedVisitFee, sumEstimatedFees, type ClinicFeeLink } from '../../lib/clinic-visit-fee';
 import { appointmentStatusLabel, formatLocaleCurrency, formatLocaleDigits, formatLocalePhoneDisplay } from '../../lib/i18n-ui';
-import { fetchAllPages, fetchByIdChunks } from '../../lib/supabase-batches';
-import { fetchClinicPatientProfiles } from '../../lib/clinic-patients';
+import { fetchByIdChunks } from '../../lib/supabase-batches';
+import { normalizeAdminSearch, useAdminPagedList } from '../../hooks/use-admin-paged-list';
 import { getClinicAppointmentActions, type ClinicAppointmentStatusChange } from '../../lib/appointment-actions';
 import type { AppointmentStatus } from '../../types/enums';
 
@@ -55,7 +53,35 @@ const statusChangeErrorKey = (err: unknown): string => {
   return 'clinic.appointments.statusErrors.generic';
 };
 
-const TRUNCATED_AT = 20000;
+/** QA-598 (B-C05): one row of clinic_list_appointments_page. */
+interface AppointmentPageRow extends Record<string, unknown> {
+  id: string;
+  patient_id: string;
+  doctor_id: string;
+  scheduled_at: string;
+  status: string;
+  type: string | null;
+  chief_complaint: string | null;
+  notes: string | null;
+  price_source: string | null;
+  price_amount: number | string | null;
+  rescheduled_at: string | null;
+  previous_scheduled_at: string | null;
+  patient_name: string | null;
+  patient_phone: string | null;
+  doctor_name: string | null;
+  doctor_specialization: string | null;
+}
+
+/** QA-598: figures at the top of the page, for the whole clinic (clinic_appointment_summary). */
+interface AppointmentSummary {
+  todayTotal: number;
+  completedToday: number;
+  upcoming: number;
+  completedTodayVisits: { doctor_id: string; type: string | null; chief_complaint: string | null; price_source: string | null; price_amount: number | string | null }[];
+}
+
+const EMPTY_SUMMARY: AppointmentSummary = { todayTotal: 0, completedToday: 0, upcoming: 0, completedTodayVisits: [] };
 
 function CancelAppointmentDialog({
   appointment,
@@ -163,12 +189,15 @@ export default function ClinicAppointments() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const [feeLinks, setFeeLinks] = useState<Map<string, ClinicFeeLink>>(new Map());
-  const [listTruncated, setListTruncated] = useState(false);
-  const [appts, setAppts] = useState<Appointment[]>([]);
+  const [summary, setSummary] = useState<AppointmentSummary>(EMPTY_SUMMARY);
+  const [doctorNames, setDoctorNames] = useState<{ id: string; name: string }[]>([]);
+  /** Status changed on this page since the list was read (shown until the next read). */
+  const [statusOverrides, setStatusOverrides] = useState<Map<string, AppointmentStatus>>(new Map());
   const [doctorOptions, setDoctorOptions] = useState<DoctorOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
   const [filterDoctor, setFilterDoctor] = useState('all');
   const [filterDate, setFilterDate] = useState<(typeof DATE_RANGES)[number]>('today');
@@ -177,13 +206,52 @@ export default function ClinicAppointments() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const isPhone = useIsPhone();
 
-  const today = clinicTodayKey();
-
   useEffect(() => {
     if (!user?.id) return;
     void fetchData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
+
+  // QA-598: search after the user stops typing; extra spaces are ignored.
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(normalizeAdminSearch(search)), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  // QA-598: the visit reasons whose label (in the page language) matches the search, so
+  // "متابعة" also finds visits saved as "Follow-up Visit" (QA-198).
+  const matchingReasons = useMemo(() => {
+    const q = debouncedSearch.toLowerCase();
+    if (!q) return null;
+    return CLINIC_APPOINTMENT_REASONS.filter((reason) => visitReasonLabel(t, reason).toLowerCase().includes(q));
+  }, [debouncedSearch, t]);
+
+  const listParams = useMemo(
+    () => ({
+      p_range: filterDate,
+      p_status: filterStatus === 'all' ? null : filterStatus,
+      p_doctor_id: filterDoctor === 'all' ? null : filterDoctor,
+      p_search: debouncedSearch || null,
+      p_reasons: matchingReasons,
+    }),
+    [filterDate, filterStatus, filterDoctor, debouncedSearch, matchingReasons]
+  );
+  // QA-598 (B-C05): the database filters and returns 50 visits at a time.
+  const list = useAdminPagedList<AppointmentPageRow>('clinic_list_appointments_page', listParams, 'id');
+  // The day tabs are not a filter to reset; status, doctor and search are.
+  const filtersActive = filterStatus !== 'all' || filterDoctor !== 'all' || debouncedSearch !== '';
+
+  const loadSummary = useCallback(async () => {
+    const { data, error: summaryError } = await supabase.rpc('clinic_appointment_summary');
+    if (summaryError) throw summaryError;
+    const raw = (data ?? {}) as Record<string, unknown>;
+    setSummary({
+      todayTotal: Number(raw.today_total ?? 0),
+      completedToday: Number(raw.completed_today ?? 0),
+      upcoming: Number(raw.upcoming ?? 0),
+      completedTodayVisits: (raw.completed_today_visits as AppointmentSummary['completedTodayVisits'] | undefined) ?? [],
+    });
+  }, []);
 
   const fetchData = async () => {
     setLoading(true);
@@ -202,37 +270,6 @@ export default function ClinicAppointments() {
 
       const fId = memberData.facility_id;
 
-      // QA-197: read the whole list in pages (the API stops at 1,000 rows without saying so)
-      const { rows: apptData, truncated } = await fetchAllPages((from, to) =>
-        supabase
-          .from('appointments')
-          .select('id, patient_id, doctor_id, scheduled_at, status, type, chief_complaint, notes, duration_minutes, created_at, updated_at, price_source, price_amount, rescheduled_at, previous_scheduled_at')
-          .eq('facility_id', fId)
-          .eq('is_deleted', false)
-          .order('scheduled_at', { ascending: false })
-          .order('id', { ascending: true })
-          .range(from, to)
-      );
-      setListTruncated(truncated);
-
-      // Get all unique user IDs
-      const patientIds = [...new Set(apptData.map(a => a.patient_id))];
-      const doctorIds = [...new Set(apptData.map(a => a.doctor_id))];
-
-      // QA-197: look names up in small batches (hundreds of ids in one address fail)
-      // QA-208: patients only through clinic_patient_profiles (no identity / insurance data)
-      const patientProfiles = await fetchClinicPatientProfiles(supabase, patientIds);
-      const doctorNames = await fetchByIdChunks(doctorIds, (ids) =>
-        supabase.from('user_profiles').select('user_id, full_name, phone').in('user_id', ids)
-      );
-      const profileData = [...patientProfiles, ...doctorNames];
-      const doctorProfileData = await fetchByIdChunks(doctorIds, (ids) =>
-        supabase.from('doctor_profiles').select('user_id, specialization').in('user_id', ids)
-      );
-
-      const profileMap = new Map(profileData.map(p => [p.user_id, p]));
-      const specMap = new Map(doctorProfileData.map(d => [d.user_id, d.specialization]));
-
       const { data: staffData } = await supabase
         .from('facility_staff')
         .select('doctor_user_id, consultation_fee, telemedicine_fee, follow_up_fee, invitation_status, is_active')
@@ -241,51 +278,29 @@ export default function ClinicAppointments() {
       // QA-195: all links (also doctors who left), so past visits keep their estimated price
       setFeeLinks(new Map((staffData ?? []).map(s => [s.doctor_user_id, s as ClinicFeeLink])));
 
-      // Build appointments
-      const apptRows: Appointment[] = apptData.map(a => {
-        const patient = profileMap.get(a.patient_id);
-        const doctor = profileMap.get(a.doctor_id);
-        return {
-          id: a.id,
-          patientName: patient?.full_name ?? null,
-          patientPhone: patient?.phone ?? null,
-          doctorId: a.doctor_id,
-          doctor: doctor?.full_name ?? null,
-          specialty: specMap.get(a.doctor_id) ?? null,
-          type: a.chief_complaint ?? 'Consultation',
-          date: clinicDateKey(a.scheduled_at),
-          status: a.status as Appointment['status'],
-          visitType: a.type ?? 'in_person',
-          notes: a.notes ?? '',
-          scheduledAt: a.scheduled_at,
-          priceSource: a.price_source ?? null,
-          priceAmount: a.price_amount ?? null,
-          rescheduledAt: a.rescheduled_at ?? null,
-          previousScheduledAt: a.previous_scheduled_at ?? null,
-        };
-      });
-
-      setAppts(apptRows);
+      // QA-598: names of every doctor linked to the clinic (also those who left) for the doctor filter
+      const linkedIds = [...new Set((staffData ?? []).map(s => s.doctor_user_id).filter(Boolean))];
+      const linkedProfiles = await fetchByIdChunks(linkedIds, (ids) =>
+        supabase.from('user_profiles').select('user_id, full_name').in('user_id', ids)
+      );
+      const linkedSpecs = await fetchByIdChunks(linkedIds, (ids) =>
+        supabase.from('doctor_profiles').select('user_id, specialization').in('user_id', ids)
+      );
+      const nameMap = new Map(linkedProfiles.map(p => [p.user_id, p.full_name as string | null]));
+      const specMap = new Map(linkedSpecs.map(d => [d.user_id, d.specialization as string | null]));
+      setDoctorNames(linkedIds.flatMap(id => (nameMap.get(id) ? [{ id, name: nameMap.get(id) as string }] : [])));
 
       // QA-194: only accepted / active clinic doctors can be booked
       const bookableStaff = (staffData ?? []).filter(isBookableClinicDoctor);
-      const staffIds = bookableStaff.map(s => s.doctor_user_id).filter(Boolean);
-      const { data: staffProfiles } = await supabase
-        .from('user_profiles')
-        .select('user_id, full_name')
-        .in('user_id', staffIds);
-
-      const doctorRows: DoctorOption[] = bookableStaff.map(s => {
-        const profile = (staffProfiles ?? []).find(p => p.user_id === s.doctor_user_id);
-        return {
-          userId: s.doctor_user_id,
-          name: profile?.full_name ?? t('clinic.appointments.unknownDoctor'),
-          specialty: specMap.get(s.doctor_user_id) ?? t('clinic.appointments.generalPractice'),
-          consultationFee: Number(s.consultation_fee) || 0,
-        };
-      });
+      const doctorRows: DoctorOption[] = bookableStaff.map(s => ({
+        userId: s.doctor_user_id,
+        name: nameMap.get(s.doctor_user_id) ?? t('clinic.appointments.unknownDoctor'),
+        specialty: specMap.get(s.doctor_user_id) ?? t('clinic.appointments.generalPractice'),
+        consultationFee: Number(s.consultation_fee) || 0,
+      }));
 
       setDoctorOptions(doctorRows);
+      await loadSummary();
     } catch (err) {
       // QA-198: plain message in the UI language, not the raw database text
       console.warn('[ClinicAppointments] load failed', err);
@@ -314,21 +329,32 @@ export default function ClinicAppointments() {
       </div>
     ) : null;
 
-  const query = search.trim().toLowerCase();
-  const filtered = appts.filter(a => {
-    const matchSearch = !query ||
-      patientLabel(a).toLowerCase().includes(query) ||
-      doctorLabel(a).toLowerCase().includes(query) ||
-      a.type.toLowerCase().includes(query) ||
-      visitReasonLabel(t, a.type).toLowerCase().includes(query);
-    const matchStatus = filterStatus === 'all' || a.status === filterStatus;
-    const matchDoctor = filterDoctor === 'all' || a.doctorId === filterDoctor;
-    const matchDate = filterDate === 'all' ||
-      (filterDate === 'today' && a.date === today) ||
-      (filterDate === 'upcoming' && a.date > today) ||
-      (filterDate === 'past' && a.date < today);
-    return matchSearch && matchStatus && matchDoctor && matchDate;
-  });
+  const appts: Appointment[] = list.rows.map(a => ({
+    id: a.id,
+    patientName: a.patient_name ?? null,
+    patientPhone: a.patient_phone ?? null,
+    doctorId: a.doctor_id,
+    doctor: a.doctor_name ?? null,
+    specialty: a.doctor_specialization ?? null,
+    type: a.chief_complaint ?? 'Consultation',
+    date: clinicDateKey(a.scheduled_at),
+    status: (statusOverrides.get(a.id) ?? a.status) as Appointment['status'],
+    visitType: a.type ?? 'in_person',
+    notes: a.notes ?? '',
+    scheduledAt: a.scheduled_at,
+    priceSource: a.price_source ?? null,
+    priceAmount: a.price_amount ?? null,
+    rescheduledAt: a.rescheduled_at ?? null,
+    previousScheduledAt: a.previous_scheduled_at ?? null,
+  }));
+  const filtered = appts;
+  const left = Math.max(list.total - list.rows.length, 0);
+  const resetFilters = () => {
+    setSearch('');
+    setDebouncedSearch('');
+    setFilterStatus('all');
+    setFilterDoctor('all');
+  };
 
   /** QA-195 / CLN-05: price saved at booking, else an estimate from the current fee list (nothing is billed here). */
   const feeFor = (a: Appointment) =>
@@ -339,28 +365,20 @@ export default function ClinicAppointments() {
       priceAmount: a.priceAmount,
     });
   const money = (value: number | null) => (value === null ? '—' : formatLocaleCurrency(value, lang));
-  const todayRevenue = sumEstimatedFees(appts.filter(a => a.date === today && a.status === 'completed').map(feeFor));
+  const todayRevenue = sumEstimatedFees(summary.completedTodayVisits.map(v =>
+    estimatedVisitFee(feeLinks.get(v.doctor_id), {
+      visitType: v.type ?? 'in_person',
+      reason: v.chief_complaint ?? 'Consultation',
+      priceSource: v.price_source,
+      priceAmount: v.price_amount,
+    })
+  ));
 
-  /** QA-191: the popup books through clinic_book_appointment; here we only show the new row. */
-  const handleBooked = (booked: ClinicBookedAppointment) => {
-    const newAppt: Appointment = {
-      id: booked.id,
-      patientName: booked.patient.fullName,
-      patientPhone: booked.patient.phone,
-      doctorId: booked.doctor.userId,
-      doctor: booked.doctor.name,
-      specialty: booked.doctor.specialty,
-      type: booked.reason,
-      date: booked.date,
-      status: 'scheduled',
-      visitType: appointmentTypeForReason(booked.reason),
-      notes: booked.notes,
-      scheduledAt: booked.scheduledAt || clinicWallTimeToUtcIso(booked.date, booked.time),
-      priceSource: booked.price?.source ?? null,
-      priceAmount: booked.price?.amount ?? null,
-    };
-    setAppts(prev => [newAppt, ...prev]);
+  /** QA-191: the popup books through clinic_book_appointment; QA-598: read the list and figures again. */
+  const handleBooked = () => {
     setShowBook(false);
+    list.refetch();
+    void loadSummary().catch((err) => console.warn('[ClinicAppointments] summary failed', err));
   };
 
   /** QA-190: status changes go through clinic_set_appointment_status, which enforces the rules. */
@@ -375,13 +393,14 @@ export default function ClinicAppointments() {
       });
       if (rpcError) throw rpcError;
 
-      setAppts(prev => prev.map(a => a.id === id ? { ...a, status } : a));
+      setStatusOverrides(prev => new Map(prev).set(id, status));
       setCancelTarget(null);
+      void loadSummary().catch((summaryErr) => console.warn('[ClinicAppointments] summary failed', summaryErr));
     } catch (err) {
       const code = (err as { code?: string } | null)?.code;
       setCancelTarget(null);
       if (code === '22023' || code === 'P0002') {
-        await fetchData();
+        list.refetch();
       }
       setError(t(statusChangeErrorKey(err)));
     } finally {
@@ -402,9 +421,9 @@ export default function ClinicAppointments() {
   }
 
   const kpis = [
-    { key: 'kpiTodayTotal', value: formatLocaleDigits(appts.filter(a => a.date === today).length, lang), icon: Calendar, color: 'text-teal-600', bg: 'bg-teal-50' },
-    { key: 'kpiCompletedToday', value: formatLocaleDigits(appts.filter(a => a.date === today && a.status === 'completed').length, lang), icon: Check, color: 'text-emerald-600', bg: 'bg-emerald-50' },
-    { key: 'kpiUpcoming', value: formatLocaleDigits(appts.filter(a => a.date >= today && ['scheduled', 'confirmed'].includes(a.status)).length, lang), icon: Clock, color: 'text-blue-600', bg: 'bg-blue-50' },
+    { key: 'kpiTodayTotal', value: formatLocaleDigits(summary.todayTotal, lang), icon: Calendar, color: 'text-teal-600', bg: 'bg-teal-50' },
+    { key: 'kpiCompletedToday', value: formatLocaleDigits(summary.completedToday, lang), icon: Check, color: 'text-emerald-600', bg: 'bg-emerald-50' },
+    { key: 'kpiUpcoming', value: formatLocaleDigits(summary.upcoming, lang), icon: Clock, color: 'text-blue-600', bg: 'bg-blue-50' },
     { key: 'kpiRevenueToday', value: money(todayRevenue), icon: DollarSign, color: 'text-amber-600', bg: 'bg-amber-50' },
   ];
   const columns = [
@@ -453,10 +472,10 @@ export default function ClinicAppointments() {
 
   return (
     <div className="p-6 space-y-5">
-      {error ? (
+      {error || list.error ? (
         <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-          <button type="button" onClick={() => void fetchData()} className="ms-2 font-semibold underline">
+          {error ?? t('clinic.appointments.loadFailed')}
+          <button type="button" onClick={() => { void fetchData(); list.refetch(); }} className="ms-2 font-semibold underline">
             {t('clinic.actions.retry')}
           </button>
         </div>
@@ -534,16 +553,11 @@ export default function ClinicAppointments() {
           <option value="all">{t('clinic.filters.allDoctors')}</option>
           {doctorFilterOptions([
             ...doctorOptions.map(d => ({ id: d.userId, name: d.name })),
-            ...appts.map(a => ({ id: a.doctorId, name: doctorLabel(a) })),
+            ...doctorNames,
           ]).map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
         </select>
       </div>
 
-      {listTruncated && (
-        <p role="status" className="text-xs text-amber-700">
-          {t('clinic.appointments.truncated', { value: formatLocaleDigits(TRUNCATED_AT, lang) })}
-        </p>
-      )}
       <p className="text-xs text-slate-500">{t('clinic.appointments.estimateNote')}</p>
 
       {/* Table (QA-249: a card per visit on phones) */}
@@ -631,13 +645,33 @@ export default function ClinicAppointments() {
           </tbody>
         </table>
         )}
-        {filtered.length === 0 && (
+        {filtered.length === 0 && !list.loading && (
           <div className="text-center py-16 text-slate-400">
             <Calendar size={32} aria-hidden="true" className="mx-auto mb-3 opacity-30" />
-            <p className="text-sm">{t('clinic.appointments.empty')}</p>
+            <p className="text-sm">{filtersActive ? t('clinic.appointments.noMatch') : t('clinic.appointments.empty')}</p>
+            {filtersActive ? (
+              <button type="button" onClick={resetFilters} className="mt-3 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                {t('clinic.appointments.resetFilters')}
+              </button>
+            ) : null}
           </div>
         )}
       </div>
+      {filtered.length > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
+          <span>{t('clinic.appointments.showing', { shown: list.rows.length, count: list.total })}</span>
+          {left > 0 ? (
+            <button
+              type="button"
+              onClick={list.loadMore}
+              disabled={list.loadingMore}
+              className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            >
+              {list.loadingMore ? t('clinic.appointments.loadingMore') : t('clinic.appointments.showMore', { count: left })}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
       {cancelTarget && (
         <CancelAppointmentDialog
