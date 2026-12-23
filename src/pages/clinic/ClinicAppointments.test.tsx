@@ -592,3 +592,78 @@ describe('ClinicAppointments on a phone (QA-249)', () => {
     expect(screen.queryByTestId('clinic-appointment-cards')).not.toBeInTheDocument();
   });
 });
+
+describe('ClinicAppointments rescheduled badge from the database (QA-596, B-C02)', () => {
+  let restore: () => void = () => undefined;
+  afterEach(async () => {
+    restore();
+    restore = () => undefined;
+    await i18n.changeLanguage('en');
+  });
+
+  const moved = {
+    id: 'moved-visit',
+    patient_id: 'patient-1',
+    doctor_id: 'doctor-1',
+    scheduled_at: '2026-11-24T05:00:00Z', // 09:00 Dubai, 24 Nov
+    status: 'scheduled',
+    type: 'in_person',
+    chief_complaint: 'Consultation',
+    notes: null,
+    duration_minutes: 30,
+    created_at: '2026-11-20T10:00:00Z',
+    updated_at: '2026-11-22T08:00:00Z',
+    rescheduled_at: '2026-11-22T08:00:00Z',
+    previous_scheduled_at: '2026-11-23T06:00:00Z', // was 10:00 Dubai, 23 Nov
+  };
+  const notMoved = { ...moved, id: 'kept-visit', patient_id: 'patient-2', rescheduled_at: null, previous_scheduled_at: null };
+  const OTHER = { user_id: 'patient-2', full_name: 'Other Patient', phone: null, emirates_id: null };
+
+  it('reads the reschedule record and shows "Rescheduled" with the old time only on the visit that moved', async () => {
+    restore = mockScreen(false);
+    vi.setSystemTime(new Date('2026-11-24T04:00:00Z'));
+    const calls = setupSupabase({ listAppointments: [moved, notMoved], profiles: [DOCTOR, PATIENT, OTHER] });
+    render(<ClinicAppointments />);
+
+    const row = (await screen.findByText('Test Patient')).closest('tr') as HTMLElement;
+    expect(within(row).getByText('Rescheduled')).toBeInTheDocument();
+    expect(within(row).getByText('Moved from Nov 23, 2026 10:00')).toBeInTheDocument();
+
+    const otherRow = screen.getByText('Other Patient').closest('tr') as HTMLElement;
+    expect(within(otherRow).queryByText('Rescheduled')).not.toBeInTheDocument();
+    expect(within(otherRow).queryByTestId('rescheduled-note')).not.toBeInTheDocument();
+
+    const select = String(vi.mocked(calls.appointments[0].select).mock.calls[0]?.[0] ?? '');
+    expect(select).toContain('rescheduled_at');
+    expect(select).toContain('previous_scheduled_at');
+  });
+
+  it('shows the badge on the phone card too', async () => {
+    restore = mockScreen(true);
+    vi.setSystemTime(new Date('2026-11-24T04:00:00Z'));
+    setupSupabase({ listAppointments: [moved] });
+    render(<ClinicAppointments />);
+
+    const cards = await screen.findByTestId('clinic-appointment-cards');
+    const card = within(cards).getByText('Test Patient').closest('li') as HTMLElement;
+    expect(within(card).getByText('Rescheduled')).toBeInTheDocument();
+    expect(within(card).getByText('Moved from Nov 23, 2026 10:00')).toBeInTheDocument();
+  });
+
+  it('shows the badge and the old time in Arabic, with Arabic digits', async () => {
+    restore = mockScreen(false);
+    await i18n.changeLanguage('ar');
+    vi.setSystemTime(new Date('2026-11-24T04:00:00Z'));
+    setupSupabase({ listAppointments: [moved] });
+    render(<ClinicAppointments />);
+
+    const row = (await screen.findByText('Test Patient')).closest('tr') as HTMLElement;
+    expect(within(row).getByText('أُعيدت جدولته')).toBeInTheDocument();
+    const note = within(row).getByTestId('rescheduled-note');
+    expect(note.textContent).toContain('نُقل من');
+    expect(note.textContent).toContain('١٠:٠٠');
+    expect(note.textContent).not.toMatch(/[0-9]/);
+    expect(within(row).queryByText('Rescheduled')).not.toBeInTheDocument();
+    expect(note.innerHTML).not.toMatch(/\b(ml|mr|pl|pr|left|right)-|text-(left|right)\b/);
+  });
+});

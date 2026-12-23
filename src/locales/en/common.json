@@ -1359,6 +1359,8 @@
       "colActions": "Actions",
       "unknownPatient": "Unknown patient",
       "unknownDoctor": "Unknown doctor",
+      "rescheduled": "Rescheduled",
+      "movedFrom": "Moved from {{when}}",
       "generalPractice": "General Practice",
       "confirm": "Confirm",
       "noShow": "No-show",

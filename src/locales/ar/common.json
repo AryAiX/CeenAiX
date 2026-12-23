@@ -1359,6 +1359,8 @@
       "colActions": "الإجراءات",
       "unknownPatient": "مريض غير معروف",
       "unknownDoctor": "طبيب غير معروف",
+      "rescheduled": "أُعيدت جدولته",
+      "movedFrom": "نُقل من {{when}}",
       "generalPractice": "الطب العام",
       "confirm": "تأكيد",
       "noShow": "لم يحضر",

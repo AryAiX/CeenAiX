@@ -42,6 +42,9 @@ interface Appointment {
   /** CLN-05: price saved at booking (older visits have none and are estimated). */
   priceSource?: string | null;
   priceAmount?: number | string | null;
+  /** QA-596 (B-C02): set by the database only when the visit time really changed. */
+  rescheduledAt?: string | null;
+  previousScheduledAt?: string | null;
 }
 
 /** QA-190 / QA-198: message key for a refused status change (never the raw database text). */
@@ -203,7 +206,7 @@ export default function ClinicAppointments() {
       const { rows: apptData, truncated } = await fetchAllPages((from, to) =>
         supabase
           .from('appointments')
-          .select('id, patient_id, doctor_id, scheduled_at, status, type, chief_complaint, notes, duration_minutes, created_at, updated_at, price_source, price_amount')
+          .select('id, patient_id, doctor_id, scheduled_at, status, type, chief_complaint, notes, duration_minutes, created_at, updated_at, price_source, price_amount, rescheduled_at, previous_scheduled_at')
           .eq('facility_id', fId)
           .eq('is_deleted', false)
           .order('scheduled_at', { ascending: false })
@@ -257,6 +260,8 @@ export default function ClinicAppointments() {
           scheduledAt: a.scheduled_at,
           priceSource: a.price_source ?? null,
           priceAmount: a.price_amount ?? null,
+          rescheduledAt: a.rescheduled_at ?? null,
+          previousScheduledAt: a.previous_scheduled_at ?? null,
         };
       });
 
@@ -292,6 +297,22 @@ export default function ClinicAppointments() {
 
   const patientLabel = (a: Appointment) => a.patientName ?? t('clinic.appointments.unknownPatient');
   const doctorLabel = (a: Appointment) => a.doctor ?? t('clinic.appointments.unknownDoctor');
+  // QA-596 (B-C02): only a real move of the visit time (recorded by the database), never a guess from other edits (QA-196).
+  const renderRescheduled = (a: Appointment) =>
+    a.rescheduledAt ? (
+      <div data-testid="rescheduled-note" className="mt-1 space-y-0.5">
+        <span className="inline-flex w-fit items-center rounded-full border border-violet-200 bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-700">
+          {t('clinic.appointments.rescheduled')}
+        </span>
+        {a.previousScheduledAt ? (
+          <div className="text-[11px] text-slate-400">
+            {t('clinic.appointments.movedFrom', {
+              when: `${formatClinicDate(a.previousScheduledAt, lang)} ${formatClinicTime(a.previousScheduledAt, lang)}`,
+            })}
+          </div>
+        ) : null}
+      </div>
+    ) : null;
 
   const query = search.trim().toLowerCase();
   const filtered = appts.filter(a => {
@@ -537,6 +558,7 @@ export default function ClinicAppointments() {
                     <div>
                       <div className="font-bold text-slate-900 text-sm" style={{ fontFamily: 'DM Mono, monospace' }}>{formatClinicTime(a.scheduledAt, lang)}</div>
                       <div className="text-xs text-slate-400">{formatClinicDate(a.scheduledAt, lang)}</div>
+                      {renderRescheduled(a)}
                     </div>
                     <span className={`flex shrink-0 items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border w-fit ${s.color}`}>
                       <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${s.dot}`} />{appointmentStatusLabel(t, a.status)}
@@ -580,6 +602,7 @@ export default function ClinicAppointments() {
                       <span className="font-bold text-slate-900 text-sm" style={{ fontFamily: 'DM Mono, monospace' }}>{formatClinicTime(a.scheduledAt, lang)}</span>
                     </div>
                     <div className="text-xs text-slate-400">{formatClinicDate(a.scheduledAt, lang)}</div>
+                    {renderRescheduled(a)}
                   </td>
                   <td className="px-5 py-4">
                     <div className="font-semibold text-slate-800 text-sm">{patientLabel(a)}</div>
