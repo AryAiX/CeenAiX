@@ -3423,6 +3423,79 @@
       "fieldAdminEmail": "Clinic admin email"
     },
     "portal": {
+      "export": {
+        "button": "Export CSV",
+        "title": {
+          "doctors": "Export doctors",
+          "organizations": "Export organizations",
+          "patients": "Export patients",
+          "insurers": "Export insurers",
+          "ai_usage": "Export AI figures"
+        },
+        "what": {
+          "doctors": "Every doctor on the platform: name, specialty, licence and clinics. No email or phone.",
+          "organizations": "Every organization: name, kind, city, status, contract dates and seats. No notes or contacts.",
+          "patients": "Every patient account: account ID and name only. No Emirates ID, phone, email or health data.",
+          "insurers": "Every insurer: name, status, city, members, claims and open fraud alerts. No patient or claim details.",
+          "ai_usage": "The AI chat figures on this page. No conversations."
+        },
+        "whatCount": {
+          "doctors_one": "{{count}} doctor: name, specialty, licence and clinics. No email or phone.",
+          "doctors_other": "All {{count}} doctors: name, specialty, licence and clinics. No email or phone.",
+          "organizations_one": "{{count}} organization: name, kind, city, status, contract dates and seats. No notes or contacts.",
+          "organizations_other": "All {{count}} organizations: name, kind, city, status, contract dates and seats. No notes or contacts.",
+          "patients_one": "{{count}} patient account: account ID and name only. No Emirates ID, phone, email or health data.",
+          "patients_other": "All {{count}} patient accounts: account ID and name only. No Emirates ID, phone, email or health data."
+        },
+        "recorded": "The export is recorded in the audit log under your name. Keep the file safe and delete it when you are done.",
+        "confirm": "Export",
+        "exporting": "Exporting…",
+        "cancel": "Cancel",
+        "close": "Close",
+        "done_one": "Downloaded {{count}} row.",
+        "done_other": "Downloaded {{count}} rows.",
+        "doneTruncated_one": "Downloaded the first {{count}} row. There are more; the file stops at 20,000.",
+        "doneTruncated_other": "Downloaded the first {{count}} rows. There are more; the file stops at 20,000.",
+        "failed": "The export did not work. Try again.",
+        "noPermission": "Only super admins can export.",
+        "col": {
+          "name": "Name",
+          "specialty": "Specialty",
+          "licenceNumber": "Licence number",
+          "licenceStatus": "Licence",
+          "licenceExpiry": "Licence expiry",
+          "clinics": "Clinics",
+          "accountStatus": "Account",
+          "accountId": "Account ID",
+          "kind": "Kind",
+          "city": "City",
+          "status": "Status",
+          "contractStart": "Contract start",
+          "contractEnd": "Contract end",
+          "seatsAllocated": "Seats allocated",
+          "seatsUsed": "Seats used",
+          "created": "Created",
+          "organizationId": "Organization ID",
+          "activeMembers": "Active members",
+          "claimsToday": "Claims today",
+          "claimsTodayAed": "Claims today (AED)",
+          "claimsPending": "Claims pending",
+          "openFraudAlerts": "Open fraud alerts",
+          "measure": "Measure",
+          "value": "Value"
+        },
+        "ai": {
+          "sessionsToday": "Chats today (Dubai day)",
+          "sessions7d": "Chats, last 7 days",
+          "sessions30d": "Chats, last 30 days",
+          "signedIn30d": "Signed-in chats, last 30 days",
+          "guests30d": "Guest chats, last 30 days",
+          "questions30d": "Questions, last 30 days",
+          "replies30d": "AI replies, last 30 days",
+          "helpful30d": "Rated helpful, last 30 days",
+          "notHelpful30d": "Rated not helpful, last 30 days"
+        }
+      },
       "roles": {
         "patient": "Patient",
         "doctor": "Doctor",

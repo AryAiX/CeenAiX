@@ -88,6 +88,7 @@ import { IncidentsRegister } from './IncidentsRegister';
 import { NabidhSection } from './NabidhSection';
 import { ReasonDialog } from './ReasonDialog';
 import { InsurersSection } from './InsurersSection';
+import { AdminExportButton } from './AdminExportButton';
 import { adminActionErrorMessage } from './admin-errors';
 import { useIsPhone } from '../../hooks/use-is-phone';
 import { formatClinicDate, formatClinicTime } from '../../lib/clinic-booking-time';
@@ -724,8 +725,9 @@ const DashboardView = ({ context }: { context: AdminContext }) => {
  * searched on the server, with suspend / reactivate and a reason (QA-472). It listed
  * admin_patient_directory, a table of made-up patients with blood type, risk level and masked
  * Emirates ID / insurance numbers; no health data is shown now.
- * QA-504 (and QA-506): "Export" downloaded the made-up list's names, ages, genders, cities and
- * insurance plans as a CSV with nothing recorded; removed for now.
+ * QA-504 (and QA-506) removed an "Export" of the made-up list's names, ages, genders, cities and
+ * insurance plans with nothing recorded. QA-610 (B-A01): Export CSV has the account id and name
+ * only, and is recorded.
  */
 const PatientsView = () => {
   const { t, i18n } = useTranslation();
@@ -755,6 +757,7 @@ const PatientsView = () => {
       onChanged={() => void counts.refetch()}
       title={t('admin.portal.patients.title')}
       showingKey="admin.portal.patients.showing"
+      actions={<AdminExportButton kind="patients" count={counts.data?.all ?? null} />}
     >
       {counts.error && !counts.data ? (
         <div role="alert" className="flex flex-wrap items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
@@ -875,6 +878,8 @@ const DoctorsView = () => {
         >
           {t('admin.portal.doctors.linkToClinic')}
         </button>
+        {/* QA-478 removed an export with no record; QA-610 (B-A01): recorded, no email. */}
+        <AdminExportButton kind="doctors" count={summary.data?.all ?? null} />
       </PageHeader>
 
       <section aria-label={t('admin.portal.doctors.summary.label')} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -1426,7 +1431,8 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
   return (
     <div className="space-y-5">
       <PageHeader title={t('admin.portal.orgs.page.title')} subtitle={t('admin.portal.orgs.page.subtitle')}>
-        {/* QA-489: the Export (CSV with free-text notes) is removed for now, like the Doctors export. */}
+        {/* QA-489 removed an export with free-text notes. QA-610 (B-A01): recorded, no notes or contacts. */}
+        <AdminExportButton kind="organizations" count={orgs.length} />
         <button
           type="button"
           onClick={() => openOnboard('pharmacy')}
@@ -1893,6 +1899,8 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
         >
           {t('admin.portal.insurance.onboard')}
         </button>
+        {/* QA-610 (B-A01): the real insurers' figures, recorded (QA-508 removed an export of made-up ones). */}
+        <AdminExportButton kind="insurers" />
       </PageHeader>
 
       {/* QA-508: real insurers and figures (the banner, tiles and cards were seeded examples:
@@ -2097,7 +2105,10 @@ const AiView = () => {
       {/* QA-513 (and QA-516): the status pill (operational / response / uptime), the always-disabled
           today / week / month buttons and "Export AI Report" (made-up figures) are removed.
           QA-514: the model, vendor and region claims are removed. */}
-      <PageHeader title={t('admin.portal.ai.title')} subtitle={t('admin.portal.ai.subtitle')} />
+      {/* QA-610 (B-A01): Export CSV of the real AI chat figures (no conversations), recorded. */}
+      <PageHeader title={t('admin.portal.ai.title')} subtitle={t('admin.portal.ai.subtitle')}>
+        <AdminExportButton kind="ai_usage" />
+      </PageHeader>
       <AiUsageSection />
     </div>
   );
