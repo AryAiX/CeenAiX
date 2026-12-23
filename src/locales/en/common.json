@@ -75,6 +75,21 @@
   },
   "opsShell": {
     "pharmacyTeam": "Pharmacy team",
+    "accountMenu": "Account menu",
+    "menuProfile": "Pharmacy profile",
+    "menuSettings": "Settings",
+    "menuArabic": "العربية",
+    "menuEnglish": "English",
+    "pharmacyLicence": "Licence {{number}}",
+    "pharmacyLicenceNone": "No licence on file",
+    "signedInAs": "Signed in: {{name}}",
+    "licenceStatus": {
+      "active": "Licence active",
+      "expires_soon": "Licence expires soon",
+      "expired": "Licence expired",
+      "not_confirmed": "Not confirmed by CeenAiX",
+      "not_on_file": "Not on file"
+    },
     "pharmacyPortal": "Pharmacy portal",
     "sectionMain": "Main",
     "sectionAnalytics": "Analytics",

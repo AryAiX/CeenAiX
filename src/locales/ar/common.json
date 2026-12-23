@@ -75,6 +75,21 @@
   },
   "opsShell": {
     "pharmacyTeam": "فريق الصيدلية",
+    "accountMenu": "قائمة الحساب",
+    "menuProfile": "ملف الصيدلية",
+    "menuSettings": "الإعدادات",
+    "menuArabic": "العربية",
+    "menuEnglish": "English",
+    "pharmacyLicence": "الترخيص {{number}}",
+    "pharmacyLicenceNone": "لا يوجد ترخيص مسجّل",
+    "signedInAs": "مسجّل الدخول: {{name}}",
+    "licenceStatus": {
+      "active": "الترخيص ساري",
+      "expires_soon": "الترخيص ينتهي قريبًا",
+      "expired": "الترخيص منتهي",
+      "not_confirmed": "لم تؤكده CeenAiX بعد",
+      "not_on_file": "غير مسجّل"
+    },
     "pharmacyPortal": "بوابة الصيدلية",
     "sectionMain": "الرئيسية",
     "sectionAnalytics": "التحليلات",
