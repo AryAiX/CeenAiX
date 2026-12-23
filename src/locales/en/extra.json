@@ -3914,6 +3914,7 @@
           "access": "Viewed"
         },
         "areas": {
+          "admin_export": "Admin exports",
           "user_profiles": "User account",
           "organizations": "Organization",
           "organization_members": "Organization member",
@@ -4282,6 +4283,24 @@
         }
       },
       "dashboard": {
+        "activity": {
+          "title": "Recent activity",
+          "note": "The newest events in the audit log, as loaded with this page.",
+          "openAudit": "Open audit log",
+          "line": "{{action}} · {{area}}",
+          "loading": "Loading…",
+          "empty": "No activity recorded yet.",
+          "loadFailed": "Recent activity couldn't be loaded."
+        },
+        "cities": {
+          "title": "Organizations by city",
+          "note": "Organizations that are not archived, by the city on their record.",
+          "openOrganizations": "Open organizations",
+          "empty": "No organizations yet.",
+          "noCity": "City not set",
+          "cityLabel_one": "{{city}}: {{count}} organization",
+          "cityLabel_other": "{{city}}: {{count}} organizations"
+        },
         "attention": {
           "title": "Needs attention",
           "loading": "Checking…",

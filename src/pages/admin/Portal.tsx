@@ -89,6 +89,7 @@ import { NabidhSection } from './NabidhSection';
 import { ReasonDialog } from './ReasonDialog';
 import { InsurersSection } from './InsurersSection';
 import { AdminExportButton } from './AdminExportButton';
+import { DashboardActivity } from './DashboardActivity';
 import { adminActionErrorMessage } from './admin-errors';
 import { useIsPhone } from '../../hooks/use-is-phone';
 import { formatClinicDate, formatClinicTime } from '../../lib/clinic-booking-time';
@@ -710,7 +711,17 @@ const DashboardView = ({ context }: { context: AdminContext }) => {
           (seeded events, dead Pause button), "Portal Status" (seeded users and latency, nothing checks the
           portals), "Platform Revenue" (no payment records, dead Daily / Weekly / Monthly buttons) and the
           "System Health" card ("All Healthy" even with no recent checks; the System Health page shows the
-          real checks). */}
+          real checks).
+          QA-611 (B-A08): Recent activity from the real audit log and Organizations by city from their
+          recorded city. Portal status still needs a monitor (managers' decision). */}
+      <DashboardActivity
+        events={context.compliance?.recentAuditEvents ?? []}
+        eventsLoaded={Boolean(context.compliance)}
+        eventsError={Boolean(context.complianceError) && !context.compliance}
+        onRetryEvents={context.refreshCompliance}
+        organizations={context.organizations}
+        organizationsLoaded={!context.loading || context.organizations.length > 0}
+      />
       <DashboardShortcuts />
     </div>
   );

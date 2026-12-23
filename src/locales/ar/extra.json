@@ -4152,6 +4152,7 @@
           "access": "اطلاع"
         },
         "areas": {
+          "admin_export": "تصديرات الإدارة",
           "user_profiles": "حساب مستخدم",
           "organizations": "مؤسسة",
           "organization_members": "عضو مؤسسة",
@@ -4552,6 +4553,28 @@
         }
       },
       "dashboard": {
+        "activity": {
+          "title": "آخر النشاطات",
+          "note": "أحدث الأحداث في سجل التدقيق كما حُمّلت مع هذه الصفحة.",
+          "openAudit": "فتح سجل التدقيق",
+          "line": "{{action}} · {{area}}",
+          "loading": "جارٍ التحميل…",
+          "empty": "لا توجد نشاطات مسجلة بعد.",
+          "loadFailed": "تعذّر تحميل آخر النشاطات."
+        },
+        "cities": {
+          "title": "الجهات حسب المدينة",
+          "note": "الجهات غير المؤرشفة حسب المدينة المسجلة لها.",
+          "openOrganizations": "فتح الجهات",
+          "empty": "لا توجد جهات بعد.",
+          "noCity": "المدينة غير محددة",
+          "cityLabel_zero": "{{city}}: لا توجد جهات",
+          "cityLabel_one": "{{city}}: جهة واحدة",
+          "cityLabel_two": "{{city}}: جهتان",
+          "cityLabel_few": "{{city}}: {{count}} جهات",
+          "cityLabel_many": "{{city}}: {{count}} جهة",
+          "cityLabel_other": "{{city}}: {{count}} جهة"
+        },
         "attention": {
           "title": "يحتاج إلى متابعة",
           "loading": "جارٍ التحقق…",
