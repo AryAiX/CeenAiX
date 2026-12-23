@@ -90,6 +90,8 @@ import { ReasonDialog } from './ReasonDialog';
 import { InsurersSection } from './InsurersSection';
 import { AdminExportButton } from './AdminExportButton';
 import { DashboardActivity } from './DashboardActivity';
+import { AdminFrameSearch } from './AdminFrameSearch';
+import { useSearchFromLink } from './frame-search';
 import { adminActionErrorMessage } from './admin-errors';
 import { useIsPhone } from '../../hooks/use-is-phone';
 import { formatClinicDate, formatClinicTime } from '../../lib/clinic-booking-time';
@@ -510,8 +512,12 @@ const AdminShell = ({
             {t('admin.portal.frame.breadcrumb')} <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />{' '}
             <span className="truncate font-semibold text-slate-700">{titleForPage(page, t)}</span>
           </div>
-          {/* QA-524: the top-bar search box was not connected to anything; each page has its own search. */}
-          <div className="ms-auto flex items-center gap-3">
+          {/* QA-524 removed a top-bar search box that searched nothing. QA-612 (B-A11): this one finds
+              doctors, organizations and patients and opens the page with its search filled. */}
+          <div className="ms-auto flex min-w-0 flex-1 justify-end">
+            <AdminFrameSearch organizations={context.organizations} />
+          </div>
+          <div className="flex shrink-0 items-center gap-3">
             {/* QA-523: "N active sessions" (the user count) and "N issues detected" (seeded) are removed. */}
             <button
               type="button"
@@ -749,6 +755,8 @@ const PatientsView = () => {
   // filter: an account is active or suspended ("Inactive" and "Flagged" did not exist).
   const counts = useAdminUserAccountCounts('patient');
   const [status, setStatus] = useState<AdminAccountStatus | null>(null);
+  // QA-612: a patient opened from the top-bar search shows whatever their account status.
+  useSearchFromLink(() => setStatus(null));
   const digits = (value: number | undefined) =>
     counts.loading && !counts.data ? '…' : formatLocaleDigits(value ?? 0, i18n.language);
   const filterTiles: { key: AdminAccountStatus | null; label: string; value: number | undefined }[] = [
@@ -840,6 +848,12 @@ const DoctorsView = () => {
     return () => window.clearTimeout(timer);
   }, [search]);
   const [specialty, setSpecialty] = useState('');
+  // QA-612: opened from the top-bar search with the search filled.
+  useSearchFromLink((term) => {
+    setFilter('all');
+    setSpecialty('');
+    setSearch(term);
+  });
   const list = useAdminDoctorList({
     search: debouncedSearch,
     licence: filter === 'all' ? null : filter,
@@ -1389,6 +1403,12 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
     setStatusFilter('all');
     setSearch('');
   };
+  // QA-612: opened from the top-bar search with the search filled.
+  useSearchFromLink((term) => {
+    setFilterKind('all');
+    setStatusFilter('all');
+    setSearch(term);
+  });
   // QA-484: status change with a reason (audited); new organizations stayed pending.
   const [statusTarget, setStatusTarget] = useState<Organization | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
@@ -2782,6 +2802,8 @@ const UsersView = ({
     const timer = window.setTimeout(() => setDebouncedSearch(search), 300);
     return () => window.clearTimeout(timer);
   }, [search]);
+  // QA-612: opened from the top-bar search with the search filled.
+  useSearchFromLink(setSearch);
   const directory = useAdminUserDirectory({ search: debouncedSearch, role: role ?? null, status });
   const rows = directory.rows;
   const left = Math.max(directory.total - rows.length, 0);

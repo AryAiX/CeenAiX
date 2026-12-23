@@ -4234,7 +4234,33 @@
         "signOut": "Sign Out",
         "breadcrumb": "Admin Portal",
         "openAudit": "Open audit log",
-        "tabSuffix": "CeenAiX Admin"
+        "tabSuffix": "CeenAiX Admin",
+        "search": {
+          "label": "Search doctors, organizations and patients",
+          "placeholder": "Search doctors, organizations, patients…",
+          "results": "Search results",
+          "searching": "Searching…",
+          "failed": "The search couldn't be done.",
+          "none": "No doctors, organizations or patients match “{{term}}”.",
+          "tooShort_one": "Type at least {{count}} letter.",
+          "tooShort_other": "Type at least {{count}} letters.",
+          "groups": {
+            "doctors_one": "Doctors ({{count}})",
+            "doctors_other": "Doctors ({{count}})",
+            "organizations_one": "Organizations ({{count}})",
+            "organizations_other": "Organizations ({{count}})",
+            "patients_one": "Patients ({{count}})",
+            "patients_other": "Patients ({{count}})"
+          },
+          "seeAll": {
+            "doctors_one": "See {{count}} doctor",
+            "doctors_other": "See all {{count}} doctors",
+            "organizations_one": "See {{count}} organization",
+            "organizations_other": "See all {{count}} organizations",
+            "patients_one": "See {{count}} patient",
+            "patients_other": "See all {{count}} patients"
+          }
+        }
       },
       "nav": {
         "items": {
