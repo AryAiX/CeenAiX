@@ -76,6 +76,8 @@ import { ContactDoctorDialog } from './ContactDoctorDialog';
 import { LabQueueExportDialog } from './LabQueueExportDialog';
 import { exportAnalyticsFigures } from './analytics-export';
 import { ResultInstrumentPicker } from './ResultInstrumentPicker';
+import { HandoffReportDialog } from './HandoffReportDialog';
+import { buildHandoffReport, type HandoffReport } from './handoff-report';
 import { resultInstrumentOptions } from './result-instrument';
 import { DEPARTMENT_ALL, DEPARTMENT_NONE, departmentLabel, queueDepartments, sampleMatchesDepartment } from './queue-export';
 import { MessagesWorkspace } from '../../components/MessagesWorkspace';
@@ -762,6 +764,9 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
   // QA-390: the priority and modality chips did nothing; they now filter the two lists.
   const [priorityFilter, setPriorityFilter] = useState<'all' | LabPriority>('all');
   const [modalityFilter, setModalityFilter] = useState<string>(ALL_MODALITIES);
+  // QA-609 (B-L08): the handoff report, a snapshot made when it is opened.
+  const [handoffReport, setHandoffReport] = useState<HandoffReport | null>(null);
+  const { profile } = useAuth();
   // QA-391: STAT first, then Urgent, then Routine (the newest first within each), like the queue.
   const queueSamples = (priorityFilter === 'all' ? samples : samples.filter((s) => s.priority === priorityFilter))
     .map((sample, index) => ({ sample, index }))
@@ -1179,7 +1184,19 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
             <p className="text-[11px] text-slate-500">
               {t('lab.home.volume.radiologyLine', { write: day.reportsToWrite, release: day.reportsToRelease })}
             </p>
-            {/* QA-390: "Generate Handoff Report" (disabled) removed: nothing generates one yet. */}
+            {/* QA-390 removed a disabled "Generate Handoff Report". QA-609 (B-L08): a shift handoff
+                report from the real data, printable or as a CSV, with no patient details. */}
+            <button
+              type="button"
+              onClick={() => setHandoffReport(buildHandoffReport(data, profile?.full_name))}
+              className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:border-indigo-200 hover:bg-indigo-50"
+            >
+              <ClipboardList className="h-3.5 w-3.5" aria-hidden="true" />
+              {t('lab.handoff.button')}
+            </button>
+            {handoffReport ? (
+              <HandoffReportDialog report={handoffReport} labSlug={data?.facility?.slug} onClose={() => setHandoffReport(null)} />
+            ) : null}
           </SectionCard>
         </div>
       </div>
