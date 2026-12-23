@@ -145,7 +145,13 @@ export interface InsuranceReportRun {
   storageUrl: string | null;
   /** QA-370: when the report run last changed. */
   updatedAt?: string | null;
+  /** QA-605 (B-I04): set on reports created in the portal (they have a file); null on older runs. */
+  reportKind?: InsuranceReportKind | null;
 }
+
+/** QA-605 (B-I04): the report files an insurer can create (totals only). */
+export type InsuranceReportKind = 'claims_summary' | 'pre_auth_summary';
+export const INSURANCE_REPORT_KINDS: readonly InsuranceReportKind[] = ['claims_summary', 'pre_auth_summary'];
 
 export interface InsuranceSetting {
   id: string;
@@ -315,6 +321,7 @@ interface ReportRunRow {
   status: InsuranceReportRun['status'];
   storage_url: string | null;
   updated_at: string | null;
+  report_kind: string | null;
 }
 
 interface SettingRow {
@@ -662,7 +669,7 @@ export function useInsurancePortal() {
         .order('utilization_percent', { ascending: false }),
       supabase
         .from('insurance_report_runs')
-        .select('id, report_name, period_label, status, storage_url, updated_at')
+        .select('id, report_name, period_label, status, storage_url, updated_at, report_kind')
         .eq('organization_id', org.id)
         .order('report_name', { ascending: true }),
       supabase
@@ -812,6 +819,9 @@ export function useInsurancePortal() {
         status: row.status,
         storageUrl: row.storage_url,
         updatedAt: row.updated_at ?? null,
+        reportKind: (INSURANCE_REPORT_KINDS as readonly string[]).includes(row.report_kind ?? '')
+          ? (row.report_kind as InsuranceReportKind)
+          : null,
       })),
       settings: ((settingResult.data ?? []) as SettingRow[]).map((row) => ({
         id: row.id,

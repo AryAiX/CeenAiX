@@ -271,11 +271,13 @@ describe('useInsurancePortal loader (QA-329)', () => {
     insurers,
     preAuthCount = 0,
     fraudRows = [],
+    reportRows = [],
   }: {
     memberships: Array<{ organization_id: string; is_primary: boolean; starts_at: string | null; ends_at: string | null }>;
     insurers: Array<{ id: string; name: string; slug: string; city: string | null; created_at: string }>;
     preAuthCount?: number;
     fraudRows?: unknown[];
+    reportRows?: unknown[];
   }) => {
     vi.mocked(supabase.auth.getUser).mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null } as never);
     const tables: Record<string, Record<string, unknown>> = {
@@ -289,7 +291,7 @@ describe('useInsurancePortal loader (QA-329)', () => {
       insurance_fraud_alerts: tableBuilder(fraudRows),
       insurance_network_providers: tableBuilder([]),
       insurance_risk_segments: tableBuilder([]),
-      insurance_report_runs: tableBuilder([]),
+      insurance_report_runs: tableBuilder(reportRows),
       insurance_settings: tableBuilder([]),
     };
     fromMock.mockImplementation(((table: string) => {
@@ -331,6 +333,27 @@ describe('useInsurancePortal loader (QA-329)', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(tables.insurance_fraud_alerts.select).toHaveBeenCalledWith(expect.stringContaining('savings_amount_aed'));
     expect(result.current.data?.fraudAlerts.map((alert) => alert.savingsAmountAed)).toEqual([1250.5, null, 0]);
+  });
+
+  it('reads which report runs have a file (QA-605)', async () => {
+    const run = (id: string, report_kind: string | null) => ({
+      id,
+      report_name: id,
+      period_label: 'p',
+      status: 'ready',
+      storage_url: null,
+      updated_at: null,
+      report_kind,
+    });
+    const tables = setup({
+      memberships: [membership('insurer-1', true)],
+      insurers: [insurer('insurer-1')],
+      reportRows: [run('R1', 'claims_summary'), run('R2', null), run('R3', 'something_else')],
+    });
+    const { result } = renderHook(() => useInsurancePortal());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(tables.insurance_report_runs.select).toHaveBeenCalledWith(expect.stringContaining('report_kind'));
+    expect(result.current.data?.reportRuns.map((r) => r.reportKind)).toEqual(['claims_summary', null, null]);
   });
 
   it('opens the insurer even when the person also belongs to a pharmacy', async () => {
