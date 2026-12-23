@@ -88,6 +88,10 @@ import { IncidentsRegister } from './IncidentsRegister';
 import { NabidhSection } from './NabidhSection';
 import { ReasonDialog } from './ReasonDialog';
 import { InsurersSection } from './InsurersSection';
+import { AdminExportButton } from './AdminExportButton';
+import { DashboardActivity } from './DashboardActivity';
+import { AdminFrameSearch } from './AdminFrameSearch';
+import { useSearchFromLink } from './frame-search';
 import { adminActionErrorMessage } from './admin-errors';
 import { useIsPhone } from '../../hooks/use-is-phone';
 import { formatClinicDate, formatClinicTime } from '../../lib/clinic-booking-time';
@@ -508,8 +512,12 @@ const AdminShell = ({
             {t('admin.portal.frame.breadcrumb')} <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />{' '}
             <span className="truncate font-semibold text-slate-700">{titleForPage(page, t)}</span>
           </div>
-          {/* QA-524: the top-bar search box was not connected to anything; each page has its own search. */}
-          <div className="ms-auto flex items-center gap-3">
+          {/* QA-524 removed a top-bar search box that searched nothing. QA-612 (B-A11): this one finds
+              doctors, organizations and patients and opens the page with its search filled. */}
+          <div className="ms-auto flex min-w-0 flex-1 justify-end">
+            <AdminFrameSearch organizations={context.organizations} />
+          </div>
+          <div className="flex shrink-0 items-center gap-3">
             {/* QA-523: "N active sessions" (the user count) and "N issues detected" (seeded) are removed. */}
             <button
               type="button"
@@ -709,7 +717,17 @@ const DashboardView = ({ context }: { context: AdminContext }) => {
           (seeded events, dead Pause button), "Portal Status" (seeded users and latency, nothing checks the
           portals), "Platform Revenue" (no payment records, dead Daily / Weekly / Monthly buttons) and the
           "System Health" card ("All Healthy" even with no recent checks; the System Health page shows the
-          real checks). */}
+          real checks).
+          QA-611 (B-A08): Recent activity from the real audit log and Organizations by city from their
+          recorded city. Portal status still needs a monitor (managers' decision). */}
+      <DashboardActivity
+        events={context.compliance?.recentAuditEvents ?? []}
+        eventsLoaded={Boolean(context.compliance)}
+        eventsError={Boolean(context.complianceError) && !context.compliance}
+        onRetryEvents={context.refreshCompliance}
+        organizations={context.organizations}
+        organizationsLoaded={!context.loading || context.organizations.length > 0}
+      />
       <DashboardShortcuts />
     </div>
   );
@@ -724,8 +742,9 @@ const DashboardView = ({ context }: { context: AdminContext }) => {
  * searched on the server, with suspend / reactivate and a reason (QA-472). It listed
  * admin_patient_directory, a table of made-up patients with blood type, risk level and masked
  * Emirates ID / insurance numbers; no health data is shown now.
- * QA-504 (and QA-506): "Export" downloaded the made-up list's names, ages, genders, cities and
- * insurance plans as a CSV with nothing recorded; removed for now.
+ * QA-504 (and QA-506) removed an "Export" of the made-up list's names, ages, genders, cities and
+ * insurance plans with nothing recorded. QA-610 (B-A01): Export CSV has the account id and name
+ * only, and is recorded.
  */
 const PatientsView = () => {
   const { t, i18n } = useTranslation();
@@ -736,6 +755,8 @@ const PatientsView = () => {
   // filter: an account is active or suspended ("Inactive" and "Flagged" did not exist).
   const counts = useAdminUserAccountCounts('patient');
   const [status, setStatus] = useState<AdminAccountStatus | null>(null);
+  // QA-612: a patient opened from the top-bar search shows whatever their account status.
+  useSearchFromLink(() => setStatus(null));
   const digits = (value: number | undefined) =>
     counts.loading && !counts.data ? '…' : formatLocaleDigits(value ?? 0, i18n.language);
   const filterTiles: { key: AdminAccountStatus | null; label: string; value: number | undefined }[] = [
@@ -755,6 +776,7 @@ const PatientsView = () => {
       onChanged={() => void counts.refetch()}
       title={t('admin.portal.patients.title')}
       showingKey="admin.portal.patients.showing"
+      actions={<AdminExportButton kind="patients" count={counts.data?.all ?? null} />}
     >
       {counts.error && !counts.data ? (
         <div role="alert" className="flex flex-wrap items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
@@ -826,6 +848,12 @@ const DoctorsView = () => {
     return () => window.clearTimeout(timer);
   }, [search]);
   const [specialty, setSpecialty] = useState('');
+  // QA-612: opened from the top-bar search with the search filled.
+  useSearchFromLink((term) => {
+    setFilter('all');
+    setSpecialty('');
+    setSearch(term);
+  });
   const list = useAdminDoctorList({
     search: debouncedSearch,
     licence: filter === 'all' ? null : filter,
@@ -875,6 +903,8 @@ const DoctorsView = () => {
         >
           {t('admin.portal.doctors.linkToClinic')}
         </button>
+        {/* QA-478 removed an export with no record; QA-610 (B-A01): recorded, no email. */}
+        <AdminExportButton kind="doctors" count={summary.data?.all ?? null} />
       </PageHeader>
 
       <section aria-label={t('admin.portal.doctors.summary.label')} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -1373,6 +1403,12 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
     setStatusFilter('all');
     setSearch('');
   };
+  // QA-612: opened from the top-bar search with the search filled.
+  useSearchFromLink((term) => {
+    setFilterKind('all');
+    setStatusFilter('all');
+    setSearch(term);
+  });
   // QA-484: status change with a reason (audited); new organizations stayed pending.
   const [statusTarget, setStatusTarget] = useState<Organization | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
@@ -1426,7 +1462,8 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
   return (
     <div className="space-y-5">
       <PageHeader title={t('admin.portal.orgs.page.title')} subtitle={t('admin.portal.orgs.page.subtitle')}>
-        {/* QA-489: the Export (CSV with free-text notes) is removed for now, like the Doctors export. */}
+        {/* QA-489 removed an export with free-text notes. QA-610 (B-A01): recorded, no notes or contacts. */}
+        <AdminExportButton kind="organizations" count={orgs.length} />
         <button
           type="button"
           onClick={() => openOnboard('pharmacy')}
@@ -1893,6 +1930,8 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
         >
           {t('admin.portal.insurance.onboard')}
         </button>
+        {/* QA-610 (B-A01): the real insurers' figures, recorded (QA-508 removed an export of made-up ones). */}
+        <AdminExportButton kind="insurers" />
       </PageHeader>
 
       {/* QA-508: real insurers and figures (the banner, tiles and cards were seeded examples:
@@ -2097,7 +2136,10 @@ const AiView = () => {
       {/* QA-513 (and QA-516): the status pill (operational / response / uptime), the always-disabled
           today / week / month buttons and "Export AI Report" (made-up figures) are removed.
           QA-514: the model, vendor and region claims are removed. */}
-      <PageHeader title={t('admin.portal.ai.title')} subtitle={t('admin.portal.ai.subtitle')} />
+      {/* QA-610 (B-A01): Export CSV of the real AI chat figures (no conversations), recorded. */}
+      <PageHeader title={t('admin.portal.ai.title')} subtitle={t('admin.portal.ai.subtitle')}>
+        <AdminExportButton kind="ai_usage" />
+      </PageHeader>
       <AiUsageSection />
     </div>
   );
@@ -2760,6 +2802,8 @@ const UsersView = ({
     const timer = window.setTimeout(() => setDebouncedSearch(search), 300);
     return () => window.clearTimeout(timer);
   }, [search]);
+  // QA-612: opened from the top-bar search with the search filled.
+  useSearchFromLink(setSearch);
   const directory = useAdminUserDirectory({ search: debouncedSearch, role: role ?? null, status });
   const rows = directory.rows;
   const left = Math.max(directory.total - rows.length, 0);
