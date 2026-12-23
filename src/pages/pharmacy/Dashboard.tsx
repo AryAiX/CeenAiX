@@ -16,6 +16,7 @@ import {
 import { OpsShell } from '../../components/OpsShell';
 import { useIsPhone } from '../../hooks/use-is-phone';
 import { PharmacyLoadError } from './PharmacyLoadError';
+import { PharmacyNewPrescriptionsBanner } from './PharmacyNewPrescriptionsBanner';
 import { usePharmacyPrescriptionQueue, usePharmacyUnreadMessages } from '../../hooks';
 import type { PharmacyQueuePrescriptionItem } from '../../hooks/use-pharmacy-prescription-queue';
 import { formatLocaleCurrency, formatLocaleDigits } from '../../lib/i18n-ui';
@@ -272,6 +273,13 @@ export const PharmacyDashboard = () => {
         <div className="mx-4 sm:mx-6 mt-5 empty:hidden">
 <PharmacyLoadError error={error} onRetry={() => void refetch()} />
         </div>
+        {/* QA-602 (B-P04): prescriptions that arrived while the page is open */}
+        <PharmacyNewPrescriptionsBanner
+          organizationId={data?.organization?.id}
+          queue={data?.queue}
+          onRefresh={() => void refetch()}
+          className="mx-4 sm:mx-6 mt-5"
+        />
         {stockAlerts.length > 0 ? (
           <div className="mx-4 sm:mx-6 mt-5 flex shrink-0 flex-wrap items-center gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3">
           <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />
