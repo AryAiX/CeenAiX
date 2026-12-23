@@ -15,6 +15,17 @@ vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn(), rpc: vi.fn() }
 type Visit = { id: string; status: string; scheduled_at: string; chief_complaint: string | null; patient_id: string; doctor_id: string };
 type Link = { id: string; doctor_user_id: string; is_available: boolean; is_active: boolean; consultation_fee: number | null; telemedicine_fee?: number | null; follow_up_fee?: number | null; invitation_status: string };
 
+const NABIDH_NOT_SET_UP = {
+  has_settings: false,
+  enabled: false,
+  has_facility_code: false,
+  has_credentials: false,
+  credentials_expiry: null,
+  facility_license_expiry: null,
+  last_7_days: { queued: 0, blocked: 0, sent: 0, accepted: 0, failed: 0 },
+  needs_attention: 0,
+};
+
 const setup = ({
   today = [] as Visit[],
   month = [] as Partial<Visit>[],
@@ -25,13 +36,17 @@ const setup = ({
   pending = [] as { id: string; invitation_status: string }[],
   /** QA-575: answer the active-links query like the server, so its filters count. */
   serverLikeLinks = false,
+  /** QA-600: what clinic_nabidh_status_card returns */
+  nabidh = NABIDH_NOT_SET_UP as Record<string, unknown>,
 } = {}) => {
   const appointmentQueries: MockSupabaseQueryBuilder<unknown>[] = [];
   let staffCalls = 0;
-  vi.mocked(supabase.rpc).mockResolvedValue({
-    data: today.map((visit) => ({ user_id: visit.patient_id, full_name: `Patient ${visit.patient_id}` })),
-    error: null,
-  } as never);
+  vi.mocked(supabase.rpc).mockImplementation(((name: string) =>
+    Promise.resolve(
+      name === 'clinic_nabidh_status_card'
+        ? { data: nabidh, error: null }
+        : { data: today.map((visit) => ({ user_id: visit.patient_id, full_name: `Patient ${visit.patient_id}` })), error: null }
+    )) as never);
   vi.mocked(supabase.from).mockImplementation(((table: string) => {
     if (table === 'clinic_portal_members') return createSupabaseQueryBuilder({ data: { facility_id: 'f1' }, error: null });
     if (table === 'facilities') return createSupabaseQueryBuilder({ data: { settings }, error: null });
@@ -171,8 +186,22 @@ describe('ClinicDashboard alerts (QA-236)', () => {
   it('never says NABIDH sync is active, even when the old setting is still saved', async () => {
     setup({ today: [visit('a', 'confirmed')], settings: { nabidh: true } });
     await screen.findByTestId('dashboard-total-today');
-    expect(screen.queryByText(/NABIDH/)).not.toBeInTheDocument();
+    // QA-600: the card reads the real NABIDH setup, not the old facilities.settings flag
+    expect(await screen.findByTestId('dashboard-nabidh-state')).toHaveTextContent('Not set up');
+    expect(screen.queryByText(/Sync Active/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/syncing/i)).not.toBeInTheDocument();
+  });
+
+  it('shows the real NABIDH status card next to the alerts (QA-600, B-C03)', async () => {
+    setup({
+      today: [visit('a', 'confirmed')],
+      nabidh: { ...NABIDH_NOT_SET_UP, has_settings: true, enabled: true, has_facility_code: true, has_credentials: true,
+        last_7_days: { queued: 0, blocked: 0, sent: 1, accepted: 4, failed: 0 } },
+    });
+    const card = await screen.findByTestId('dashboard-nabidh');
+    expect(await within(card).findByTestId('dashboard-nabidh-state')).toHaveTextContent('On');
+    expect(within(card).getByTestId('dashboard-nabidh-count-accepted')).toHaveTextContent('4');
+    expect(supabase.rpc).toHaveBeenCalledWith('clinic_nabidh_status_card');
   });
 
   it('does not claim all systems are operational', async () => {

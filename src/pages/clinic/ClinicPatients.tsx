@@ -1,5 +1,5 @@
 import { useIsPhone } from '../../hooks/use-is-phone';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
@@ -8,10 +8,9 @@ import { useAuth } from '../../lib/auth-context';
 import ClinicBookAppointmentModal, { type ClinicBookingDoctor } from './ClinicBookAppointmentModal';
 import { doctorFilterOptions, isBookableClinicDoctor, visitReasonLabel } from '../../lib/clinic-booking';
 import { appointmentStatusLabel, formatLocaleDigits, formatLocalePhoneDisplay } from '../../lib/i18n-ui';
-import { fetchAllPages, fetchByIdChunks } from '../../lib/supabase-batches';
-import { fetchClinicPatientProfiles } from '../../lib/clinic-patients';
-import { countUpcomingVisits, isInCurrentClinicMonth, summarisePatientVisits } from '../../lib/clinic-patient-summary';
+import { fetchByIdChunks } from '../../lib/supabase-batches';
 import { formatClinicDate, formatClinicTime } from '../../lib/clinic-booking-time';
+import { normalizeAdminSearch, useAdminPagedList } from '../../hooks/use-admin-paged-list';
 import { Search, Users, Phone, Mail, Calendar, Clock, ChevronRight, X, BookOpen, MessageSquare, User } from 'lucide-react';
 
 interface Patient {
@@ -42,6 +41,37 @@ const apptStatusColor: Record<string, string> = {
 
 type DoctorOption = ClinicBookingDoctor;
 
+/** QA-599 (B-C05): one row of clinic_list_patients_page (the QA-209 rules worked out in the database). */
+interface PatientPageRow extends Record<string, unknown> {
+  patient_id: string;
+  full_name: string | null;
+  phone: string | null;
+  email: string | null;
+  date_of_birth: string | null;
+  last_visit_at: string | null;
+  next_visit_at: string | null;
+  completed_visits: number | string | null;
+  primary_doctor_id: string | null;
+  primary_doctor_name: string | null;
+}
+
+interface PatientsSummary {
+  totalPatients: number;
+  visitedThisMonth: number;
+  upcomingVisits: number;
+}
+
+const EMPTY_SUMMARY: PatientsSummary = { totalPatients: 0, visitedThisMonth: 0, upcomingVisits: 0 };
+
+/** One visit as clinic_patient_visits returns it. */
+interface PatientVisitRow {
+  id: string;
+  scheduled_at: string;
+  status: string;
+  doctor_name: string | null;
+  chief_complaint: string | null;
+}
+
 /** QA-210: one visit in the patient card (clinic time, with the doctor and the reason). */
 interface PatientVisit {
   id?: string;
@@ -53,9 +83,11 @@ interface PatientVisit {
   reason: string;
 }
 
-function PatientModal({ patient, appts, onClose, onBook, onMessage }: {
+function PatientModal({ patient, appts, apptsState, onClose, onBook, onMessage }: {
   patient: Patient;
   appts: PatientVisit[];
+  /** QA-599: the visit list is read when the card opens */
+  apptsState: 'loading' | 'ready' | 'failed';
   onClose: () => void;
   onBook: () => void;
   onMessage: () => void;
@@ -142,7 +174,11 @@ function PatientModal({ patient, appts, onClose, onBook, onMessage }: {
           {/* Appointment History */}
           <div>
             <p className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-3">{t(`${C}.history`)}</p>
-            {appts.length === 0 ? (
+            {apptsState === 'loading' ? (
+              <p role="status" className="text-center py-8 text-sm text-slate-400">{t(`${C}.loadingHistory`)}</p>
+            ) : apptsState === 'failed' ? (
+              <p role="alert" className="text-center py-8 text-sm text-red-600">{t(`${C}.historyFailed`)}</p>
+            ) : appts.length === 0 ? (
               <div className="text-center py-8 text-slate-400">
                 <Calendar size={28} className="mx-auto mb-2 opacity-30" aria-hidden="true" />
                 <p className="text-sm">{t(`${C}.noHistory`)}</p>
@@ -204,26 +240,56 @@ export default function ClinicPatients() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const navigate = useNavigate();
-  const [patients, setPatients] = useState<Patient[]>([]);
-  const [rawAppts, setRawAppts] = useState<{ id?: string; patient_id: string; doctor_id: string; scheduled_at: string; status: string; chief_complaint?: string | null }[]>([]);
-  const [doctorNames, setDoctorNames] = useState<Map<string, string>>(new Map());
+  const [summary, setSummary] = useState<PatientsSummary>(EMPTY_SUMMARY);
+  /** every doctor linked to the clinic (also those who left), for the doctor filter */
+  const [linkedDoctors, setLinkedDoctors] = useState<{ id: string; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [filterDoctor, setFilterDoctor] = useState('all');
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [patientAppts, setPatientAppts] = useState<PatientVisit[]>([]);
+  const [patientApptsState, setPatientApptsState] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const openPatientRef = useRef<string | null>(null);
   const [showBook, setShowBook] = useState(false);
   const isPhone = useIsPhone();
   const [bookingPatient, setBookingPatient] = useState<{ userId: string; fullName: string; phone: string } | null>(null);
   const [doctorOptions, setDoctorOptions] = useState<DoctorOption[]>([]);
-  const [listTruncated, setListTruncated] = useState(false);
 
   useEffect(() => {
     if (!user?.id) return;
     void fetchData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
+
+  // QA-599: search after the user stops typing; extra spaces are ignored.
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(normalizeAdminSearch(search)), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const listParams = useMemo(
+    () => ({
+      p_search: debouncedSearch || null,
+      p_doctor_id: filterDoctor === 'all' ? null : filterDoctor,
+    }),
+    [debouncedSearch, filterDoctor]
+  );
+  // QA-599 (B-C05): the database works out each patient's visits, filters, and returns 50 patients at a time.
+  const list = useAdminPagedList<PatientPageRow>('clinic_list_patients_page', listParams, 'patient_id');
+  const filtersActive = filterDoctor !== 'all' || debouncedSearch !== '';
+
+  const loadSummary = useCallback(async () => {
+    const { data, error: summaryError } = await supabase.rpc('clinic_patients_summary');
+    if (summaryError) throw summaryError;
+    const raw = (data ?? {}) as Record<string, unknown>;
+    setSummary({
+      totalPatients: Number(raw.total_patients ?? 0),
+      visitedThisMonth: Number(raw.visited_this_month ?? 0),
+      upcomingVisits: Number(raw.upcoming_visits ?? 0),
+    });
+  }, []);
 
   const fetchData = async () => {
     setLoading(true);
@@ -241,90 +307,34 @@ export default function ClinicPatients() {
 
       const facilityId = memberData.facility_id;
 
-      // QA-197: read every visit in pages (the API stops at 1,000 rows without saying so)
-      const { rows: apptData, truncated } = await fetchAllPages((from, to) =>
-        supabase
-          .from('appointments')
-          .select('id, patient_id, doctor_id, scheduled_at, status, chief_complaint')
-          .eq('facility_id', facilityId)
-          .eq('is_deleted', false)
-          .order('scheduled_at', { ascending: false })
-          .order('id', { ascending: true })
-          .range(from, to)
-      );
-      setListTruncated(truncated);
-
-      const { data: staffData } = await supabase
+      const { data: staffData, error: staffError } = await supabase
         .from('facility_staff')
         .select('doctor_user_id, consultation_fee, invitation_status, is_active')
-        .eq('facility_id', facilityId)
-        .eq('is_active', true);
+        .eq('facility_id', facilityId);
+      if (staffError) throw staffError;
+
+      // QA-599: names of every doctor linked to the clinic (also those who left) for the doctor filter
+      const linkedIds = [...new Set((staffData ?? []).map(s => s.doctor_user_id).filter(Boolean))];
+      const linkedProfiles = await fetchByIdChunks(linkedIds, (ids) =>
+        supabase.from('user_profiles').select('user_id, full_name').in('user_id', ids)
+      );
+      const linkedSpecs = await fetchByIdChunks(linkedIds, (ids) =>
+        supabase.from('doctor_profiles').select('user_id, specialization').in('user_id', ids)
+      );
+      const nameMap = new Map(linkedProfiles.map(p => [p.user_id, p.full_name as string | null]));
+      const specMap = new Map(linkedSpecs.map(d => [d.user_id, d.specialization as string | null]));
+      setLinkedDoctors(linkedIds.flatMap(id => (nameMap.get(id) ? [{ id, name: nameMap.get(id) as string }] : [])));
 
       // QA-194: only accepted / active clinic doctors can be booked
       const bookableStaff = (staffData ?? []).filter(isBookableClinicDoctor);
-      const staffIds = bookableStaff.map(s => s.doctor_user_id).filter(Boolean);
-      const { data: staffProfiles } = await supabase
-        .from('user_profiles')
-        .select('user_id, full_name')
-        .in('user_id', staffIds);
+      setDoctorOptions(bookableStaff.map(s => ({
+        userId: s.doctor_user_id,
+        name: nameMap.get(s.doctor_user_id) ?? t('clinic.appointments.unknownDoctor'),
+        specialty: specMap.get(s.doctor_user_id) ?? t('clinic.appointments.generalPractice'),
+        consultationFee: Number(s.consultation_fee) || 0,
+      })));
 
-      const { data: doctorSpecs } = await supabase
-        .from('doctor_profiles')
-        .select('user_id, specialization')
-        .in('user_id', staffIds);
-
-      const specMap = new Map((doctorSpecs ?? []).map(d => [d.user_id, d.specialization]));
-
-      const doctorRows: DoctorOption[] = bookableStaff.map(s => {
-        const profile = (staffProfiles ?? []).find(p => p.user_id === s.doctor_user_id);
-        return {
-          userId: s.doctor_user_id,
-          name: profile?.full_name ?? t('clinic.appointments.unknownDoctor'),
-          specialty: specMap.get(s.doctor_user_id) ?? t('clinic.appointments.generalPractice'),
-          consultationFee: Number(s.consultation_fee) || 0,
-        };
-      });
-
-      setDoctorOptions(doctorRows);
-
-      const patientIds = [...new Set((apptData ?? []).map(a => a.patient_id))];
-      if (patientIds.length === 0) { setPatients([]); setRawAppts([]); return; }
-
-      const doctorIds = [...new Set((apptData ?? []).map(a => a.doctor_id))];
-
-      // QA-197: look names up in small batches (hundreds of ids in one address fail)
-      // QA-208: patients only through clinic_patient_profiles (no identity / insurance data)
-      const patientProfiles = await fetchClinicPatientProfiles(supabase, patientIds);
-      const doctorProfiles = await fetchByIdChunks(doctorIds, (ids) =>
-        supabase.from('user_profiles').select('user_id, full_name').in('user_id', ids)
-      );
-
-      const doctorMap = new Map(doctorProfiles.map(d => [d.user_id, d.full_name]));
-      setDoctorNames(new Map(doctorProfiles.map(d => [d.user_id, d.full_name ?? ''])));
-
-      const rows: Patient[] = patientIds.map(pid => {
-        const profile = (patientProfiles ?? []).find(p => p.user_id === pid);
-        const patientApptList = (apptData ?? []).filter(a => a.patient_id === pid);
-        // QA-209: last = latest completed visit, next = earliest upcoming open visit (clinic time)
-        const summary = summarisePatientVisits(patientApptList);
-        const primaryDoctorId = summary.primaryDoctorId ?? undefined;
-
-        return {
-          id: pid,
-          name: profile?.full_name ?? t('clinic.appointments.unknownPatient'),
-          phone: profile?.phone ?? null,
-          email: profile?.email ?? null,
-          dateOfBirth: profile?.date_of_birth ? profile.date_of_birth.slice(0, 10) : null,
-          lastVisitDate: summary.lastVisitAt,
-          nextVisitDate: summary.nextVisitAt,
-          doctorId: primaryDoctorId && doctorMap.get(primaryDoctorId) ? primaryDoctorId : null,
-          doctor: primaryDoctorId ? doctorMap.get(primaryDoctorId) ?? null : null,
-          totalVisits: summary.completedVisits,
-        };
-      });
-
-      setPatients(rows);
-      setRawAppts(apptData ?? []);
+      await loadSummary();
     } catch (err) {
       // QA-211: plain message in the UI language, not the raw database text
       console.warn('[ClinicPatients] load failed', err);
@@ -338,42 +348,76 @@ export default function ClinicPatients() {
   const handleBooked = () => {
     setShowBook(false);
     setBookingPatient(null);
-    void fetchData();
+    list.refetch();
+    loadSummary().catch((err) => console.warn('[ClinicPatients] summary reload failed', err));
   };
 
+  // QA-599: the card reads this patient's visits at the clinic when it opens.
   const handleRowClick = (patient: Patient) => {
-    const appts: PatientVisit[] = rawAppts
-      .filter(a => a.patient_id === patient.id)
-      .sort((a, b) => new Date(b.scheduled_at).getTime() - new Date(a.scheduled_at).getTime())
-      .map(a => ({
+    openPatientRef.current = patient.id;
+    setPatientAppts([]);
+    setPatientApptsState('loading');
+    setSelectedPatient(patient);
+    void (async () => {
+      const { data, error: visitsError } = await supabase.rpc('clinic_patient_visits', { p_patient_id: patient.id });
+      if (openPatientRef.current !== patient.id) return;
+      if (visitsError) {
+        console.warn('[ClinicPatients] visits load failed', visitsError);
+        setPatientApptsState('failed');
+        return;
+      }
+      setPatientAppts(((data ?? []) as PatientVisitRow[]).map(a => ({
         id: a.id,
         scheduled_at: a.scheduled_at,
         status: a.status,
-        doctorName: doctorNames.get(a.doctor_id) || null,
+        doctorName: a.doctor_name || null,
         reason: a.chief_complaint || 'Consultation',
-      }));
-    setPatientAppts(appts);
-    setSelectedPatient(patient);
+      })));
+      setPatientApptsState('ready');
+    })();
   };
+  const closePatient = useCallback(() => {
+    openPatientRef.current = null;
+    setSelectedPatient(null);
+  }, []);
 
-  // QA-209: a completed visit in the current clinic (Dubai) month
-  const visitedThisMonth = patients.filter(p => isInCurrentClinicMonth(p.lastVisitDate)).length;
-  const upcomingVisits = countUpcomingVisits(rawAppts);
+  const filtered: Patient[] = list.rows.map(r => ({
+    id: r.patient_id,
+    name: r.full_name ?? t('clinic.appointments.unknownPatient'),
+    phone: r.phone ?? null,
+    email: r.email ?? null,
+    dateOfBirth: r.date_of_birth ? r.date_of_birth.slice(0, 10) : null,
+    lastVisitDate: r.last_visit_at ?? null,
+    nextVisitDate: r.next_visit_at ?? null,
+    doctorId: r.primary_doctor_name ? r.primary_doctor_id : null,
+    doctor: r.primary_doctor_name ?? null,
+    totalVisits: Number(r.completed_visits ?? 0),
+  }));
 
-  const doctorList = doctorFilterOptions(
-    patients.flatMap(p => (p.doctorId && p.doctor ? [{ id: p.doctorId, name: p.doctor }] : []))
-  );
+  // QA-599: every linked doctor, plus any primary doctor on the page who is no longer linked
+  const doctorList = doctorFilterOptions([
+    ...linkedDoctors,
+    ...filtered.flatMap(p => (p.doctorId && p.doctor ? [{ id: p.doctorId, name: p.doctor }] : [])),
+  ]);
   const doctorLabel = (name: string | null) => (name ? t('clinic.patientsPage.doctorName', { name }) : '—');
   const P = 'clinic.patientsPage';
-
-  const query = search.trim().toLowerCase();
-  const filtered = patients.filter(p =>
-    (!query ||
-      p.name.toLowerCase().includes(query) ||
-      (p.doctor ?? '').toLowerCase().includes(query)) &&
-    (filterDoctor === 'all' || p.doctorId === filterDoctor)
-  );
+  const left = Math.max(list.total - list.rows.length, 0);
+  const resetFilters = () => {
+    setSearch('');
+    setDebouncedSearch('');
+    setFilterDoctor('all');
+  };
   const date = (iso: string | null) => (iso ? formatClinicDate(iso, lang) : '—');
+  const emptyMessage = (
+    <>
+      <p className="text-sm">{filtersActive ? t(`${P}.noMatch`) : t(`${P}.empty`)}</p>
+      {filtersActive ? (
+        <button type="button" onClick={resetFilters} className="mt-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+          {t(`${P}.resetFilters`)}
+        </button>
+      ) : null}
+    </>
+  );
 
   if (loading) {
     return (
@@ -389,25 +433,25 @@ export default function ClinicPatients() {
 
   return (
     <div className="p-6 space-y-5">
-      {error ? (
+      {error || list.error ? (
         <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-          <button type="button" onClick={() => void fetchData()} className="ms-2 font-semibold underline">{t('clinic.actions.retry')}</button>
+          {error ?? t(`${P}.loadFailed`)}
+          <button type="button" onClick={() => { void fetchData(); list.refetch(); }} className="ms-2 font-semibold underline">{t('clinic.actions.retry')}</button>
         </div>
       ) : null}
 
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-xl font-bold text-slate-900" style={{ fontFamily: 'Plus Jakarta Sans, sans-serif' }}>{t(`${P}.title`)}</h2>
-          <p className="text-sm text-slate-500 mt-0.5">{t(`${P}.subtitle`, { count: patients.length })}</p>
+          <p className="text-sm text-slate-500 mt-0.5">{t(`${P}.subtitle`, { count: summary.totalPatients })}</p>
         </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {[
-          { label: t(`${P}.kpiTotal`), value: patients.length, icon: Users, color: 'text-teal-600', bg: 'bg-teal-50' },
-          { label: t(`${P}.kpiVisitedThisMonth`), value: visitedThisMonth, icon: Calendar, color: 'text-blue-600', bg: 'bg-blue-50' },
-          { label: t(`${P}.kpiUpcoming`), value: upcomingVisits, icon: Clock, color: 'text-amber-600', bg: 'bg-amber-50' },
+          { label: t(`${P}.kpiTotal`), value: summary.totalPatients, icon: Users, color: 'text-teal-600', bg: 'bg-teal-50' },
+          { label: t(`${P}.kpiVisitedThisMonth`), value: summary.visitedThisMonth, icon: Calendar, color: 'text-blue-600', bg: 'bg-blue-50' },
+          { label: t(`${P}.kpiUpcoming`), value: summary.upcomingVisits, icon: Clock, color: 'text-amber-600', bg: 'bg-amber-50' },
         ].map(k => {
           const Icon = k.icon;
           return (
@@ -422,9 +466,6 @@ export default function ClinicPatients() {
         })}
       </div>
 
-      {listTruncated && (
-        <p role="status" className="text-xs text-amber-700">{t(`${P}.truncated`, { value: formatLocaleDigits(20000, lang) })}</p>
-      )}
       <div className="bg-white rounded-xl border border-slate-100 shadow-sm p-4 flex flex-col sm:flex-row sm:items-center gap-3">
         <div className="relative flex-1">
           <Search size={15} className="absolute start-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
@@ -480,10 +521,10 @@ export default function ClinicPatients() {
                 </li>
               );
             })}
-            {filtered.length === 0 && (
+            {filtered.length === 0 && !list.loading && (
               <li className="flex flex-col items-center gap-2 text-center py-16 text-slate-400">
                 <Users size={32} className="opacity-30" aria-hidden="true" />
-                <p className="text-sm">{t(`${P}.empty`)}</p>
+                {emptyMessage}
               </li>
             )}
           </ul>
@@ -541,12 +582,12 @@ export default function ClinicPatients() {
                 </tr>
               );
             })}
-            {filtered.length === 0 && (
+            {filtered.length === 0 && !list.loading && (
               <tr>
                 <td colSpan={8} className="text-center py-16 text-slate-400">
                   <div className="flex flex-col items-center gap-2">
                     <Users size={32} className="opacity-30" aria-hidden="true" />
-                    <p className="text-sm">{t(`${P}.empty`)}</p>
+                    {emptyMessage}
                   </div>
                 </td>
               </tr>
@@ -555,19 +596,35 @@ export default function ClinicPatients() {
         </table>
         )}
       </div>
+      {filtered.length > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
+          <span>{t(`${P}.showing`, { shown: list.rows.length, count: list.total })}</span>
+          {left > 0 ? (
+            <button
+              type="button"
+              onClick={list.loadMore}
+              disabled={list.loadingMore}
+              className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            >
+              {list.loadingMore ? t(`${P}.loadingMore`) : t(`${P}.showMore`, { count: left })}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
       {selectedPatient && (
         <PatientModal
           patient={selectedPatient}
           appts={patientAppts}
-          onClose={() => setSelectedPatient(null)}
+          apptsState={patientApptsState}
+          onClose={closePatient}
           onBook={() => {
             setBookingPatient({
               userId: selectedPatient.id,
               fullName: selectedPatient.name,
               phone: selectedPatient.phone ?? '—',
             });
-            setSelectedPatient(null);
+            closePatient();
             setShowBook(true);
           }}
           onMessage={() => navigate(`/clinic/messages?patient=${selectedPatient.id}`)}

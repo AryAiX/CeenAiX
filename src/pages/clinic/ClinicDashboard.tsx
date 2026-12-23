@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { fetchAllPages } from '../../lib/supabase-batches';
 import { estimatedVisitFee, sumEstimatedFees, type ClinicFeeLink } from '../../lib/clinic-visit-fee';
 import { formatLocaleCurrency } from '../../lib/i18n-ui';
+import { ClinicNabidhStatusCard } from './ClinicNabidhStatusCard';
 
 const statusConfig: Record<string, { color: string; dot: string }> = {
   completed:    { color: 'bg-emerald-50 text-emerald-700 border-emerald-200', dot: 'bg-emerald-500' },
@@ -527,6 +528,7 @@ export default function ClinicDashboard() {
         </div>
 
         {/* Alerts & Notices */}
+        <div className="space-y-5">
         <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
           <div className="font-bold text-slate-800 mb-4" style={{ fontFamily: 'Plus Jakarta Sans, sans-serif' }}>{t(`${D}.alerts`)}</div>
           <div className="space-y-3">
@@ -557,6 +559,9 @@ export default function ClinicDashboard() {
               <p className="text-sm text-slate-400">{t('clinic.dashboardPage.noAlerts')}</p>
             ) : null}
           </div>
+        </div>
+        {/* QA-600 (B-C03): the real NABIDH status, from the clinic's settings and submissions */}
+        <ClinicNabidhStatusCard />
         </div>
 
         {/* Appointment status breakdown */}
