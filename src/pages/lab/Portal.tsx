@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ClipboardCheck,
   ClipboardList,
+  Download,
   FileText,
   FlaskConical,
   Gauge,
@@ -72,6 +73,9 @@ import { ReportSignDialog } from './ReportSignDialog';
 import { RejectImagingDialog, RejectOrderDialog } from './RejectOrderDialog';
 import { LabNotificationsPanel } from './LabNotifications';
 import { ContactDoctorDialog } from './ContactDoctorDialog';
+import { LabQueueExportDialog } from './LabQueueExportDialog';
+import { exportAnalyticsFigures } from './analytics-export';
+import { DEPARTMENT_ALL, DEPARTMENT_NONE, departmentLabel, queueDepartments, sampleMatchesDepartment } from './queue-export';
 import { MessagesWorkspace } from '../../components/MessagesWorkspace';
 
 // ============================================================================
@@ -1196,9 +1200,9 @@ const RESULTS_PAGE_STATUSES: ReadonlyArray<LabPortalSample['status']> = ['collec
 // "Released" matched reviewed orders, and "NABIDH Submitted" matched any order with a reference).
 type LabStatusFilter = SampleStage;
 
-// QA-398: the department filter guessed departments from test names. All were ticked at
-// the start, so a test matching no keyword (Vitamin D, Ferritin, LFT…) never showed, and
-// "hb" put HbA1c under Haematology. There is no department data, so it is removed for now.
+// QA-398 removed a department filter that guessed departments from test names (Vitamin D never
+// showed, "hb" put HbA1c under Haematology). QA-607 (B-L01) brings it back from the test
+// catalogue: one choice, "All departments" by default, listing only departments in the queue.
 
 const LabQueueFilterSidebar = ({
   isPhone = false,
@@ -1209,6 +1213,10 @@ const LabQueueFilterSidebar = ({
   onReset,
   searchQuery,
   setSearchQuery,
+  department,
+  setDepartment,
+  departments,
+  hasUncatalogued,
 }: {
   /** QA-405: full width under the filter button on a phone. */
   isPhone?: boolean;
@@ -1219,8 +1227,13 @@ const LabQueueFilterSidebar = ({
   onReset: () => void;
   searchQuery: string;
   setSearchQuery: (next: string) => void;
+  department: string;
+  setDepartment: (next: string) => void;
+  departments: readonly string[];
+  hasUncatalogued: boolean;
 }) => {
   const { t } = useTranslation();
+  const departmentOptions = [DEPARTMENT_ALL, ...departments, ...(hasUncatalogued && departments.length > 0 ? [DEPARTMENT_NONE] : [])];
   const toggleStatus = (status: LabStatusFilter) => {
     const next = new Set(statuses);
     if (next.has(status)) next.delete(status);
@@ -1285,6 +1298,26 @@ const LabQueueFilterSidebar = ({
           </div>
         </div>
 
+        {departments.length > 0 ? (
+          <div>
+            <div className="mb-2 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400 rtl:tracking-normal">{t('lab.queueExport.department')}</div>
+            <div className="space-y-1" role="radiogroup" aria-label={t('lab.queueExport.department')}>
+              {departmentOptions.map((option) => (
+                <label key={option} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50">
+                  <input
+                    type="radio"
+                    name="lab-department-filter"
+                    checked={department === option}
+                    onChange={() => setDepartment(option)}
+                    className="h-3.5 w-3.5 border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                  />
+                  <span>{option === DEPARTMENT_ALL ? t('lab.queueExport.departmentAll') : departmentLabel(option, t)}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
         {/* QA-402: "Apply" removed: filters already apply as you change them. */}
         <div className="pt-2">
           <button type="button" onClick={onReset} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">{t('lab.queue.reset')}</button>
@@ -1300,6 +1333,15 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
   const [priority, setPriority] = useState<'all' | LabPriority>('all');
   const [statuses, setStatuses] = useState<Set<LabStatusFilter>>(() => new Set(SAMPLE_STAGES));
   const [searchQuery, setSearchQuery] = useState('');
+  const [department, setDepartment] = useState<string>(DEPARTMENT_ALL);
+  const [exportOpen, setExportOpen] = useState(false);
+  const departmentList = useMemo(() => queueDepartments(allSamples), [allSamples]);
+  // A department that left the queue (e.g. after a refresh) falls back to all.
+  const activeDepartment =
+    department === DEPARTMENT_ALL ||
+    (department === DEPARTMENT_NONE ? departmentList.hasUncatalogued : departmentList.departments.includes(department))
+      ? department
+      : DEPARTMENT_ALL;
   // QA-400: 50 at a time with "Show more" (was 25/50 per page with no next page).
   const [limit, setLimit] = useState(LAB_QUEUE_PAGE_SIZE);
   const [selectedSampleIds, setSelectedSampleIds] = useState<Set<string>>(new Set());
@@ -1320,6 +1362,7 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
       .filter((sample) => {
         if (priority !== 'all' && sample.priority !== priority) return false;
         if (statuses.size > 0 && !statuses.has(sampleStage(sample))) return false;
+        if (!sampleMatchesDepartment(sample, activeDepartment)) return false;
         if (query) {
           const haystack = normalizeSearchText(
             [sample.orderCode, sample.patientName, sample.doctorName ?? '', ...sample.testNames].join(' ')
@@ -1331,7 +1374,7 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
       .map((sample, index) => ({ sample, index }))
       .sort((left, right) => PRIORITY_RANK[left.sample.priority] - PRIORITY_RANK[right.sample.priority] || left.index - right.index)
       .map(({ sample }) => sample);
-  }, [allSamples, priority, statuses, searchQuery]);
+  }, [allSamples, priority, statuses, searchQuery, activeDepartment]);
 
   const visible = filtered.slice(0, limit);
   const remaining = Math.max(0, filtered.length - visible.length);
@@ -1341,6 +1384,7 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
     setPriority('all');
     setStatuses(new Set(SAMPLE_STAGES));
     setSearchQuery('');
+    setDepartment(DEPARTMENT_ALL);
     resetLimit();
   };
   // QA-396: only rows the database will really release (same rule as lab_release_order).
@@ -1405,8 +1449,19 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
         setSearchQuery(next);
         resetLimit();
       }}
+      department={activeDepartment}
+      setDepartment={(next) => {
+        setDepartment(next);
+        resetLimit();
+      }}
+      departments={departmentList.departments}
+      hasUncatalogued={departmentList.hasUncatalogued}
     />
   );
+
+  const exportDialog = exportOpen ? (
+    <LabQueueExportDialog samples={filtered} labSlug={context.data?.facility?.slug} onClose={() => setExportOpen(false)} />
+  ) : null;
 
   // QA-467: the queue showed only its table headers (or nothing on a phone) when it was empty.
   const queueEmpty =
@@ -1542,8 +1597,19 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
         {t('lab.queue.showing', { shown: visible.length, total: filtered.length })}
       </span>
       {/* QA-402: "Import Samples" removed (it only opened the results page). Removed for now.
-          QA-397: "Export CSV" removed (patient, doctor and clinic for every sample on one click,
-          no formula protection). Removed for now. */}
+          QA-397 removed a one-click "Export CSV" (patient, doctor and clinic for every sample, no
+          formula protection). QA-607 (B-L01): Export asks first, records the export, and writes
+          Excel-safe cells for the rows the filters show. */}
+      <div className="flex flex-wrap items-center gap-2">
+      <button type="button"
+        onClick={() => setExportOpen(true)}
+        disabled={filtered.length === 0}
+        data-testid="lab-queue-export-button"
+        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:border-indigo-200 hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        <Download className="h-3.5 w-3.5" aria-hidden="true" />
+        {t('lab.queueExport.button')}
+      </button>
       <button type="button"
         onClick={handleBulkRelease}
         disabled={releasableSelected.length === 0}
@@ -1551,6 +1617,7 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
       >
         {t('lab.release.bulkButton', { count: releasableSelected.length })}
       </button>
+      </div>
     </div>
   );
 
@@ -1623,6 +1690,7 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
         </ul>
         {showMore}
         {releaseDialog}
+        {exportDialog}
       </div>
     );
   }
@@ -1697,6 +1765,7 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
         </div>
       </div>
       {releaseDialog}
+      {exportDialog}
     </div>
   );
 };
@@ -4075,6 +4144,21 @@ const AnalyticsView = ({ data }: { data: LabPortalData | null }) => {
     percent: nabidhSummary.total > 0 ? Math.round((nabidhSentCount / nabidhSummary.total) * 100) : null,
   };
   const maxVol = Math.max(1, ...trends.map((day) => Math.max(showLab ? day.lab : 0, showRad ? day.rad : 0)));
+  const handleExport = () =>
+    exportAnalyticsFigures(
+      {
+        labName: data?.facility?.name,
+        period,
+        scope,
+        figures,
+        criticalCount: criticals.length,
+        criticalTiming,
+        criticalTargetMinutes: CRITICAL_NOTIFY_TARGET_MINUTES,
+        nabidh,
+      },
+      data?.facility?.slug,
+      t
+    );
 
   return (
     <div className="space-y-4">
@@ -4103,7 +4187,18 @@ const AnalyticsView = ({ data }: { data: LabPortalData | null }) => {
               {t(`lab.analytics.period.${p}`)}
             </button>
           ))}
-          {/* QA-450: "Export" saved every patient's name and status to a CSV file. Removed for now. */}
+          {/* QA-450 removed an "Export" that saved every patient's name and status. QA-607 (B-L07):
+              a CSV of the figures on screen only (counts, trend, top lists, notification times,
+              NABIDH counts), with no patient details. */}
+          <button
+            type="button"
+            onClick={handleExport}
+            data-testid="lab-analytics-export"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:border-indigo-200 hover:bg-indigo-50"
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            {t('lab.analyticsExport.button')}
+          </button>
         </div>
       </div>
 

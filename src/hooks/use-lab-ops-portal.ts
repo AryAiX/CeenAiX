@@ -62,6 +62,8 @@ export interface LabPortalSampleTest {
   isAbnormal: boolean | null;
   status: LabOrderStatus;
   statusCategory: string | null;
+  /** QA-607 (B-L01): the test's department from the test catalogue (e.g. "hematology"); null when not in it. */
+  department?: string | null;
 }
 
 export interface LabPortalSample {
@@ -415,7 +417,15 @@ interface LabItemRow {
   reference_min_value: string | null;
   reference_max_value: string | null;
   is_abnormal: boolean | null;
+  lab_test_catalog?: { category: string | null } | Array<{ category: string | null }> | null;
 }
+
+/** QA-607: the catalogue category of a test item, lower case, or null. */
+const catalogDepartment = (row: LabItemRow): string | null => {
+  const catalog = Array.isArray(row.lab_test_catalog) ? row.lab_test_catalog[0] : row.lab_test_catalog;
+  const category = catalog?.category?.trim().toLowerCase();
+  return category ? category : null;
+};
 
 interface ProfileRow {
   user_id: string;
@@ -861,7 +871,7 @@ export function useLabOpsPortal(userId: string | null | undefined) {
       const { rows } = await fetchAllPages<LabItemRow>((from, to) =>
         supabase
           .from('lab_order_items')
-          .select('id, lab_order_id, test_name, status, status_category, result_value, result_unit, flag, resulted_at, loinc_code, specimen_type, target_tat, reference_text, reference_min_value, reference_max_value, is_abnormal')
+          .select('id, lab_order_id, test_name, status, status_category, result_value, result_unit, flag, resulted_at, loinc_code, specimen_type, target_tat, reference_text, reference_min_value, reference_max_value, is_abnormal, lab_test_catalog:lab_test_catalog_id(category)')
           .in('lab_order_id', chunk)
           .order('sort_order', { ascending: true })
           .order('id', { ascending: true })
@@ -925,6 +935,7 @@ export function useLabOpsPortal(userId: string | null | undefined) {
           isAbnormal: item.is_abnormal,
           status: item.status,
           statusCategory: item.status_category,
+          department: catalogDepartment(item),
         })),
         testNames: items.map((item) => item.test_name),
         priority: normalizePriority(order.urgency),
