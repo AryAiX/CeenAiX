@@ -20,7 +20,7 @@ const tables: Record<string, Array<Record<string, unknown>>> = {
     },
   ],
   lab_order_items: [
-    { id: 'item-1', lab_order_id: 'order-1', test_name: 'CBC', status: 'collected', lab_test_catalog: { category: ' Hematology ' } },
+    { id: 'item-1', lab_order_id: 'order-1', test_name: 'CBC', status: 'collected', lab_test_catalog: { category: ' Hematology ' }, equipment_id: 'eq-1' },
     { id: 'item-2', lab_order_id: 'order-1', test_name: 'Glucose', status: 'collected', lab_test_catalog: [{ category: 'chemistry' }] },
     { id: 'item-3', lab_order_id: 'order-1', test_name: 'Custom test', status: 'collected', lab_test_catalog: null },
   ],
@@ -77,5 +77,13 @@ describe('each test carries its catalogue department (QA-607, B-L01)', () => {
       ['Glucose', 'chemistry'],
       ['Custom test', null],
     ]);
+  });
+
+  it('carries the instrument each result ran on (QA-608, B-L03)', async () => {
+    const { result } = renderHook(() => useLabOpsPortal('user-1'));
+
+    await waitFor(() => expect(result.current.data).toBeTruthy());
+    expect(selects.lab_order_items).toContain('equipment_id');
+    expect(result.current.data?.samples[0]?.tests.map((test) => test.equipmentId)).toEqual(['eq-1', null, null]);
   });
 });

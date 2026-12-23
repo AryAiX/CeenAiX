@@ -78,6 +78,7 @@ export const labSampleTest = (overrides: Partial<SampleTest> = {}): SampleTest =
   status: 'resulted',
   statusCategory: 'normal',
   department: null,
+  equipmentId: null,
   ...overrides,
 });
 

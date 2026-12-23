@@ -75,6 +75,8 @@ import { LabNotificationsPanel } from './LabNotifications';
 import { ContactDoctorDialog } from './ContactDoctorDialog';
 import { LabQueueExportDialog } from './LabQueueExportDialog';
 import { exportAnalyticsFigures } from './analytics-export';
+import { ResultInstrumentPicker } from './ResultInstrumentPicker';
+import { resultInstrumentOptions } from './result-instrument';
 import { DEPARTMENT_ALL, DEPARTMENT_NONE, departmentLabel, queueDepartments, sampleMatchesDepartment } from './queue-export';
 import { MessagesWorkspace } from '../../components/MessagesWorkspace';
 
@@ -2118,6 +2120,8 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
   const [resultDrafts, setResultDrafts] = useState<Record<string, string>>({});
   // QA-415: the flag per test ('' = Auto from the reference range).
   const [flagDrafts, setFlagDrafts] = useState<Record<string, LabResultFlag | ''>>({});
+  // QA-608 (B-L03): the instrument per test ('' = not recorded).
+  const [instrumentDrafts, setInstrumentDrafts] = useState<Record<string, string>>({});
   const { t: tr, i18n } = useTranslation();
   const [saving, setSaving] = useState<'idle' | 'draft'>('idle');
   const [resultsError, setResultsError] = useState<string | null>(null);
@@ -2142,11 +2146,15 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
   useEffect(() => {
     setResultDrafts({});
     setFlagDrafts({});
+    setInstrumentDrafts({});
     setResultsError(null);
     setResultsNotice(null);
   }, [selectedId2]);
 
   const flagChoiceFor = (test: LabPortalSample['tests'][number]) => flagDrafts[test.itemId] ?? initialFlagChoice(test);
+  const instrumentFor = (test: LabPortalSample['tests'][number]) => instrumentDrafts[test.itemId] ?? test.equipmentId ?? '';
+  const equipment = context.data?.equipment ?? [];
+  const qcRuns = context.data?.qcRuns ?? [];
   // QA-416: a released or reviewed order is read-only (the database refuses changes too).
   const isLocked = !!selected && (!!selected.releasedAt || selected.status === 'reviewed');
 
@@ -2156,7 +2164,7 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
   // QA-415: each changed result is saved with its flag (the lab's choice, or Auto from the range).
   const persistDrafts = async () => {
     if (!selected) return [] as string[];
-    const changedIds = new Set([...Object.keys(resultDrafts), ...Object.keys(flagDrafts)]);
+    const changedIds = new Set([...Object.keys(resultDrafts), ...Object.keys(flagDrafts), ...Object.keys(instrumentDrafts)]);
     const saved: string[] = [];
     for (const test of selected.tests) {
       if (!changedIds.has(test.itemId)) continue;
@@ -2168,6 +2176,7 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
         resultValue: value,
         resultUnit: test.resultUnit,
         flag: choice === '' ? null : choice,
+        equipmentId: instrumentFor(test) || null,
       });
       saved.push(test.itemId);
     }
@@ -2188,6 +2197,14 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
       setResultsError(tr('lab.resultsRelease.cannotClear', { tests: cleared.map((test) => test.testName).join(', ') }));
       return;
     }
+    // QA-608: an instrument is saved with its result, so a test without a value can't take one yet.
+    const instrumentOnly = selected.tests.filter(
+      (test) => test.itemId in instrumentDrafts && draftFor(test.itemId, test.resultValue).trim() === ''
+    );
+    if (instrumentOnly.length > 0) {
+      setResultsError(tr('lab.resultInstrument.needsValue', { tests: instrumentOnly.map((test) => test.testName).join(', ') }));
+      return;
+    }
     setSaving('draft');
     try {
       const saved = await persistDrafts();
@@ -2195,6 +2212,7 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
       if (saved.length > 0) {
         setResultDrafts({});
         setFlagDrafts({});
+        setInstrumentDrafts({});
       }
     } catch (error) {
       setResultsError(labActionErrorMessage(error, tr));
@@ -2208,7 +2226,8 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
   // results saved first and opens the same confirmation as the queue (QA-396).
   const criticalItemIds = pendingCriticalItemIds(context.data?.criticalValues ?? []);
   const pendingCriticalTests = (selected?.tests ?? []).filter((test) => criticalItemIds.has(test.itemId)).map((test) => test.testName);
-  const hasUnsaved = Object.keys(resultDrafts).length > 0 || Object.keys(flagDrafts).length > 0;
+  const hasUnsaved =
+    Object.keys(resultDrafts).length > 0 || Object.keys(flagDrafts).length > 0 || Object.keys(instrumentDrafts).length > 0;
   const block = selected ? releaseBlock(selected, criticalItemIds) : null;
   const releaseHint = hasUnsaved ? tr('lab.resultsRelease.saveFirst') : block ? tr(`lab.release.block.${block}`) : null;
   const [releaseOpen, setReleaseOpen] = useState(false);
@@ -2347,8 +2366,8 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
 
           {/* Right: result entry */}
           <div className="space-y-4">
-            {/* QA-418: the instrument picker (saved nowhere) and the fixed "QC-2026-CH-044 ✅ QC PASS"
-                were removed. Removed for now. */}
+            {/* QA-418 removed an instrument picker that was saved nowhere and a fixed "QC PASS" line.
+                QA-608 (B-L03): each test below records its instrument, with that instrument's real QC status. */}
 
             <SectionCard>
               <div className="mb-3">
@@ -2390,6 +2409,19 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
                       <span className="text-xs text-slate-500">{t.resultUnit ?? '—'}</span>
                     </div>
                     <div className="mt-1.5 text-[10px] text-slate-500">{tr('lab.resultsPage.reference', { range: t.referenceText ?? '—' })}</div>
+                    <ResultInstrumentPicker
+                      testName={t.testName}
+                      value={instrumentFor(t)}
+                      options={resultInstrumentOptions(equipment, t.equipmentId)}
+                      qcRuns={qcRuns}
+                      disabled={isLocked}
+                      onChange={(next) =>
+                        setInstrumentDrafts((current) => {
+                          const rest = Object.fromEntries(Object.entries(current).filter(([itemId]) => itemId !== t.itemId));
+                          return next === (t.equipmentId ?? '') ? rest : { ...rest, [t.itemId]: next };
+                        })
+                      }
+                    />
                     {(() => {
                       const choice = flagChoiceFor(t);
                       const auto = autoResultFlag(draftFor(t.itemId, t.resultValue), t);
