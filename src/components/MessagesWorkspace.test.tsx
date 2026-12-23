@@ -58,7 +58,7 @@ const Probe = () => {
   return null;
 };
 
-const renderAs = (role: 'patient' | 'doctor' | 'pharmacy' | 'clinic', path: string) =>
+const renderAs = (role: 'patient' | 'doctor' | 'pharmacy' | 'clinic' | 'lab', path: string) =>
   render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
@@ -398,5 +398,27 @@ describe('MessagesWorkspace contact label for pharmacies (QA-278)', () => {
     await userEvent.click(screen.getByRole('button', { name: i18n.t('messaging.viewProfile') }));
 
     expect(screen.getAllByText('Patient').length).toBeGreaterThan(0);
+  });
+});
+
+describe('MessagesWorkspace for the lab (QA-606)', () => {
+  it.each(['en', 'ar'] as const)('shows real lab text (%s), not label names', async (language) => {
+    await i18n.changeLanguage(language);
+    vi.mocked(useAuth).mockReturnValue({ user: { id: 'lab-user-1' } } as never);
+    vi.mocked(useMessagingHub).mockReturnValue(hub([{ id: 'm1', sender_id: 'other-1', body: 'Thanks, re-ordered.' }]) as never);
+    const { container } = renderAs('lab', '/lab/messages/conv-1');
+    expect(container.textContent ?? '').not.toMatch(/\blab\.messages\./);
+    expect(screen.getByPlaceholderText(i18n.t('lab.messages.searchPlaceholder'))).toBeInTheDocument();
+    expect(i18n.t('lab.messages.searchPlaceholder')).not.toContain('lab.messages');
+    expect(screen.getByText('Thanks, re-ordered.')).toBeInTheDocument();
+  });
+
+  it('never starts a conversation from the address (only from a lab order)', async () => {
+    const ensureDirectConversation = vi.fn();
+    vi.mocked(useAuth).mockReturnValue({ user: { id: 'lab-user-1' } } as never);
+    vi.mocked(useMessagingHub).mockReturnValue({ ...hub([]), ensureDirectConversation } as never);
+    renderAs('lab', '/lab/messages/conv-1?patient=patient-9&doctor=doctor-9');
+    await screen.findByPlaceholderText(i18n.t('lab.messages.searchPlaceholder'));
+    expect(ensureDirectConversation).not.toHaveBeenCalled();
   });
 });

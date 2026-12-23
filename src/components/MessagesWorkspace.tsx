@@ -45,7 +45,8 @@ import { appointmentUi, initialsOf, ui } from './patient-ui/ui';
 import { specialtyLabel } from '../lib/specialty-label';
 
 interface MessagesWorkspaceProps {
-  role: 'patient' | 'doctor' | 'pharmacy' | 'clinic';
+  // QA-606 (B-L02): lab staff read and answer the messages they sent to ordering doctors.
+  role: 'patient' | 'doctor' | 'pharmacy' | 'clinic' | 'lab';
 }
 
 const AVATAR_GRADIENTS: readonly string[] = [
@@ -116,7 +117,16 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
   const [searchParams] = useSearchParams();
   const { t, i18n } = useTranslation('common');
   const { user } = useAuth();
-  const namespace = role === 'patient' ? 'patient.messages' : role === 'pharmacy' ? 'pharmacy.messages' : role === 'clinic' ? 'clinic.messages' : 'doctor.messages';
+  const namespace =
+    role === 'patient'
+      ? 'patient.messages'
+      : role === 'pharmacy'
+        ? 'pharmacy.messages'
+        : role === 'clinic'
+          ? 'clinic.messages'
+          : role === 'lab'
+            ? 'lab.messages'
+            : 'doctor.messages';
   const pharmacyParam = searchParams.get('pharmacy');
   const composeParam = role === 'patient'
     ? 'doctor'
@@ -125,9 +135,12 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
       : role === 'clinic'
         ? (searchParams.get('doctor') ? 'doctor' : 'patient')
         : 'patient';
-  const composeTargetId = role === 'patient'
-    ? (pharmacyParam ?? searchParams.get('doctor'))
-    : searchParams.get(composeParam);
+  // QA-606: the lab starts a conversation only from a lab order (lab_message_order_doctor), never from the URL.
+  const composeTargetId = role === 'lab'
+    ? null
+    : role === 'patient'
+      ? (pharmacyParam ?? searchParams.get('doctor'))
+      : searchParams.get(composeParam);
   const draftParam = searchParams.get('draft');
   const [searchQuery, setSearchQuery] = useState('');
   const [draft, setDraft] = useState('');
@@ -812,6 +825,15 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
           composerBorder: 'focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20',
           composerButton: 'bg-emerald-600 hover:bg-emerald-700',
           ownBubble: 'border-emerald-200 bg-emerald-600 text-white',
+        }
+      : role === 'lab'
+      ? {
+          selected: 'border-indigo-200 bg-indigo-50',
+          badge: 'bg-indigo-100 text-indigo-700',
+          button: 'from-[#0f2d4a] to-indigo-600',
+          composerBorder: 'focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/20',
+          composerButton: 'bg-indigo-600 hover:bg-indigo-700',
+          ownBubble: 'border-indigo-200 bg-indigo-600 text-white',
         }
       : role === 'pharmacy'
       ? {
@@ -2256,12 +2278,14 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
                       ? 'bg-teal-100 text-teal-700'
                       : role === 'pharmacy'
                       ? 'bg-emerald-100 text-emerald-700'
+                      : role === 'lab'
+                      ? 'bg-indigo-100 text-indigo-700'
                       : role === 'clinic'
                       ? 'bg-cyan-100 text-cyan-700'
                       : 'bg-blue-100 text-blue-700'
                   }`}
                 >
-                  {role === 'patient'
+                  {role === 'patient' || role === 'lab'
                     ? t('messaging.roleDoctor')
                     : role === 'clinic' || role === 'pharmacy'
                       ? t('messaging.roleContact')
@@ -2284,7 +2308,7 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
                   <UserCircle2 className='h-4 w-4 shrink-0 text-gray-400' aria-hidden='true' />
                   <span className='text-gray-500'>{t('messaging.role')}</span>
                   <span className='ms-auto font-medium text-gray-800'>
-                    {role === 'patient'
+                    {role === 'patient' || role === 'lab'
                       ? t('messaging.roleHealthcareProvider')
                       : role === 'clinic' || role === 'pharmacy'
                         ? t('messaging.roleContact')
