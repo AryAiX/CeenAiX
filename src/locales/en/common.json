@@ -1889,7 +1889,25 @@
       "todayFeesSub": "Completed visits today",
       "monthFees": "This Month's Estimated Fees",
       "monthFeesSub": "Completed visits in {{month}}",
-      "feesNote": "Estimates from each doctor's clinic fees. Nothing is billed in the app yet."
+      "feesNote": "Estimates from each doctor's clinic fees. Nothing is billed in the app yet.",
+      "nabidh": {
+        "title": "NABIDH",
+        "state": {
+          "not_set_up": "Not set up",
+          "off": "Off",
+          "credentials_missing": "Credentials missing",
+          "enabled": "On"
+        },
+        "last7Days": "Last 7 days",
+        "needsAttention_one": "{{count}} visit failed or is blocked. Check it in Settings.",
+        "needsAttention_other": "{{count}} visits failed or are blocked. Check them in Settings.",
+        "licenceExpired": "Your DHA facility licence expired on {{date}}.",
+        "licenceExpiresSoon": "Your DHA facility licence expires on {{date}}.",
+        "credentialsExpired": "Your NABIDH credentials expired on {{date}}.",
+        "credentialsExpiresSoon": "Your NABIDH credentials expire on {{date}}.",
+        "open": "Open NABIDH settings",
+        "setUp": "Set up NABIDH"
+      }
     },
     "portalPage": {
       "portalLabel": "Clinic Portal",

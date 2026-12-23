@@ -7,6 +7,7 @@ import {
   saveClinicNabidhCredentials,
   saveClinicNabidhSettings,
   toClinicNabidhOverview,
+  toClinicNabidhStatusCard,
   useClinicNabidh,
 } from './use-clinic-nabidh';
 
@@ -149,5 +150,30 @@ describe('NABIDH clinic actions', () => {
     vi.mocked(supabase.rpc).mockResolvedValue({ data: null, error: null } as never);
     await retryClinicNabidhSubmission('s9');
     expect(supabase.rpc).toHaveBeenCalledWith('clinic_retry_nabidh_submission', { p_id: 's9' });
+  });
+});
+
+describe('toClinicNabidhStatusCard (QA-600)', () => {
+  it('uses the same setup rules as Settings, and zero for missing counts', () => {
+    expect(toClinicNabidhStatusCard({ has_settings: false }).state).toBe('not_set_up');
+    expect(toClinicNabidhStatusCard({ has_settings: true, enabled: false, has_facility_code: false, has_credentials: false }).state).toBe('not_set_up');
+    expect(toClinicNabidhStatusCard({ has_settings: true, enabled: false, has_facility_code: true }).state).toBe('off');
+    expect(toClinicNabidhStatusCard({ has_settings: true, enabled: true, has_facility_code: true, has_credentials: false }).state).toBe('credentials_missing');
+    const on = toClinicNabidhStatusCard({
+      has_settings: true,
+      enabled: true,
+      has_facility_code: true,
+      has_credentials: true,
+      credentials_expiry: '2027-01-01',
+      last_7_days: { accepted: 4 },
+      needs_attention: 2,
+    });
+    expect(on).toEqual({
+      state: 'enabled',
+      credentialsExpiry: '2027-01-01',
+      facilityLicenseExpiry: null,
+      last7Days: { queued: 0, blocked: 0, sent: 0, accepted: 4, failed: 0 },
+      needsAttention: 2,
+    });
   });
 });
