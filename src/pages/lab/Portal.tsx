@@ -12,6 +12,7 @@ import {
   FlaskConical,
   Gauge,
   LogOut,
+  MessageSquare,
   Microscope,
   ScanLine,
   Search,
@@ -70,6 +71,8 @@ import { QcReviewDialog } from './QcReviewDialog';
 import { ReportSignDialog } from './ReportSignDialog';
 import { RejectImagingDialog, RejectOrderDialog } from './RejectOrderDialog';
 import { LabNotificationsPanel } from './LabNotifications';
+import { ContactDoctorDialog } from './ContactDoctorDialog';
+import { MessagesWorkspace } from '../../components/MessagesWorkspace';
 
 // ============================================================================
 // Types
@@ -90,7 +93,8 @@ type LabPage =
   | 'analytics'
   | 'profile'
   | 'settings'
-  | 'notifications';
+  | 'notifications'
+  | 'messages';
 
 interface LabNavItem {
   page: LabPage;
@@ -168,6 +172,7 @@ const routeArea: Record<LabPage, 'portal' | 'laboratory' | 'radiology'> = {
   profile: 'portal',
   settings: 'portal',
   notifications: 'portal',
+  messages: 'portal',
 };
 
 const buildNavSections = (data: LabPortalData | null, t: TFunction, unreadNotifications = 0): LabNavSection[] => [
@@ -191,6 +196,8 @@ const buildNavSections = (data: LabPortalData | null, t: TFunction, unreadNotifi
         badge: unreadNotifications ? (unreadNotifications > 99 ? '99+' : unreadNotifications) : undefined,
         badgeTone: 'blue',
       },
+      // QA-606 (B-L02): conversations with ordering doctors (started from a lab order).
+      { page: 'messages', href: '/lab/messages', label: t('lab.frame.nav.messages'), icon: MessageSquare },
     ],
   },
   {
@@ -1754,6 +1761,7 @@ const orderCardAccent = (priority: LabPriority, isCritical: boolean) => {
 };
 
 const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
+  const navigate = useNavigate();
   const allSamples = useMemo(() => context.data?.samples ?? [], [context.data?.samples]);
   const rejectedSamples = useMemo(
     () => context.data?.rejectedSamples ?? [],
@@ -1767,6 +1775,7 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
     setLimit(LAB_QUEUE_PAGE_SIZE);
   };
   const [rejectTarget, setRejectTarget] = useState<LabPortalSample | null>(null);
+  const [contactTarget, setContactTarget] = useState<LabPortalSample | null>(null);
   const { t, i18n } = useTranslation();
 
   const inTab = (id: OrderTab, sample: LabPortalSample) =>
@@ -1962,8 +1971,17 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
                 >
                   {t('lab.tubeLabel.button')}
                 </button>
-                {/* QA-409: "Contact Doctor" removed (an email with no recipient and the patient's name in
-                    the subject). Removed for now, until the doctor's contact is stored. */}
+                {/* QA-409: "Contact Doctor" was an email with no recipient and the patient's name in the subject.
+                    QA-606 (B-L02): an in-app message to the order's own doctor (the database picks the doctor). */}
+                {sample.doctorName ? (
+                  <button type="button"
+                    onClick={() => setContactTarget(sample)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                  >
+                    <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t('lab.contactDoctor.button')}
+                  </button>
+                ) : null}
                 {/* QA-406: only before results, with a required reason, in a dialog (was a browser prompt, any stage). */}
                 {canRejectLabOrder(sample) ? (
                   <button type="button"
@@ -2001,6 +2019,16 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
           sample={rejectTarget}
           onConfirm={(reason) => context.actions.rejectOrder(rejectTarget.id, reason)}
           onClose={() => setRejectTarget(null)}
+        />
+      ) : null}
+      {contactTarget ? (
+        <ContactDoctorDialog
+          sample={contactTarget}
+          onClose={() => setContactTarget(null)}
+          onSent={(conversationId) => {
+            setContactTarget(null);
+            navigate(`/lab/messages/${conversationId}`);
+          }}
         />
       ) : null}
     </div>
@@ -4673,6 +4701,8 @@ const LabPageBody = ({ page, context }: { page: LabPage; context: LabPageContext
       return <SettingsPage data={context.data} />;
     case 'notifications':
       return <LabNotificationsPanel />;
+    case 'messages':
+      return <MessagesWorkspace role="lab" />;
     default:
       return null;
   }
@@ -4697,6 +4727,7 @@ export const LabAnalytics = () => <LabRoute page="analytics" />;
 export const LabProfile = () => <LabRoute page="profile" />;
 export const LabSettings = () => <LabRoute page="settings" />;
 export const LabNotifications = () => <LabRoute page="notifications" />;
+export const LabMessages = () => <LabRoute page="messages" />;
 
 export const LabReferrals = LabQueue;
 export const LabResultEntry = LabResults;

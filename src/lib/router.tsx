@@ -92,6 +92,7 @@ import {
   LabResultEntry,
   LabResults,
   LabNotifications,
+  LabMessages,
   LabSettings,
 } from '../pages/lab/Portal';
 import { PharmacyDashboard } from '../pages/pharmacy/Dashboard';
@@ -568,6 +569,14 @@ export const router = createBrowserRouter([
   {
     path: '/lab/notifications',
     element: <ProtectedRoute allowedRoles={['lab']}>{withLayout(<LabNotifications />)}</ProtectedRoute>,
+  },
+  {
+    path: '/lab/messages',
+    element: <ProtectedRoute allowedRoles={['lab']}>{withLayout(<LabMessages />)}</ProtectedRoute>,
+  },
+  {
+    path: '/lab/messages/:conversationId',
+    element: <ProtectedRoute allowedRoles={['lab']}>{withLayout(<LabMessages />)}</ProtectedRoute>,
   },
   {
     path: '/pharmacy/dashboard',

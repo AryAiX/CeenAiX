@@ -4559,6 +4559,58 @@
     }
   },
   "lab": {
+    "contactDoctor": {
+      "button": "مراسلة الطبيب",
+      "title": "مراسلة الطبيب الذي طلب الفحص",
+      "labelTo": "إلى",
+      "labelOrder": "الطلب",
+      "messageLabel": "الرسالة",
+      "prefill": "بخصوص طلب المختبر {{code}}: ",
+      "hint": "تُرسل عبر رسائل CeenAiX إلى طبيب هذا الطلب فقط. يظهر رده في رسائل المختبر.",
+      "send": "إرسال الرسالة",
+      "sending": "جارٍ الإرسال…",
+      "cancel": "إلغاء",
+      "failed": "تعذّر إرسال الرسالة. حاول مرة أخرى.",
+      "noPermission": "يمكنك مراسلة طبيب طلب مخصص لمختبرك فقط.",
+      "noDoctor": "لا يوجد طبيب طالب لهذا الطلب لمراسلته.",
+      "tooLong": "الرسالة طويلة جدًا (٢٬٠٠٠ حرف كحدّ أقصى)."
+    },
+    "messages": {
+      "composerLabel": "مسودة الرد",
+      "emptyPreview": "لا توجد رسائل بعد",
+      "lastUpdated": "آخر تحديث {{time}}",
+      "newConversation": "محادثة جديدة",
+      "send": "إرسال",
+      "sending": "جارٍ الإرسال...",
+      "threadEmptyTitle": "لا توجد ردود في هذه المحادثة بعد",
+      "you": "أنت",
+      "conversationCount_zero": "{{count}} محادثة",
+      "conversationCount_one": "{{count}} محادثة",
+      "conversationCount_two": "محادثتان",
+      "conversationCount_few": "{{count}} محادثات",
+      "conversationCount_many": "{{count}} محادثة",
+      "conversationCount_other": "{{count}} محادثة",
+      "unreadCount_zero": "{{count}} غير مقروءة",
+      "unreadCount_one": "{{count}} غير مقروءة",
+      "unreadCount_two": "{{count}} غير مقروءة",
+      "unreadCount_few": "{{count}} غير مقروءة",
+      "unreadCount_many": "{{count}} غير مقروءة",
+      "unreadCount_other": "{{count}} غير مقروءة",
+      "composerPlaceholder": "اكتب رسالة إلى الطبيب...",
+      "conversations": "المحادثات مع الأطباء",
+      "defaultSubject": "محادثة المختبر",
+      "loadError": "تعذّر تحميل رسائل المختبر.",
+      "noEmail": "لا يوجد بريد إلكتروني",
+      "noResultsBody": "جرّب اسماً أو كلمة مختلفة.",
+      "noResultsTitle": "لا توجد محادثات مطابقة",
+      "noneBody": "استخدم «مراسلة الطبيب» في طلب مختبر لمراسلة الطبيب الذي طلبه. ستظهر المحادثة هنا.",
+      "noneTitle": "لا توجد محادثات بعد",
+      "searchPlaceholder": "ابحث بالطبيب أو الموضوع أو رسالة حديثة...",
+      "selectBody": "افتح محادثة من القائمة.",
+      "selectTitle": "اختر محادثة",
+      "threadEmptyBody": "استخدم هذه المساحة للتواصل مع الطبيب الذي طلب الفحوصات.",
+      "threadError": "تعذّر تحميل المحادثة المحددة."
+    },
     "status": {
       "ordered": "مطلوب",
       "collected": "مجموع",
@@ -5353,7 +5405,8 @@
         "analytics": "التحليلات",
         "profile": "الملف",
         "settings": "الإعدادات",
-        "notifications": "الإشعارات"
+        "notifications": "الإشعارات",
+        "messages": "الرسائل"
       },
       "sections": {
         "overview": "نظرة عامة",
@@ -5377,7 +5430,8 @@
         "analytics": "التحليلات",
         "profile": "الملف",
         "settings": "الإعدادات",
-        "notifications": "الإشعارات"
+        "notifications": "الإشعارات",
+        "messages": "الرسائل"
       },
       "header": {
         "profile": "فتح ملف المختبر",

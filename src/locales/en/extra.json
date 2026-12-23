@@ -4265,6 +4265,50 @@
     }
   },
   "lab": {
+    "contactDoctor": {
+      "button": "Contact doctor",
+      "title": "Message the ordering doctor",
+      "labelTo": "To",
+      "labelOrder": "Order",
+      "messageLabel": "Message",
+      "prefill": "About lab order {{code}}: ",
+      "hint": "Sent in CeenAiX Messages to this order's doctor only. Their reply appears in your lab's Messages.",
+      "send": "Send message",
+      "sending": "Sending…",
+      "cancel": "Cancel",
+      "failed": "Could not send the message. Try again.",
+      "noPermission": "You can only message the doctor of an order assigned to your lab.",
+      "noDoctor": "This order has no ordering doctor to message.",
+      "tooLong": "The message is too long (2,000 characters at most)."
+    },
+    "messages": {
+      "composerLabel": "Reply draft",
+      "emptyPreview": "No messages yet",
+      "lastUpdated": "Last updated {{time}}",
+      "newConversation": "New thread",
+      "send": "Send",
+      "sending": "Sending...",
+      "threadEmptyTitle": "No replies in this conversation yet",
+      "you": "You",
+      "conversationCount_one": "{{count}} thread",
+      "conversationCount_other": "{{count}} threads",
+      "unreadCount_one": "{{count}} unread",
+      "unreadCount_other": "{{count}} unread",
+      "composerPlaceholder": "Write a message to the doctor...",
+      "conversations": "Doctor conversations",
+      "defaultSubject": "Lab conversation",
+      "loadError": "Lab messages could not be loaded.",
+      "noEmail": "No email on file",
+      "noResultsBody": "Try another name or message keyword.",
+      "noResultsTitle": "No matching conversations",
+      "noneBody": "Use \"Contact doctor\" on a lab order to message the doctor who ordered it. The conversation will appear here.",
+      "noneTitle": "No conversations yet",
+      "searchPlaceholder": "Search doctors, subjects, or recent messages...",
+      "selectBody": "Open a conversation from the list.",
+      "selectTitle": "Choose a conversation",
+      "threadEmptyBody": "Use this space to talk with the ordering doctor about their lab orders.",
+      "threadError": "The selected conversation could not be loaded."
+    },
     "status": {
       "ordered": "Ordered",
       "collected": "Collected",
@@ -4968,7 +5012,8 @@
         "analytics": "Analytics",
         "profile": "Profile",
         "settings": "Settings",
-        "notifications": "Notifications"
+        "notifications": "Notifications",
+        "messages": "Messages"
       },
       "sections": {
         "overview": "Overview",
@@ -4992,7 +5037,8 @@
         "analytics": "Analytics",
         "profile": "Profile",
         "settings": "Settings",
-        "notifications": "Notifications"
+        "notifications": "Notifications",
+        "messages": "Messages"
       },
       "header": {
         "profile": "Open lab profile",
