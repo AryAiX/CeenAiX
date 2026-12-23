@@ -45,6 +45,7 @@ import { ClaimDecisionDialog, type ClaimDecisionKind } from './ClaimDecisionDial
 import { FraudResolveDialog } from './FraudResolveDialog';
 import { insuranceActionErrorMessage, insuranceLoadErrorMessage } from './insurance-errors';
 import { PreAuthDecisionDialog, type PreAuthDecisionKind } from './PreAuthDecisionDialog';
+import { PreAuthExportDialog } from './PreAuthExportDialog';
 import {
   decidedPreAuthsNewestFirst,
   isPreAuthOpen,
@@ -407,7 +408,8 @@ export const InsuranceShell = ({
             {/* QA-377: the insurance frame had no EN / AR switch, so its Arabic could not be reached. */}
             <LanguageSwitcher dense variant="light" />
             {/* QA-374: "Export" downloaded every pre-auth with patient, clinician and procedure in one click — no confirmation,
-                no audit record, and cells starting with = + - @ ran as formulas in Excel. Removed for now (see PR notes). */}
+                no audit record, and cells starting with = + - @ ran as formulas in Excel. Removed from the top bar.
+                QA-603 (B-I06): it is back on the Pre-Authorizations page, with a confirmation, an audit record and safe cells. */}
             {/* QA-382: the bell opened the pre-auths list with a red dot for any open pre-auth; it now opens
                 Notifications with the unread count. */}
             <Link
@@ -1553,6 +1555,7 @@ export const InsurancePreAuthorizations = () => {
   // QA-336: "All" mixed open and decided rows by SLA time, there was no Open or Denied tab, and
   // "Urgent" counted decided ones. Open (overdue first) is the default; decided rows are newest first.
   const [filter, setFilter] = useState<'open' | 'urgent' | 'overdue' | 'approved' | 'denied' | 'all'>('open');
+  const [exportOpen, setExportOpen] = useState(false);
   const lists = useMemo(() => {
     const open = openPreAuthsByUrgency(preAuths);
     const decided = decidedPreAuthsNewestFirst(preAuths);
@@ -1595,6 +1598,17 @@ export const InsurancePreAuthorizations = () => {
             <h2 className="text-[15px] font-bold text-slate-900">{t('insurance.preAuthPage.title')}</h2>
             <p className="mt-0.5 text-xs text-slate-400">{t('insurance.preAuthPage.subtitle')}</p>
           </div>
+          {/* QA-603 (B-I06): export asks first, is limited to this insurer's rows and is recorded in the audit log. */}
+          <button
+            type="button"
+            data-testid="preauth-export-button"
+            onClick={() => setExportOpen(true)}
+            disabled={!data?.organization || lists.all.length === 0}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            {t('insurance.preAuthExport.button')}
+          </button>
         </div>
         <div className="border-b border-slate-100 px-5 py-3">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
@@ -1654,6 +1668,13 @@ export const InsurancePreAuthorizations = () => {
           ) : null}
         </div>
       </article>
+      {exportOpen && data?.organization ? (
+        <PreAuthExportDialog
+          organization={data.organization}
+          count={lists.all.length}
+          onClose={() => setExportOpen(false)}
+        />
+      ) : null}
     </InsuranceShell>
   );
 };
