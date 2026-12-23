@@ -1085,6 +1085,11 @@ const FraudAlertCard = ({
           {alert.resolutionNote ? (
             <div className="break-words text-slate-700">{t('insurance.fraud.resolutionNote', { note: alert.resolutionNote })}</div>
           ) : null}
+          {typeof alert.savingsAmountAed === 'number' ? (
+            <div data-testid="fraud-savings" className="font-semibold text-emerald-800">
+              {t('insurance.fraud.savingsRecorded', { amount: formatCurrency(alert.savingsAmountAed) })}
+            </div>
+          ) : null}
         </div>
       ) : (
       <div className="mt-2 flex flex-wrap gap-1.5">
@@ -2347,6 +2352,16 @@ export const InsuranceRiskAnalytics = () => {
     .filter((value): value is string => Boolean(value) && Number.isFinite(Date.parse(value as string)))
     .sort()
     .pop();
+  // QA-604 (B-I03): only amounts a reviewer recorded when resolving an alert (never the amount at risk).
+  const savings = useMemo(() => {
+    const recorded = (data?.fraudAlerts ?? []).filter(
+      (alert) => alert.status === 'resolved' && typeof alert.savingsAmountAed === 'number' && Number.isFinite(alert.savingsAmountAed)
+    );
+    return {
+      count: recorded.length,
+      total: Math.round(recorded.reduce((sum, alert) => sum + (alert.savingsAmountAed ?? 0), 0) * 100) / 100,
+    };
+  }, [data?.fraudAlerts]);
 
   return (
     <InsuranceShell data={data} loadError={error ?? null} onRetry={() => void refetch()}>
@@ -2395,7 +2410,20 @@ export const InsuranceRiskAnalytics = () => {
               tone="amber"
             />
             {/* QA-360: "Savings found" added up the amount at risk of every fraud alert (resolved ones too) and called it
-                savings. Removed; the open amount at risk is on the Fraud Detection page. */}
+                savings, so it was removed. QA-604 (B-I03): it is back, adding up only the amounts recovered or prevented
+                that reviewers recorded when resolving alerts. */}
+            <div data-testid="risk-savings">
+              <KpiCard
+                label={t('insurance.riskPage.savingsLabel')}
+                value={savings.count > 0 ? formatCurrency(savings.total) : '—'}
+                helper={
+                  savings.count > 0
+                    ? t('insurance.riskPage.savingsHelper', { count: savings.count })
+                    : t('insurance.riskPage.savingsNone')
+                }
+                tone="emerald"
+              />
+            </div>
           </div>
         </SectionCard>
       </section>

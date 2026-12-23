@@ -108,6 +108,8 @@ export interface InsuranceFraudAlert {
   /** QA-356: when and why the alert was resolved (null while open). */
   resolvedAt?: string | null;
   resolutionNote?: string | null;
+  /** QA-604 (B-I03): amount recovered or prevented, recorded when resolving (null = not recorded). */
+  savingsAmountAed?: number | null;
 }
 
 export interface InsuranceNetworkProvider {
@@ -280,6 +282,7 @@ interface FraudRow {
   status: InsuranceFraudAlert['status'];
   resolved_at: string | null;
   resolution_note: string | null;
+  savings_amount_aed: number | string | null;
 }
 
 interface NetworkProviderRow {
@@ -509,10 +512,14 @@ export async function adjudicateInsuranceClaim(
  * QA-328: resolving needs the officer's note (same rule as the database); no fixed
  * English notes. The function returns the updated row; no row means nothing was saved.
  */
+/** QA-604: the most an amount saved can be (numeric(12,2) in the database). */
+export const INSURANCE_FRAUD_SAVINGS_MAX_AED = 9_999_999_999.99;
+
 export async function updateInsuranceFraudAlertStatus(
   alertId: string,
   status: FraudAlertStatus,
-  resolutionNote: string | null = null
+  resolutionNote: string | null = null,
+  savingsAmountAed: number | null = null
 ): Promise<void> {
   const note = resolutionNote?.trim() ? resolutionNote.trim() : null;
   if (note && note.length > INSURANCE_DECISION_NOTE_MAX_LENGTH) {
@@ -521,10 +528,21 @@ export async function updateInsuranceFraudAlertStatus(
   if (status === 'resolved' && !note) {
     throw new Error('A note is required to resolve a fraud alert.');
   }
+  // QA-604 (B-I03): the amount recovered or prevented is optional and only recorded when resolving.
+  if (savingsAmountAed !== null) {
+    if (status !== 'resolved') {
+      throw new Error('An amount saved can only be recorded when resolving a fraud alert.');
+    }
+    if (!Number.isFinite(savingsAmountAed) || savingsAmountAed < 0 || savingsAmountAed > INSURANCE_FRAUD_SAVINGS_MAX_AED) {
+      throw new Error('The amount saved must be between 0 and 9,999,999,999.99 AED.');
+    }
+  }
   const { data, error } = await supabase.rpc('insurance_update_fraud_alert_status', {
     p_alert_id: alertId,
     p_status: status,
     p_resolution_note: status === 'resolved' ? note : null,
+    // Sent only with an amount, so a resolve without one keeps the 3-argument call.
+    ...(savingsAmountAed !== null ? { p_savings_amount_aed: Math.round(savingsAmountAed * 100) / 100 } : {}),
   });
   throwIfRpcError(error, INSURANCE_PORTAL_DECISION_ACTION_UNAVAILABLE_MESSAGE);
   const saved = data as { id?: string } | null;
@@ -622,7 +640,7 @@ export function useInsurancePortal() {
       fetchAllPages((from, to) =>
         supabase
           .from('insurance_fraud_alerts')
-          .select('id, external_ref, subject_name, subject_type, reason, score, exposure_amount_aed, severity, status, resolved_at, resolution_note')
+          .select('id, external_ref, subject_name, subject_type, reason, score, exposure_amount_aed, severity, status, resolved_at, resolution_note, savings_amount_aed')
           .eq('organization_id', org.id)
           .order('score', { ascending: false })
           .order('id', { ascending: true })
@@ -761,6 +779,10 @@ export function useInsurancePortal() {
         status: row.status,
         resolvedAt: row.resolved_at ?? null,
         resolutionNote: row.resolution_note ?? null,
+        savingsAmountAed:
+          row.savings_amount_aed === null || row.savings_amount_aed === undefined || row.savings_amount_aed === ''
+            ? null
+            : toNumber(row.savings_amount_aed),
       })),
       networkProviders: ((providerResult.rows) as NetworkProviderRow[]).map((row) => ({
         id: row.id,

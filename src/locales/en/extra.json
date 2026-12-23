@@ -5949,7 +5949,11 @@
         "pharmacy": "Pharmacy"
       },
       "resolvedOn": "Resolved {{date}}, {{time}}",
-      "resolutionNote": "Note: {{note}}"
+      "resolutionNote": "Note: {{note}}",
+      "savingsLabel": "Amount saved (AED), optional",
+      "savingsHint": "What was recovered or prevented. Leave empty if nothing was saved.",
+      "savingsNotNegative": "Enter 0 or more.",
+      "savingsRecorded": "Amount saved: {{amount}}"
     },
     "providers": {
       "colProvider": "Provider",
@@ -5992,7 +5996,8 @@
       "claimAlreadyDecided": "This claim has already been decided. Refresh the page to see the latest.",
       "claimAppealNotAllowed": "Only the patient or the provider can appeal a claim.",
       "fraudAlreadyResolved": "This fraud alert has already been resolved. Refresh the page to see the latest.",
-      "fraudMoveNotAllowed": "This fraud alert can't be changed this way. Refresh the page to see the latest."
+      "fraudMoveNotAllowed": "This fraud alert can't be changed this way. Refresh the page to see the latest.",
+      "savingsRange": "The amount saved must be between 0 and 9,999,999,999.99 AED."
     },
     "preAuthExport": {
       "button": "Export CSV",
@@ -6179,7 +6184,11 @@
       "avgLabel": "Average loss ratio",
       "avgValue": "{{percent}}%",
       "avgHelper": "Simple average of the segments, not weighted by size",
-      "title": "Risk Analytics"
+      "title": "Risk Analytics",
+      "savingsLabel": "Savings found",
+      "savingsHelper_one": "Recovered or prevented, recorded on {{count}} resolved alert",
+      "savingsHelper_other": "Recovered or prevented, recorded on {{count}} resolved alerts",
+      "savingsNone": "No amounts recorded yet. Add one when you resolve a fraud alert."
     },
     "networkPage": {
       "providersCaption": "In your provider list",

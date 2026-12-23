@@ -22,6 +22,8 @@ const KNOWN_REASONS: Array<{ match: string; key: string }> = [
   // QA-354: a resolved alert is final; an alert under investigation can't go back to open.
   { match: 'fraud alert has already been resolved', key: 'insurance.errors.fraudAlreadyResolved' },
   { match: 'fraud alert cannot move from', key: 'insurance.errors.fraudMoveNotAllowed' },
+  // QA-604: the amount saved when resolving a fraud alert.
+  { match: 'amount saved must be between', key: 'insurance.errors.savingsRange' },
   { match: 'Only insurance members', key: 'insurance.errors.noPermission' },
   { match: 'not found', key: 'insurance.errors.notFound' },
 ];
