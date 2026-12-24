@@ -1823,6 +1823,40 @@
       }
     }
   },
+  "adminPharmacyLicence": {
+    "open": "Licence & DHA",
+    "openFor": "Confirm licence and DHA / NABIDH for {{name}}",
+    "title": "Pharmacy licence and connections",
+    "close": "Close",
+    "loading": "Loading the current details…",
+    "lastConfirmed": "Last confirmed on {{date}}.",
+    "neverConfirmed": "Not confirmed by CeenAiX yet.",
+    "number": "Licence number",
+    "validUntil": "Licence valid until",
+    "connections": "Connections",
+    "dhaConnected": "DHA licence confirmed",
+    "nabidhConnected": "Connected to NABIDH",
+    "evidence": "How you checked",
+    "evidencePlaceholder": "For example: checked on the DHA register on 24 Dec, licence copy on file.",
+    "cancel": "Cancel",
+    "save": "Confirm",
+    "saving": "Saving…",
+    "saved": "The licence details of {{name}} were confirmed.",
+    "errors": {
+      "missing": "Enter the licence number, the expiry date and how you checked.",
+      "noPermission": "Only a super admin can confirm a pharmacy licence.",
+      "needsNumber": "Enter the licence number (at most 64 characters).",
+      "needsFutureExpiry": "Enter a licence expiry date that has not passed.",
+      "needsEvidence": "Describe how the licence was checked (at most 1000 characters).",
+      "notFound": "This pharmacy was not found.",
+      "loadFailed": "The current details could not be loaded.",
+      "saveFailed": "The details could not be saved. Please try again."
+    }
+  },
+  "pharmacyRegulatory": {
+    "confirmedOn": "Licence and connections confirmed by CeenAiX on {{date}}",
+    "notConfirmed": "Licence and connections not yet confirmed by CeenAiX"
+  },
   "ai": {
     "errors": {
       "invalidChatResponse": "AI chat returned an invalid response.",

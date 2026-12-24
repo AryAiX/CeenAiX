@@ -482,6 +482,14 @@ export const PharmacyProfile = () => {
                       : t('pharmacy.profile.nabidhNotConnected', { defaultValue: 'NABIDH not connected' })}
                   </span>
                 </div>
+                {/* QA-623: the licence and DHA / NABIDH status are confirmed by the CeenAiX super admin. */}
+                <p className="mt-1 text-xs text-slate-500" data-testid="regulatory-confirmed">
+                  {data?.profile?.regulatoryConfirmedAt
+                    ? t('pharmacyRegulatory.confirmedOn', {
+                        date: formatClinicDate(data.profile.regulatoryConfirmedAt, uiLang),
+                      })
+                    : t('pharmacyRegulatory.notConfirmed')}
+                </p>
               </div>
             </div>
 

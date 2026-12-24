@@ -30,6 +30,7 @@ import {
   DhaLicenceDecisionForm,
   type DhaLicenceTarget,
 } from '../../components/admin/DhaLicenceReview';
+import { PharmacyRegulatoryDialog } from '../../components/admin/PharmacyRegulatoryDialog';
 import { ClinicsView } from './Clinics';
 import {
   createOrganization,
@@ -1381,6 +1382,8 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
   const memberCounts = useAdminOrganizationMemberCounts();
   // QA-488: edit an organization's details (audited).
   const [editTarget, setEditTarget] = useState<Organization | null>(null);
+  // QA-623 / B-P06: the super admin confirms a pharmacy's licence and DHA / NABIDH connection.
+  const [pharmacyLicenceTarget, setPharmacyLicenceTarget] = useState<Organization | null>(null);
 
   useEffect(() => {
     return () => {
@@ -1468,6 +1471,18 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
           onClose={() => {
             setMembersTarget(null);
             memberCounts.refetch();
+          }}
+        />
+      ) : null}
+
+      {pharmacyLicenceTarget ? (
+        <PharmacyRegulatoryDialog
+          organizationId={pharmacyLicenceTarget.id}
+          pharmacyName={pharmacyLicenceTarget.name}
+          onClose={() => setPharmacyLicenceTarget(null)}
+          onSaved={() => {
+            setStatusNotice(t('adminPharmacyLicence.saved', { name: pharmacyLicenceTarget.name }));
+            setPharmacyLicenceTarget(null);
           }}
         />
       ) : null}
@@ -1614,6 +1629,7 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
                 onChangeStatus={() => setStatusTarget(org)}
                 onMembers={() => setMembersTarget(org)}
                 onEdit={() => setEditTarget(org)}
+                onPharmacyLicence={org.kind === 'pharmacy' ? () => setPharmacyLicenceTarget(org) : undefined}
               />
             ))}
             {filtered.length === 0 ? (
@@ -1657,6 +1673,7 @@ const OrganizationCard = ({
   onChangeStatus,
   onMembers,
   onEdit,
+  onPharmacyLicence,
 }: {
   org: Organization;
   /** QA-487: real count of current members; null while loading or when it failed. */
@@ -1664,6 +1681,8 @@ const OrganizationCard = ({
   onChangeStatus: () => void;
   onMembers: () => void;
   onEdit: () => void;
+  /** QA-623: pharmacies only. */
+  onPharmacyLicence?: () => void;
 }) => {
   const { t, i18n } = useTranslation();
   const kindTone =
@@ -1738,6 +1757,16 @@ const OrganizationCard = ({
         >
           {t('admin.portal.orgs.members.open')}
         </button>
+        {onPharmacyLicence ? (
+          <button
+            type="button"
+            onClick={onPharmacyLicence}
+            aria-label={t('adminPharmacyLicence.openFor', { name: org.name })}
+            className="rounded-lg border border-emerald-200 px-3 py-1 text-emerald-700 hover:bg-emerald-50"
+          >
+            {t('adminPharmacyLicence.open')}
+          </button>
+        ) : null}
         <button
           type="button"
           onClick={onChangeStatus}

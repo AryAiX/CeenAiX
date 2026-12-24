@@ -1913,6 +1913,40 @@
       }
     }
   },
+  "adminPharmacyLicence": {
+    "open": "الترخيص وهيئة الصحة",
+    "openFor": "تأكيد الترخيص وربط هيئة الصحة وNABIDH لـ {{name}}",
+    "title": "ترخيص الصيدلية والربط",
+    "close": "إغلاق",
+    "loading": "جارٍ تحميل البيانات الحالية…",
+    "lastConfirmed": "آخر تأكيد في {{date}}.",
+    "neverConfirmed": "لم تؤكده CeenAiX بعد.",
+    "number": "رقم الترخيص",
+    "validUntil": "الترخيص ساري حتى",
+    "connections": "الربط",
+    "dhaConnected": "ترخيص هيئة الصحة بدبي مؤكد",
+    "nabidhConnected": "مرتبطة بـ NABIDH",
+    "evidence": "طريقة التحقق",
+    "evidencePlaceholder": "مثال: تم التحقق من سجل هيئة الصحة بدبي في ٢٤ ديسمبر، ونسخة الترخيص محفوظة.",
+    "cancel": "إلغاء",
+    "save": "تأكيد",
+    "saving": "جارٍ الحفظ…",
+    "saved": "تم تأكيد بيانات ترخيص {{name}}.",
+    "errors": {
+      "missing": "أدخل رقم الترخيص وتاريخ انتهائه وطريقة التحقق.",
+      "noPermission": "يمكن للمشرف العام فقط تأكيد ترخيص الصيدلية.",
+      "needsNumber": "أدخل رقم الترخيص (٦٤ حرفًا كحد أقصى).",
+      "needsFutureExpiry": "أدخل تاريخ انتهاء للترخيص لم يمر بعد.",
+      "needsEvidence": "اشرح طريقة التحقق من الترخيص (١٠٠٠ حرف كحد أقصى).",
+      "notFound": "لم يتم العثور على هذه الصيدلية.",
+      "loadFailed": "تعذّر تحميل البيانات الحالية.",
+      "saveFailed": "تعذّر حفظ البيانات. يُرجى المحاولة مرة أخرى."
+    }
+  },
+  "pharmacyRegulatory": {
+    "confirmedOn": "أكدت CeenAiX الترخيص والربط في {{date}}",
+    "notConfirmed": "لم تؤكد CeenAiX الترخيص والربط بعد"
+  },
   "ai": {
     "errors": {
       "invalidChatResponse": "أعاد المساعد الذكي رداً غير صالح.",
