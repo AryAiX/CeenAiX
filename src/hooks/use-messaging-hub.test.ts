@@ -3,11 +3,17 @@ import { PostgrestError } from '@supabase/postgrest-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
 import { MESSAGES_READ_EVENT } from '../lib/notification-events';
+import { MessageAttachmentError, sendMessageWithAttachments, uploadMessageAttachment } from '../lib/message-attachments';
 import { supabase } from '../lib/supabase';
 import { createSupabaseQueryBuilder } from '../test/supabase-mock';
 import { useMessagingHub } from './use-messaging-hub';
 
 vi.mock('../lib/supabase', () => ({ supabase: { from: vi.fn(), rpc: vi.fn() } }));
+vi.mock('../lib/message-attachments', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/message-attachments')>()),
+  uploadMessageAttachment: vi.fn(),
+  sendMessageWithAttachments: vi.fn(),
+}));
 
 /** Supabase errors are real Error objects (PostgrestError extends Error). */
 const dbError = (message: string, code = 'XX000') => new PostgrestError({ message, code, details: '', hint: '' });
@@ -235,5 +241,60 @@ describe('useMessagingHub shared clinic inbox (CLN-06)', () => {
     await waitFor(() => expect(result.current.conversations).toHaveLength(1));
     expect(result.current.conversations[0].clinic).toBeNull();
     expect(supabase.rpc).not.toHaveBeenCalledWith('get_conversation_clinic_details', expect.anything());
+  });
+});
+
+describe('useMessagingHub files in messages (QA-622)', () => {
+  const file = (name: string) => new File(['x'], name, { type: 'application/pdf' });
+
+  it('uploads each file, then sends the message with them, reporting progress', async () => {
+    vi.mocked(uploadMessageAttachment).mockImplementation(async (_conversationId, picked) => ({
+      path: `conv-1/me/${picked.name}`,
+      name: picked.name,
+    }));
+    vi.mocked(sendMessageWithAttachments).mockResolvedValue('msg-1');
+    const progress = vi.fn();
+    const { result } = await loaded();
+
+    let sent: boolean | undefined;
+    await act(async () => {
+      sent = await result.current.sendMessage('  ', [file('a.pdf'), file('b.pdf')], progress);
+    });
+
+    expect(sent).toBe(true);
+    expect(uploadMessageAttachment).toHaveBeenNthCalledWith(1, 'conv-1', expect.objectContaining({ name: 'a.pdf' }));
+    expect(uploadMessageAttachment).toHaveBeenNthCalledWith(2, 'conv-1', expect.objectContaining({ name: 'b.pdf' }));
+    expect(sendMessageWithAttachments).toHaveBeenCalledWith('conv-1', '', [
+      { path: 'conv-1/me/a.pdf', name: 'a.pdf' },
+      { path: 'conv-1/me/b.pdf', name: 'b.pdf' },
+    ]);
+    expect(progress.mock.calls.map(([value]) => value)).toEqual([
+      { done: 0, total: 2 },
+      { done: 1, total: 2 },
+      { done: 2, total: 2 },
+      null,
+    ]);
+  });
+
+  it('does not send the message when a file is refused, and says why', async () => {
+    vi.mocked(uploadMessageAttachment).mockRejectedValue(new MessageAttachmentError('bad', 'file_type'));
+    const { result } = await loaded();
+
+    let sent: boolean | undefined;
+    await act(async () => {
+      sent = await result.current.sendMessage('See file', [file('a.pdf')]);
+    });
+
+    expect(sent).toBe(false);
+    expect(sendMessageWithAttachments).not.toHaveBeenCalled();
+    expect(result.current.actionError).toBe('Only PDF, JPG, PNG or HEIC files can be sent.');
+  });
+
+  it('shows "Sent a file" in the list for a message with only files', async () => {
+    messagesData = [
+      { id: 'm1', conversation_id: 'conv-1', sender_id: 'other', body: '', sent_at: '2026-11-19T09:00:00Z', read_at: null },
+    ];
+    const { result } = await loaded();
+    await waitFor(() => expect(result.current.conversations[0]?.lastMessagePreview).toBe('Sent a file'));
   });
 });

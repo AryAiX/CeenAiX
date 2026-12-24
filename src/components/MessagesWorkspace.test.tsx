@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
 import { useDoctorPatients, useMessagingHub } from '../hooks';
 import { useClinicMessageDoctors, useClinicMessagePatients } from '../hooks/use-clinic-message-contacts';
+import { useMessageAttachments } from '../hooks/use-message-attachments';
+import { MessageAttachmentError, openMessageAttachmentLink, startAttachmentDownload } from '../lib/message-attachments';
 import { useAuth } from '../lib/auth-context';
 import { MessagesWorkspace } from './MessagesWorkspace';
 
@@ -13,6 +15,12 @@ vi.mock('../hooks/use-patient-care-team', () => ({
   usePatientCareTeam: () => ({ data: [], loading: false, error: null, refetch: vi.fn() }),
 }));
 vi.mock('../lib/auth-context', () => ({ useAuth: vi.fn() }));
+vi.mock('../hooks/use-message-attachments', () => ({ useMessageAttachments: vi.fn(() => ({})) }));
+vi.mock('../lib/message-attachments', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/message-attachments')>()),
+  openMessageAttachmentLink: vi.fn(),
+  startAttachmentDownload: vi.fn(),
+}));
 vi.mock('../hooks/use-clinic-message-contacts', () => ({
   MIN_PATIENT_SEARCH_LENGTH: 2,
   useClinicMessageDoctors: vi.fn(),
@@ -99,14 +107,129 @@ describe('MessagesWorkspace chip links (QA-152)', () => {
   });
 });
 
-describe('MessagesWorkspace attachments (QA-153)', () => {
-  it.each(['doctor', 'patient'] as const)('offers no attach button to the %s, since files were never sent', (role) => {
+describe('MessagesWorkspace files in messages (QA-622)', () => {
+  const pdf = (name = 'results.pdf', size = 2048) => {
+    const file = new File(['%PDF-1.7'], name, { type: 'application/pdf' });
+    Object.defineProperty(file, 'size', { value: size });
+    return file;
+  };
+  const attachment = (id: string, scan_status: string, file_name = 'results.pdf') => ({
+    id,
+    message_id: 'm1',
+    file_name,
+    mime_type: 'application/pdf',
+    size_bytes: 2048,
+    scan_status,
+    created_at: '2026-11-19T09:00:00Z',
+  });
+  const setup = (role: 'doctor' | 'patient') => {
     vi.mocked(useAuth).mockReturnValue({ user: { id: `${role}-1` } } as never);
-    vi.mocked(useMessagingHub).mockReturnValue(hub([{ id: 'm1', sender_id: 'other-1', body: 'Hello' }]) as never);
+    const state = hub([{ id: 'm1', sender_id: 'other-1', body: 'Here you go' }]);
+    vi.mocked(useMessagingHub).mockReturnValue(state as never);
+    return state;
+  };
+
+  beforeEach(() => {
+    vi.mocked(useMessageAttachments).mockReturnValue({});
+    vi.mocked(openMessageAttachmentLink).mockReset();
+    vi.mocked(startAttachmentDownload).mockReset();
+  });
+
+  it.each(['doctor', 'patient'] as const)('lets the %s attach files and send them without text', async (role) => {
+    const state = setup(role);
+    state.sendMessage.mockResolvedValue(true);
+    const user = userEvent.setup();
     renderAs(role, `/${role}/messages/conv-1`);
-    expect(screen.queryByRole('button', { name: i18n.t('messaging.attach') })).not.toBeInTheDocument();
-    expect(screen.queryByTitle(i18n.t('messaging.attachFile'))).not.toBeInTheDocument();
-    expect(document.querySelector('input[type="file"]')).toBeNull();
+
+    const input = screen.getByTestId('message-attachment-input') as HTMLInputElement;
+    expect(input.accept).toContain('.heic');
+    expect(screen.getByRole('button', { name: 'Attach a file' })).toBeEnabled();
+    await user.upload(input, [pdf('a.pdf'), pdf('b.pdf')]);
+
+    const chosen = screen.getByRole('list', { name: 'Files to send' });
+    expect(within(chosen).getByText('a.pdf')).toBeInTheDocument();
+    expect(within(chosen).getAllByText('2 KB')).toHaveLength(2);
+
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect(state.sendMessage).toHaveBeenCalledWith('', [expect.objectContaining({ name: 'a.pdf' }), expect.objectContaining({ name: 'b.pdf' })], expect.any(Function));
+    await waitFor(() => expect(screen.queryByRole('list', { name: 'Files to send' })).not.toBeInTheDocument());
+  });
+
+  it('keeps the limits: 5 files, 10 MB, and only PDF, JPG, PNG or HEIC', async () => {
+    setup('patient');
+    const user = userEvent.setup({ applyAccept: false });
+    renderAs('patient', '/patient/messages/conv-1');
+    const input = screen.getByTestId('message-attachment-input');
+
+    await user.upload(input, ['1', '2', '3', '4', '5', '6'].map((name) => pdf(`${name}.pdf`)));
+    expect(within(screen.getByRole('list', { name: 'Files to send' })).getAllByRole('listitem')).toHaveLength(5);
+    expect(screen.getByRole('alert')).toHaveTextContent('You can send up to 5 files in one message.');
+    expect(screen.getByRole('button', { name: 'Attach a file' })).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: 'Remove 1.pdf' }));
+    await user.upload(input, [pdf('huge.pdf', 10 * 1024 * 1024 + 1)]);
+    expect(screen.getByRole('alert')).toHaveTextContent('Each file can be at most 10 MB.');
+
+    await user.upload(input, [new File(['MZ'], 'setup.exe')]);
+    expect(screen.getByRole('alert')).toHaveTextContent('Only PDF, JPG, PNG or HEIC files can be sent.');
+    expect(within(screen.getByRole('list', { name: 'Files to send' })).getAllByRole('listitem')).toHaveLength(4);
+  });
+
+  it('shows the upload progress while sending', async () => {
+    const state = setup('doctor');
+    state.sendMessage.mockImplementation(async (_body: string, _files: File[], onProgress: (value: unknown) => void) => {
+      onProgress({ done: 0, total: 2 });
+      return new Promise(() => undefined);
+    });
+    const user = userEvent.setup();
+    renderAs('doctor', '/doctor/messages/conv-1');
+    await user.upload(screen.getByTestId('message-attachment-input'), [pdf('a.pdf'), pdf('b.pdf')]);
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Uploading file 1 of 2…');
+  });
+
+  it.each(['doctor', 'patient'] as const)('shows the %s each file of a message, locked until it is scanned', async (role) => {
+    setup(role);
+    vi.mocked(useMessageAttachments).mockReturnValue({
+      m1: [attachment('a1', 'pending', 'waiting.pdf'), attachment('a2', 'clean', 'clean.pdf'), attachment('a3', 'infected', 'virus.pdf')],
+    } as never);
+    vi.mocked(openMessageAttachmentLink).mockResolvedValue('https://files.example/signed?token=1');
+    const user = userEvent.setup();
+    renderAs(role, `/${role}/messages/conv-1`);
+
+    const files = screen.getByRole('list', { name: 'Files' });
+    const [pending, clean, infected] = within(files).getAllByRole('listitem');
+    expect(pending).toHaveTextContent('waiting.pdf');
+    expect(pending).toHaveTextContent('Waiting for virus scan');
+    expect(within(pending).queryByRole('button')).toBeNull();
+    expect(infected).toHaveTextContent('Blocked by virus scan');
+    expect(within(infected).queryByRole('button')).toBeNull();
+
+    await user.click(within(clean).getByRole('button', { name: 'Download clean.pdf' }));
+    expect(openMessageAttachmentLink).toHaveBeenCalledWith('a2');
+    expect(startAttachmentDownload).toHaveBeenCalledWith('https://files.example/signed?token=1');
+  });
+
+  it('says why a file cannot be opened yet', async () => {
+    setup('patient');
+    vi.mocked(useMessageAttachments).mockReturnValue({ m1: [attachment('a2', 'clean')] } as never);
+    vi.mocked(openMessageAttachmentLink).mockRejectedValue(new MessageAttachmentError('locked', 'scan_pending'));
+    const user = userEvent.setup();
+    renderAs('patient', '/patient/messages/conv-1');
+    await user.click(screen.getByRole('button', { name: 'Download results.pdf' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('This file is still waiting for its virus scan.');
+    expect(startAttachmentDownload).not.toHaveBeenCalled();
+  });
+
+  it('shows the file labels in Arabic', async () => {
+    await i18n.changeLanguage('ar');
+    setup('patient');
+    vi.mocked(useMessageAttachments).mockReturnValue({ m1: [attachment('a1', 'pending')] } as never);
+    renderAs('patient', '/patient/messages/conv-1');
+    expect(screen.getByRole('button', { name: 'إرفاق ملف' })).toBeInTheDocument();
+    const files = screen.getByRole('list', { name: 'الملفات' });
+    expect(files).toHaveTextContent('بانتظار الفحص من الفيروسات');
+    expect(files).toHaveTextContent('٢ كيلوبايت');
   });
 });
 
