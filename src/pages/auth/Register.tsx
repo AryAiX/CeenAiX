@@ -6,6 +6,7 @@ import { AuthShell } from '../../components/AuthShell';
 import { useAuth } from '../../lib/auth-context';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import type { UserRole } from '../../types';
+import { safeInternalPath } from '../../lib/safe-internal-path';
 
 type RegistrationRole = Extract<UserRole, 'patient'>;
 
@@ -44,11 +45,13 @@ export const Register = () => {
   const resetRequested = searchParams.get('reset') === '1';
   const safeRequestedRole = isRegistrationRole(requestedRole) ? requestedRole : null;
   const unsupportedRequestedRole = requestedRole !== null && !safeRequestedRole;
+  // QA-620: a clinic staff invite sends people here and back to its join page.
+  const redirectTarget = safeInternalPath(searchParams.get('redirect'));
 
   const [step, setStep] = useState(0);
   const [selectedRole, setSelectedRole] = useState<RegistrationRole>('patient');
   const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(() => searchParams.get('email') ?? '');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -94,9 +97,9 @@ export const Register = () => {
     }
 
     if (isAuthenticated) {
-      navigate('/auth/onboarding', { replace: true });
+      navigate(redirectTarget ?? '/auth/onboarding', { replace: true });
     }
-  }, [isAuthenticated, isLoading, navigate, registerPathWithoutReset, resetRequested, role, signOut]);
+  }, [isAuthenticated, isLoading, navigate, redirectTarget, registerPathWithoutReset, resetRequested, role, signOut]);
 
   const resetFeedback = () => {
     setErrorMessage(null);
@@ -204,12 +207,14 @@ export const Register = () => {
 
     setIsSubmitting(false);
     if (session) {
-      navigate('/auth/onboarding', { replace: true });
+      navigate(redirectTarget ?? '/auth/onboarding', { replace: true });
       return;
     }
 
     navigate(
-      `/auth/login?role=${selectedRole}&created=1&email=${encodeURIComponent(normalizedEmail)}`,
+      `/auth/login?role=${selectedRole}&created=1&email=${encodeURIComponent(normalizedEmail)}${
+        redirectTarget ? `&redirect=${encodeURIComponent(redirectTarget)}` : ''
+      }`,
       { replace: true }
     );
   };

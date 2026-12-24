@@ -117,6 +117,7 @@ import {
 import { InsuranceNotifications } from '../pages/insurance/Notifications';
 // clinic pages are rendered via ClinicPortal
 import ClinicPortal from '../pages/clinic/ClinicPortal';
+import ClinicJoin from '../pages/clinic/ClinicJoin';
 import { AppointmentDesignShowcase } from '../pages/AppointmentDesignShowcase';
 import { AccessDenied } from '../pages/system/AccessDenied';
 
@@ -720,6 +721,16 @@ export const router = createBrowserRouter([
   {
     path: '/clinic/settings',
     element: <ProtectedRoute allowedRoles={['clinic', 'facility_admin']}><ClinicPortal /></ProtectedRoute>,
+  },
+  {
+    // QA-620 (B-C04): clinic team (admin only; the database refuses anyone else).
+    path: '/clinic/team',
+    element: <ProtectedRoute allowedRoles={['clinic', 'facility_admin']}><ClinicPortal /></ProtectedRoute>,
+  },
+  {
+    // QA-620: a staff invite link opens here, signed in or not.
+    path: '/clinic/join',
+    element: <ClinicJoin />,
   },
   {
     path: '/clinic/notifications',
