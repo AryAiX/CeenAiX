@@ -1917,6 +1917,7 @@
         "analytics": "Analytics",
         "messages": "Messages",
         "notifications": "Notifications",
+        "team": "Team",
         "settings": "Settings"
       },
       "subtitles": {
@@ -1928,6 +1929,7 @@
         "analytics": "Visits and estimated fees",
         "messages": "Conversations with your doctors and patients",
         "notifications": "Recent activity and updates",
+        "team": "Invite staff and manage who can use the portal",
         "settings": "Clinic profile and working hours"
       }
     },

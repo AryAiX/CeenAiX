@@ -107,3 +107,22 @@ describe('ClinicSidebar sign out when collapsed (QA-248)', () => {
     await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
   });
 });
+
+describe('ClinicSidebar team page (QA-620, B-C04)', () => {
+  it('shows Team to the clinic admin only', () => {
+    const { unmount } = render(
+      <MemoryRouter>
+        <ClinicSidebar isCollapsed={false} onToggleCollapse={() => undefined} activeTab="team" meta={META} />
+      </MemoryRouter>
+    );
+    expect(within(screen.getByRole('navigation')).getByRole('button', { name: 'Team' })).toHaveAttribute('aria-current', 'page');
+    unmount();
+
+    render(
+      <MemoryRouter>
+        <ClinicSidebar isCollapsed={false} onToggleCollapse={() => undefined} activeTab="dashboard" meta={{ ...META, userRole: 'clinic_receptionist' }} />
+      </MemoryRouter>
+    );
+    expect(within(screen.getByRole('navigation')).queryByRole('button', { name: 'Team' })).not.toBeInTheDocument();
+  });
+});
