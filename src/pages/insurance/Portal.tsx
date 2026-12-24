@@ -12,6 +12,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardList,
+  Clock,
   Download,
   FileText,
   LayoutDashboard,
@@ -48,6 +49,8 @@ import { insuranceActionErrorMessage, insuranceLoadErrorMessage } from './insura
 import { PreAuthDecisionDialog, type PreAuthDecisionKind } from './PreAuthDecisionDialog';
 import { PreAuthExportDialog } from './PreAuthExportDialog';
 import { CreateReportDialog } from './CreateReportDialog';
+import { PreAuthRequestTypeBadge, PreAuthRequestTypeDialog, PreAuthTargetsDialog } from './PreAuthTargetDialogs';
+import { effectivePreAuthTargets, targetDurationLabel, type PreAuthTargets } from './pre-auth-targets';
 import { downloadInsuranceReport, insuranceReportErrorKey } from './insurance-reports';
 import {
   decidedPreAuthsNewestFirst,
@@ -801,19 +804,32 @@ const PreAuthHostedTable = ({
   rows,
   max,
   onApproved,
+  targets,
 }: {
   rows: InsurancePreAuthorization[];
   max?: number;
   onApproved?: () => void;
+  /** QA-616: the response targets in force, shown when setting a request type. */
+  targets: PreAuthTargets;
 }) => {
   const { t } = useTranslation();
   const isPhone = useIsPhone();
   const visible = max ? rows.slice(0, max) : rows;
   // QA-326: each decision opens a confirmation (amount / reason) instead of acting on one click.
   const [pending, setPending] = useState<{ row: InsurancePreAuthorization; decision: PreAuthDecisionKind } | null>(null);
+  // QA-616 (Q5): the request type sets the response deadline (worked out by the database).
+  const [typing, setTyping] = useState<InsurancePreAuthorization | null>(null);
 
   const actionButtons = (row: InsurancePreAuthorization) => (
     <>
+      <button
+        type="button"
+        data-testid="preauth-set-type"
+        onClick={() => setTyping(row)}
+        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-[#1E3A5F] hover:bg-slate-50"
+      >
+        {row.requestType ? t('insurance.preAuthTargets.changeType') : t('insurance.preAuthTargets.setType')}
+      </button>
       <button
         type="button"
         onClick={() => setPending({ row, decision: 'approve' })}
@@ -852,6 +868,17 @@ const PreAuthHostedTable = ({
         onApproved?.();
       }}
     />
+  ) : typing ? (
+    <PreAuthRequestTypeDialog
+      key={typing.id}
+      row={typing}
+      targets={targets}
+      onClose={() => setTyping(null)}
+      onSaved={() => {
+        setTyping(null);
+        onApproved?.();
+      }}
+    />
   ) : null;
 
   // QA-332: on a phone the 1,080 px table needed sideways scrolling to reach the SLA and the
@@ -885,6 +912,7 @@ const PreAuthHostedTable = ({
                     </div>
                     <div className="flex shrink-0 flex-wrap justify-end gap-1">
                       <PreAuthPriorityBadge priority={row.priority} />
+                      <PreAuthRequestTypeBadge type={row.requestType} />
                       {overdue ? (
                         <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700 ring-1 ring-red-200">
                           {t('insurance.preAuth.overdueBadge')}
@@ -943,6 +971,7 @@ const PreAuthHostedTable = ({
                     </div>
                     <div className="mt-1 flex flex-wrap gap-1">
                       <PreAuthPriorityBadge priority={row.priority} />
+                      <PreAuthRequestTypeBadge type={row.requestType} />
                       {overdue ? (
                         <span className="inline-flex rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700 ring-1 ring-red-200">
                           {t('insurance.preAuth.overdueBadge')}
@@ -1313,10 +1342,13 @@ export const InsurancePortal = () => {
     { id: 'overdue', label: t('insurance.dashboard.filterOverdue'), count: overdueCount },
   ];
   const loadingValue = t('insurance.dashboard.loadingValue');
+  // QA-616 (Q5): the response targets by request type (standard, or this insurer's stricter ones).
+  const preAuthTargets = effectivePreAuthTargets(profile);
   const slaTargets = [
-    profile?.slaTargetStandardHours != null ? t('insurance.dashboard.targetStandard', { hours: profile.slaTargetStandardHours }) : null,
-    profile?.slaTargetUrgentHours != null ? t('insurance.dashboard.targetUrgent', { hours: profile.slaTargetUrgentHours }) : null,
-  ].filter((value): value is string => Boolean(value));
+    t('insurance.dashboard.targetOutpatient', { time: targetDurationLabel(t, preAuthTargets.outpatient, i18n.language) }),
+    t('insurance.dashboard.targetInpatient', { time: targetDurationLabel(t, preAuthTargets.inpatient, i18n.language) }),
+    t('insurance.dashboard.targetEmergency'),
+  ];
   const signedChange =
     lastMonthChange == null ? null : `${lastMonthChange > 0 ? '+' : lastMonthChange < 0 ? '−' : ''}${formatNumber(Math.abs(lastMonthChange))}`;
 
@@ -1442,7 +1474,7 @@ export const InsurancePortal = () => {
               </div>
             </div>
             <div className="p-5">
-              <PreAuthHostedTable rows={filtered} max={5} onApproved={refetch} />
+              <PreAuthHostedTable rows={filtered} max={5} onApproved={refetch} targets={effectivePreAuthTargets(profile)} />
               {filtered.length > 5 ? (
                 <button
                   type="button"
@@ -1564,6 +1596,7 @@ export const InsurancePreAuthorizations = () => {
   // "Urgent" counted decided ones. Open (overdue first) is the default; decided rows are newest first.
   const [filter, setFilter] = useState<'open' | 'urgent' | 'overdue' | 'approved' | 'denied' | 'all'>('open');
   const [exportOpen, setExportOpen] = useState(false);
+  const [targetsOpen, setTargetsOpen] = useState(false);
   const lists = useMemo(() => {
     const open = openPreAuthsByUrgency(preAuths);
     const decided = decidedPreAuthsNewestFirst(preAuths);
@@ -1606,17 +1639,30 @@ export const InsurancePreAuthorizations = () => {
             <h2 className="text-[15px] font-bold text-slate-900">{t('insurance.preAuthPage.title')}</h2>
             <p className="mt-0.5 text-xs text-slate-400">{t('insurance.preAuthPage.subtitle')}</p>
           </div>
-          {/* QA-603 (B-I06): export asks first, is limited to this insurer's rows and is recorded in the audit log. */}
-          <button
-            type="button"
-            data-testid="preauth-export-button"
-            onClick={() => setExportOpen(true)}
-            disabled={!data?.organization || lists.all.length === 0}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            {t('insurance.preAuthExport.button')}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {/* QA-616 (Q5, B-I08): response targets by request type; stricter than the standard only. */}
+            <button
+              type="button"
+              data-testid="preauth-targets-button"
+              onClick={() => setTargetsOpen(true)}
+              disabled={!data?.organization}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+              {t('insurance.preAuthTargets.button')}
+            </button>
+            {/* QA-603 (B-I06): export asks first, is limited to this insurer's rows and is recorded in the audit log. */}
+            <button
+              type="button"
+              data-testid="preauth-export-button"
+              onClick={() => setExportOpen(true)}
+              disabled={!data?.organization || lists.all.length === 0}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              {t('insurance.preAuthExport.button')}
+            </button>
+          </div>
         </div>
         <div className="border-b border-slate-100 px-5 py-3">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
@@ -1654,7 +1700,7 @@ export const InsurancePreAuthorizations = () => {
           </div>
         </div>
         <div className="p-5">
-          <PreAuthHostedTable rows={filtered} max={limit} onApproved={refetch} />
+          <PreAuthHostedTable rows={filtered} max={limit} onApproved={refetch} targets={effectivePreAuthTargets(data?.profile)} />
           {filtered.length > 0 ? (
             <div className="mt-3 flex flex-col items-center gap-2 text-xs text-slate-500">
               <span>
@@ -1681,6 +1727,17 @@ export const InsurancePreAuthorizations = () => {
           organization={data.organization}
           count={lists.all.length}
           onClose={() => setExportOpen(false)}
+        />
+      ) : null}
+      {targetsOpen && data?.organization ? (
+        <PreAuthTargetsDialog
+          organizationId={data.organization.id}
+          profile={data.profile ?? null}
+          onClose={() => setTargetsOpen(false)}
+          onSaved={() => {
+            setTargetsOpen(false);
+            void refetch();
+          }}
         />
       ) : null}
     </InsuranceShell>
@@ -2740,6 +2797,7 @@ export const InsuranceSettings = () => {
   const { data, error, refetch } = useInsurancePageData();
   const settings = data?.settings ?? [];
   const profile = data?.profile;
+  const settingsTargets = effectivePreAuthTargets(profile);
 
   const grouped: Record<string, typeof settings> = {};
   settings.forEach((s) => {
@@ -2772,13 +2830,15 @@ export const InsuranceSettings = () => {
             <div className="rounded-xl bg-white p-3 text-xs ring-1 ring-violet-100">
               <div className="font-bold text-slate-700">{t('insurance.settingsPage.slaTitle')}</div>
               <div className="text-[10px] text-slate-400">{t('insurance.settingsPage.slaSource')}</div>
-              {([
-                ['slaStandard', profile.slaTargetStandardHours],
-                ['slaUrgent', profile.slaTargetUrgentHours],
-              ] as const).map(([key, hours]) => (
-                <div key={key} className="mt-1 text-slate-500">
-                  {t(`insurance.settingsPage.${key}`)}:{' '}
-                  <span className="font-mono font-bold">{hours == null ? '—' : t('insurance.settingsPage.hours', { hours })}</span>
+              {/* QA-616 (Q5): the pre-authorization response targets by request type. */}
+              {(['outpatient', 'inpatient', 'emergency'] as const).map((key) => (
+                <div key={key} className="mt-1 text-slate-500" data-testid={`settings-target-${key}`}>
+                  {t(`insurance.preAuthTargets.label.${key}`)}:{' '}
+                  <span className="font-bold">
+                    {key === 'emergency'
+                      ? t('insurance.preAuthTargets.immediately')
+                      : targetDurationLabel(t, settingsTargets[key], i18n.language)}
+                  </span>
                 </div>
               ))}
             </div>

@@ -24,6 +24,9 @@ export interface InsurancePayerProfile {
   avgProcessingHours: number | null;
   slaTargetStandardHours: number | null;
   slaTargetUrgentHours: number | null;
+  /** QA-616 (Q5): the insurer's own stricter pre-auth targets, in minutes (null = the standard 6 h / 24 h). */
+  preauthTargetOutpatientMinutes: number | null;
+  preauthTargetInpatientMinutes: number | null;
   claimsTodayTotalAed: number | null;
   claimsTodayCount: number | null;
   claimsTodayApprovedCount: number | null;
@@ -40,6 +43,8 @@ export interface InsurancePayerProfile {
   claimsBudgetPct: number | null;
   priorMonthGrowthPercent: number | null;
 }
+
+export type InsurancePreAuthRequestType = 'outpatient' | 'inpatient' | 'emergency';
 
 export interface InsurancePreAuthorization {
   id: string;
@@ -62,6 +67,8 @@ export interface InsurancePreAuthorization {
   isCeenaixEprescribed: boolean;
   requestedAt: string;
   slaDueAt: string;
+  /** QA-616 (Q5): outpatient / inpatient / emergency; the deadline follows from it (null = not set yet). */
+  requestType: InsurancePreAuthRequestType | null;
   /** When the pre-auth was approved or denied (null while open). */
   decisionAt: string | null;
   /** The officer's approval note or denial reason (QA-334). */
@@ -208,6 +215,8 @@ interface PayerProfileRow {
   avg_processing_hours: number | string | null;
   sla_target_standard_hours: number | string | null;
   sla_target_urgent_hours: number | string | null;
+  preauth_target_outpatient_minutes?: number | string | null;
+  preauth_target_inpatient_minutes?: number | string | null;
   claims_today_total_aed: number | string | null;
   claims_today_count: number | null;
   claims_today_approved_count: number | null;
@@ -246,6 +255,7 @@ interface PreAuthRow {
   is_ceenaix_eprescribed: boolean | null;
   requested_at: string;
   sla_due_at: string;
+  request_type?: string | null;
   decision_at: string | null;
   decision_note: string | null;
 }
@@ -340,6 +350,9 @@ const toNumber = (value: number | string | null | undefined): number => {
   }
   return 0;
 };
+
+const isPreAuthRequestType = (value: unknown): value is InsurancePreAuthRequestType =>
+  value === 'outpatient' || value === 'inpatient' || value === 'emergency';
 
 const toNullableNumber = (value: number | string | null | undefined): number | null => {
   if (value == null) return null;
@@ -611,7 +624,7 @@ export function useInsurancePortal() {
       supabase
         .from('insurance_payer_profiles')
         .select(
-          'display_name, arabic_name, regulator_name, active_members, members_gold, members_silver, members_basic, officer_name, officer_title, ai_auto_approval_percent, ai_auto_approval_change_percent, avg_processing_hours, sla_target_standard_hours, sla_target_urgent_hours, claims_today_total_aed, claims_today_count, claims_today_approved_count, claims_today_approved_aed, claims_today_pending_count, claims_today_pending_aed, claims_today_denied_count, claims_today_denied_aed, claims_today_appealed_count, claims_today_appealed_aed, daman_exposure_today_aed, claims_mtd_aed, claims_budget_aed, claims_budget_pct, prior_month_growth_percent'
+          'display_name, arabic_name, regulator_name, active_members, members_gold, members_silver, members_basic, officer_name, officer_title, ai_auto_approval_percent, ai_auto_approval_change_percent, avg_processing_hours, sla_target_standard_hours, sla_target_urgent_hours, preauth_target_outpatient_minutes, preauth_target_inpatient_minutes, claims_today_total_aed, claims_today_count, claims_today_approved_count, claims_today_approved_aed, claims_today_pending_count, claims_today_pending_aed, claims_today_denied_count, claims_today_denied_aed, claims_today_appealed_count, claims_today_appealed_aed, daman_exposure_today_aed, claims_mtd_aed, claims_budget_aed, claims_budget_pct, prior_month_growth_percent'
         )
         .eq('organization_id', org.id)
         .maybeSingle(),
@@ -619,7 +632,7 @@ export function useInsurancePortal() {
         supabase
           .from('insurance_pre_authorizations')
           .select(
-            'id, external_ref, patient_name, patient_age, patient_gender, plan_tier, plan_label, clinician_name, provider_name, procedure_name, procedure_icd_code, priority, status, requested_amount_aed, approved_amount_aed, coverage_label, coverage_percent, is_ceenaix_eprescribed, requested_at, sla_due_at, decision_at, decision_note'
+            'id, external_ref, patient_name, patient_age, patient_gender, plan_tier, plan_label, clinician_name, provider_name, procedure_name, procedure_icd_code, priority, status, requested_amount_aed, approved_amount_aed, coverage_label, coverage_percent, is_ceenaix_eprescribed, requested_at, sla_due_at, request_type, decision_at, decision_note'
           )
           .eq('organization_id', org.id)
           .order('sla_due_at', { ascending: true })
@@ -709,6 +722,8 @@ export function useInsurancePortal() {
             avgProcessingHours: toNullableNumber(profile.avg_processing_hours),
             slaTargetStandardHours: toNullableNumber(profile.sla_target_standard_hours),
             slaTargetUrgentHours: toNullableNumber(profile.sla_target_urgent_hours),
+            preauthTargetOutpatientMinutes: toNullableNumber(profile.preauth_target_outpatient_minutes ?? null),
+            preauthTargetInpatientMinutes: toNullableNumber(profile.preauth_target_inpatient_minutes ?? null),
             claimsTodayTotalAed: toNullableNumber(profile.claims_today_total_aed),
             claimsTodayCount: profile.claims_today_count,
             claimsTodayApprovedCount: profile.claims_today_approved_count,
@@ -747,6 +762,7 @@ export function useInsurancePortal() {
         isCeenaixEprescribed: row.is_ceenaix_eprescribed ?? false,
         requestedAt: row.requested_at,
         slaDueAt: row.sla_due_at,
+        requestType: isPreAuthRequestType(row.request_type) ? row.request_type : null,
         decisionAt: row.decision_at ?? null,
         decisionNote: row.decision_note ?? null,
       })),

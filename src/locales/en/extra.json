@@ -5821,8 +5821,9 @@
       "decidedInWindow_one": "Last {{days}} days · {{count}} decided",
       "decidedInWindow_other": "Last {{days}} days · {{count}} decided",
       "targets": "Your targets: {{targets}}",
-      "targetStandard": "{{hours}}h standard",
-      "targetUrgent": "{{hours}}h urgent",
+      "targetOutpatient": "{{time}} outpatient",
+      "targetInpatient": "{{time}} inpatient",
+      "targetEmergency": "emergency immediately",
       "targetSeparator": " · ",
       "overdueCount_one": "{{count}} overdue",
       "overdueCount_other": "{{count}} overdue",
@@ -6088,6 +6089,48 @@
         "decidedAt": "Decided at (Dubai time)"
       }
     },
+    "preAuthTargets": {
+      "button": "Response targets",
+      "dialogTitle": "Response targets",
+      "dialogIntro": "Standard targets: elective outpatient 6 hours, elective inpatient 24 hours, emergency immediately. You can set a shorter target for your company, never a longer one.",
+      "type": {
+        "outpatient": "Outpatient",
+        "inpatient": "Inpatient",
+        "emergency": "Emergency"
+      },
+      "label": {
+        "outpatient": "Elective outpatient",
+        "inpatient": "Elective inpatient",
+        "emergency": "Emergency"
+      },
+      "setType": "Set type",
+      "changeType": "Change type",
+      "typeDialogTitle": "Request type",
+      "typeLabel": "Request type",
+      "typeDialogIntro": "The response deadline is worked out from the request type. You can change it while the request is open.",
+      "respondWithin": "Respond within {{time}}",
+      "respondImmediately": "Respond immediately",
+      "immediately": "Immediately",
+      "durationHours": "{{hours}}h",
+      "durationMinutes": "{{minutes}}m",
+      "durationHoursMinutes": "{{hours}}h {{minutes}}m",
+      "hoursLabel": "Hours",
+      "minutesLabel": "Minutes",
+      "standardHint": "Leave empty to use the standard ({{time}}).",
+      "emergencyFixed": "Immediately. This can't be changed.",
+      "inForce": "In force: outpatient {{outpatient}} · inpatient {{inpatient}} · emergency immediately",
+      "problemInvalid": "Enter whole hours and 0 to 59 minutes.",
+      "problemTooLoose": "A target can't be longer than the standard ({{time}}).",
+      "problemTooShort": "Enter at least 1 minute.",
+      "save": "Save",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "noPermission": "You don't have permission to change this.",
+      "tooLoose": "The target is outside the allowed range.",
+      "noProfile": "Your company profile isn't set up yet. Contact support.",
+      "alreadyDecided": "This pre-authorization has already been decided.",
+      "failed": "Couldn't save. Try again."
+    },
     "preAuthPage": {
       "tabOpen": "Open",
       "tabUrgent": "Urgent",
@@ -6291,10 +6334,7 @@
       "notActive": "Not active yet — this option doesn't change anything in the app yet.",
       "officer": "Payer contact",
       "slaTitle": "SLA targets",
-      "slaSource": "From your payer profile",
-      "slaStandard": "Standard",
-      "slaUrgent": "Urgent",
-      "hours": "{{hours}} h",
+      "slaSource": "Standard targets, or your own shorter ones",
       "category": {
         "general": "General",
         "aiAutomation": "AI & automation",
@@ -6372,7 +6412,8 @@
         "newPreAuth": "New pre-authorization",
         "newClaim": "New claim",
         "claimAppealed": "Claim appealed",
-        "newFraudAlert": "New fraud alert"
+        "newFraudAlert": "New fraud alert",
+        "preAuthOverdue": "Pre-authorization overdue"
       }
     }
   }
