@@ -30,6 +30,7 @@ import {
   formatLocaleDigits,
   resolveLocale,
 } from '../../lib/i18n-ui';
+import { patientSlotTakenKey } from '../../lib/doctor-booking';
 
 const getMonthDays = (date: Date) => {
   const year = date.getFullYear();
@@ -538,7 +539,14 @@ export const BookAppointment: React.FC = () => {
       if (bookingResult.error) {
         // QA-544: a plain message for the patient; the raw error goes to the console only.
         console.error('[BookAppointment] save failed:', bookingResult.error);
-        setFeedback({ type: 'error', message: saveErrorMessage() });
+        // QA-621: the database refuses a double booking; say so plainly so the patient picks another time.
+        setFeedback({
+          type: 'error',
+          message: (() => {
+            const takenKey = patientSlotTakenKey(bookingResult.error);
+            return takenKey ? t(takenKey) : saveErrorMessage();
+          })(),
+        });
         return;
       }
 
