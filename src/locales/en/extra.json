@@ -1,4 +1,9 @@
 {
+  "labCorrection": {
+    "badge": "Corrected",
+    "on": "The lab corrected this result on {{date}} at {{time}}.",
+    "reason": "Reason: {{reason}}"
+  },
   "pageHeader": {
     "goBack": "Go back"
   },
@@ -4683,6 +4688,38 @@
     "resultsLocked": {
       "released": "Released to the patient on {{date}} at {{time}}. Results can't be changed here.",
       "reviewed": "Reviewed by the doctor. Results can't be changed here."
+    },
+    "resultCorrection": {
+      "button": "Correct result",
+      "badge": "Corrected",
+      "summary": "Corrected on {{date}} at {{time}} by {{name}} (licence {{licence}}).",
+      "reason": "Reason: {{reason}}",
+      "showVersions": "Show the original and all versions",
+      "hideVersions": "Hide versions",
+      "loading": "Loading versions…",
+      "versionsFailed": "Couldn't load the versions. Try again.",
+      "original": "Original",
+      "version": "Version {{number}}",
+      "at": "{{date}} at {{time}}",
+      "dialogTitle": "Correct result: {{test}}",
+      "dialogIntro": "The result is already released. Your correction is saved as a new version marked \"corrected\". The original stays on record.",
+      "current": "Current result: {{value}}",
+      "valueLabel": "Corrected value",
+      "unitLabel": "Unit",
+      "flagLabel": "Flag",
+      "criticalHint": "Critical value: the ordering doctor gets an urgent alert.",
+      "reasonLabel": "Reason for the correction",
+      "licenceLabel": "Your licence number",
+      "whoIsTold": "The ordering doctor is told, and the patient too if the results were sent to them.",
+      "same": "This is the same as the current result. Change the value, unit or flag.",
+      "cancel": "Cancel",
+      "confirm": "Save correction",
+      "saving": "Saving…",
+      "saved": "Correction saved. The doctor has been told.",
+      "noPermission": "Only a lab supervisor can correct a released result.",
+      "invalid": "Enter the corrected value, a reason and your licence number.",
+      "notReleased": "Only released or reviewed results can be corrected. Edit the result directly instead.",
+      "failed": "Couldn't save the correction. Try again."
     },
     "resultsRelease": {
       "button": "Release results",

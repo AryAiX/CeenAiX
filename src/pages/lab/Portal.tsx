@@ -64,6 +64,8 @@ import { formatLabAgeGender, formatLabDayMonth, formatLabTat, formatLabTime } fr
 import { SAMPLE_STAGES, sampleStage, sampleStageBadge, type SampleStage } from './sample-stage';
 import { ReleaseConfirmDialog } from './ReleaseConfirmDialog';
 import { autoResultFlag, initialFlagChoice, RESULT_FLAG_CHOICES, resultFlagTone } from './result-flag';
+import { CorrectResultDialog, ResultCorrectionNote } from './ResultCorrection';
+import { isLabSupervisorRole } from './result-corrections';
 import { printTubeLabel } from './print-tube-label';
 import { labActionErrorMessage } from './lab-errors';
 import { QcLogDialog } from './QcLogDialog';
@@ -2129,7 +2131,10 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
 
 const LabResultsPage = ({ context }: { context: LabPageContext }) => {
   const samples = context.data?.samples ?? [];
-  const candidates = samples.filter((s) => RESULTS_PAGE_STATUSES.includes(s.status));
+  // QA-619 (Q9): a lab supervisor may correct a released result, as a new recorded version, so a
+  // supervisor also sees doctor-reviewed orders here (read-only, with "Correct result").
+  const canCorrect = isLabSupervisorRole(context.data?.staff.find((member) => member.isMe)?.roleLabel);
+  const candidates = samples.filter((s) => RESULTS_PAGE_STATUSES.includes(s.status) || (canCorrect && s.status === 'reviewed'));
   // QA-402: the queue's "View" opens a sample with ?order=<id>.
   const [searchParams] = useSearchParams();
   const [selectedId, setSelectedId] = useState<string | null>(() => searchParams.get('order') ?? candidates[0]?.id ?? null);
@@ -2174,6 +2179,7 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
   const qcRuns = context.data?.qcRuns ?? [];
   // QA-416: a released or reviewed order is read-only (the database refuses changes too).
   const isLocked = !!selected && (!!selected.releasedAt || selected.status === 'reviewed');
+  const [correcting, setCorrecting] = useState<LabPortalSample['tests'][number] | null>(null);
 
   const draftFor = (itemId: string, existing: string | null) =>
     resultDrafts[itemId] ?? existing ?? '';
@@ -2469,6 +2475,17 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
                         </div>
                       );
                     })()}
+                    <ResultCorrectionNote test={t} />
+                    {isLocked && canCorrect && (t.resultValue ?? '').trim() !== '' ? (
+                      <button
+                        type="button"
+                        data-testid="correct-result"
+                        onClick={() => setCorrecting(t)}
+                        className="mt-2 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-50"
+                      >
+                        {tr('lab.resultCorrection.button')}
+                      </button>
+                    ) : null}
                   </div>
                 ))}
               </div>
@@ -2532,6 +2549,18 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
           </div>
         </div>
       </div>
+      {correcting ? (
+        <CorrectResultDialog
+          key={correcting.itemId}
+          test={correcting}
+          onClose={() => setCorrecting(null)}
+          onSaved={() => {
+            setCorrecting(null);
+            setResultsNotice(tr('lab.resultCorrection.saved'));
+            context.refresh();
+          }}
+        />
+      ) : null}
       {releaseOpen ? (
         <ReleaseConfirmDialog
           samples={[selected]}
