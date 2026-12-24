@@ -1875,6 +1875,38 @@
       "note": "General health information from these sources. It does not replace advice from your doctor."
     }
   },
+  "messageAttachments": {
+    "attach": "Attach a file",
+    "chosenLabel": "Files to send",
+    "listLabel": "Files",
+    "remove": "Remove {{name}}",
+    "uploading": "Uploading file {{current}} of {{total}}…",
+    "waitingForScan": "Waiting for virus scan",
+    "blocked": "Blocked by virus scan",
+    "open": "Download",
+    "openFile": "Download {{name}}",
+    "opening": "Preparing…",
+    "previewOnlyFiles": "Sent a file",
+    "size": {
+      "mb": "{{value}} MB",
+      "kb": "{{value}} KB"
+    },
+    "problems": {
+      "tooMany": "You can send up to 5 files in one message.",
+      "tooLarge": "Each file can be at most 10 MB.",
+      "wrongType": "Only PDF, JPG, PNG or HEIC files can be sent."
+    },
+    "errors": {
+      "tooLarge": "Each file can be at most 10 MB.",
+      "wrongType": "Only PDF, JPG, PNG or HEIC files can be sent.",
+      "tooManyUploads": "Too many files were uploaded without being sent. Please try again later.",
+      "scanPending": "This file is still waiting for its virus scan.",
+      "scanBlocked": "This file was blocked by the virus scan.",
+      "notAllowed": "You can't send files in this conversation.",
+      "invalid": "These files can't be sent. Please choose them again.",
+      "generic": "The file couldn't be sent or opened. Please try again."
+    }
+  },
   "records": {
     "errors": {
       "applyUpdates": "Unable to apply those record updates right now.",
