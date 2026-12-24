@@ -51,6 +51,8 @@ import { PreAuthExportDialog } from './PreAuthExportDialog';
 import { CreateReportDialog } from './CreateReportDialog';
 import { PreAuthRequestTypeBadge, PreAuthRequestTypeDialog, PreAuthTargetsDialog } from './PreAuthTargetDialogs';
 import { effectivePreAuthTargets, targetDurationLabel, type PreAuthTargets } from './pre-auth-targets';
+import { ClaimPaymentStatus, MarkClaimPaidDialog } from './ClaimPayment';
+import { CLAIM_PAYMENT_TARGET_DAYS, canMarkClaimPaid, isClaimPaymentOverdue } from './claim-payments';
 import { downloadInsuranceReport, insuranceReportErrorKey } from './insurance-reports';
 import {
   decidedPreAuthsNewestFirst,
@@ -1798,17 +1800,25 @@ export const InsuranceClaims = () => {
   const approved = claims.filter((claim) => claim.status === 'approved').length;
   const denied = claims.filter((claim) => claim.status === 'denied').length;
   const appealed = claims.filter((claim) => claim.status === 'appealed').length;
+  // QA-617 (Q5): claims not paid by their payment target.
+  const paymentOverdue = claims.filter((claim) => isClaimPaymentOverdue(claim)).length;
 
   const [search, setSearch] = useState('');
   // QA-346: every claim was drawn at once (thousands since QA-329 loads all rows).
   const [limit, setLimit] = useState(PRE_AUTH_PAGE_SIZE);
   // QA-344: opens on the claims still to decide (submitted, under review, appealed).
-  const [statusFilter, setStatusFilter] = useState<'open' | 'all' | InsuranceClaim['status']>('open');
+  const [statusFilter, setStatusFilter] = useState<'open' | 'all' | 'paymentOverdue' | InsuranceClaim['status']>('open');
   // QA-341: each decision opens a confirmation (with the reason for a denial) instead of acting on one click.
   const [pendingClaim, setPendingClaim] = useState<{ claim: InsuranceClaim; decision: ClaimDecisionKind } | null>(null);
+  const [payingClaim, setPayingClaim] = useState<InsuranceClaim | null>(null);
   const filtered = useMemo(() => {
     let rows = claims;
     if (statusFilter === 'open') rows = rows.filter((c) => !isClaimDecided(c.status));
+    else if (statusFilter === 'paymentOverdue') {
+      rows = rows
+        .filter((c) => isClaimPaymentOverdue(c))
+        .sort((x, y) => (Date.parse(x.paymentDueAt ?? '') || 0) - (Date.parse(y.paymentDueAt ?? '') || 0));
+    }
     else if (statusFilter !== 'all') rows = rows.filter((c) => c.status === statusFilter);
     if (statusFilter === 'approved' || statusFilter === 'denied') {
       rows = rows.slice().sort((x, y) => (Date.parse(y.adjudicatedAt ?? '') || 0) - (Date.parse(x.adjudicatedAt ?? '') || 0));
@@ -1829,7 +1839,19 @@ export const InsuranceClaims = () => {
   const isPhone = useIsPhone();
   const claimActions = (claim: InsuranceClaim) =>
     isClaimDecided(claim.status) ? (
-      <ClaimDecisionSummary claim={claim} />
+      <>
+        <ClaimDecisionSummary claim={claim} />
+        {canMarkClaimPaid(claim) ? (
+          <button
+            type="button"
+            data-testid="claim-mark-paid"
+            onClick={() => setPayingClaim(claim)}
+            className="self-start rounded-lg border border-emerald-200 bg-white px-2.5 py-1 text-[10px] font-bold text-emerald-700 hover:bg-emerald-50"
+          >
+            {t('insurance.claimPayment.markPaid')}
+          </button>
+        ) : null}
+      </>
     ) : (
       <>
         <button
@@ -1866,6 +1888,7 @@ export const InsuranceClaims = () => {
     { id: 'appealed', label: t('insurance.claimsPage.tabAppealed'), count: appealed, tone: 'bg-violet-100 text-violet-700' },
     { id: 'approved', label: t('insurance.claimsPage.tabApproved'), count: approved, tone: 'bg-emerald-100 text-emerald-700' },
     { id: 'denied', label: t('insurance.claimsPage.tabDenied'), count: denied, tone: 'bg-rose-100 text-rose-700' },
+    { id: 'paymentOverdue', label: t('insurance.claimPayment.tabOverdue'), count: paymentOverdue, tone: 'bg-red-100 text-red-700' },
     { id: 'all', label: t('insurance.claimsPage.tabAll'), count: claims.length, tone: 'bg-slate-100 text-slate-700' },
   ];
 
@@ -1910,6 +1933,12 @@ export const InsuranceClaims = () => {
           <div>
             <h2 className="text-[15px] font-bold text-slate-900">{t('insurance.claimsPage.title')}</h2>
             <p className="mt-0.5 text-xs text-slate-400">{t('insurance.claimsPage.subtitle')}</p>
+            <p className="mt-1 text-xs text-slate-500" data-testid="claim-payment-targets">
+              {t('insurance.claimPayment.targetsLine', {
+                first: formatNumber(CLAIM_PAYMENT_TARGET_DAYS.first),
+                resubmission: formatNumber(CLAIM_PAYMENT_TARGET_DAYS.resubmission),
+              })}
+            </p>
           </div>
         </div>
         <div className="border-b border-slate-100 px-5 py-3">
@@ -1974,6 +2003,9 @@ export const InsuranceClaims = () => {
                         {Number.isFinite(Date.parse(claim.submittedAt)) ? formatClinicDate(claim.submittedAt, i18n.language) : '—'}
                       </span>
                     </div>
+                    <div className="mt-2">
+                      <ClaimPaymentStatus claim={claim} />
+                    </div>
                     <div className="mt-3 flex flex-wrap gap-1.5">{claimActions(claim)}</div>
                   </li>
                 ))}
@@ -1982,7 +2014,7 @@ export const InsuranceClaims = () => {
           ) : (
             <div className="overflow-hidden rounded-xl border border-slate-100">
               <div className="overflow-x-auto">
-                <table className="min-w-[840px] w-full text-sm">
+                <table className="min-w-[960px] w-full text-sm">
                   <thead className="bg-slate-50 text-start text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400 rtl:tracking-normal">
                     <tr>
                       <th className="px-3 py-2.5 text-start">{t('insurance.claimsPage.colRef')}</th>
@@ -1992,6 +2024,7 @@ export const InsuranceClaims = () => {
                       <th className="px-3 py-2.5 text-end">{t('insurance.claimsPage.colAmount')}</th>
                       <th className="px-3 py-2.5 text-start">{t('insurance.claimsPage.colStatus')}</th>
                       <th className="px-3 py-2.5 text-start">{t('insurance.claimsPage.colSubmitted')}</th>
+                      <th className="px-3 py-2.5 text-start">{t('insurance.claimPayment.colPayment')}</th>
                       <th className="px-3 py-2.5 text-end">{t('insurance.claimsPage.colActions')}</th>
                     </tr>
                   </thead>
@@ -2019,6 +2052,9 @@ export const InsuranceClaims = () => {
                           {Number.isFinite(Date.parse(claim.submittedAt)) ? formatClinicDate(claim.submittedAt, i18n.language) : '—'}
                         </td>
                         <td className="px-3 py-3">
+                          <ClaimPaymentStatus claim={claim} />
+                        </td>
+                        <td className="px-3 py-3">
                           <div className="flex flex-wrap justify-end gap-1.5">
                             {claimActions(claim)}
                           </div>
@@ -2026,7 +2062,7 @@ export const InsuranceClaims = () => {
                       </tr>
                     ))}
                     {filtered.length === 0 ? (
-                      <tr><td colSpan={8} className="px-3 py-6 text-center text-sm text-slate-500">{t('insurance.claimsPage.empty')}</td></tr>
+                      <tr><td colSpan={9} className="px-3 py-6 text-center text-sm text-slate-500">{t('insurance.claimsPage.empty')}</td></tr>
                     ) : null}
                   </tbody>
                 </table>
@@ -2062,6 +2098,17 @@ export const InsuranceClaims = () => {
           onClose={() => setPendingClaim(null)}
           onDone={() => {
             setPendingClaim(null);
+            refetch();
+          }}
+        />
+      ) : null}
+      {payingClaim ? (
+        <MarkClaimPaidDialog
+          key={payingClaim.id}
+          claim={payingClaim}
+          onClose={() => setPayingClaim(null)}
+          onSaved={() => {
+            setPayingClaim(null);
             refetch();
           }}
         />

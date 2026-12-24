@@ -274,6 +274,7 @@ describe('useInsurancePortal loader (QA-329)', () => {
     reportRows = [],
     preAuthRows,
     profileRow,
+    claimRows = [],
   }: {
     memberships: Array<{ organization_id: string; is_primary: boolean; starts_at: string | null; ends_at: string | null }>;
     insurers: Array<{ id: string; name: string; slug: string; city: string | null; created_at: string }>;
@@ -282,6 +283,7 @@ describe('useInsurancePortal loader (QA-329)', () => {
     reportRows?: unknown[];
     preAuthRows?: unknown[];
     profileRow?: unknown;
+    claimRows?: unknown[];
   }) => {
     vi.mocked(supabase.auth.getUser).mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null } as never);
     const tables: Record<string, Record<string, unknown>> = {
@@ -290,7 +292,7 @@ describe('useInsurancePortal loader (QA-329)', () => {
       organizations: tableBuilder(insurers),
       insurance_payer_profiles: tableBuilder(profileRow ? [profileRow] : [], true),
       insurance_pre_authorizations: tableBuilder(preAuthRows ?? Array.from({ length: preAuthCount }, (_, i) => preAuthRow(i))),
-      insurance_claims: tableBuilder([]),
+      insurance_claims: tableBuilder(claimRows),
       insurance_members: tableBuilder([]),
       insurance_fraud_alerts: tableBuilder(fraudRows),
       insurance_network_providers: tableBuilder([]),
@@ -379,6 +381,43 @@ describe('useInsurancePortal loader (QA-329)', () => {
     expect(result.current.data?.preAuthorizations.map((row) => row.requestType)).toEqual(['outpatient', 'emergency', null, null]);
     expect(result.current.data?.profile?.preauthTargetOutpatientMinutes).toBe(240);
     expect(result.current.data?.profile?.preauthTargetInpatientMinutes).toBeNull();
+  });
+
+  it('reads the payment target and payment of each claim (QA-617)', async () => {
+    const claimRow = (id: string, extra: Record<string, unknown>) => ({
+      id,
+      external_ref: id,
+      patient_name: 'P',
+      plan_name: 'Gold',
+      plan_tier: null,
+      claim_type: null,
+      provider_name: 'Clinic',
+      amount_aed: '100.00',
+      status: 'approved',
+      submitted_at: '2026-12-01T06:00:00.000Z',
+      adjudicated_at: null,
+      adjudication_note: null,
+      ...extra,
+    });
+    const tables = setup({
+      memberships: [membership('insurer-1', true)],
+      insurers: [insurer('insurer-1')],
+      claimRows: [
+        claimRow('C1', { payment_due_at: '2027-01-15T06:00:00.000Z', paid_at: '2026-12-10T08:00:00.000Z', resubmitted_at: null }),
+        claimRow('C2', { payment_due_at: '2027-01-19T06:00:00.000Z', paid_at: null, resubmitted_at: '2026-12-20T06:00:00.000Z' }),
+        claimRow('C3', {}),
+      ],
+    });
+    const { result } = renderHook(() => useInsurancePortal());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(tables.insurance_claims.select).toHaveBeenCalledWith(expect.stringContaining('payment_due_at'));
+    expect(tables.insurance_claims.select).toHaveBeenCalledWith(expect.stringContaining('paid_at'));
+    expect(tables.insurance_claims.select).toHaveBeenCalledWith(expect.stringContaining('resubmitted_at'));
+    expect(result.current.data?.claims.map((c) => [c.paymentDueAt, c.paidAt, c.resubmittedAt])).toEqual([
+      ['2027-01-15T06:00:00.000Z', '2026-12-10T08:00:00.000Z', null],
+      ['2027-01-19T06:00:00.000Z', null, '2026-12-20T06:00:00.000Z'],
+      [null, null, null],
+    ]);
   });
 
   it('opens the insurer even when the person also belongs to a pharmacy', async () => {

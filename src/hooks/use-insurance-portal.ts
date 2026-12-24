@@ -89,6 +89,13 @@ export interface InsuranceClaim {
   /** When the claim was approved or denied, and the officer's note or denial reason (QA-344). */
   adjudicatedAt?: string | null;
   adjudicationNote?: string | null;
+  /**
+   * QA-617 (Q5): payment target. Set by the database: 45 days after the first submission, 30 days
+   * after a resubmission (resubmittedAt). paidAt is when the insurer recorded the payment.
+   */
+  resubmittedAt?: string | null;
+  paymentDueAt?: string | null;
+  paidAt?: string | null;
 }
 
 export interface InsuranceMember {
@@ -273,6 +280,9 @@ interface ClaimRow {
   submitted_at: string;
   adjudicated_at: string | null;
   adjudication_note: string | null;
+  resubmitted_at?: string | null;
+  payment_due_at?: string | null;
+  paid_at?: string | null;
 }
 
 interface MemberRow {
@@ -642,7 +652,9 @@ export function useInsurancePortal() {
       fetchAllPages((from, to) =>
         supabase
           .from('insurance_claims')
-          .select('id, external_ref, patient_name, plan_name, plan_tier, claim_type, provider_name, amount_aed, status, submitted_at, adjudicated_at, adjudication_note')
+          .select(
+            'id, external_ref, patient_name, plan_name, plan_tier, claim_type, provider_name, amount_aed, status, submitted_at, adjudicated_at, adjudication_note, resubmitted_at, payment_due_at, paid_at'
+          )
           .eq('organization_id', org.id)
           .order('submitted_at', { ascending: false })
           .order('id', { ascending: true })
@@ -779,6 +791,9 @@ export function useInsurancePortal() {
         submittedAt: row.submitted_at,
         adjudicatedAt: row.adjudicated_at ?? null,
         adjudicationNote: row.adjudication_note ?? null,
+        resubmittedAt: row.resubmitted_at ?? null,
+        paymentDueAt: row.payment_due_at ?? null,
+        paidAt: row.paid_at ?? null,
       })),
       members: ((memberResult.rows) as MemberRow[]).map((row) => ({
         id: row.id,
