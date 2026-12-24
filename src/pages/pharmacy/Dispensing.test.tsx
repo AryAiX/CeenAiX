@@ -220,17 +220,20 @@ describe('PharmacyDispensing marking a prescription as dispensed (QA-252)', () =
     expect(within(dialog).getByText(/ready for pickup/)).toBeInTheDocument();
   });
 
-  it('marks only the open medicines as dispensed after confirming', async () => {
+  it('after confirming, takes the open medicines from stock instead of only changing their status (QA-624)', async () => {
     showQueue(inProgressQueue());
     renderPage();
 
     await userEvent.click(within(rowFor('Test Patient')).getByRole('button', { name: 'Mark as dispensed' }));
     await userEvent.click(screen.getByRole('button', { name: 'Confirm dispensed' }));
 
-    expect(updatePharmacyDispensingTaskStatus).toHaveBeenCalledTimes(2);
-    expect(updatePharmacyDispensingTaskStatus).toHaveBeenCalledWith('task-a', 'dispensed');
-    expect(updatePharmacyDispensingTaskStatus).toHaveBeenCalledWith('task-b', 'dispensed');
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Mark as dispensed?' })).not.toBeInTheDocument());
+    const dialog = screen.getByRole('dialog', { name: 'Dispense from stock' });
+    expect(within(dialog).getAllByTestId('dispense-task').map((row) => row.textContent)).toEqual([
+      expect.stringContaining('Paracetamol'),
+      expect.stringContaining('Ibuprofen'),
+    ]);
+    expect(updatePharmacyDispensingTaskStatus).not.toHaveBeenCalledWith(expect.anything(), 'dispensed');
   });
 
   it('changes nothing when the pharmacist cancels or presses Escape', async () => {

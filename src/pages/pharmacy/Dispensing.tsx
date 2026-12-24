@@ -36,6 +36,7 @@ import {
   openDispensingTaskIds,
   prescriptionReference,
 } from './prescription-status';
+import { DispenseFromStockDialog } from './StockDialogs';
 
 type FilterType = 'all' | 'new' | 'in_progress' | 'on_hold' | 'dispensed' | 'picked_up' | 'cancelled';
 type SortType = 'newest' | 'oldest' | 'patient' | 'status';
@@ -317,6 +318,8 @@ export const PharmacyDispensing = () => {
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const sortMenuRef = useRef<HTMLDivElement>(null);
   const [holdModalRow, setHoldModalRow] = useState<PrescriptionListRow | null>(null);
+  // QA-624 / B-P07: dispensing takes the medicines from stock; the pharmacist confirms the stock item.
+  const [dispenseRow, setDispenseRow] = useState<PrescriptionListRow | null>(null);
   const [holdReason, setHoldReason] = useState('');
   const [holdNote, setHoldNote] = useState('');
   const [sendChangeRequest, setSendChangeRequest] = useState(true);
@@ -499,6 +502,12 @@ export const PharmacyDispensing = () => {
     }
     const nextStatus = nextStatusFor(status);
     if (!nextStatus) return;
+    if (nextStatus === 'dispensed') {
+      setActionError(null);
+      setActionNotice(null);
+      setDispenseRow(row);
+      return;
+    }
     // QA-251: only the medicines still open; dispensed, picked up and cancelled ones stay as they are.
     const taskIds = openDispensingTaskIds(row.tasks);
     if (taskIds.length === 0) return;
@@ -506,12 +515,9 @@ export const PharmacyDispensing = () => {
     setActionNotice(null);
     setBusyId(row.id);
     try {
+      // "Dispensed" goes through the stock dialog above (QA-624).
       const workflowStatus: Parameters<typeof updatePharmacyDispensingTaskStatus>[1] =
-        nextStatus === 'in_progress'
-          ? 'in_progress'
-          : nextStatus === 'dispensed'
-            ? 'dispensed'
-            : 'on_hold';
+        nextStatus === 'in_progress' ? 'in_progress' : 'on_hold';
       await Promise.all(taskIds.map((taskId) => updatePharmacyDispensingTaskStatus(taskId, workflowStatus)));
       refetch();
     } catch (error) {
@@ -1074,6 +1080,37 @@ export const PharmacyDispensing = () => {
         </div>,
         document.body
       ) : null}
+      {dispenseRow
+        ? createPortal(
+            <DispenseFromStockDialog
+              reference={`${prescriptionReference(dispenseRow.id)} · ${dispenseRow.patientName}`}
+              tasks={
+                (data?.queue ?? []).filter(
+                  (task) => task.workflowStatus === 'in_progress' && dispenseRow.tasks.some((rowTask) => rowTask.id === task.id)
+                )
+              }
+              items={data?.inventory ?? []}
+              onClose={() => {
+                setDispenseRow(null);
+                refetch();
+              }}
+              onDone={() => {
+                setDispenseRow(null);
+                setActionNotice(t('pharmacyStock.dispense.doneNotice'));
+                refetch();
+              }}
+              onHoldOutOfStock={() => {
+                const row = dispenseRow;
+                setDispenseRow(null);
+                setHoldModalRow(row);
+                setHoldReason('out_of_stock');
+                setHoldNote('');
+                setSendChangeRequest(false);
+              }}
+            />,
+            document.body
+          )
+        : null}
       {holdModalRow ? createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div

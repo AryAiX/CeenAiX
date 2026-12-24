@@ -30,6 +30,8 @@ export interface PharmacyFacilityProfile {
   workingHoursJson: Record<string, unknown> | null;
   logoUrl: string | null;
   description: string | null;
+  /** QA-623: when the CeenAiX super admin last confirmed the licence and DHA / NABIDH (null: never). */
+  regulatoryConfirmedAt?: string | null;
 }
 
 export interface PharmacyStaffMember {
@@ -160,6 +162,7 @@ interface OrganizationRow {
 }
 
 interface ProfileRow {
+  regulatory_confirmed_at?: string | null;
   display_name: string;
   license_number: string;
   license_valid_until: string | null;
@@ -664,7 +667,7 @@ export function usePharmacyPrescriptionQueue() {
     ] = await Promise.all([
       supabase
         .from('pharmacy_facility_profiles')
-        .select('display_name, license_number, license_valid_until, address, operating_hours, pharmacist_in_charge, dha_connected, nabidh_connected, phone, email, website, emergency_contact, working_hours_json, logo_url, description')
+        .select('display_name, license_number, license_valid_until, address, operating_hours, pharmacist_in_charge, dha_connected, nabidh_connected, phone, email, website, emergency_contact, working_hours_json, logo_url, description, regulatory_confirmed_at')
         .eq('organization_id', org.id)
         .maybeSingle(),
       fetchAllPages<StaffRow>((from, to) =>
@@ -852,6 +855,7 @@ export function usePharmacyPrescriptionQueue() {
             workingHoursJson: (profileResult.data as ProfileRow).working_hours_json,
             logoUrl: (profileResult.data as ProfileRow).logo_url,
             description: (profileResult.data as ProfileRow).description,
+            regulatoryConfirmedAt: (profileResult.data as ProfileRow).regulatory_confirmed_at ?? null,
           }
         : null,
       staff: staffResult.rows.map((staff) => ({

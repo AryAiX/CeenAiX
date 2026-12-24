@@ -134,6 +134,24 @@ describe('PharmacyProfile licence and DHA status (QA-291)', () => {
   });
 });
 
+describe('PharmacyProfile licence confirmation (QA-623)', () => {
+  it('says when CeenAiX confirmed the licence, as a Dubai date', () => {
+    showProfile({ dhaConnected: true, regulatoryConfirmedAt: '2026-12-24T21:30:00Z' } as never);
+    renderPage();
+    expect(screen.getByTestId('regulatory-confirmed')).toHaveTextContent('Licence and connections confirmed by CeenAiX on Dec 25, 2026');
+  });
+
+  it('says when it has not been confirmed yet, in English and Arabic', async () => {
+    showProfile({});
+    const { unmount } = renderPage();
+    expect(screen.getByTestId('regulatory-confirmed')).toHaveTextContent('Licence and connections not yet confirmed by CeenAiX');
+    unmount();
+    await i18n.changeLanguage('ar');
+    renderPage();
+    expect(screen.getByTestId('regulatory-confirmed')).toHaveTextContent('لم تؤكد CeenAiX الترخيص والربط بعد');
+  });
+});
+
 describe('PharmacyProfile logo upload (QA-292)', () => {
   const storage = () => {
     const bucket = {

@@ -96,6 +96,78 @@
       "pageOf": "Page {{page}} of {{total}}"
     }
   },
+  "pharmacyStock": {
+    "close": "Close",
+    "cancel": "Cancel",
+    "saving": "Saving…",
+    "inventoryNote": "Received stock is added here. Dispensing takes it from the batch that expires first and never from an expired batch.",
+    "receive": {
+      "open": "Receive stock",
+      "title": "Receive stock",
+      "item": "Medicine",
+      "newItem": "New medicine…",
+      "genericName": "Medicine name",
+      "brandName": "Brand name",
+      "strength": "Strength",
+      "dosageForm": "Form",
+      "unit": "Unit",
+      "batchNumber": "Batch number",
+      "quantity": "Quantity received",
+      "expiryDate": "Expiry date",
+      "unitCost": "Unit cost (AED)",
+      "supplier": "Supplier",
+      "save": "Add to stock",
+      "saved": "The stock was added."
+    },
+    "correct": {
+      "column": "Correct",
+      "open": "Correct",
+      "openFor": "Correct the quantity of batch {{batch}}",
+      "title": "Correct the stock",
+      "subtitle": "{{item}} · batch {{batch}} · now {{quantity}} {{unit}} · expires {{expiry}}",
+      "quantity": "Counted quantity",
+      "reason": "Reason",
+      "reasonPlaceholder": "For example: counted the shelf, 2 boxes damaged.",
+      "audited": "The change and its reason are saved in the audit log.",
+      "save": "Save correction",
+      "saved": "The correction was saved."
+    },
+    "dispense": {
+      "title": "Dispense from stock",
+      "intro": "Choose the stock each medicine comes from. The batch that expires first is used, never an expired one.",
+      "needed": "{{quantity}} needed",
+      "fromItem": "Stock for {{medicine}}",
+      "chooseItem": "Choose a stock item",
+      "itemOption": "{{name}} · {{quantity}} {{unit}} usable",
+      "notEnough": "Not enough usable stock: {{available}} available, {{needed}} needed.",
+      "noItem": "Choose the stock item this medicine comes from.",
+      "dispensed": "Dispensed",
+      "cannotDispense": "A medicine without enough usable stock can't be dispensed. Receive stock first, or put the prescription on hold.",
+      "holdOutOfStock": "Put on hold: out of stock",
+      "save": "Dispense",
+      "doneNotice": "Dispensed. The stock was updated."
+    },
+    "errors": {
+      "missingReceive": "Enter the medicine, batch number, quantity and expiry date.",
+      "missingCorrect": "Enter the counted quantity (0 or more) and a reason of at least 5 characters.",
+      "notEnoughStock": "There isn't enough usable stock for this medicine any more. Nothing was dispensed for it.",
+      "expired": "Expired stock can't be received. Enter an expiry date that has not passed.",
+      "batchExpiryMismatch": "This batch number is already in stock with another expiry date.",
+      "batchNumber": "Enter the batch number (at most 64 characters).",
+      "quantity": "Enter a quantity from 1 to 1,000,000.",
+      "countedQuantity": "Enter the counted quantity, from 0 to 1,000,000.",
+      "reason": "Enter the reason for the correction (5 to 500 characters).",
+      "sameQuantity": "The batch already has this quantity.",
+      "cost": "Enter a unit cost from 0 to 100,000 AED.",
+      "supplier": "The supplier name can be at most 120 characters.",
+      "medicineName": "Enter the medicine name (at most 120 characters).",
+      "notPreparing": "Only a medicine being prepared can be dispensed. The list now shows what is saved.",
+      "noQuantity": "This medicine has no quantity to dispense.",
+      "notAllowed": "Only this pharmacy's staff can change its stock.",
+      "notFound": "This item was not found. The list now shows what is saved.",
+      "generic": "The change could not be saved. Please try again."
+    }
+  },
   "system": {
     "accessDenied": {
       "badge": "Restricted Area",
@@ -1822,6 +1894,40 @@
         "pending": "Saved."
       }
     }
+  },
+  "adminPharmacyLicence": {
+    "open": "Licence & DHA",
+    "openFor": "Confirm licence and DHA / NABIDH for {{name}}",
+    "title": "Pharmacy licence and connections",
+    "close": "Close",
+    "loading": "Loading the current details…",
+    "lastConfirmed": "Last confirmed on {{date}}.",
+    "neverConfirmed": "Not confirmed by CeenAiX yet.",
+    "number": "Licence number",
+    "validUntil": "Licence valid until",
+    "connections": "Connections",
+    "dhaConnected": "DHA licence confirmed",
+    "nabidhConnected": "Connected to NABIDH",
+    "evidence": "How you checked",
+    "evidencePlaceholder": "For example: checked on the DHA register on 24 Dec, licence copy on file.",
+    "cancel": "Cancel",
+    "save": "Confirm",
+    "saving": "Saving…",
+    "saved": "The licence details of {{name}} were confirmed.",
+    "errors": {
+      "missing": "Enter the licence number, the expiry date and how you checked.",
+      "noPermission": "Only a super admin can confirm a pharmacy licence.",
+      "needsNumber": "Enter the licence number (at most 64 characters).",
+      "needsFutureExpiry": "Enter a licence expiry date that has not passed.",
+      "needsEvidence": "Describe how the licence was checked (at most 1000 characters).",
+      "notFound": "This pharmacy was not found.",
+      "loadFailed": "The current details could not be loaded.",
+      "saveFailed": "The details could not be saved. Please try again."
+    }
+  },
+  "pharmacyRegulatory": {
+    "confirmedOn": "Licence and connections confirmed by CeenAiX on {{date}}",
+    "notConfirmed": "Licence and connections not yet confirmed by CeenAiX"
   },
   "ai": {
     "errors": {
