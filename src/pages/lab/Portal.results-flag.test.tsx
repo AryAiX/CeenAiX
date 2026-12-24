@@ -84,6 +84,8 @@ describe('Lab results flag (QA-415)', () => {
         result_value: '5.6',
         result_unit: 'mmol/L',
         result_flag: null,
+        // QA-608: the instrument is saved with the result (none chosen here).
+        p_equipment_id: null,
       })
     );
     expect(supabase.rpc).not.toHaveBeenCalledWith('lab_save_item_result', expect.anything());

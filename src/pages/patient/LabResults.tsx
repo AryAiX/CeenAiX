@@ -49,6 +49,7 @@ import type { LabOrderItem } from '../../types';
 import { selectLabResultCitations } from '../../lib/medical-citations';
 import { MedicalSources } from '../../components/ai/MedicalSources';
 import { useAppLook } from '../../lib/app-look';
+import { CorrectedResultNote } from '../../components/CorrectedResultNote';
 
 type LabTab = 'recent' | 'trends' | 'history' | 'upcoming' | 'reports';
 
@@ -743,6 +744,8 @@ export const PatientLabResults: React.FC = () => {
                   >
                     <span className="min-w-0">
                       <b className="block text-base font-bold text-slate-900">{item.test_name}</b>
+                      {/* QA-619 (Q9): the lab corrected this released result. */}
+                      <CorrectedResultNote correctedAt={item.corrected_at} reason={item.correction_reason} />
                       {reference ? (
                         <span className="block text-[13px] text-slate-500">
                           {t('patientUi.labs.reference', { range: '' })}

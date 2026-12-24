@@ -314,6 +314,10 @@ export interface LabOrderItem extends BaseRecord {
   category_color: string | null;
   trend_direction: LabTrendDirection | null;
   reference_zones: LabReferenceZone[] | null;
+  /** QA-619 (Q9): the latest correction of a released result (null when never corrected). */
+  corrected_at?: string | null;
+  corrected_by_name?: string | null;
+  correction_reason?: string | null;
 }
 
 export type LabTrendDirection = 'improving' | 'worsening' | 'stable';

@@ -101,11 +101,13 @@ describe('Lab dashboard buttons (QA-390)', () => {
     expect(page).not.toHaveTextContent('CT Patient');
   });
 
-  it('has no "Submit All Pending" or "Generate Handoff Report"', () => {
+  it('has no "Submit All Pending" or disabled "Generate Handoff Report"', () => {
     const page = renderDashboard();
 
     expect(within(page).queryByRole('button', { name: /Submit All Pending/ })).not.toBeInTheDocument();
-    expect(within(page).queryByRole('button', { name: /Handoff/ })).not.toBeInTheDocument();
+    expect(within(page).queryByRole('button', { name: /Generate Handoff Report/ })).not.toBeInTheDocument();
+    // QA-609 (B-L08): the real handoff report (tested in Portal.dashboard-handoff.test.tsx).
+    expect(within(page).getByRole('button', { name: 'Handoff report' })).toBeEnabled();
   });
 
   it('is in Arabic', async () => {

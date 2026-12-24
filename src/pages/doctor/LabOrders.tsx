@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AlertTriangle, CalendarCheck, CheckCircle2, Clock, MessageSquare, Plus, Printer, Search, TestTube2, Users, X } from 'lucide-react';
+import { CorrectedResultNote } from '../../components/CorrectedResultNote';
 import { LabTestNameDisplay } from '../../components/LabTestNameDisplay';
 import { Skeleton } from '../../components/Skeleton';
 import { useDoctorLabOrders } from '../../hooks';
@@ -609,6 +610,8 @@ export const DoctorLabOrders: React.FC = () => {
                           secondaryClassName="mt-0.5 text-xs text-slate-500"
                         />
                         <p className="mt-1 text-xs text-slate-500">{item.test_code ?? t('doctor.labOrders.noCode')}</p>
+                        {/* QA-619 (Q9): the lab corrected this released result. */}
+                        <CorrectedResultNote correctedAt={item.corrected_at} reason={item.correction_reason} className="mt-1" />
                         {labResultValueText(item) || item.reference_range ? (
                           <p
                             className={`mt-2 font-mono text-sm font-bold ${

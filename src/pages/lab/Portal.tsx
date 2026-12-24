@@ -8,10 +8,12 @@ import {
   ChevronLeft,
   ClipboardCheck,
   ClipboardList,
+  Download,
   FileText,
   FlaskConical,
   Gauge,
   LogOut,
+  MessageSquare,
   Microscope,
   ScanLine,
   Search,
@@ -62,6 +64,8 @@ import { formatLabAgeGender, formatLabDayMonth, formatLabTat, formatLabTime } fr
 import { SAMPLE_STAGES, sampleStage, sampleStageBadge, type SampleStage } from './sample-stage';
 import { ReleaseConfirmDialog } from './ReleaseConfirmDialog';
 import { autoResultFlag, initialFlagChoice, RESULT_FLAG_CHOICES, resultFlagTone } from './result-flag';
+import { CorrectResultDialog, ResultCorrectionNote } from './ResultCorrection';
+import { isLabSupervisorRole } from './result-corrections';
 import { printTubeLabel } from './print-tube-label';
 import { labActionErrorMessage } from './lab-errors';
 import { QcLogDialog } from './QcLogDialog';
@@ -70,6 +74,15 @@ import { QcReviewDialog } from './QcReviewDialog';
 import { ReportSignDialog } from './ReportSignDialog';
 import { RejectImagingDialog, RejectOrderDialog } from './RejectOrderDialog';
 import { LabNotificationsPanel } from './LabNotifications';
+import { ContactDoctorDialog } from './ContactDoctorDialog';
+import { LabQueueExportDialog } from './LabQueueExportDialog';
+import { exportAnalyticsFigures } from './analytics-export';
+import { ResultInstrumentPicker } from './ResultInstrumentPicker';
+import { HandoffReportDialog } from './HandoffReportDialog';
+import { buildHandoffReport, type HandoffReport } from './handoff-report';
+import { resultInstrumentOptions } from './result-instrument';
+import { DEPARTMENT_ALL, DEPARTMENT_NONE, departmentLabel, queueDepartments, sampleMatchesDepartment } from './queue-export';
+import { MessagesWorkspace } from '../../components/MessagesWorkspace';
 
 // ============================================================================
 // Types
@@ -90,7 +103,8 @@ type LabPage =
   | 'analytics'
   | 'profile'
   | 'settings'
-  | 'notifications';
+  | 'notifications'
+  | 'messages';
 
 interface LabNavItem {
   page: LabPage;
@@ -168,6 +182,7 @@ const routeArea: Record<LabPage, 'portal' | 'laboratory' | 'radiology'> = {
   profile: 'portal',
   settings: 'portal',
   notifications: 'portal',
+  messages: 'portal',
 };
 
 const buildNavSections = (data: LabPortalData | null, t: TFunction, unreadNotifications = 0): LabNavSection[] => [
@@ -191,6 +206,8 @@ const buildNavSections = (data: LabPortalData | null, t: TFunction, unreadNotifi
         badge: unreadNotifications ? (unreadNotifications > 99 ? '99+' : unreadNotifications) : undefined,
         badgeTone: 'blue',
       },
+      // QA-606 (B-L02): conversations with ordering doctors (started from a lab order).
+      { page: 'messages', href: '/lab/messages', label: t('lab.frame.nav.messages'), icon: MessageSquare },
     ],
   },
   {
@@ -749,6 +766,9 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
   // QA-390: the priority and modality chips did nothing; they now filter the two lists.
   const [priorityFilter, setPriorityFilter] = useState<'all' | LabPriority>('all');
   const [modalityFilter, setModalityFilter] = useState<string>(ALL_MODALITIES);
+  // QA-609 (B-L08): the handoff report, a snapshot made when it is opened.
+  const [handoffReport, setHandoffReport] = useState<HandoffReport | null>(null);
+  const { profile } = useAuth();
   // QA-391: STAT first, then Urgent, then Routine (the newest first within each), like the queue.
   const queueSamples = (priorityFilter === 'all' ? samples : samples.filter((s) => s.priority === priorityFilter))
     .map((sample, index) => ({ sample, index }))
@@ -1166,7 +1186,19 @@ const DashboardView = ({ context }: { context: LabPageContext }) => {
             <p className="text-[11px] text-slate-500">
               {t('lab.home.volume.radiologyLine', { write: day.reportsToWrite, release: day.reportsToRelease })}
             </p>
-            {/* QA-390: "Generate Handoff Report" (disabled) removed: nothing generates one yet. */}
+            {/* QA-390 removed a disabled "Generate Handoff Report". QA-609 (B-L08): a shift handoff
+                report from the real data, printable or as a CSV, with no patient details. */}
+            <button
+              type="button"
+              onClick={() => setHandoffReport(buildHandoffReport(data, profile?.full_name))}
+              className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:border-indigo-200 hover:bg-indigo-50"
+            >
+              <ClipboardList className="h-3.5 w-3.5" aria-hidden="true" />
+              {t('lab.handoff.button')}
+            </button>
+            {handoffReport ? (
+              <HandoffReportDialog report={handoffReport} labSlug={data?.facility?.slug} onClose={() => setHandoffReport(null)} />
+            ) : null}
           </SectionCard>
         </div>
       </div>
@@ -1189,9 +1221,9 @@ const RESULTS_PAGE_STATUSES: ReadonlyArray<LabPortalSample['status']> = ['collec
 // "Released" matched reviewed orders, and "NABIDH Submitted" matched any order with a reference).
 type LabStatusFilter = SampleStage;
 
-// QA-398: the department filter guessed departments from test names. All were ticked at
-// the start, so a test matching no keyword (Vitamin D, Ferritin, LFT…) never showed, and
-// "hb" put HbA1c under Haematology. There is no department data, so it is removed for now.
+// QA-398 removed a department filter that guessed departments from test names (Vitamin D never
+// showed, "hb" put HbA1c under Haematology). QA-607 (B-L01) brings it back from the test
+// catalogue: one choice, "All departments" by default, listing only departments in the queue.
 
 const LabQueueFilterSidebar = ({
   isPhone = false,
@@ -1202,6 +1234,10 @@ const LabQueueFilterSidebar = ({
   onReset,
   searchQuery,
   setSearchQuery,
+  department,
+  setDepartment,
+  departments,
+  hasUncatalogued,
 }: {
   /** QA-405: full width under the filter button on a phone. */
   isPhone?: boolean;
@@ -1212,8 +1248,13 @@ const LabQueueFilterSidebar = ({
   onReset: () => void;
   searchQuery: string;
   setSearchQuery: (next: string) => void;
+  department: string;
+  setDepartment: (next: string) => void;
+  departments: readonly string[];
+  hasUncatalogued: boolean;
 }) => {
   const { t } = useTranslation();
+  const departmentOptions = [DEPARTMENT_ALL, ...departments, ...(hasUncatalogued && departments.length > 0 ? [DEPARTMENT_NONE] : [])];
   const toggleStatus = (status: LabStatusFilter) => {
     const next = new Set(statuses);
     if (next.has(status)) next.delete(status);
@@ -1278,6 +1319,26 @@ const LabQueueFilterSidebar = ({
           </div>
         </div>
 
+        {departments.length > 0 ? (
+          <div>
+            <div className="mb-2 text-[10px] font-black uppercase tracking-[0.18em] text-slate-400 rtl:tracking-normal">{t('lab.queueExport.department')}</div>
+            <div className="space-y-1" role="radiogroup" aria-label={t('lab.queueExport.department')}>
+              {departmentOptions.map((option) => (
+                <label key={option} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50">
+                  <input
+                    type="radio"
+                    name="lab-department-filter"
+                    checked={department === option}
+                    onChange={() => setDepartment(option)}
+                    className="h-3.5 w-3.5 border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                  />
+                  <span>{option === DEPARTMENT_ALL ? t('lab.queueExport.departmentAll') : departmentLabel(option, t)}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
         {/* QA-402: "Apply" removed: filters already apply as you change them. */}
         <div className="pt-2">
           <button type="button" onClick={onReset} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">{t('lab.queue.reset')}</button>
@@ -1293,6 +1354,15 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
   const [priority, setPriority] = useState<'all' | LabPriority>('all');
   const [statuses, setStatuses] = useState<Set<LabStatusFilter>>(() => new Set(SAMPLE_STAGES));
   const [searchQuery, setSearchQuery] = useState('');
+  const [department, setDepartment] = useState<string>(DEPARTMENT_ALL);
+  const [exportOpen, setExportOpen] = useState(false);
+  const departmentList = useMemo(() => queueDepartments(allSamples), [allSamples]);
+  // A department that left the queue (e.g. after a refresh) falls back to all.
+  const activeDepartment =
+    department === DEPARTMENT_ALL ||
+    (department === DEPARTMENT_NONE ? departmentList.hasUncatalogued : departmentList.departments.includes(department))
+      ? department
+      : DEPARTMENT_ALL;
   // QA-400: 50 at a time with "Show more" (was 25/50 per page with no next page).
   const [limit, setLimit] = useState(LAB_QUEUE_PAGE_SIZE);
   const [selectedSampleIds, setSelectedSampleIds] = useState<Set<string>>(new Set());
@@ -1313,6 +1383,7 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
       .filter((sample) => {
         if (priority !== 'all' && sample.priority !== priority) return false;
         if (statuses.size > 0 && !statuses.has(sampleStage(sample))) return false;
+        if (!sampleMatchesDepartment(sample, activeDepartment)) return false;
         if (query) {
           const haystack = normalizeSearchText(
             [sample.orderCode, sample.patientName, sample.doctorName ?? '', ...sample.testNames].join(' ')
@@ -1324,7 +1395,7 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
       .map((sample, index) => ({ sample, index }))
       .sort((left, right) => PRIORITY_RANK[left.sample.priority] - PRIORITY_RANK[right.sample.priority] || left.index - right.index)
       .map(({ sample }) => sample);
-  }, [allSamples, priority, statuses, searchQuery]);
+  }, [allSamples, priority, statuses, searchQuery, activeDepartment]);
 
   const visible = filtered.slice(0, limit);
   const remaining = Math.max(0, filtered.length - visible.length);
@@ -1334,6 +1405,7 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
     setPriority('all');
     setStatuses(new Set(SAMPLE_STAGES));
     setSearchQuery('');
+    setDepartment(DEPARTMENT_ALL);
     resetLimit();
   };
   // QA-396: only rows the database will really release (same rule as lab_release_order).
@@ -1398,8 +1470,19 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
         setSearchQuery(next);
         resetLimit();
       }}
+      department={activeDepartment}
+      setDepartment={(next) => {
+        setDepartment(next);
+        resetLimit();
+      }}
+      departments={departmentList.departments}
+      hasUncatalogued={departmentList.hasUncatalogued}
     />
   );
+
+  const exportDialog = exportOpen ? (
+    <LabQueueExportDialog samples={filtered} labSlug={context.data?.facility?.slug} onClose={() => setExportOpen(false)} />
+  ) : null;
 
   // QA-467: the queue showed only its table headers (or nothing on a phone) when it was empty.
   const queueEmpty =
@@ -1535,8 +1618,19 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
         {t('lab.queue.showing', { shown: visible.length, total: filtered.length })}
       </span>
       {/* QA-402: "Import Samples" removed (it only opened the results page). Removed for now.
-          QA-397: "Export CSV" removed (patient, doctor and clinic for every sample on one click,
-          no formula protection). Removed for now. */}
+          QA-397 removed a one-click "Export CSV" (patient, doctor and clinic for every sample, no
+          formula protection). QA-607 (B-L01): Export asks first, records the export, and writes
+          Excel-safe cells for the rows the filters show. */}
+      <div className="flex flex-wrap items-center gap-2">
+      <button type="button"
+        onClick={() => setExportOpen(true)}
+        disabled={filtered.length === 0}
+        data-testid="lab-queue-export-button"
+        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:border-indigo-200 hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        <Download className="h-3.5 w-3.5" aria-hidden="true" />
+        {t('lab.queueExport.button')}
+      </button>
       <button type="button"
         onClick={handleBulkRelease}
         disabled={releasableSelected.length === 0}
@@ -1544,6 +1638,7 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
       >
         {t('lab.release.bulkButton', { count: releasableSelected.length })}
       </button>
+      </div>
     </div>
   );
 
@@ -1616,6 +1711,7 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
         </ul>
         {showMore}
         {releaseDialog}
+        {exportDialog}
       </div>
     );
   }
@@ -1690,6 +1786,7 @@ const LabQueuePage = ({ context }: { context: LabPageContext }) => {
         </div>
       </div>
       {releaseDialog}
+      {exportDialog}
     </div>
   );
 };
@@ -1754,6 +1851,7 @@ const orderCardAccent = (priority: LabPriority, isCritical: boolean) => {
 };
 
 const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
+  const navigate = useNavigate();
   const allSamples = useMemo(() => context.data?.samples ?? [], [context.data?.samples]);
   const rejectedSamples = useMemo(
     () => context.data?.rejectedSamples ?? [],
@@ -1767,6 +1865,7 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
     setLimit(LAB_QUEUE_PAGE_SIZE);
   };
   const [rejectTarget, setRejectTarget] = useState<LabPortalSample | null>(null);
+  const [contactTarget, setContactTarget] = useState<LabPortalSample | null>(null);
   const { t, i18n } = useTranslation();
 
   const inTab = (id: OrderTab, sample: LabPortalSample) =>
@@ -1962,8 +2061,17 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
                 >
                   {t('lab.tubeLabel.button')}
                 </button>
-                {/* QA-409: "Contact Doctor" removed (an email with no recipient and the patient's name in
-                    the subject). Removed for now, until the doctor's contact is stored. */}
+                {/* QA-409: "Contact Doctor" was an email with no recipient and the patient's name in the subject.
+                    QA-606 (B-L02): an in-app message to the order's own doctor (the database picks the doctor). */}
+                {sample.doctorName ? (
+                  <button type="button"
+                    onClick={() => setContactTarget(sample)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                  >
+                    <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t('lab.contactDoctor.button')}
+                  </button>
+                ) : null}
                 {/* QA-406: only before results, with a required reason, in a dialog (was a browser prompt, any stage). */}
                 {canRejectLabOrder(sample) ? (
                   <button type="button"
@@ -2003,6 +2111,16 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
           onClose={() => setRejectTarget(null)}
         />
       ) : null}
+      {contactTarget ? (
+        <ContactDoctorDialog
+          sample={contactTarget}
+          onClose={() => setContactTarget(null)}
+          onSent={(conversationId) => {
+            setContactTarget(null);
+            navigate(`/lab/messages/${conversationId}`);
+          }}
+        />
+      ) : null}
     </div>
   );
 };
@@ -2013,7 +2131,10 @@ const LabOrdersPage = ({ context }: { context: LabPageContext }) => {
 
 const LabResultsPage = ({ context }: { context: LabPageContext }) => {
   const samples = context.data?.samples ?? [];
-  const candidates = samples.filter((s) => RESULTS_PAGE_STATUSES.includes(s.status));
+  // QA-619 (Q9): a lab supervisor may correct a released result, as a new recorded version, so a
+  // supervisor also sees doctor-reviewed orders here (read-only, with "Correct result").
+  const canCorrect = isLabSupervisorRole(context.data?.staff.find((member) => member.isMe)?.roleLabel);
+  const candidates = samples.filter((s) => RESULTS_PAGE_STATUSES.includes(s.status) || (canCorrect && s.status === 'reviewed'));
   // QA-402: the queue's "View" opens a sample with ?order=<id>.
   const [searchParams] = useSearchParams();
   const [selectedId, setSelectedId] = useState<string | null>(() => searchParams.get('order') ?? candidates[0]?.id ?? null);
@@ -2021,6 +2142,8 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
   const [resultDrafts, setResultDrafts] = useState<Record<string, string>>({});
   // QA-415: the flag per test ('' = Auto from the reference range).
   const [flagDrafts, setFlagDrafts] = useState<Record<string, LabResultFlag | ''>>({});
+  // QA-608 (B-L03): the instrument per test ('' = not recorded).
+  const [instrumentDrafts, setInstrumentDrafts] = useState<Record<string, string>>({});
   const { t: tr, i18n } = useTranslation();
   const [saving, setSaving] = useState<'idle' | 'draft'>('idle');
   const [resultsError, setResultsError] = useState<string | null>(null);
@@ -2045,13 +2168,18 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
   useEffect(() => {
     setResultDrafts({});
     setFlagDrafts({});
+    setInstrumentDrafts({});
     setResultsError(null);
     setResultsNotice(null);
   }, [selectedId2]);
 
   const flagChoiceFor = (test: LabPortalSample['tests'][number]) => flagDrafts[test.itemId] ?? initialFlagChoice(test);
+  const instrumentFor = (test: LabPortalSample['tests'][number]) => instrumentDrafts[test.itemId] ?? test.equipmentId ?? '';
+  const equipment = context.data?.equipment ?? [];
+  const qcRuns = context.data?.qcRuns ?? [];
   // QA-416: a released or reviewed order is read-only (the database refuses changes too).
   const isLocked = !!selected && (!!selected.releasedAt || selected.status === 'reviewed');
+  const [correcting, setCorrecting] = useState<LabPortalSample['tests'][number] | null>(null);
 
   const draftFor = (itemId: string, existing: string | null) =>
     resultDrafts[itemId] ?? existing ?? '';
@@ -2059,7 +2187,7 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
   // QA-415: each changed result is saved with its flag (the lab's choice, or Auto from the range).
   const persistDrafts = async () => {
     if (!selected) return [] as string[];
-    const changedIds = new Set([...Object.keys(resultDrafts), ...Object.keys(flagDrafts)]);
+    const changedIds = new Set([...Object.keys(resultDrafts), ...Object.keys(flagDrafts), ...Object.keys(instrumentDrafts)]);
     const saved: string[] = [];
     for (const test of selected.tests) {
       if (!changedIds.has(test.itemId)) continue;
@@ -2071,6 +2199,7 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
         resultValue: value,
         resultUnit: test.resultUnit,
         flag: choice === '' ? null : choice,
+        equipmentId: instrumentFor(test) || null,
       });
       saved.push(test.itemId);
     }
@@ -2091,6 +2220,14 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
       setResultsError(tr('lab.resultsRelease.cannotClear', { tests: cleared.map((test) => test.testName).join(', ') }));
       return;
     }
+    // QA-608: an instrument is saved with its result, so a test without a value can't take one yet.
+    const instrumentOnly = selected.tests.filter(
+      (test) => test.itemId in instrumentDrafts && draftFor(test.itemId, test.resultValue).trim() === ''
+    );
+    if (instrumentOnly.length > 0) {
+      setResultsError(tr('lab.resultInstrument.needsValue', { tests: instrumentOnly.map((test) => test.testName).join(', ') }));
+      return;
+    }
     setSaving('draft');
     try {
       const saved = await persistDrafts();
@@ -2098,6 +2235,7 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
       if (saved.length > 0) {
         setResultDrafts({});
         setFlagDrafts({});
+        setInstrumentDrafts({});
       }
     } catch (error) {
       setResultsError(labActionErrorMessage(error, tr));
@@ -2111,7 +2249,8 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
   // results saved first and opens the same confirmation as the queue (QA-396).
   const criticalItemIds = pendingCriticalItemIds(context.data?.criticalValues ?? []);
   const pendingCriticalTests = (selected?.tests ?? []).filter((test) => criticalItemIds.has(test.itemId)).map((test) => test.testName);
-  const hasUnsaved = Object.keys(resultDrafts).length > 0 || Object.keys(flagDrafts).length > 0;
+  const hasUnsaved =
+    Object.keys(resultDrafts).length > 0 || Object.keys(flagDrafts).length > 0 || Object.keys(instrumentDrafts).length > 0;
   const block = selected ? releaseBlock(selected, criticalItemIds) : null;
   const releaseHint = hasUnsaved ? tr('lab.resultsRelease.saveFirst') : block ? tr(`lab.release.block.${block}`) : null;
   const [releaseOpen, setReleaseOpen] = useState(false);
@@ -2250,8 +2389,8 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
 
           {/* Right: result entry */}
           <div className="space-y-4">
-            {/* QA-418: the instrument picker (saved nowhere) and the fixed "QC-2026-CH-044 ✅ QC PASS"
-                were removed. Removed for now. */}
+            {/* QA-418 removed an instrument picker that was saved nowhere and a fixed "QC PASS" line.
+                QA-608 (B-L03): each test below records its instrument, with that instrument's real QC status. */}
 
             <SectionCard>
               <div className="mb-3">
@@ -2293,6 +2432,19 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
                       <span className="text-xs text-slate-500">{t.resultUnit ?? '—'}</span>
                     </div>
                     <div className="mt-1.5 text-[10px] text-slate-500">{tr('lab.resultsPage.reference', { range: t.referenceText ?? '—' })}</div>
+                    <ResultInstrumentPicker
+                      testName={t.testName}
+                      value={instrumentFor(t)}
+                      options={resultInstrumentOptions(equipment, t.equipmentId)}
+                      qcRuns={qcRuns}
+                      disabled={isLocked}
+                      onChange={(next) =>
+                        setInstrumentDrafts((current) => {
+                          const rest = Object.fromEntries(Object.entries(current).filter(([itemId]) => itemId !== t.itemId));
+                          return next === (t.equipmentId ?? '') ? rest : { ...rest, [t.itemId]: next };
+                        })
+                      }
+                    />
                     {(() => {
                       const choice = flagChoiceFor(t);
                       const auto = autoResultFlag(draftFor(t.itemId, t.resultValue), t);
@@ -2323,6 +2475,17 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
                         </div>
                       );
                     })()}
+                    <ResultCorrectionNote test={t} />
+                    {isLocked && canCorrect && (t.resultValue ?? '').trim() !== '' ? (
+                      <button
+                        type="button"
+                        data-testid="correct-result"
+                        onClick={() => setCorrecting(t)}
+                        className="mt-2 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-50"
+                      >
+                        {tr('lab.resultCorrection.button')}
+                      </button>
+                    ) : null}
                   </div>
                 ))}
               </div>
@@ -2386,6 +2549,18 @@ const LabResultsPage = ({ context }: { context: LabPageContext }) => {
           </div>
         </div>
       </div>
+      {correcting ? (
+        <CorrectResultDialog
+          key={correcting.itemId}
+          test={correcting}
+          onClose={() => setCorrecting(null)}
+          onSaved={() => {
+            setCorrecting(null);
+            setResultsNotice(tr('lab.resultCorrection.saved'));
+            context.refresh();
+          }}
+        />
+      ) : null}
       {releaseOpen ? (
         <ReleaseConfirmDialog
           samples={[selected]}
@@ -4047,6 +4222,21 @@ const AnalyticsView = ({ data }: { data: LabPortalData | null }) => {
     percent: nabidhSummary.total > 0 ? Math.round((nabidhSentCount / nabidhSummary.total) * 100) : null,
   };
   const maxVol = Math.max(1, ...trends.map((day) => Math.max(showLab ? day.lab : 0, showRad ? day.rad : 0)));
+  const handleExport = () =>
+    exportAnalyticsFigures(
+      {
+        labName: data?.facility?.name,
+        period,
+        scope,
+        figures,
+        criticalCount: criticals.length,
+        criticalTiming,
+        criticalTargetMinutes: CRITICAL_NOTIFY_TARGET_MINUTES,
+        nabidh,
+      },
+      data?.facility?.slug,
+      t
+    );
 
   return (
     <div className="space-y-4">
@@ -4075,7 +4265,18 @@ const AnalyticsView = ({ data }: { data: LabPortalData | null }) => {
               {t(`lab.analytics.period.${p}`)}
             </button>
           ))}
-          {/* QA-450: "Export" saved every patient's name and status to a CSV file. Removed for now. */}
+          {/* QA-450 removed an "Export" that saved every patient's name and status. QA-607 (B-L07):
+              a CSV of the figures on screen only (counts, trend, top lists, notification times,
+              NABIDH counts), with no patient details. */}
+          <button
+            type="button"
+            onClick={handleExport}
+            data-testid="lab-analytics-export"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:border-indigo-200 hover:bg-indigo-50"
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            {t('lab.analyticsExport.button')}
+          </button>
         </div>
       </div>
 
@@ -4673,6 +4874,8 @@ const LabPageBody = ({ page, context }: { page: LabPage; context: LabPageContext
       return <SettingsPage data={context.data} />;
     case 'notifications':
       return <LabNotificationsPanel />;
+    case 'messages':
+      return <MessagesWorkspace role="lab" />;
     default:
       return null;
   }
@@ -4697,6 +4900,7 @@ export const LabAnalytics = () => <LabRoute page="analytics" />;
 export const LabProfile = () => <LabRoute page="profile" />;
 export const LabSettings = () => <LabRoute page="settings" />;
 export const LabNotifications = () => <LabRoute page="notifications" />;
+export const LabMessages = () => <LabRoute page="messages" />;
 
 export const LabReferrals = LabQueue;
 export const LabResultEntry = LabResults;
