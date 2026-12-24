@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   Calendar,
+  CalendarPlus,
   ChevronLeft,
   ClipboardList,
   HeartPulse,
@@ -17,6 +18,7 @@ import { MedicationNameDisplay } from '../../components/MedicationNameDisplay';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
 import { MedicationChangeQueue } from '../../components/medication-change/MedicationChangeQueue';
 import { useDoctorPatientDetail } from '../../hooks';
+import DoctorBookVisitDialog from './DoctorBookVisitDialog';
 import { useAuth } from '../../lib/auth-context';
 import {
   appointmentStatusLabel,
@@ -50,6 +52,9 @@ export const DoctorPatientDetail: React.FC = () => {
   const [showAllAppointments, setShowAllAppointments] = useState<boolean>(false);
   const [showAllPrescriptions, setShowAllPrescriptions] = useState<boolean>(false);
   const [showAllLabOrders, setShowAllLabOrders] = useState<boolean>(false);
+  // QA-621 (B-D03): the doctor books a visit for this patient.
+  const [bookOpen, setBookOpen] = useState(false);
+  const [bookedNotice, setBookedNotice] = useState<string | null>(null);
 
   const appointments = useMemo(() => data?.appointments ?? [], [data?.appointments]);
   const nextAppointment = useMemo(
@@ -174,6 +179,19 @@ export const DoctorPatientDetail: React.FC = () => {
         <h1 className="text-2xl font-bold text-slate-900">{patientName}</h1>
         <p className="mt-1 text-sm text-slate-500">{t('doctor.patientDetail.subtitle')}</p>
       </div>
+      {bookOpen && user?.id && patientId ? (
+        <DoctorBookVisitDialog
+          doctorId={user.id}
+          patientId={patientId}
+          patientName={patientName}
+          onClose={() => setBookOpen(false)}
+          onBooked={(message) => {
+            setBookOpen(false);
+            setBookedNotice(message);
+            void refetch();
+          }}
+        />
+      ) : null}
 
       <div className="space-y-6">
         <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
@@ -237,8 +255,26 @@ export const DoctorPatientDetail: React.FC = () => {
                   <TestTube2 className="h-4 w-4" />
                   <span>{t('doctor.patientDetail.createLabOrder')}</span>
                 </button>
+                {user?.id && patientId ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBookedNotice(null);
+                      setBookOpen(true);
+                    }}
+                    className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20"
+                  >
+                    <CalendarPlus className="h-4 w-4" />
+                    <span>{t('doctorBooking.button')}</span>
+                  </button>
+                ) : null}
               </div>
             </div>
+            {bookedNotice ? (
+              <p role="status" className="mt-4 rounded-xl bg-white/15 px-4 py-2 text-sm font-semibold text-white">
+                {bookedNotice}
+              </p>
+            ) : null}
           </div>
 
           <div className="grid gap-4 p-6 md:grid-cols-4">
