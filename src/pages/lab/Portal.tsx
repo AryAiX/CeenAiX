@@ -46,6 +46,7 @@ import { CriticalNotifyDialog } from './CriticalNotifyDialog';
 import { MaintenanceDialog, MarkOnlineDialog } from './EquipmentDialogs';
 import { LanguageSwitcher } from '../../components/LanguageSwitcher';
 import { OpsSignOutDialog } from '../../components/OpsSignOutDialog';
+import { LabBookingSettingsCard } from './LabBookingSettings';
 import { licenceStatus, type LicenceStatus } from './licence-status';
 import { analyticsFigures, type AnalyticsPeriod, type AnalyticsScope } from './analytics-figures';
 import {
@@ -4593,6 +4594,8 @@ const SettingsPage = ({ data }: { data: LabPortalData | null }) => {
 
   return (
     <div className="space-y-4">
+      {/* QA-625 (B-M10): patient booking windows, limit and preparation notes, in use. */}
+      <LabBookingSettingsCard labId={data?.facility?.id} />
       <p className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600" role="note">
         {t('lab.settings.notInUse')}
       </p>
