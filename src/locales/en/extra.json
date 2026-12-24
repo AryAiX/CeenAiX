@@ -2798,6 +2798,15 @@
       "resultedAt": "Resulted {{time}}",
       "resultedRecently": "Resulted recently",
       "reviewCritical": "Review critical result",
+      "criticalAck": {
+        "button": "Acknowledge result",
+        "saving": "Saving…",
+        "target": "Your target: acknowledge it now. Reminders follow at 15 and 30 minutes; at 60 minutes the lab supervisor and the clinic are told.",
+        "escalated": "Not acknowledged after 60 minutes: the lab supervisor and the clinic have been told.",
+        "acknowledgedAt": "Acknowledged on {{date}} at {{time}}",
+        "success": "Critical result acknowledged.",
+        "error": "Couldn't record the acknowledgement. Try again."
+      },
       "criticalResults": "Critical results",
       "scheduled": "Scheduled",
       "shownCount": "{{n}} shown",
@@ -4289,6 +4298,8 @@
       "labelFound": "Found",
       "foundAt": "{{time}} · {{ago}}",
       "markNotified": "Mark Doctor Notified",
+      "doctorAlerted": "Sent to the doctor in the app at {{time}}. Not acknowledged yet.",
+      "doctorEscalated": "Not acknowledged by the doctor: escalated to the supervisor and the clinic at {{time}}.",
       "openQueue": "Open in queue",
       "bannerHint": "Tell the ordering doctor, then record it here."
     },
@@ -5038,7 +5049,8 @@
       "titles": {
         "newLabOrder": "New lab order",
         "newImagingOrder": "New imaging order",
-        "reportReviewed": "Report reviewed"
+        "reportReviewed": "Report reviewed",
+        "criticalNotAcknowledged": "Critical result not acknowledged"
       }
     },
     "home": {

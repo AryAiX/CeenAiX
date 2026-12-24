@@ -239,6 +239,10 @@ export interface LabPortalCriticalValue {
   observedAt: string;
   /** QA-386: the lab order item (result) it came from; null for older rows. */
   labOrderItemId: string | null;
+  /** QA-618 (Q5): when the doctor was alerted in the app, acknowledged it, or it was escalated. */
+  doctorAlertedAt?: string | null;
+  acknowledgedAt?: string | null;
+  escalatedAt?: string | null;
 }
 
 export interface LabPortalTopMetric {
@@ -580,6 +584,10 @@ interface CriticalValueRow {
   observed_at: string;
   /** QA-386: the result this critical value came from (null for older rows). */
   lab_order_item_id?: string | null;
+  /** QA-618 (Q5): in-app alert to the doctor, acknowledgement and escalation. */
+  doctor_alerted_at?: string | null;
+  acknowledged_at?: string | null;
+  escalated_at?: string | null;
 }
 
 interface TopMetricRow {
@@ -1094,6 +1102,9 @@ export function useLabOpsPortal(userId: string | null | undefined) {
       status: row.status,
       observedAt: row.observed_at,
       labOrderItemId: row.lab_order_item_id ?? null,
+      doctorAlertedAt: row.doctor_alerted_at ?? null,
+      acknowledgedAt: row.acknowledged_at ?? null,
+      escalatedAt: row.escalated_at ?? null,
     }));
 
     const topMetrics = ((topMetricsData ?? []) as TopMetricRow[]).map((row) => ({
