@@ -24,6 +24,9 @@ export interface InsurancePayerProfile {
   avgProcessingHours: number | null;
   slaTargetStandardHours: number | null;
   slaTargetUrgentHours: number | null;
+  /** QA-616 (Q5): the insurer's own stricter pre-auth targets, in minutes (null = the standard 6 h / 24 h). */
+  preauthTargetOutpatientMinutes: number | null;
+  preauthTargetInpatientMinutes: number | null;
   claimsTodayTotalAed: number | null;
   claimsTodayCount: number | null;
   claimsTodayApprovedCount: number | null;
@@ -40,6 +43,8 @@ export interface InsurancePayerProfile {
   claimsBudgetPct: number | null;
   priorMonthGrowthPercent: number | null;
 }
+
+export type InsurancePreAuthRequestType = 'outpatient' | 'inpatient' | 'emergency';
 
 export interface InsurancePreAuthorization {
   id: string;
@@ -62,6 +67,8 @@ export interface InsurancePreAuthorization {
   isCeenaixEprescribed: boolean;
   requestedAt: string;
   slaDueAt: string;
+  /** QA-616 (Q5): outpatient / inpatient / emergency; the deadline follows from it (null = not set yet). */
+  requestType: InsurancePreAuthRequestType | null;
   /** When the pre-auth was approved or denied (null while open). */
   decisionAt: string | null;
   /** The officer's approval note or denial reason (QA-334). */
@@ -82,6 +89,13 @@ export interface InsuranceClaim {
   /** When the claim was approved or denied, and the officer's note or denial reason (QA-344). */
   adjudicatedAt?: string | null;
   adjudicationNote?: string | null;
+  /**
+   * QA-617 (Q5): payment target. Set by the database: 45 days after the first submission, 30 days
+   * after a resubmission (resubmittedAt). paidAt is when the insurer recorded the payment.
+   */
+  resubmittedAt?: string | null;
+  paymentDueAt?: string | null;
+  paidAt?: string | null;
 }
 
 export interface InsuranceMember {
@@ -108,6 +122,8 @@ export interface InsuranceFraudAlert {
   /** QA-356: when and why the alert was resolved (null while open). */
   resolvedAt?: string | null;
   resolutionNote?: string | null;
+  /** QA-604 (B-I03): amount recovered or prevented, recorded when resolving (null = not recorded). */
+  savingsAmountAed?: number | null;
 }
 
 export interface InsuranceNetworkProvider {
@@ -143,7 +159,13 @@ export interface InsuranceReportRun {
   storageUrl: string | null;
   /** QA-370: when the report run last changed. */
   updatedAt?: string | null;
+  /** QA-605 (B-I04): set on reports created in the portal (they have a file); null on older runs. */
+  reportKind?: InsuranceReportKind | null;
 }
+
+/** QA-605 (B-I04): the report files an insurer can create (totals only). */
+export type InsuranceReportKind = 'claims_summary' | 'pre_auth_summary';
+export const INSURANCE_REPORT_KINDS: readonly InsuranceReportKind[] = ['claims_summary', 'pre_auth_summary'];
 
 export interface InsuranceSetting {
   id: string;
@@ -200,6 +222,8 @@ interface PayerProfileRow {
   avg_processing_hours: number | string | null;
   sla_target_standard_hours: number | string | null;
   sla_target_urgent_hours: number | string | null;
+  preauth_target_outpatient_minutes?: number | string | null;
+  preauth_target_inpatient_minutes?: number | string | null;
   claims_today_total_aed: number | string | null;
   claims_today_count: number | null;
   claims_today_approved_count: number | null;
@@ -238,6 +262,7 @@ interface PreAuthRow {
   is_ceenaix_eprescribed: boolean | null;
   requested_at: string;
   sla_due_at: string;
+  request_type?: string | null;
   decision_at: string | null;
   decision_note: string | null;
 }
@@ -255,6 +280,9 @@ interface ClaimRow {
   submitted_at: string;
   adjudicated_at: string | null;
   adjudication_note: string | null;
+  resubmitted_at?: string | null;
+  payment_due_at?: string | null;
+  paid_at?: string | null;
 }
 
 interface MemberRow {
@@ -280,6 +308,7 @@ interface FraudRow {
   status: InsuranceFraudAlert['status'];
   resolved_at: string | null;
   resolution_note: string | null;
+  savings_amount_aed: number | string | null;
 }
 
 interface NetworkProviderRow {
@@ -312,6 +341,7 @@ interface ReportRunRow {
   status: InsuranceReportRun['status'];
   storage_url: string | null;
   updated_at: string | null;
+  report_kind: string | null;
 }
 
 interface SettingRow {
@@ -330,6 +360,9 @@ const toNumber = (value: number | string | null | undefined): number => {
   }
   return 0;
 };
+
+const isPreAuthRequestType = (value: unknown): value is InsurancePreAuthRequestType =>
+  value === 'outpatient' || value === 'inpatient' || value === 'emergency';
 
 const toNullableNumber = (value: number | string | null | undefined): number | null => {
   if (value == null) return null;
@@ -509,10 +542,14 @@ export async function adjudicateInsuranceClaim(
  * QA-328: resolving needs the officer's note (same rule as the database); no fixed
  * English notes. The function returns the updated row; no row means nothing was saved.
  */
+/** QA-604: the most an amount saved can be (numeric(12,2) in the database). */
+export const INSURANCE_FRAUD_SAVINGS_MAX_AED = 9_999_999_999.99;
+
 export async function updateInsuranceFraudAlertStatus(
   alertId: string,
   status: FraudAlertStatus,
-  resolutionNote: string | null = null
+  resolutionNote: string | null = null,
+  savingsAmountAed: number | null = null
 ): Promise<void> {
   const note = resolutionNote?.trim() ? resolutionNote.trim() : null;
   if (note && note.length > INSURANCE_DECISION_NOTE_MAX_LENGTH) {
@@ -521,10 +558,21 @@ export async function updateInsuranceFraudAlertStatus(
   if (status === 'resolved' && !note) {
     throw new Error('A note is required to resolve a fraud alert.');
   }
+  // QA-604 (B-I03): the amount recovered or prevented is optional and only recorded when resolving.
+  if (savingsAmountAed !== null) {
+    if (status !== 'resolved') {
+      throw new Error('An amount saved can only be recorded when resolving a fraud alert.');
+    }
+    if (!Number.isFinite(savingsAmountAed) || savingsAmountAed < 0 || savingsAmountAed > INSURANCE_FRAUD_SAVINGS_MAX_AED) {
+      throw new Error('The amount saved must be between 0 and 9,999,999,999.99 AED.');
+    }
+  }
   const { data, error } = await supabase.rpc('insurance_update_fraud_alert_status', {
     p_alert_id: alertId,
     p_status: status,
     p_resolution_note: status === 'resolved' ? note : null,
+    // Sent only with an amount, so a resolve without one keeps the 3-argument call.
+    ...(savingsAmountAed !== null ? { p_savings_amount_aed: Math.round(savingsAmountAed * 100) / 100 } : {}),
   });
   throwIfRpcError(error, INSURANCE_PORTAL_DECISION_ACTION_UNAVAILABLE_MESSAGE);
   const saved = data as { id?: string } | null;
@@ -586,7 +634,7 @@ export function useInsurancePortal() {
       supabase
         .from('insurance_payer_profiles')
         .select(
-          'display_name, arabic_name, regulator_name, active_members, members_gold, members_silver, members_basic, officer_name, officer_title, ai_auto_approval_percent, ai_auto_approval_change_percent, avg_processing_hours, sla_target_standard_hours, sla_target_urgent_hours, claims_today_total_aed, claims_today_count, claims_today_approved_count, claims_today_approved_aed, claims_today_pending_count, claims_today_pending_aed, claims_today_denied_count, claims_today_denied_aed, claims_today_appealed_count, claims_today_appealed_aed, daman_exposure_today_aed, claims_mtd_aed, claims_budget_aed, claims_budget_pct, prior_month_growth_percent'
+          'display_name, arabic_name, regulator_name, active_members, members_gold, members_silver, members_basic, officer_name, officer_title, ai_auto_approval_percent, ai_auto_approval_change_percent, avg_processing_hours, sla_target_standard_hours, sla_target_urgent_hours, preauth_target_outpatient_minutes, preauth_target_inpatient_minutes, claims_today_total_aed, claims_today_count, claims_today_approved_count, claims_today_approved_aed, claims_today_pending_count, claims_today_pending_aed, claims_today_denied_count, claims_today_denied_aed, claims_today_appealed_count, claims_today_appealed_aed, daman_exposure_today_aed, claims_mtd_aed, claims_budget_aed, claims_budget_pct, prior_month_growth_percent'
         )
         .eq('organization_id', org.id)
         .maybeSingle(),
@@ -594,7 +642,7 @@ export function useInsurancePortal() {
         supabase
           .from('insurance_pre_authorizations')
           .select(
-            'id, external_ref, patient_name, patient_age, patient_gender, plan_tier, plan_label, clinician_name, provider_name, procedure_name, procedure_icd_code, priority, status, requested_amount_aed, approved_amount_aed, coverage_label, coverage_percent, is_ceenaix_eprescribed, requested_at, sla_due_at, decision_at, decision_note'
+            'id, external_ref, patient_name, patient_age, patient_gender, plan_tier, plan_label, clinician_name, provider_name, procedure_name, procedure_icd_code, priority, status, requested_amount_aed, approved_amount_aed, coverage_label, coverage_percent, is_ceenaix_eprescribed, requested_at, sla_due_at, request_type, decision_at, decision_note'
           )
           .eq('organization_id', org.id)
           .order('sla_due_at', { ascending: true })
@@ -604,7 +652,9 @@ export function useInsurancePortal() {
       fetchAllPages((from, to) =>
         supabase
           .from('insurance_claims')
-          .select('id, external_ref, patient_name, plan_name, plan_tier, claim_type, provider_name, amount_aed, status, submitted_at, adjudicated_at, adjudication_note')
+          .select(
+            'id, external_ref, patient_name, plan_name, plan_tier, claim_type, provider_name, amount_aed, status, submitted_at, adjudicated_at, adjudication_note, resubmitted_at, payment_due_at, paid_at'
+          )
           .eq('organization_id', org.id)
           .order('submitted_at', { ascending: false })
           .order('id', { ascending: true })
@@ -622,7 +672,7 @@ export function useInsurancePortal() {
       fetchAllPages((from, to) =>
         supabase
           .from('insurance_fraud_alerts')
-          .select('id, external_ref, subject_name, subject_type, reason, score, exposure_amount_aed, severity, status, resolved_at, resolution_note')
+          .select('id, external_ref, subject_name, subject_type, reason, score, exposure_amount_aed, severity, status, resolved_at, resolution_note, savings_amount_aed')
           .eq('organization_id', org.id)
           .order('score', { ascending: false })
           .order('id', { ascending: true })
@@ -644,7 +694,7 @@ export function useInsurancePortal() {
         .order('utilization_percent', { ascending: false }),
       supabase
         .from('insurance_report_runs')
-        .select('id, report_name, period_label, status, storage_url, updated_at')
+        .select('id, report_name, period_label, status, storage_url, updated_at, report_kind')
         .eq('organization_id', org.id)
         .order('report_name', { ascending: true }),
       supabase
@@ -684,6 +734,8 @@ export function useInsurancePortal() {
             avgProcessingHours: toNullableNumber(profile.avg_processing_hours),
             slaTargetStandardHours: toNullableNumber(profile.sla_target_standard_hours),
             slaTargetUrgentHours: toNullableNumber(profile.sla_target_urgent_hours),
+            preauthTargetOutpatientMinutes: toNullableNumber(profile.preauth_target_outpatient_minutes ?? null),
+            preauthTargetInpatientMinutes: toNullableNumber(profile.preauth_target_inpatient_minutes ?? null),
             claimsTodayTotalAed: toNullableNumber(profile.claims_today_total_aed),
             claimsTodayCount: profile.claims_today_count,
             claimsTodayApprovedCount: profile.claims_today_approved_count,
@@ -722,6 +774,7 @@ export function useInsurancePortal() {
         isCeenaixEprescribed: row.is_ceenaix_eprescribed ?? false,
         requestedAt: row.requested_at,
         slaDueAt: row.sla_due_at,
+        requestType: isPreAuthRequestType(row.request_type) ? row.request_type : null,
         decisionAt: row.decision_at ?? null,
         decisionNote: row.decision_note ?? null,
       })),
@@ -738,6 +791,9 @@ export function useInsurancePortal() {
         submittedAt: row.submitted_at,
         adjudicatedAt: row.adjudicated_at ?? null,
         adjudicationNote: row.adjudication_note ?? null,
+        resubmittedAt: row.resubmitted_at ?? null,
+        paymentDueAt: row.payment_due_at ?? null,
+        paidAt: row.paid_at ?? null,
       })),
       members: ((memberResult.rows) as MemberRow[]).map((row) => ({
         id: row.id,
@@ -761,6 +817,10 @@ export function useInsurancePortal() {
         status: row.status,
         resolvedAt: row.resolved_at ?? null,
         resolutionNote: row.resolution_note ?? null,
+        savingsAmountAed:
+          row.savings_amount_aed === null || row.savings_amount_aed === undefined || row.savings_amount_aed === ''
+            ? null
+            : toNumber(row.savings_amount_aed),
       })),
       networkProviders: ((providerResult.rows) as NetworkProviderRow[]).map((row) => ({
         id: row.id,
@@ -790,6 +850,9 @@ export function useInsurancePortal() {
         status: row.status,
         storageUrl: row.storage_url,
         updatedAt: row.updated_at ?? null,
+        reportKind: (INSURANCE_REPORT_KINDS as readonly string[]).includes(row.report_kind ?? '')
+          ? (row.report_kind as InsuranceReportKind)
+          : null,
       })),
       settings: ((settingResult.data ?? []) as SettingRow[]).map((row) => ({
         id: row.id,

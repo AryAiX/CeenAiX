@@ -706,6 +706,15 @@ const CriticalBanner = ({
                 </div>
               ))}
             </dl>
+            {/* QA-618 (Q5): the doctor gets the result in the app, with reminders; 60 minutes without an
+                acknowledgement goes to the lab supervisor and the clinic. */}
+            {value.doctorAlertedAt ? (
+              <p data-testid="lab-critical-doctor-alert" className="mt-3 text-xs font-semibold text-red-800">
+                {value.escalatedAt
+                  ? t('lab.critical.doctorEscalated', { time: formatClinicTime(value.escalatedAt, i18n.language) })
+                  : t('lab.critical.doctorAlerted', { time: formatClinicTime(value.doctorAlertedAt, i18n.language) })}
+              </p>
+            ) : null}
             <div className="mt-3">
               <button
                 type="button"

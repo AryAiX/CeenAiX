@@ -166,9 +166,11 @@ export type {
 } from './use-pharmacy-prescription-queue';
 export {
   INSURANCE_DECISION_NOTE_MAX_LENGTH,
+  INSURANCE_FRAUD_SAVINGS_MAX_AED,
   INSURANCE_NO_MEMBERSHIP_MESSAGE,
   INSURANCE_PORTAL_DECISION_ACTION_UNAVAILABLE_MESSAGE,
   INSURANCE_PORTAL_DECISION_RPC_NAMES,
+  INSURANCE_REPORT_KINDS,
   adjudicateInsuranceClaim,
   approvePreAuthorization,
   denyPreAuthorization,
@@ -189,6 +191,8 @@ export type {
   InsurancePayerProfile,
   InsurancePortalData,
   InsurancePreAuthorization,
+  InsurancePreAuthRequestType,
+  InsuranceReportKind,
   InsuranceReportRun,
   InsuranceRiskSegment,
   InsuranceSetting,

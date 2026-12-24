@@ -31,6 +31,8 @@ const KNOWN_TITLES: Record<string, string> = {
   'New claim': 'newClaim',
   'Claim appealed': 'claimAppealed',
   'New fraud alert': 'newFraudAlert',
+  // QA-616 (Q5): sent once when an open pre-authorization passes its response target.
+  'Pre-authorization overdue': 'preAuthOverdue',
 };
 
 const titleFor = (t: TFunction, title: string) =>

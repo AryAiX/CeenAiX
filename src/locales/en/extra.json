@@ -2798,6 +2798,15 @@
       "resultedAt": "Resulted {{time}}",
       "resultedRecently": "Resulted recently",
       "reviewCritical": "Review critical result",
+      "criticalAck": {
+        "button": "Acknowledge result",
+        "saving": "Saving…",
+        "target": "Your target: acknowledge it now. Reminders follow at 15 and 30 minutes; at 60 minutes the lab supervisor and the clinic are told.",
+        "escalated": "Not acknowledged after 60 minutes: the lab supervisor and the clinic have been told.",
+        "acknowledgedAt": "Acknowledged on {{date}} at {{time}}",
+        "success": "Critical result acknowledged.",
+        "error": "Couldn't record the acknowledgement. Try again."
+      },
       "criticalResults": "Critical results",
       "scheduled": "Scheduled",
       "shownCount": "{{n}} shown",
@@ -4289,6 +4298,8 @@
       "labelFound": "Found",
       "foundAt": "{{time}} · {{ago}}",
       "markNotified": "Mark Doctor Notified",
+      "doctorAlerted": "Sent to the doctor in the app at {{time}}. Not acknowledged yet.",
+      "doctorEscalated": "Not acknowledged by the doctor: escalated to the supervisor and the clinic at {{time}}.",
       "openQueue": "Open in queue",
       "bannerHint": "Tell the ordering doctor, then record it here."
     },
@@ -5038,7 +5049,8 @@
       "titles": {
         "newLabOrder": "New lab order",
         "newImagingOrder": "New imaging order",
-        "reportReviewed": "Report reviewed"
+        "reportReviewed": "Report reviewed",
+        "criticalNotAcknowledged": "Critical result not acknowledged"
       }
     },
     "home": {
@@ -5821,8 +5833,9 @@
       "decidedInWindow_one": "Last {{days}} days · {{count}} decided",
       "decidedInWindow_other": "Last {{days}} days · {{count}} decided",
       "targets": "Your targets: {{targets}}",
-      "targetStandard": "{{hours}}h standard",
-      "targetUrgent": "{{hours}}h urgent",
+      "targetOutpatient": "{{time}} outpatient",
+      "targetInpatient": "{{time}} inpatient",
+      "targetEmergency": "emergency immediately",
       "targetSeparator": " · ",
       "overdueCount_one": "{{count}} overdue",
       "overdueCount_other": "{{count}} overdue",
@@ -5949,7 +5962,11 @@
         "pharmacy": "Pharmacy"
       },
       "resolvedOn": "Resolved {{date}}, {{time}}",
-      "resolutionNote": "Note: {{note}}"
+      "resolutionNote": "Note: {{note}}",
+      "savingsLabel": "Amount saved (AED), optional",
+      "savingsHint": "What was recovered or prevented. Leave empty if nothing was saved.",
+      "savingsNotNegative": "Enter 0 or more.",
+      "savingsRecorded": "Amount saved: {{amount}}"
     },
     "providers": {
       "colProvider": "Provider",
@@ -5992,7 +6009,139 @@
       "claimAlreadyDecided": "This claim has already been decided. Refresh the page to see the latest.",
       "claimAppealNotAllowed": "Only the patient or the provider can appeal a claim.",
       "fraudAlreadyResolved": "This fraud alert has already been resolved. Refresh the page to see the latest.",
-      "fraudMoveNotAllowed": "This fraud alert can't be changed this way. Refresh the page to see the latest."
+      "fraudMoveNotAllowed": "This fraud alert can't be changed this way. Refresh the page to see the latest.",
+      "savingsRange": "The amount saved must be between 0 and 9,999,999,999.99 AED."
+    },
+    "reportFiles": {
+      "intro": "Create a report from your claims or pre-authorizations. Reports have totals only, with no patient names.",
+      "createButton": "Create report",
+      "createTitle": "Create a report",
+      "kindLabel": "Report",
+      "kind": {
+        "claims_summary": "Claims summary",
+        "pre_auth_summary": "Pre-authorization summary"
+      },
+      "from": "From",
+      "to": "To",
+      "periodHint": "Dubai dates. Up to one year.",
+      "periodMissing": "Choose both dates.",
+      "periodOrder": "Choose a start date on or before the end date.",
+      "periodFuture": "The period can't end in the future.",
+      "periodTooLong": "The period can be one year at most.",
+      "privacy": "Totals by status and by provider only. No patient names or references. Each report and each download is recorded in the audit log.",
+      "create": "Create report",
+      "creating": "Creating…",
+      "cancel": "Cancel",
+      "download": "Download CSV",
+      "downloading": "Downloading…",
+      "downloadLabel": "Download {{name}}, {{period}}",
+      "failed": "Could not finish. Try again.",
+      "noPermission": "You don't have permission to use this insurer's reports.",
+      "noFile": "This report has no file.",
+      "totalsOnly": "Totals only, no patient data",
+      "status": {
+        "submitted": "Submitted",
+        "under_review": "Under review",
+        "approved": "Approved",
+        "denied": "Denied",
+        "appealed": "Appealed",
+        "review": "Under review",
+        "overdue": "Overdue"
+      },
+      "col": {
+        "report": "Report",
+        "insurer": "Insurer",
+        "period": "Period",
+        "generatedAt": "Created at (Dubai time)",
+        "contents": "Contents",
+        "status": "Status",
+        "count": "Count",
+        "amountClaimed": "Amount claimed (AED)",
+        "amountRequested": "Amount requested (AED)",
+        "amountApproved": "Amount approved (AED)",
+        "total": "Total",
+        "provider": "Provider",
+        "approvedCount": "Approved",
+        "deniedCount": "Denied"
+      }
+    },
+    "preAuthExport": {
+      "button": "Export CSV",
+      "title": "Export pre-authorizations",
+      "count_one": "The file will have {{count}} pre-authorization.",
+      "count_other": "The file will have {{count}} pre-authorizations.",
+      "privacy": "It includes patient names, doctors and procedures. Keep it safe. Each export is recorded in the audit log.",
+      "confirm": "Download CSV",
+      "exporting": "Exporting…",
+      "cancel": "Cancel",
+      "close": "Close",
+      "done_one": "Downloaded {{count}} pre-authorization.",
+      "done_other": "Downloaded {{count}} pre-authorizations.",
+      "doneTruncated_one": "Downloaded the first {{count}} pre-authorization (the most one export can hold).",
+      "doneTruncated_other": "Downloaded the first {{count}} pre-authorizations (the most one export can hold).",
+      "failed": "Could not export. Try again.",
+      "noPermission": "You don't have permission to export these pre-authorizations.",
+      "statusReview": "Under review",
+      "statusOverdue": "Overdue",
+      "statusApproved": "Approved",
+      "statusDenied": "Denied",
+      "col": {
+        "ref": "Reference",
+        "patient": "Patient",
+        "doctor": "Doctor",
+        "provider": "Clinic / provider",
+        "procedure": "Procedure",
+        "icd": "ICD code",
+        "priority": "Priority",
+        "status": "Status",
+        "requested": "Requested (AED)",
+        "approved": "Approved (AED)",
+        "requestedAt": "Requested at (Dubai time)",
+        "dueAt": "Due (Dubai time)",
+        "decidedAt": "Decided at (Dubai time)"
+      }
+    },
+    "preAuthTargets": {
+      "button": "Response targets",
+      "dialogTitle": "Response targets",
+      "dialogIntro": "Standard targets: elective outpatient 6 hours, elective inpatient 24 hours, emergency immediately. You can set a shorter target for your company, never a longer one.",
+      "type": {
+        "outpatient": "Outpatient",
+        "inpatient": "Inpatient",
+        "emergency": "Emergency"
+      },
+      "label": {
+        "outpatient": "Elective outpatient",
+        "inpatient": "Elective inpatient",
+        "emergency": "Emergency"
+      },
+      "setType": "Set type",
+      "changeType": "Change type",
+      "typeDialogTitle": "Request type",
+      "typeLabel": "Request type",
+      "typeDialogIntro": "The response deadline is worked out from the request type. You can change it while the request is open.",
+      "respondWithin": "Respond within {{time}}",
+      "respondImmediately": "Respond immediately",
+      "immediately": "Immediately",
+      "durationHours": "{{hours}}h",
+      "durationMinutes": "{{minutes}}m",
+      "durationHoursMinutes": "{{hours}}h {{minutes}}m",
+      "hoursLabel": "Hours",
+      "minutesLabel": "Minutes",
+      "standardHint": "Leave empty to use the standard ({{time}}).",
+      "emergencyFixed": "Immediately. This can't be changed.",
+      "inForce": "In force: outpatient {{outpatient}} · inpatient {{inpatient}} · emergency immediately",
+      "problemInvalid": "Enter whole hours and 0 to 59 minutes.",
+      "problemTooLoose": "A target can't be longer than the standard ({{time}}).",
+      "problemTooShort": "Enter at least 1 minute.",
+      "save": "Save",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "noPermission": "You don't have permission to change this.",
+      "tooLoose": "The target is outside the allowed range.",
+      "noProfile": "Your company profile isn't set up yet. Contact support.",
+      "alreadyDecided": "This pre-authorization has already been decided.",
+      "failed": "Couldn't save. Try again."
     },
     "preAuthPage": {
       "tabOpen": "Open",
@@ -6022,6 +6171,31 @@
       "noteApprove": "Note (optional)",
       "noteReview": "What needs reviewing",
       "noteDeny": "Reason for denial"
+    },
+    "claimPayment": {
+      "targetsLine": "Payment targets: {{first}} days after the first submission, {{resubmission}} days after a resubmission.",
+      "colPayment": "Payment",
+      "tabOverdue": "Payment overdue",
+      "payBy": "Pay by {{date}}",
+      "overdue": "Payment overdue (due {{date}})",
+      "paidOn": "Paid {{date}}",
+      "paidLate": "Paid late, {{date}}",
+      "noDueDate": "No payment target",
+      "targetFirst": "Target: 45 days from submission",
+      "targetResubmission": "Target: 30 days from resubmission",
+      "markPaid": "Mark as paid",
+      "dialogTitle": "Mark as paid",
+      "dialogIntro": "Record the day this claim was paid. It is saved with your name and can't be changed afterwards.",
+      "dateLabel": "Payment date (Dubai)",
+      "badDateHint": "Pick a day from {{start}} to {{today}}.",
+      "confirm": "Mark as paid",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "noPermission": "You don't have permission to record payments.",
+      "badDate": "The payment date must be between the submission date and today.",
+      "alreadyPaid": "This claim is already marked as paid.",
+      "notApproved": "Only an approved claim can be marked as paid.",
+      "failed": "Couldn't save. Try again."
     },
     "claimsPage": {
       "kpiTotal": "Total claim value",
@@ -6143,7 +6317,11 @@
       "avgLabel": "Average loss ratio",
       "avgValue": "{{percent}}%",
       "avgHelper": "Simple average of the segments, not weighted by size",
-      "title": "Risk Analytics"
+      "title": "Risk Analytics",
+      "savingsLabel": "Savings found",
+      "savingsHelper_one": "Recovered or prevented, recorded on {{count}} resolved alert",
+      "savingsHelper_other": "Recovered or prevented, recorded on {{count}} resolved alerts",
+      "savingsNone": "No amounts recorded yet. Add one when you resolve a fraud alert."
     },
     "networkPage": {
       "providersCaption": "In your provider list",
@@ -6193,10 +6371,7 @@
       "notActive": "Not active yet — this option doesn't change anything in the app yet.",
       "officer": "Payer contact",
       "slaTitle": "SLA targets",
-      "slaSource": "From your payer profile",
-      "slaStandard": "Standard",
-      "slaUrgent": "Urgent",
-      "hours": "{{hours}} h",
+      "slaSource": "Standard targets, or your own shorter ones",
       "category": {
         "general": "General",
         "aiAutomation": "AI & automation",
@@ -6274,7 +6449,8 @@
         "newPreAuth": "New pre-authorization",
         "newClaim": "New claim",
         "claimAppealed": "Claim appealed",
-        "newFraudAlert": "New fraud alert"
+        "newFraudAlert": "New fraud alert",
+        "preAuthOverdue": "Pre-authorization overdue"
       }
     }
   }

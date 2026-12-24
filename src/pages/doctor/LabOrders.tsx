@@ -6,7 +6,8 @@ import { AlertTriangle, CalendarCheck, CheckCircle2, Clock, MessageSquare, Plus,
 import { LabTestNameDisplay } from '../../components/LabTestNameDisplay';
 import { Skeleton } from '../../components/Skeleton';
 import { useDoctorLabOrders } from '../../hooks';
-import type { DoctorLabOrderRecord } from '../../hooks/use-doctor-lab-orders';
+import { acknowledgeCriticalResult, type DoctorLabOrderRecord } from '../../hooks/use-doctor-lab-orders';
+import { CriticalAcknowledge } from './CriticalAcknowledge';
 import { useAuth } from '../../lib/auth-context';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import { dateTimeFormatWithNumerals, formatLocaleDigits, labOrderStatusLabel, resolveLocale } from '../../lib/i18n-ui';
@@ -58,6 +59,8 @@ export const DoctorLabOrders: React.FC = () => {
   const [showPrintModal, setShowPrintModal] = useState(false);
   const [printLabOrderId, setPrintLabOrderId] = useState<string | null>(null);
   const [reviewBusyId, setReviewBusyId] = useState<string | null>(null);
+  // QA-618: the critical result being acknowledged.
+  const [ackBusyItemId, setAckBusyItemId] = useState<string | null>(null);
   const [actionFeedback, setActionFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
@@ -167,6 +170,23 @@ export const DoctorLabOrders: React.FC = () => {
       });
     } finally {
       setReviewBusyId(null);
+    }
+  };
+
+  const alertFor = (labOrder: DoctorLabOrderRecord, itemId: string) =>
+    labOrder.criticalAlerts?.find((alert) => alert.labOrderItemId === itemId);
+
+  const handleAcknowledge = async (itemId: string) => {
+    setActionFeedback(null);
+    setAckBusyItemId(itemId);
+    try {
+      await acknowledgeCriticalResult(itemId);
+      setActionFeedback({ type: 'success', message: t('doctor.labOrders.criticalAck.success') });
+      await refetch();
+    } catch {
+      setActionFeedback({ type: 'error', message: t('doctor.labOrders.criticalAck.error') });
+    } finally {
+      setAckBusyItemId(null);
     }
   };
 
@@ -353,6 +373,11 @@ export const DoctorLabOrders: React.FC = () => {
                         })
                       : t('doctor.labOrders.resultedRecently')}
                   </p>
+                  <CriticalAcknowledge
+                    alert={alertFor(firstCriticalOrder, firstCriticalItem.id)}
+                    busy={ackBusyItemId === firstCriticalItem.id}
+                    onAcknowledge={() => void handleAcknowledge(firstCriticalItem.id)}
+                  />
                 </div>
               </div>
               <button
@@ -644,6 +669,13 @@ export const DoctorLabOrders: React.FC = () => {
                             </span>
                           ) : null}
                         </div>
+                        {severity === 'critical' ? (
+                          <CriticalAcknowledge
+                            alert={alertFor(labOrder, item.id)}
+                            busy={ackBusyItemId === item.id}
+                            onAcknowledge={() => void handleAcknowledge(item.id)}
+                          />
+                        ) : null}
                       </div>
                       );
                     })}

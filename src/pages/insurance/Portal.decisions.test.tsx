@@ -48,6 +48,7 @@ const preAuth = (id: string, status: InsurancePreAuthorization['status']): Insur
   requestedAt: '2026-11-30T06:00:00.000Z',
   // Open rows: due far in the future unless saved as overdue (then long past), so tests don't depend on the clock.
   slaDueAt: status === 'overdue' ? '2026-11-01T00:00:00.000Z' : '2099-01-01T00:00:00.000Z',
+  requestType: null,
   decisionAt: status === 'approved' || status === 'denied' ? '2026-11-30T08:00:00.000Z' : null,
   decisionNote: null,
 });
@@ -242,6 +243,8 @@ describe('Dashboard KPI cards use real rows, not fixed profile numbers (QA-321)'
           avgProcessingHours: 4.2,
           slaTargetStandardHours: 8,
           slaTargetUrgentHours: 4,
+          preauthTargetOutpatientMinutes: null,
+          preauthTargetInpatientMinutes: null,
           claimsTodayTotalAed: 1247840,
           claimsTodayCount: 312,
           claimsTodayApprovedCount: 244,
@@ -331,6 +334,8 @@ describe('No DHA compliance claims or made-up SLA targets (QA-322)', () => {
     avgProcessingHours: null,
     slaTargetStandardHours: null as number | null,
     slaTargetUrgentHours: null as number | null,
+    preauthTargetOutpatientMinutes: null,
+    preauthTargetInpatientMinutes: null,
     claimsTodayTotalAed: null,
     claimsTodayCount: null,
     claimsTodayApprovedCount: null,
@@ -348,11 +353,20 @@ describe('No DHA compliance claims or made-up SLA targets (QA-322)', () => {
     priorMonthGrowthPercent: null,
   };
 
-  const showWith = (targets: { standard: number | null; urgent: number | null }) =>
+  const showWith = (
+    targets: { standard: number | null; urgent: number | null },
+    own: { outpatient: number | null; inpatient: number | null } = { outpatient: null, inpatient: null }
+  ) =>
     vi.mocked(useInsurancePortal).mockReturnValue({
       data: {
         ...data([{ ...preAuth('U1', 'overdue'), priority: 'urgent' }, preAuth('R1', 'review')]),
-        profile: { ...baseProfile, slaTargetStandardHours: targets.standard, slaTargetUrgentHours: targets.urgent },
+        profile: {
+          ...baseProfile,
+          slaTargetStandardHours: targets.standard,
+          slaTargetUrgentHours: targets.urgent,
+          preauthTargetOutpatientMinutes: own.outpatient,
+          preauthTargetInpatientMinutes: own.inpatient,
+        },
       },
       loading: false,
       error: null,
@@ -374,17 +388,19 @@ describe('No DHA compliance claims or made-up SLA targets (QA-322)', () => {
     expect(screen.getByText('The response time for this pre-authorization has passed.')).toBeInTheDocument();
   });
 
-  it("shows the payer's own targets when they are set", () => {
-    showWith({ standard: 8, urgent: 4 });
+  // QA-616 (Q5): the targets are now by request type (manager decision, 24 Dec 2026): the standard
+  // ones, or the payer's own shorter ones. The old 8h / 4h "standard / urgent" figures are gone.
+  it("shows the payer's own shorter targets when they are set", () => {
+    showWith({ standard: 8, urgent: 4 }, { outpatient: 240, inpatient: 750 });
     renderDashboard();
-    expect(screen.getByText('Your targets: 8h standard · 4h urgent')).toBeInTheDocument();
+    expect(screen.getByText('Your targets: 4h outpatient · 12h 30m inpatient · emergency immediately')).toBeInTheDocument();
     expect(screen.getByText('1 overdue')).toBeInTheDocument();
   });
 
-  it('invents no 4h / 8h targets when none are set', () => {
+  it('shows the standard targets when the payer has none, and no 4h / 8h', () => {
     showWith({ standard: null, urgent: null });
     renderDashboard();
-    expect(screen.queryByText(/Your targets/)).not.toBeInTheDocument();
+    expect(screen.getByText('Your targets: 6h outpatient · 24h inpatient · emergency immediately')).toBeInTheDocument();
     expect(screen.queryByText(/\b4h\b|\b8h\b/)).not.toBeInTheDocument();
   });
 });
@@ -509,6 +525,8 @@ describe('Claims chart and budget line come from the claims (QA-324)', () => {
           avgProcessingHours: null,
           slaTargetStandardHours: null,
           slaTargetUrgentHours: null,
+          preauthTargetOutpatientMinutes: null,
+          preauthTargetInpatientMinutes: null,
           claimsTodayTotalAed: null,
           claimsTodayCount: null,
           claimsTodayApprovedCount: null,
@@ -2322,7 +2340,7 @@ describe('Fraud page in English (QA-359)', () => {
   });
 });
 
-describe('Risk Analytics shows no made-up savings (QA-360)', () => {
+describe('Risk Analytics shows no made-up savings (QA-360, QA-604)', () => {
   beforeEach(() => {
     vi.mocked(useInsurancePortal).mockReturnValue({
       data: {
@@ -2338,15 +2356,16 @@ describe('Risk Analytics shows no made-up savings (QA-360)', () => {
     });
   });
 
-  it('has no "Savings found" figure built from fraud alert amounts', () => {
+  it('never builds "Savings found" from fraud alert amounts at risk', () => {
+    // QA-604: the card is back, but only adds amounts recorded when resolving (none here).
     render(
       <MemoryRouter>
         <InsuranceRiskAnalytics />
       </MemoryRouter>
     );
     const main = within(screen.getByRole('main'));
-    expect(main.queryByText(/Savings found/i)).not.toBeInTheDocument();
-    expect(main.queryByText(/7,400/)).not.toBeInTheDocument();
+    expect(main.queryByText(/7,400|6,400/)).not.toBeInTheDocument();
+    expect(screen.getByTestId('risk-savings')).toHaveTextContent('No amounts recorded yet.');
   });
 });
 
@@ -2422,7 +2441,8 @@ describe('Risk Analytics says what its figures are (QA-362)', () => {
     const main = within(screen.getByRole('main'));
     expect(main.getByText('No risk segments have been set up yet.')).toBeInTheDocument();
     expect(main.queryByText('0%')).not.toBeInTheDocument();
-    expect(main.getByText('—')).toBeInTheDocument();
+    // QA-604: "Savings found" also shows "—" with nothing recorded, so look in the average card.
+    expect(within(main.getByText('Average loss ratio').closest('article') as HTMLElement).getByText('—')).toBeInTheDocument();
   });
 });
 

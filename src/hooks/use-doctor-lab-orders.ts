@@ -7,13 +7,43 @@ import {
 } from '../lib/lab-test-catalog';
 import { useQuery } from './use-query';
 import { supabase } from '../lib/supabase';
+import { isCriticalLabItem } from '../lib/lab-severity';
 
 const patientFallback = () => i18n.t('shared.patient', { defaultValue: 'Patient' });
+
+/**
+ * QA-618 (Q5, B-D06): a critical result sent to the doctor. Acknowledging it is a separate, recorded
+ * step (opening the result is not acknowledging it).
+ */
+export interface DoctorCriticalAlert {
+  id: string;
+  labOrderItemId: string;
+  alertedAt: string | null;
+  acknowledgedAt: string | null;
+  escalatedAt: string | null;
+}
+
+interface CriticalAlertRow {
+  id: string;
+  lab_order_item_id: string | null;
+  doctor_alerted_at: string | null;
+  acknowledged_at: string | null;
+  escalated_at: string | null;
+}
 
 export interface DoctorLabOrderRecord extends LabOrder {
   patientName: string;
   patientEmail: string | null;
   items: LabOrderItem[];
+  /** QA-618: the critical results of this order sent to the doctor (newest first). */
+  criticalAlerts?: DoctorCriticalAlert[];
+}
+
+/** QA-618: acknowledge a critical result (only the ordering doctor; the database records who and when). */
+export async function acknowledgeCriticalResult(labOrderItemId: string): Promise<string | null> {
+  const { data, error } = await supabase.rpc('doctor_acknowledge_critical_result', { p_lab_order_item_id: labOrderItemId });
+  if (error) throw error;
+  return typeof data === 'string' ? data : null;
 }
 
 export function useDoctorLabOrders(userId: string | null | undefined) {
@@ -69,6 +99,32 @@ export function useDoctorLabOrders(userId: string | null | undefined) {
       await loadLabTestCatalogSuggestionRowsForLabOrderItems((labOrderItems ?? []) as LabOrderItem[])
     );
 
+    // QA-618: the alerts sent for this doctor's critical results (the ordering doctor may read them).
+    const criticalItemIds = hydratedLabOrderItems.filter((item) => isCriticalLabItem(item)).map((item) => item.id);
+    const alertsByItemId = new Map<string, DoctorCriticalAlert[]>();
+    if (criticalItemIds.length > 0) {
+      const { data: alertRows, error: alertError } = await supabase
+        .from('lab_portal_critical_values')
+        .select('id, lab_order_item_id, doctor_alerted_at, acknowledged_at, escalated_at')
+        .in('lab_order_item_id', criticalItemIds)
+        .order('observed_at', { ascending: false });
+      if (alertError) {
+        throw alertError;
+      }
+      for (const row of (alertRows ?? []) as CriticalAlertRow[]) {
+        if (!row.lab_order_item_id) continue;
+        const list = alertsByItemId.get(row.lab_order_item_id) ?? [];
+        list.push({
+          id: row.id,
+          labOrderItemId: row.lab_order_item_id,
+          alertedAt: row.doctor_alerted_at,
+          acknowledgedAt: row.acknowledged_at,
+          escalatedAt: row.escalated_at,
+        });
+        alertsByItemId.set(row.lab_order_item_id, list);
+      }
+    }
+
     const patientProfileById = new Map(
       (patientProfiles ?? []).map((profile) => [
         profile.user_id,
@@ -94,6 +150,7 @@ export function useDoctorLabOrders(userId: string | null | undefined) {
         patientName: patientProfile?.name ?? patientFallback(),
         patientEmail: patientProfile?.email ?? null,
         items: itemsByLabOrderId.get(labOrder.id) ?? [],
+        criticalAlerts: (itemsByLabOrderId.get(labOrder.id) ?? []).flatMap((item) => alertsByItemId.get(item.id) ?? []),
       };
     });
   }, [userId ?? '']);
