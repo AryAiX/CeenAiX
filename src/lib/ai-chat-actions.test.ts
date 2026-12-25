@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('./supabase', () => ({ supabase: {} }));
+vi.mock('./supabase', () => ({ supabase: { rpc: vi.fn() } }));
 
-import { buildAiChatTranscript, shareOrCopyText } from './ai-chat-actions';
+import { buildAiChatTranscript, hideAiChat, shareOrCopyText } from './ai-chat-actions';
+import { supabase } from './supabase';
 
 const originalShare = Object.getOwnPropertyDescriptor(navigator, 'share');
 const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
@@ -59,5 +60,17 @@ describe('buildAiChatTranscript', () => {
     expect(text).toBe(
       ['Chat', 'Exported today', '', 'You (09:30):', 'Question?', '', 'Ceen Agent (09:30):', 'Answer.', '', 'Check with your care team.'].join('\n')
     );
+  });
+});
+
+describe('hideAiChat (QA-643)', () => {
+  it('asks the database to hide the chat, and only believes a clear yes', async () => {
+    vi.mocked(supabase.rpc).mockResolvedValueOnce({ data: true, error: null } as never);
+    await expect(hideAiChat('chat-1')).resolves.toBeUndefined();
+    expect(supabase.rpc).toHaveBeenCalledWith('patient_hide_ai_chat', { p_session_id: 'chat-1' });
+    vi.mocked(supabase.rpc).mockResolvedValueOnce({ data: null, error: null } as never);
+    await expect(hideAiChat('chat-1')).rejects.toThrow();
+    vi.mocked(supabase.rpc).mockResolvedValueOnce({ data: null, error: { message: 'This chat was not found.' } } as never);
+    await expect(hideAiChat('chat-1')).rejects.toThrow('This chat was not found.');
   });
 });

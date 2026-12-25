@@ -427,6 +427,8 @@ export interface AiChatSession {
   ended_at: string | null;
   context_patient_id: string | null;
   created_at: string;
+  /** QA-643: when the patient deleted the chat. App users never get these rows. */
+  hidden_at?: string | null;
 }
 
 export interface AiChatMessage {
