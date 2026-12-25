@@ -4269,7 +4269,6 @@
         "portalName": "Super Admin Portal",
         "signOut": "Sign Out",
         "breadcrumb": "Admin Portal",
-        "openAudit": "Open audit log",
         "tabSuffix": "CeenAiX Admin",
         "search": {
           "label": "Search doctors, organizations and patients",
@@ -4298,9 +4297,44 @@
           }
         }
       },
+      "notifications": {
+        "unreadTitle": "Unread notifications",
+        "refresh": "Refresh",
+        "markAllRead": "Mark all as read",
+        "listTitle": "All notifications",
+        "filter": "Show",
+        "filterAll": "All",
+        "filterUnread_one": "Unread ({{formatted}})",
+        "filterUnread_other": "Unread ({{formatted}})",
+        "loading": "Loading…",
+        "empty": "No notifications yet",
+        "emptyUnread": "No unread notifications",
+        "unreadBadge": "Unread",
+        "open": "Open",
+        "markRead": "Mark as read",
+        "dismiss": "Dismiss",
+        "dismissLabel": "Dismiss \"{{title}}\"",
+        "loadFailed": "Could not load the notifications. Please try again.",
+        "updateFailed": "Could not update the notifications. Please try again.",
+        "emptyHint": "Licences to review or about to expire, new organizations, incidents, failed NABIDH submissions and failed health checks will appear here.",
+        "retry": "Try again",
+        "bell_zero": "Notifications, none unread",
+        "bell_one": "Notifications, {{formatted}} unread",
+        "bell_other": "Notifications, {{formatted}} unread",
+        "titles": {
+          "licenceToReview": "Licence to review",
+          "newOrganization": "New organization",
+          "incidentOpened": "Incident opened",
+          "nabidhFailed": "NABIDH submissions failed",
+          "licenceExpiring": "Licence expires soon",
+          "healthCheckFailed": "Health check failed",
+          "monitorStopped": "Health monitor stopped"
+        }
+      },
       "nav": {
         "items": {
           "dashboard": "Dashboard",
+          "notifications": "Notifications",
           "patients": "Patients",
           "doctors": "Doctors",
           "organizations": "Organizations",
@@ -4319,6 +4353,7 @@
         },
         "titles": {
           "dashboard": "Platform Dashboard",
+          "notifications": "Notifications",
           "patients": "Patients",
           "doctors": "Doctors",
           "organizations": "Organizations",

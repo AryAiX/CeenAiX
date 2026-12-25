@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import {
@@ -80,6 +80,7 @@ import { OrgEditDialog } from './OrgEditDialog';
 import { OrgMembersDialog } from './OrgMembersDialog';
 import { OrgStatusDialog } from './OrgStatusDialog';
 import { useRoleLabel } from './admin-roles';
+import { AdminNotificationsView } from './AdminNotifications';
 import { AiUsageSection } from './AiUsageSection';
 import { DashboardAttention } from './DashboardAttention';
 import { DashboardTiles } from './DashboardTiles';
@@ -95,6 +96,7 @@ import { AdminFrameSearch } from './AdminFrameSearch';
 import { useSearchFromLink } from './frame-search';
 import { isNotSetUp, monitorIsSilent, troubledCount, useCurrentServiceHealth } from './service-health';
 import { adminActionErrorMessage } from './admin-errors';
+import { useAdminUnreadNotifications } from '../../hooks/use-admin-notifications';
 import { useIsPhone } from '../../hooks/use-is-phone';
 import { formatClinicDate, formatClinicTime } from '../../lib/clinic-booking-time';
 import { formatLocaleCurrency, formatLocaleDigits } from '../../lib/i18n-ui';
@@ -105,6 +107,7 @@ import { formatLocaleCurrency, formatLocaleDigits } from '../../lib/i18n-ui';
 
 type AdminPage =
   | 'dashboard'
+  | 'notifications'
   | 'patients'
   | 'doctors'
   | 'organizations'
@@ -159,7 +162,11 @@ const compactBadge = (value: number | undefined) => {
 };
 
 // QA-526: menu labels and section headings come from the page language.
-const buildAdminSections = (context: AdminContext, t: TFunction): AdminNavSection[] => {
+const buildAdminSections = (
+  context: AdminContext,
+  t: TFunction,
+  unreadBadge: string | undefined
+): AdminNavSection[] => {
   return [
     {
       label: t('admin.portal.nav.sections.overview'),
@@ -170,6 +177,15 @@ const buildAdminSections = (context: AdminContext, t: TFunction): AdminNavSectio
           label: t('admin.portal.nav.items.dashboard'),
           icon: BarChart3,
           // QA-523: the badge counted seeded "issues".
+        },
+        // QA-630: the admin's own notifications, with the unread count.
+        {
+          page: 'notifications',
+          href: '/admin/notifications',
+          label: t('admin.portal.nav.items.notifications'),
+          icon: Bell,
+          badge: unreadBadge,
+          badgeTone: 'blue',
         },
       ],
     },
@@ -402,8 +418,14 @@ const AdminShell = ({
   const { profile, signOut } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const { t } = useTranslation();
-  const sections = useMemo(() => buildAdminSections(context, t), [context, t]);
+  const { t, i18n } = useTranslation();
+  const unread = useAdminUnreadNotifications() ?? 0;
+  const unreadBadge = unread > 0 ? (unread > 99 ? '99+' : formatLocaleDigits(unread, i18n.language)) : undefined;
+  const bellLabel = t('admin.portal.notifications.bell', {
+    count: unread,
+    formatted: formatLocaleDigits(unread, i18n.language),
+  });
+  const sections = useMemo(() => buildAdminSections(context, t, unreadBadge), [context, t, unreadBadge]);
   // QA-523: the signed-in admin's own name (it showed the seeded "Dr. Parnia Yazdkhasti · CEO &
   // Co-Founder · AryAiX LLC" to every admin).
   const displayName = profile?.full_name?.trim() || t('admin.portal.frame.superAdmin');
@@ -496,15 +518,26 @@ const AdminShell = ({
           </div>
           <div className="flex shrink-0 items-center gap-3">
             {/* QA-523: "N active sessions" (the user count) and "N issues detected" (seeded) are removed. */}
-            <button
-              type="button"
-              onClick={() => navigate('/admin/audit')}
-              className="relative rounded-xl border border-slate-200 p-2 text-slate-500 hover:bg-slate-100"
-              aria-label={t('admin.portal.frame.openAudit')}
-              title={t('admin.portal.frame.openAudit')}
+            {/* QA-630: the bell opened the audit log, which stays in the menu. */}
+            <Link
+              to="/admin/notifications"
+              aria-label={bellLabel}
+              title={bellLabel}
+              aria-current={page === 'notifications' ? 'page' : undefined}
+              className={`relative rounded-xl border p-2 hover:bg-slate-100 ${
+                page === 'notifications' ? 'border-teal-200 bg-teal-50 text-teal-700' : 'border-slate-200 text-slate-500'
+              }`}
             >
-              <Bell className="h-4 w-4" />
-            </button>
+              <Bell className="h-4 w-4" aria-hidden="true" />
+              {unreadBadge ? (
+                <span
+                  className="absolute -end-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-blue-600 px-1 text-[9px] font-bold text-white"
+                  aria-hidden="true"
+                >
+                  {unreadBadge}
+                </span>
+              ) : null}
+            </Link>
             <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-purple-500 to-fuchsia-600 text-sm font-bold text-white">
               {initials}
             </div>
@@ -3058,6 +3091,7 @@ const AdminBody = ({ page, context }: { page: AdminPage; context: AdminContext }
     );
   }
   if (page === 'dashboard') return <DashboardView context={context} />;
+  if (page === 'notifications') return <AdminNotificationsView />;
   if (page === 'patients') return <PatientsView />;
   if (page === 'doctors') return <DoctorsView />;
   if (page === 'organizations') return <OrganizationsView context={context} />;
@@ -3088,6 +3122,7 @@ const AdminRoute = ({ page }: { page: AdminPage }) => {
 };
 
 export const AdminDashboard = () => <AdminRoute page="dashboard" />;
+export const AdminNotifications = () => <AdminRoute page="notifications" />;
 export const AdminPatients = () => <AdminRoute page="patients" />;
 export const AdminDoctors = () => <AdminRoute page="doctors" />;
 export const AdminOrganizations = () => <AdminRoute page="organizations" />;

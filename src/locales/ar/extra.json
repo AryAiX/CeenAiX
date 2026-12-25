@@ -4539,7 +4539,6 @@
         "portalName": "بوابة مسؤول النظام",
         "signOut": "تسجيل الخروج",
         "breadcrumb": "بوابة المسؤول",
-        "openAudit": "فتح سجل التدقيق",
         "tabSuffix": "إدارة CeenAiX",
         "search": {
           "label": "البحث عن الأطباء والمؤسسات والمرضى",
@@ -4596,9 +4595,51 @@
           }
         }
       },
+      "notifications": {
+        "unreadTitle": "الإشعارات غير المقروءة",
+        "refresh": "تحديث",
+        "markAllRead": "تعليم الكل كمقروء",
+        "listTitle": "كل الإشعارات",
+        "filter": "عرض",
+        "filterAll": "الكل",
+        "filterUnread_zero": "غير المقروءة ({{formatted}})",
+        "filterUnread_one": "غير المقروءة ({{formatted}})",
+        "filterUnread_two": "غير المقروءة ({{formatted}})",
+        "filterUnread_few": "غير المقروءة ({{formatted}})",
+        "filterUnread_many": "غير المقروءة ({{formatted}})",
+        "filterUnread_other": "غير المقروءة ({{formatted}})",
+        "loading": "جارٍ التحميل…",
+        "empty": "لا توجد إشعارات بعد",
+        "emptyUnread": "لا توجد إشعارات غير مقروءة",
+        "unreadBadge": "غير مقروء",
+        "open": "فتح",
+        "markRead": "تعليم كمقروء",
+        "dismiss": "إخفاء",
+        "dismissLabel": "إخفاء \"{{title}}\"",
+        "loadFailed": "تعذّر تحميل الإشعارات. يُرجى المحاولة مرة أخرى.",
+        "updateFailed": "تعذّر تحديث الإشعارات. يُرجى المحاولة مرة أخرى.",
+        "emptyHint": "ستظهر هنا التراخيص التي تحتاج إلى مراجعة أو توشك على الانتهاء، والمؤسسات الجديدة، والحوادث، وعمليات الإرسال الفاشلة إلى نابض، وفحوصات الصحة الفاشلة.",
+        "retry": "حاول مرة أخرى",
+        "bell_zero": "الإشعارات، لا يوجد غير مقروء",
+        "bell_one": "الإشعارات، إشعار واحد غير مقروء",
+        "bell_two": "الإشعارات، إشعاران غير مقروءين",
+        "bell_few": "الإشعارات، {{formatted}} إشعارات غير مقروءة",
+        "bell_many": "الإشعارات، {{formatted}} إشعارًا غير مقروء",
+        "bell_other": "الإشعارات، {{formatted}} إشعار غير مقروء",
+        "titles": {
+          "licenceToReview": "ترخيص بحاجة إلى مراجعة",
+          "newOrganization": "مؤسسة جديدة",
+          "incidentOpened": "تم فتح حادثة",
+          "nabidhFailed": "تعذّر الإرسال إلى نابض",
+          "licenceExpiring": "ترخيص يوشك على الانتهاء",
+          "healthCheckFailed": "فشل فحص الصحة",
+          "monitorStopped": "توقف نظام مراقبة الصحة"
+        }
+      },
       "nav": {
         "items": {
           "dashboard": "لوحة المعلومات",
+          "notifications": "الإشعارات",
           "patients": "المرضى",
           "doctors": "الأطباء",
           "organizations": "المؤسسات",
@@ -4617,6 +4658,7 @@
         },
         "titles": {
           "dashboard": "لوحة معلومات المنصة",
+          "notifications": "الإشعارات",
           "patients": "المرضى",
           "doctors": "الأطباء",
           "organizations": "المؤسسات",
