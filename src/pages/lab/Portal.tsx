@@ -22,6 +22,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useIsPhone } from '../../hooks/use-is-phone';
+import { LabScanButton } from './LabScanButton';
 import { useAuth } from '../../lib/auth-context';
 import { clinicTodayKey, formatClinicTime } from '../../lib/clinic-booking-time';
 import { CLINIC_TIME_ZONE, calendarDayKeyInTimeZone, formatLocaleDigits, formatRelativeTime } from '../../lib/i18n-ui';
@@ -263,6 +264,8 @@ const PageHeader = ({
       <div className="ms-auto flex items-center gap-2">
         {/* QA-462: the lab portal had no language switch. */}
         <LanguageSwitcher dense />
+        {/* QA-626 (B-P01): scan a tube label; opens only samples in this lab's list. */}
+        <LabScanButton samples={context.data?.samples ?? []} />
         {/* QA-463: "All / Lab Only / Radiology Only" looked like filters but only opened pages;
             they now say where they go and mark the current area. "Scan Sample / Study" opened the
             results page (scanning was removed earlier) and is gone. */}

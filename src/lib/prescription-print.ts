@@ -1,5 +1,7 @@
 import { createPdfReport, drawPdfFooters, drawPdfHeader, hasArabicLetters, type PdfReport } from './pdf-report';
 import { savePdf } from './save-file';
+import { qrMatrix, qrSvg } from './qr-matrix';
+import { formatScanCodeForReading } from './scan-codes';
 
 /**
  * QA-137: one prescription layout for both "Print now" and "Download PDF".
@@ -41,6 +43,10 @@ export interface PrescriptionPrintContent {
   footerNote: string;
   pageLabel: (page: number, total: number) => string;
   fileName: string;
+  /** QA-626 (B-P01): the pharmacy scans this QR code (digits only: the prescription id + check digit). */
+  scanCode?: string | null;
+  /** "Pharmacy code": the words next to the QR code. */
+  scanCodeLabel?: string;
 }
 
 const isRtl = (language: string) => language.toLowerCase().startsWith('ar');
@@ -79,6 +85,12 @@ export function prescriptionPrintHtml(content: PrescriptionPrintContent): string
     })
     .join('');
 
+  // QA-626 (B-P01): the scan code is digits only (checked), so the SVG holds no outside text.
+  const scanBlock =
+    content.scanCode && /^\d+$/.test(content.scanCode)
+      ? `<div class="scan">${qrSvg(content.scanCode, 3)}<div><div class="label">${escapeHtml(content.scanCodeLabel ?? '')}</div><div class="digits" dir="ltr">${escapeHtml(formatScanCodeForReading(content.scanCode))}</div></div></div>`
+      : '';
+
   return `<!DOCTYPE html>
 <html lang="${escapeHtml(content.language)}" dir="${dir}">
 <head>
@@ -102,6 +114,9 @@ export function prescriptionPrintHtml(content: PrescriptionPrintContent): string
   .secondary { font-size: 12px; color: #64748b; }
   .detail { font-size: 12px; color: #475569; margin-top: 3px; overflow-wrap: anywhere; }
   .disclaimer { font-size: 11px; color: #94a3b8; font-style: italic; margin-top: 16px; }
+  .scan { display: flex; align-items: center; gap: 12px; margin-top: 12px; break-inside: avoid; }
+  .scan svg { width: 96px; height: 96px; }
+  .scan .digits { font-family: ui-monospace, monospace; font-size: 10px; color: #475569; overflow-wrap: anywhere; max-width: 260px; }
   .footer { font-size: 10px; color: #94a3b8; margin-top: 12px; border-top: 1px solid #e2e8f0; padding-top: 6px; }
 </style>
 </head>
@@ -109,6 +124,7 @@ export function prescriptionPrintHtml(content: PrescriptionPrintContent): string
 <div class="brand"><span>${escapeHtml(content.brand)}</span><span>${escapeHtml(content.title)}</span></div>
 <h1>${escapeHtml(content.title)}</h1>
 ${details}
+${scanBlock}
 <h2>${escapeHtml(content.medicationsHeading)}</h2>
 <ol>${items}</ol>
 <p class="disclaimer">${escapeHtml(content.disclaimer)}</p>
@@ -211,6 +227,30 @@ export async function downloadPrescriptionPdf(content: PrescriptionPrintContent)
     const valueX = margin + report.textWidth(label) + 2;
     report.text(report.fitLine(row.value, contentWidth - (valueX - margin)), valueX, y);
     y += 6;
+  }
+
+  // QA-626 (B-P01): the pharmacy's QR code under the details (the same side as the text).
+  if (content.scanCode && /^\d+$/.test(content.scanCode)) {
+    const { size, isDark } = qrMatrix(content.scanCode);
+    const box = 26;
+    const cell = box / size;
+    // Drawn with doc.rect, not report.rect, so an Arabic page never mirrors the code itself.
+    const left = report.rtl ? pageWidth - margin - box : margin;
+    doc.setFillColor(0, 0, 0);
+    for (let row = 0; row < size; row += 1) {
+      for (let col = 0; col < size; col += 1) {
+        if (isDark(row, col)) doc.rect(left + col * cell, y + row * cell, cell, cell, 'F');
+      }
+    }
+    doc.setFontSize(9);
+    report.setWeight('bold');
+    doc.setTextColor(15, 23, 42);
+    report.text(content.scanCodeLabel ?? '', margin + box + 4, y + 8);
+    report.setWeight('normal');
+    doc.setFontSize(7);
+    doc.setTextColor(71, 85, 105);
+    report.text(formatScanCodeForReading(content.scanCode), margin + box + 4, y + 14);
+    y += box + 4;
   }
 
   y += 2;
