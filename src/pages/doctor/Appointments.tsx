@@ -6,11 +6,13 @@ import { Skeleton } from '../../components/Skeleton';
 import { useAppointments, useQuery } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
 import { noShowRatePercent, summarizeAppointments } from '../../lib/appointment-stats';
+import { bookedValueOf, savedPrice } from '../../lib/booked-value';
 import { supabase } from '../../lib/supabase';
 import {
   appointmentTypeLabel,
   appointmentStatusLabel,
   dateTimeFormatWithNumerals,
+  formatLocaleCurrency,
   formatLocaleDigits,
   preVisitStatusLabel,
   calendarDayKeyInTimeZone,
@@ -316,10 +318,11 @@ export const DoctorAppointments: React.FC = () => {
   const todayUpcoming = todaySummary.upcoming;
   const weekDone = weekSummary.done;
   const weekRemaining = weekSummary.active + weekSummary.upcoming;
-  const consultationFee = doctorProfile?.consultation_fee ?? 0;
-  const weekRevenue = weekDone * consultationFee;
-  // Still to earn today: the visit in progress plus the ones not started yet.
-  const todayRemainingRevenue = (todayActive + todayUpcoming) * consultationFee;
+  // QA-637: booked value (not payments) from the prices saved at booking. It was completed visits x the
+  // doctor's fee of today, so a new fee also changed past visits.
+  const weekBookedValue = useMemo(() => bookedValueOf(weekAppointments).value, [weekAppointments]);
+  const todayBookedValue = useMemo(() => bookedValueOf(todayAppointmentsForStats).value, [todayAppointmentsForStats]);
+  const money = (value: number | null) => (value === null ? '—' : formatLocaleCurrency(value, uiLang));
   const weekDays = useMemo(
     () =>
       Array.from({ length: 7 }, (_, index) => {
@@ -585,16 +588,10 @@ export const DoctorAppointments: React.FC = () => {
                 valueClass: 'text-red-500',
               },
               {
-                label: t('doctor.appointments.kpiRevenue'),
+                label: t('shared.bookedValue.week'),
                 action: 'revenue' as const,
-                value:
-                  consultationFee > 0
-                    ? t('doctor.appointments.amountAed', { value: formatLocaleDigits(weekRevenue, uiLang) })
-                    : t('doctor.appointments.amountAedEmpty'),
-                sub:
-                  consultationFee > 0
-                    ? t('doctor.appointments.kpiRevenueRemaining', { value: formatLocaleDigits(todayRemainingRevenue, uiLang) })
-                    : t('doctor.appointments.kpiRevenueSetFee'),
+                value: money(weekBookedValue),
+                sub: t('doctor.appointments.kpiBookedToday', { value: money(todayBookedValue) }),
                 icon: TrendingUp,
                 iconClass: 'bg-emerald-100 text-emerald-600',
                 valueClass: 'text-emerald-600',
@@ -612,7 +609,7 @@ export const DoctorAppointments: React.FC = () => {
                   }`}
                 >
                   <div className="mb-3 flex items-center gap-3">
-                    <div className={`flex h-12 w-12 items-center justify-center rounded-full ${card.iconClass}`}>
+                    <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${card.iconClass}`}>
                       <Icon className="h-6 w-6" />
                     </div>
                     <div className="min-w-0">
@@ -1061,9 +1058,9 @@ export const DoctorAppointments: React.FC = () => {
                                   <span className="rounded bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
                                     {appointmentStatusLabel(t, appointment.status)}
                                   </span>
-                                  {consultationFee > 0 ? (
+                                  {savedPrice(appointment) !== null ? (
                                     <span className="font-mono text-[10px] font-bold text-emerald-600">
-                                      AED {formatLocaleDigits(consultationFee, uiLang)}
+                                      {money(savedPrice(appointment))}
                                     </span>
                                   ) : null}
                                 </div>

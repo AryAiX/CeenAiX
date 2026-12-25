@@ -73,6 +73,15 @@ const renderDashboard = () => {
           ? { data: { total: 0, rows: [], counts: { all: 30, pending: 4, active: 20, expiring: 3, expired: 2, blocked: 1 } }, error: null }
           : name === 'admin_get_ai_usage'
             ? { data: { sessions_today: 6, sessions_30d: 210 }, error: null }
+            : name === 'admin_booked_value'
+              ? {
+                  data: {
+                    from: '2026-11-26', to: '2026-12-25', places: [],
+                    current: { booked_value: 4200, visits: 12, without_price: 1 },
+                    previous: { booked_value: null, visits: 0, without_price: 0 },
+                  },
+                  error: null,
+                }
             : name === 'admin_list_nabidh_page'
               ? { data: { total: 0, rows: [], totals: {} }, error: null }
               : { data: null, error: null }
@@ -112,6 +121,7 @@ describe('Dashboard tiles from real records (QA-528)', () => {
     expect(tiles()).toHaveTextContent('Doctors3023 with a valid licence · 4 waiting for a decision');
     expect(tiles()).toHaveTextContent('Organizations32 clinics · 1 insurer');
     expect(tiles()).toHaveTextContent('AI chats today6210 in the last 30 days');
+    expect(tiles()).toHaveTextContent('Booked value, 30 days (not payments)AED 4,20012 visits · Without a saved price: 1');
   });
 
   it('no seeded figures, growth, revenue or uptime', async () => {

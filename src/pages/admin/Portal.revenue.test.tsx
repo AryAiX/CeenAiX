@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../lib/supabase', () => ({
   supabase: { rpc: vi.fn(() => Promise.resolve({ data: null, error: null })), from: vi.fn() },
@@ -30,6 +30,7 @@ vi.mock('../../hooks', async (importOriginal) => {
 
 import * as hooks from '../../hooks';
 import i18n from '../../i18n';
+import { supabase } from '../../lib/supabase';
 import { AdminRevenue } from './Portal';
 import { ADMIN_CONTEXT_HOOKS, emptyAdminHooks, queryResult } from './test-fixtures';
 
@@ -66,20 +67,45 @@ afterEach(async () => {
   await i18n.changeLanguage('en');
 });
 
+const report = {
+  from: '2026-11-26',
+  to: '2026-12-25',
+  current: { booked_value: 4200, visits: 12, without_price: 1 },
+  previous: { booked_value: null, visits: 0, without_price: 0 },
+  places: [{ facility_id: 'f1', organization_id: 'o1', name: 'Test Clinic', booked_value: 4200, visits: 12, without_price: 1 }],
+};
+
+beforeEach(() => {
+  vi.mocked(supabase.rpc).mockImplementation(((name: string) =>
+    Promise.resolve({ data: name === 'admin_booked_value' ? report : null, error: null })) as never);
+});
+
 describe('Revenue page has no made-up figures (QA-521)', () => {
-  it('shows no seeded revenue, target, AI revenue, margin or trend', () => {
+  it('shows no seeded revenue, target, AI revenue, margin or trend', async () => {
     renderRevenue();
+    await screen.findByTestId('booked-value-total');
 
     const main = screen.getByRole('main');
     expect(main).not.toHaveTextContent(/123|150K|23K|52\.6|April 2026|Daily Revenue Trend|Margin|AI Revenue|Target/);
-    expect(main).toHaveTextContent('No revenue is recorded on the platform yet.');
+  });
+
+  it('shows the booked value of real visits and says it is not payments (QA-637)', async () => {
+    renderRevenue();
+
+    expect((await screen.findByTestId('booked-value-total')).textContent?.replace(/\u00a0/g, ' ')).toContain('AED 4,200');
+    const main = within(screen.getByRole('main'));
+    expect(main.getByRole('heading', { level: 1 })).toHaveTextContent('Booked value');
+    expect(main.getByRole('heading', { level: 2 })).toHaveTextContent('Booked value (not payments)');
+    expect(main.getByTestId('booked-value-place')).toHaveTextContent('Test Clinic');
+    expect(screen.queryByText('Revenue')).not.toBeInTheDocument();
   });
 
   it('in Arabic', async () => {
     await i18n.changeLanguage('ar');
     renderRevenue();
+    await screen.findByTestId('booked-value-total');
 
-    expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 })).toHaveTextContent('الإيرادات');
-    expect((screen.getByRole('main').textContent ?? '').match(/[A-Za-z]{3,}/g)).toBeNull();
+    expect(within(screen.getByRole('main')).getByRole('heading', { level: 1 })).toHaveTextContent('قيمة الحجوزات');
+    expect((screen.getByRole('main').textContent ?? '').replace('Test Clinic', '').match(/[A-Za-z]{3,}/g)).toBeNull();
   });
 });

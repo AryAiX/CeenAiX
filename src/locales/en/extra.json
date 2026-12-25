@@ -3,6 +3,28 @@
     "goBack": "Go back"
   },
   "shared": {
+    "bookedValue": {
+      "title": "Booked value (not payments)",
+      "today": "Booked value today (not payments)",
+      "week": "Booked value this week (not payments)",
+      "rule": "The price saved when each visit was booked, in AED. Cancelled visits and no-shows are left out.",
+      "periodLabel": "Period",
+      "last30": "30 days",
+      "last90": "90 days",
+      "last365": "365 days",
+      "range": "{{from}} to {{to}}, Dubai time",
+      "visits_one": "{{value}} visit",
+      "visits_other": "{{value}} visits",
+      "withoutPrice": "Without a saved price: {{value}}",
+      "before": "Previous {{period}}: {{value}}",
+      "byClinic": "By clinic",
+      "noClinic": "No clinic (independent doctor)",
+      "unknownClinic": "Clinic no longer listed",
+      "empty": "No visits in this period.",
+      "loading": "Loading booked value...",
+      "failed": "The booked value couldn't be loaded.",
+      "notPayments": "Payments, payouts and VAT are not recorded on the platform yet. Older visits may have no saved price."
+    },
     "yes": "Yes",
     "no": "No",
     "previousMonth": "Previous month",
@@ -1999,9 +2021,6 @@
         "inProgress": "In progress",
         "elapsedNote": "Time since the scheduled start."
       },
-      "cards": {
-        "projectedToday": "Projected for today: {{value}}"
-      },
       "ui": {
         "doctorName": "Dr. {{name}}",
         "licencePending": "Licence pending",
@@ -2253,11 +2272,7 @@
       "kpiPendingSub": "{{value}} live from scheduled/confirmed bookings",
       "kpiNoShows": "No-Shows This Month",
       "kpiNoShowsSub": "{{rate}}% rate · Live status",
-      "kpiRevenue": "Week Revenue",
-      "amountAed": "AED {{value}}",
-      "amountAedEmpty": "AED --",
-      "kpiRevenueRemaining": "AED {{value}} remaining today",
-      "kpiRevenueSetFee": "Consultation fee not set",
+      "kpiBookedToday": "Today: {{value}}",
       "statScheduledToday": "Scheduled today",
       "statActiveUpcoming": "Active / upcoming",
       "todayEmptyTitle": "No appointments today",
@@ -3119,17 +3134,13 @@
       "featureTaxTitle": "Tax-ready exports",
       "featureTaxBody": "Exportable CSV and PDF statements for your accountant.",
       "actionOpenDashboard": "Open clinical dashboard",
-      "todayProjection": "Today's projection",
-      "completedToday": "Completed today",
       "pendingReviews": "Pending reviews",
       "consultationFee": "Consultation fee",
-      "todayEventsHeading": "Today's revenue events",
+      "completedValue": "Completed visits today",
+      "upcomingValue": "Still to come today",
+      "todayEventsHeading": "Today's visits",
       "noAppointmentsToday": "No appointments today yet.",
-      "subtitleEstimate": "Estimated consultation earnings from your appointments today.",
-      "appointmentsToday": "Appointments today (completed / scheduled)",
-      "estimateNote": "These figures are estimates: completed appointments today multiplied by your consultation fee. Insurance claims, payouts and statements are not shown here yet.",
-      "earnedTodayEstimate": "Earned today (estimate)",
-      "feeMissing": "Your consultation fee isn't set, so earnings can't be estimated yet."
+      "appointmentsToday": "Appointments today (completed / scheduled)"
     },
     "portal": {
       "title": "Doctor portal hub",
@@ -3711,7 +3722,8 @@
           "otherKinds": "Members can be added to pharmacy and insurance organizations only. The lab portal uses its own staff list."
         },
         "card": {
-          "activeMembers": "Active members"
+          "activeMembers": "Active members",
+          "bookedValue": "Booked value, 30 days (not payments)"
         },
         "edit": {
           "open": "Edit",
@@ -4143,9 +4155,8 @@
         }
       },
       "revenue": {
-        "title": "Revenue",
-        "subtitle": "Payments taken on the platform.",
-        "empty": "No revenue is recorded on the platform yet. The platform has no payment or billing records, so there is nothing to show."
+        "title": "Booked value",
+        "subtitle": "The value of the visits booked on the platform. No payments are recorded yet."
       },
       "settings": {
         "title": "Platform Settings",
@@ -4173,7 +4184,7 @@
           "users": "Users",
           "ai": "AI Analytics",
           "integrations": "Integrations",
-          "revenue": "Revenue",
+          "revenue": "Booked value",
           "nabidh": "NABIDH",
           "compliance": "DHA Compliance",
           "audit": "Audit Logs",
@@ -4191,7 +4202,7 @@
           "users": "Users",
           "ai": "AI Analytics",
           "integrations": "Integrations",
-          "revenue": "Revenue",
+          "revenue": "Booked value",
           "nabidh": "NABIDH",
           "compliance": "DHA Compliance",
           "audit": "Audit Logs",
@@ -4236,6 +4247,7 @@
           "organizations": "Organizations",
           "ai": "AI chats today",
           "aiCaption": "{{month}} in the last 30 days",
+          "booked": "Booked value, 30 days (not payments)",
           "failed": "Couldn't be loaded.",
           "orgKind": {
             "clinic_one": "{{formatted}} clinic",

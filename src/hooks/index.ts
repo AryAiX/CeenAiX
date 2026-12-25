@@ -42,6 +42,7 @@ export type { PatientLabOrderRecord } from './use-patient-lab-results';
 export { usePatientRecords } from './use-patient-records';
 export { useMessagingHub } from './use-messaging-hub';
 export { useDoctorDashboard } from './use-doctor-dashboard';
+export { useBookedValue } from './use-booked-value';
 export { useDoctorPortalChrome } from './use-doctor-portal-chrome';
 export { useDoctorPatients } from './use-doctor-patients';
 export { useDoctorPatientDetail } from './use-doctor-patient-detail';
