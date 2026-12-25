@@ -81,3 +81,47 @@ export const isNotSetUp = (row: ServiceHealthSnapshot) => row.reason_code === 'n
 export const monitorIsSilent = (rows: ServiceHealthSnapshot[]) =>
   rows.length > 0 &&
   rows.every((row) => row.reason_code === 'never_checked' || row.reason_code === 'no_recent_check');
+
+export const PORTALS = ['patient', 'doctor', 'clinic', 'pharmacy', 'lab', 'insurance'] as const;
+export type PortalKey = (typeof PORTALS)[number];
+export type PortalState = 'working' | 'partly' | 'slow' | 'down' | 'unknown';
+
+/** Every portal is one web app and needs these three to open at all. */
+const PORTAL_ESSENTIALS = ['web_app', 'database', 'sign_in'];
+/** What else a portal uses; a problem there affects a part of it. */
+const PORTAL_PARTS: Record<PortalKey, string[]> = {
+  patient: ['file_storage', 'live_updates', 'ai_assistant', 'video_visits'],
+  doctor: ['file_storage', 'ai_assistant', 'ai_speech', 'video_visits'],
+  clinic: ['nabidh'],
+  pharmacy: ['file_storage', 'live_updates'],
+  lab: [],
+  insurance: [],
+};
+
+/**
+ * QA-629 (backlog B-A08): a portal's status worked out from the monitor's checks. It is "working"
+ * only when every service it needs was checked in the last 15 minutes and answered; a part that is
+ * not set up in this environment doesn't count against it.
+ */
+export const portalStatus = (
+  portal: PortalKey,
+  services: ServiceHealthSnapshot[]
+): { state: PortalState; affected: ServiceHealthSnapshot[] } => {
+  const find = (key: string) => services.find((row) => row.service_key === key);
+  const essentials = PORTAL_ESSENTIALS.map(find);
+  const present = essentials.filter((row): row is ServiceHealthSnapshot => row !== undefined);
+  const notHealthy = present.filter((row) => row.status !== 'healthy');
+
+  if (present.some((row) => row.status === 'down')) {
+    return { state: 'down', affected: present.filter((row) => row.status === 'down') };
+  }
+  if (present.length < essentials.length || present.some((row) => row.status === 'unknown')) {
+    return { state: 'unknown', affected: present.filter((row) => row.status === 'unknown') };
+  }
+  const parts = PORTAL_PARTS[portal]
+    .map(find)
+    .filter((row): row is ServiceHealthSnapshot => row !== undefined && row.status !== 'healthy' && !isNotSetUp(row));
+  if (parts.some((row) => row.status !== 'degraded')) return { state: 'partly', affected: [...notHealthy, ...parts] };
+  if (notHealthy.length > 0 || parts.length > 0) return { state: 'slow', affected: [...notHealthy, ...parts] };
+  return { state: 'working', affected: [] };
+};

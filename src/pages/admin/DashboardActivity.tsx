@@ -12,7 +12,7 @@ import { ORG_KINDS, RECENT_ACTIVITY_ROWS, organizationsByCity } from './dashboar
  * - Recent activity: the newest events of the audit log (who, what, which area, Dubai time),
  *   as loaded with the page, with a link to the full audit log.
  * - Organizations by city: the organizations (not archived) counted by their recorded city, by kind.
- * Portal status needs a monitor and waits for the managers' decision (Part 3, question 10).
+ * Portal status is in DashboardHealth (QA-629).
  */
 export const DashboardActivity = ({
   events,

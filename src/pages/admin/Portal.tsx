@@ -90,6 +90,7 @@ import { ReasonDialog } from './ReasonDialog';
 import { InsurersSection } from './InsurersSection';
 import { AdminExportButton } from './AdminExportButton';
 import { DashboardActivity } from './DashboardActivity';
+import { DashboardHealth } from './DashboardHealth';
 import { AdminFrameSearch } from './AdminFrameSearch';
 import { useSearchFromLink } from './frame-search';
 import { isNotSetUp, monitorIsSilent, troubledCount, useCurrentServiceHealth } from './service-health';
@@ -695,7 +696,13 @@ const DashboardView = ({ context }: { context: AdminContext }) => {
           "System Health" card ("All Healthy" even with no recent checks; the System Health page shows the
           real checks).
           QA-611 (B-A08): Recent activity from the real audit log and Organizations by city from their
-          recorded city. Portal status still needs a monitor (managers' decision). */}
+          recorded city.
+          QA-629 (B-A06, B-A08): platform health and portal status, from the platform monitor. */}
+      <DashboardHealth
+        health={context.systemHealth}
+        failed={Boolean(context.systemHealthError)}
+        onRetry={context.refreshSystemHealth}
+      />
       <DashboardActivity
         events={context.compliance?.recentAuditEvents ?? []}
         eventsLoaded={Boolean(context.compliance)}

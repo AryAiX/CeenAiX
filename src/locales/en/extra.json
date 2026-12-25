@@ -4345,6 +4345,37 @@
         }
       },
       "dashboard": {
+        "health": {
+          "title": "Platform health",
+          "open": "Open System Health",
+          "lastCheck": "Last check: {{when}}"
+        },
+        "portals": {
+          "title": "Portal status",
+          "note": "Worked out from the health checks each portal depends on.",
+          "waiting": "Shown once the health checks are available.",
+          "names": {
+            "patient": "Patient portal and app",
+            "doctor": "Doctor portal",
+            "clinic": "Clinic portal",
+            "pharmacy": "Pharmacy portal",
+            "lab": "Lab portal",
+            "insurance": "Insurance portal"
+          },
+          "state": {
+            "working": "Working",
+            "partly": "Partly working",
+            "slow": "Slow",
+            "down": "Down",
+            "unknown": "Unknown"
+          },
+          "affected": {
+            "partly": "Affected: {{services}}",
+            "slow": "Slow: {{services}}",
+            "down": "Not answering: {{services}}",
+            "unknown": "No recent check: {{services}}"
+          }
+        },
         "activity": {
           "title": "Recent activity",
           "note": "The newest events in the audit log, as loaded with this page.",
