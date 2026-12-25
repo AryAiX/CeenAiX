@@ -4081,6 +4081,45 @@
           "helpfulValue": "{{helpful}} 👍 · {{notHelpful}} 👎",
           "helpfulShare": "{{percent}}% rated helpful",
           "noRatings": "No ratings yet"
+        },
+        "modelCard": {
+          "title": "AI model card",
+          "loadFailed": "The AI model card couldn't be loaded.",
+          "model": "Model (Microsoft Azure OpenAI)",
+          "speech": "Speech to text",
+          "speechValue": "Microsoft Azure AI Speech.",
+          "processing": "Where the data goes",
+          "processingValue": {
+            "regional": "Stored and processed in the UAE.",
+            "data_zone": "Stored in the UAE. Microsoft may process requests in other countries of the same Microsoft data zone.",
+            "global": "Stored in the UAE. Microsoft may process requests in other regions of the world."
+          },
+          "keeping": "What Microsoft keeps",
+          "keepingValue": {
+            "standard": "Microsoft may keep questions and answers for up to 30 days to detect abuse. Its authorised staff may look at flagged ones.",
+            "modified": "Microsoft doesn't keep questions and answers to detect abuse. Automatic checks may still run."
+          },
+          "training": "Training",
+          "trainingValue": "Microsoft doesn't use this data to train AI models.",
+          "otherProvider": "Other AI providers",
+          "otherProviderValue": {
+            "none": "None.",
+            "openai": "OpenAI is also used."
+          },
+          "usesTitle": "What it is used for",
+          "uses": [
+            "Answering health questions in the AI Assistant, for patients and guests.",
+            "Summarising a patient's pre-visit answers for the doctor.",
+            "Reading the questions from a pre-visit form (PDF).",
+            "Turning a consultation recording into a draft note, which the doctor reviews."
+          ],
+          "limitsTitle": "Limits",
+          "limits": [
+            "Answers can be wrong. They are general guidance, not a diagnosis.",
+            "A patient's health information is sent only after the patient agrees.",
+            "Microsoft's content filter can stop an answer."
+          ],
+          "confirmed": "Confirmed on {{date}} by"
         }
       },
       "services": {

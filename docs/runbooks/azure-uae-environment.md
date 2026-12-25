@@ -315,6 +315,29 @@ everything:
 6. **Realtime** is unused by CeenAiX and is left enabled to match upstream.
 7. **No reservation** has been purchased for this VM.
 
+## AI model card in the admin portal (QA-645)
+
+The admin AI Analytics page has a model card. It is **not published**: super admins see nothing until the
+facts are confirmed. Nothing in the app names a model or a region. Confirm these three points first:
+
+1. **Where requests are processed.** Read the deployment type of the live deployment:
+   `az cognitiveservices account deployment list -g rg-ceenaix-uae-ai-prod -n oai-ceenaix-uae-prod --query "[].{name:name, sku:sku.name}" -o table`.
+   `Standard` or `ProvisionedManaged` = `regional`, `DataZone…` = `data_zone`, `Global…` = `global`.
+2. **Modified abuse monitoring.** Read the account's capabilities:
+   `az cognitiveservices account show -g rg-ceenaix-uae-ai-prod -n oai-ceenaix-uae-prod --query "properties.capabilities"`.
+   `ContentLogging` = `false` means `modified`. If it is not in the list, it is `standard`.
+3. **Other AI providers.** `AI_PROVIDER=azure` in the functions environment, and no other AI service in use = `none`.
+   If `AI_PROVIDER=openai` is ever set, it is `openai`.
+
+Then publish on that database, as the owner. Replace every `<…>`:
+
+```sql
+SELECT public.ai_model_card_publish('<model>', '<regional|data_zone|global>', '<standard|modified>', '<none|openai>', '<who confirmed it>');
+```
+
+After a model change or a rollback, publish again with the new facts, or hide the card with
+`SELECT public.ai_model_card_unpublish();`. Both are recorded in the audit log.
+
 ## Upgrade path to Option 2 (managed Postgres)
 
 1. Provision **Azure Database for PostgreSQL Flexible Server** in UAE North
