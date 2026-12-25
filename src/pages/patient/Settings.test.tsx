@@ -142,14 +142,22 @@ describe('Patient Settings page (B-M11)', () => {
     expect(refetch).toHaveBeenCalled();
   });
 
-  it.each(['privacy', 'notifications'])('shows the %s choices as "Coming soon", with no switch that does nothing', (section) => {
-    renderSettings(section);
+  it('shows the privacy choices as "Coming soon", with no switch that does nothing', () => {
+    renderSettings('privacy');
 
     const box = sectionBox();
     expect(within(box).getAllByText('Coming soon')).toHaveLength(3);
     expect(within(box).queryAllByRole('button', { pressed: true })).toHaveLength(0);
     expect(within(box).queryAllByRole('button', { pressed: false })).toHaveLength(0);
     expect(supabase.from).not.toHaveBeenCalled();
+  });
+
+  // Push has its own tests (Settings.push.test.tsx, QA-632).
+  it('shows email and SMS notifications as "Coming soon"', () => {
+    renderSettings('notifications');
+
+    expect(within(sectionBox()).getByText('Email notifications').parentElement).toHaveTextContent('Coming soon');
+    expect(within(sectionBox()).getByText('SMS notifications').parentElement).toHaveTextContent('Coming soon');
   });
 
   it('emails a password reset link to the account email', async () => {
