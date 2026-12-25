@@ -4,6 +4,14 @@
   },
   "shared": {
     "yes": "Yes",
+    "planTiers": {
+      "platinum": "Platinum",
+      "gold": "Gold",
+      "silver": "Silver",
+      "bronze": "Bronze",
+      "basic": "Basic",
+      "none": "Not set"
+    },
     "no": "No",
     "previousMonth": "Previous month",
     "nextMonth": "Next month",
@@ -3543,6 +3551,7 @@
         "samePlanStatus": "The plan already has this status. Reload the page.",
         "planStatusByButton": "Use Activate or Deactivate to change a plan's status.",
         "planNotFound": "This plan no longer exists. Reload the page.",
+        "planTierUnknown": "This plan tier is not in the list. Choose another one.",
         "planNameRequired": "Enter the plan name.",
         "planProviderRequired": "Enter the insurer (provider)."
       },
@@ -4012,6 +4021,9 @@
         "showing_other": "Showing {{shown}} of {{count}} insurers"
       },
       "plans": {
+        "tier": {
+          "label": "Tier"
+        },
         "status": {
           "deactivateTitle": "Deactivate {{name}}",
           "activateTitle": "Activate {{name}}",
@@ -6073,6 +6085,13 @@
       "colStatus": "Status",
       "colSubmitted": "Submitted",
       "colActions": "Actions"
+    },
+    "memberTiers": {
+      "label": "Plan tier",
+      "any": "Any tier",
+      "noneYet": "No member here has a plan tier yet. The CeenAiX team sets the tier of each plan.",
+      "loadFailed": "Plan tiers couldn't be loaded.",
+      "retry": "Try again"
     },
     "membersPage": {
       "kpiActive": "Active members",

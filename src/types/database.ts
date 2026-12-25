@@ -584,6 +584,8 @@ export interface InsurancePlan extends BaseRecord {
   co_pay_percentage: number | null;
   network_type: string | null;
   is_active: boolean;
+  /** QA-639: platinum, gold, silver, bronze or basic; null when nobody set one. */
+  tier?: string | null;
 }
 
 export interface PatientInsurance extends BaseRecord {

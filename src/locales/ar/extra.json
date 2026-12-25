@@ -4,6 +4,14 @@
   },
   "shared": {
     "yes": "نعم",
+    "planTiers": {
+      "platinum": "بلاتينية",
+      "gold": "ذهبية",
+      "silver": "فضية",
+      "bronze": "برونزية",
+      "basic": "أساسية",
+      "none": "غير محددة"
+    },
     "no": "لا",
     "previousMonth": "الشهر السابق",
     "nextMonth": "الشهر التالي",
@@ -3713,6 +3721,7 @@
         "samePlanStatus": "الخطة بهذه الحالة بالفعل. أعد تحميل الصفحة.",
         "planStatusByButton": "استخدم زر التفعيل أو الإيقاف لتغيير حالة الخطة.",
         "planNotFound": "هذه الخطة لم تعد موجودة. أعد تحميل الصفحة.",
+        "planTierUnknown": "فئة الخطة هذه ليست في القائمة. اختر فئة أخرى.",
         "planNameRequired": "أدخل اسم الخطة.",
         "planProviderRequired": "أدخل شركة التأمين (المزوّد)."
       },
@@ -4246,6 +4255,9 @@
         "showing_other": "عرض {{shown}} من {{count}} شركة تأمين"
       },
       "plans": {
+        "tier": {
+          "label": "الفئة"
+        },
         "status": {
           "deactivateTitle": "إيقاف {{name}}",
           "activateTitle": "تفعيل {{name}}",
@@ -6631,6 +6643,13 @@
       "colStatus": "الحالة",
       "colSubmitted": "تاريخ التقديم",
       "colActions": "الإجراءات"
+    },
+    "memberTiers": {
+      "label": "فئة الخطة",
+      "any": "كل الفئات",
+      "noneYet": "لا يوجد هنا عضو له فئة خطة بعد. يحدد فريق المنصة فئة كل خطة.",
+      "loadFailed": "تعذّر تحميل فئات الخطط.",
+      "retry": "حاول مرة أخرى"
     },
     "membersPage": {
       "kpiActive": "الأعضاء النشطون",
