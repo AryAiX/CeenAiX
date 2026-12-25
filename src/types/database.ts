@@ -733,8 +733,15 @@ export interface ServiceHealthSnapshot {
   latency_ms: number | null;
   region: string | null;
   message: string | null;
-  observed_at: string;
-  created_at: string;
+  /** Null when the monitor has not checked the service yet (QA-628). */
+  observed_at: string | null;
+  created_at: string | null;
+  /** QA-628: checked by the platform monitor; the old seeded examples don't have it. */
+  monitored?: boolean;
+  reason_code?: string | null;
+  /** Checks in the last 24 hours, and how many of them got an answer. */
+  checks_24h?: number;
+  checks_ok_24h?: number;
 }
 
 // ---------------------------------------------------------------------------

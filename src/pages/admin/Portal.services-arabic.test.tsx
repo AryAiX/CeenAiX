@@ -36,7 +36,7 @@ import { ADMIN_CONTEXT_HOOKS, emptyAdminHooks, queryResult } from './test-fixtur
 
 const observed = new Date(Date.now() - 2 * 60_000);
 const live = (key: string, name: string, category: string, status: string, message: string | null) => ({
-  id: key, service_key: key, service_name: name, category, status, latency_ms: 1480, region: null, message,
+  id: key, service_key: key, service_name: name, category, status, latency_ms: 1480, region: null, message, monitored: true, reason_code: status === 'degraded' ? 'slow' : null,
   observed_at: observed.toISOString(), created_at: observed.toISOString(),
 });
 const health = {
@@ -98,7 +98,9 @@ describe('Integrations and System Health in words, Arabic and on a phone (QA-520
     expect(card).toHaveTextContent('Slow');
     expect(card).toHaveTextContent('Integration');
     expect(card).toHaveTextContent('1480 ms');
-    expect(card).toHaveTextContent('Live monitor note');
+    // QA-628: a translated reason instead of the monitor's free text.
+    expect(card).toHaveTextContent('It answered, but took more than 3 seconds.');
+    expect(card).not.toHaveTextContent('Live monitor note');
     expect(card).not.toHaveTextContent(/degraded|UAE/);
     expect(card.textContent).toMatch(/Checked .+ · \d{2}:\d{2}/);
   });
@@ -110,11 +112,11 @@ describe('Integrations and System Health in words, Arabic and on a phone (QA-520
     expect(db).not.toHaveTextContent('No current incidents reported.');
   });
 
-  it('the Arabic page has no English text except the services\' own names and notes', async () => {
+  it('the Arabic page has no English text except a service name we don\'t know', async () => {
     await i18n.changeLanguage('ar');
     renderAt('/admin/integrations');
 
-    const text = ['Live Gateway', 'Live monitor note'].reduce(
+    const text = ['Live Gateway'].reduce(
       (all, value) => all.split(value).join(''),
       screen.getByRole('main').textContent ?? ''
     );
