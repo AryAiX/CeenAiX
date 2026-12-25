@@ -56,6 +56,14 @@
           "backgroundColor": "#020617"
         }
       ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#0A6A96",
+          "enableRemoteNotifications": true
+        }
+      ],
       "expo-sharing",
       "expo-status-bar"
     ],

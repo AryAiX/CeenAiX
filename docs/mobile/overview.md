@@ -21,11 +21,39 @@ the app as soon as the website is deployed, with no app update.
 | External links | Other sites open in an in-app browser sheet. Maps, Waze, WhatsApp, `tel:`, `mailto:` and similar links open the native app. |
 | Deep links | `ceenaix://<path>` opens `<web url>/<path>`, e.g. `ceenaix://patient/appointments`. |
 | Navigation | iOS swipe-back and the Android back button move back through web history. |
+| Medicine reminders | The portal posts the times of day the patient turned on (`src/lib/phone-reminders.ts`). The app rings at those times every day with a daily local notification, also without internet. See below. |
+| Push notifications | The app asks the phone for permission after a patient signs in and gives the portal the phone's Apple or Google address. See below. |
 | Language | Native screens (offline, lock) follow the device language (English / Arabic). The portal keeps its own language switch. |
 
 The web view user agent ends with `CeenAiXApp/1.0`, and `window.CeenAiXApp`
-(`{ platform }`) is defined before the page loads, so the web app can detect the
+(`{ platform, medicineReminders, push }`) is defined before the page loads, so the web app can detect the
 shell if it ever needs to.
+
+## Medicine reminders
+
+- A reminder is a row in `medication_reminders` (one per dose), written only when the patient turns it on.
+- The portal sends the app the full list of times when it opens, comes back to the front, or a reminder
+  changes. The app replaces its daily notifications with that list (`mobile/src/medicine-reminders.ts`).
+- The text is always "Time for your medicine. Open CeenAiX to see which one." No medicine, doctor or
+  clinic name is sent to the app or shown on the lock screen. A tap opens today's doses.
+- Signing out turns the phone's reminders off. A session that merely ends leaves them on.
+- A change made on another device, or a prescription the doctor ends, reaches the phone the next time
+  the app is opened.
+- They are local notifications, so no Apple or Google push key is needed.
+- Android may deliver a reminder some minutes late, because the app doesn't ask for the exact alarm
+  permission.
+- App versions without `window.CeenAiXApp.medicineReminders` show "Update the CeenAiX app".
+
+## Push notifications
+
+- After a patient signs in, the portal asks the app to turn push on (`src/lib/phone-push.ts`,
+  `mobile/src/push.ts`). The portal saves the phone's address with `register_push_device`.
+- The text is always "You have a new update. Open the app to see it." in English or Arabic. A tap opens
+  the Notifications page.
+- Signing out removes the address and tells Apple or Google to stop. So does someone who is not a
+  patient signing in on the same phone.
+- Settings › Notifications turns push off for all of the patient's phones.
+- Keys, sending and problems: `docs/runbooks/push-notifications.md`.
 
 ## Preview PIN
 
@@ -36,7 +64,6 @@ The PIN is a client-side gate only; it never protected data.
 
 ## Not in the shell yet
 
-- **Push notifications.** Needs APNs/FCM credentials and a table for device tokens (not in the canonical schema yet).
 - **File downloads triggered by `<a download>` or blob URLs.** Signed document links open in the in-app browser instead.
 
 ## Security

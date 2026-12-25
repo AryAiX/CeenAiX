@@ -10,6 +10,7 @@ import { AccountSecurityPanel } from '../../components/AccountSecurityPanel';
 import { isComingSoonSection, isSettingsSection } from '../../lib/doctor-settings-sections';
 import { ilikeAnyFilter } from '../../lib/postgrest-search';
 import { formatLocaleDigits } from '../../lib/i18n-ui';
+import { EmailNotificationSwitch } from './EmailNotificationSwitch';
 import { SettingsComingSoon, SettingsGeneral, SettingsHelp, SettingsLanguage } from './SettingsSections';
 
 // QA-175: tell the clinic's staff about this doctor's clinic link (join request / accepted /
@@ -44,8 +45,8 @@ const clinicLinkView = (status: string): ClinicLinkView => {
   }
 };
 
-// QA-176: the notification preferences shown in Settings. None of them is used by the app yet.
-const NOTIFICATION_SWITCHES = ['email', 'sms', 'portal', 'autoConfirmFollowUps', 'shareCalendar'] as const;
+// QA-176: notification preferences that nothing uses yet. Email is live since QA-634 (EmailNotificationSwitch).
+const NOTIFICATION_SWITCHES = ['sms', 'portal', 'autoConfirmFollowUps', 'shareCalendar'] as const;
 
 const ComingSoonSwitchRow = ({ id, title, body, badge }: { id: string; title: string; body: string; badge: string }) => (
   <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-100 bg-slate-50 p-5">
@@ -89,7 +90,7 @@ export const DoctorSettings = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { user, doctorProfile } = useAuth();
-  const { data: profile, loading } = useUserProfile();
+  const { data: profile, loading, refetch } = useUserProfile();
   const { data: schedule } = useDoctorSchedule(user?.id);
   const [myClinicRecord, setMyClinicRecord] = useState<{
     id: string;
@@ -262,7 +263,8 @@ export const DoctorSettings = () => {
     }
   };
 
-  if (loading) {
+  // Not while a saved choice is being loaded again: the page would flash and lose its place.
+  if (loading && !profile) {
     return (
       <div className="space-y-5">
         <Skeleton className="h-28 rounded-2xl" />
@@ -524,10 +526,18 @@ export const DoctorSettings = () => {
                 <p className="text-sm text-slate-500">{t('doctor.settings.notificationSwitches.intro')}</p>
               </div>
             </div>
-            {/* QA-176: these preferences are not used anywhere yet (no email / SMS sending, no
+            {/* QA-176: except email, these preferences are not used anywhere yet (no SMS sending, no
                 automation, booking ignores 'share calendar'), so they are shown switched off and
                 disabled with a "Coming soon" label instead of looking like they work. */}
             <div className="space-y-4" data-testid="notification-switches">
+              {user && profile ? (
+                <EmailNotificationSwitch
+                  key={user.id}
+                  userId={user.id}
+                  preferences={profile.notification_preferences}
+                  onSaved={refetch}
+                />
+              ) : null}
               {NOTIFICATION_SWITCHES.map((key) => (
                 <ComingSoonSwitchRow
                   key={key}

@@ -169,6 +169,36 @@
       "notes": "NABIDH worker (QA-231): sends queued clinic encounters to NABIDH. Only accepts the service role key or NABIDH_WORKER_SECRET. Optional secrets: NABIDH_BASE_URL, NABIDH_TOKEN_URL, NABIDH_WORKER_SECRET; without NABIDH_BASE_URL submissions stay queued as not configured. Scheduling: docs/runbooks/nabidh-clinic-submissions.md."
     },
     {
+      "id": "supabase-edge-function-email-send",
+      "type": "supabase-edge-function",
+      "name": "email-send",
+      "path": "supabase/functions/email-send",
+      "deployCommand": [
+        "supabase",
+        "functions",
+        "deploy",
+        "email-send",
+        "--no-verify-jwt"
+      ],
+      "requiredSecrets": [],
+      "notes": "Email notifications (QA-634): the database calls it every 5 minutes when an email is due. Needs RESEND_API_KEY and SITE_URL; without them nothing is sent. Turn on once per environment with email_sender_set_url: docs/runbooks/email-notifications.md."
+    },
+    {
+      "id": "supabase-edge-function-push-send",
+      "type": "supabase-edge-function",
+      "name": "push-send",
+      "path": "supabase/functions/push-send",
+      "deployCommand": [
+        "supabase",
+        "functions",
+        "deploy",
+        "push-send",
+        "--no-verify-jwt"
+      ],
+      "requiredSecrets": [],
+      "notes": "Push notifications (QA-632): the database calls it every minute when something is waiting. Optional secrets: APNS_KEY_ID, APNS_TEAM_ID, APNS_PRIVATE_KEY (iPhone) and FCM_SERVICE_ACCOUNT (Android); without them nothing is sent. Turn on once per environment with push_sender_set_url: docs/runbooks/push-notifications.md."
+    },
+    {
       "id": "supabase-edge-function-nabidh-credentials",
       "type": "supabase-edge-function",
       "name": "nabidh-credentials",

@@ -10,6 +10,8 @@ import { ui } from '../../components/patient-ui/ui';
 import { StatusPill } from '../../components/patient-ui/ui-parts';
 import { useUserProfile } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
+import { usePhonePushState } from '../../lib/phone-push';
+import { openPhoneNotificationSettings } from '../../lib/phone-reminders';
 import { supabase } from '../../lib/supabase';
 import { UaePassLinkCard } from '../../components/auth/UaePassLinkCard';
 
@@ -62,7 +64,8 @@ function normalizePrefs(value: unknown): Preferences {
 export const PatientSettings = () => {
   const { t, i18n } = useTranslation('common');
   const navigate = useNavigate();
-  const { user, requestPasswordReset } = useAuth();
+  const { user, requestPasswordReset, refreshProfile } = useAuth();
+  const phonePush = usePhonePushState();
   const appLook = useAppLook();
   const { data: profile, loading, error, refetch } = useUserProfile();
   const [section, setSection] = useState<SettingsSection>('account');
@@ -148,10 +151,14 @@ export const PatientSettings = () => {
     if (updateError) {
       console.error('Could not save patient settings', updateError);
       setSaveError('patient.settings.saveError');
+      // The switch goes back: it must never show a choice that was not saved.
+      setPrefs(normalizePrefs(profile?.notification_preferences));
       return;
     }
     setSaved(true);
     refetch();
+    // The phone asks for permission as soon as push is switched on (PhonePushSync).
+    if (nextPrefs.push !== prefs.push) void refreshProfile();
     if (savedTimeoutRef.current !== null) {
       window.clearTimeout(savedTimeoutRef.current);
     }
@@ -167,7 +174,8 @@ export const PatientSettings = () => {
     void savePreferences(next);
   };
 
-  if (loading) {
+  // Not while a saved choice is being loaded again: the page would flash and lose its place.
+  if (loading && !profile) {
     return (
       <div className="mx-auto w-full max-w-6xl animate-fadeIn pb-6">
         <h1 className={ui.pageTitle}>{t('patient.settings.title')}</h1>
@@ -224,6 +232,8 @@ export const PatientSettings = () => {
         ) : (
           <button
             type="button"
+            // Without the saved choices, one switch would overwrite all the others.
+            disabled={saving || !profile}
             onClick={() => updatePref(key, !prefs[key] as Preferences[typeof key])}
             className={`relative h-7 w-12 shrink-0 rounded-full transition ${prefs[key] ? 'bg-[#0A6A96]' : 'bg-slate-300'}`}
             aria-pressed={Boolean(prefs[key])}
@@ -271,6 +281,34 @@ export const PatientSettings = () => {
   const renderComingSoonNote = () => (
     <Note className="mb-3 text-sm">{t('patient.settings.comingSoonNote')}</Note>
   );
+
+  /** Why this phone or browser gets no push, when push is switched on. */
+  const renderPushNote = () => {
+    if (!prefs.push || phonePush === 'granted' || phonePush === 'waiting') return null;
+    if (phonePush === 'browser') return <Note className="mt-3 text-sm">{t('patient.settings.push.browser')}</Note>;
+    if (phonePush === 'old-app') {
+      return (
+        <Note tone="amber" className="mt-3 text-sm">
+          {t('patient.settings.push.oldApp')}
+        </Note>
+      );
+    }
+    if (phonePush === 'failed') {
+      return (
+        <Note tone="amber" className="mt-3 text-sm">
+          {t('patient.settings.push.failed')}
+        </Note>
+      );
+    }
+    return (
+      <Note tone="amber" className="mt-3 text-sm">
+        {t('patient.settings.push.denied')}{' '}
+        <button type="button" onClick={openPhoneNotificationSettings} className="font-bold underline">
+          {t('patient.settings.push.openSettings')}
+        </button>
+      </Note>
+    );
+  };
 
   const editProfileLabel = (
     <>
@@ -337,11 +375,14 @@ export const PatientSettings = () => {
     if (section === 'notifications') {
       return (
         <>
+          <div className={box}>
+            {renderToggle('push', t('patient.settings.pushNotifications'), t('patient.settings.pushNotificationsBody'))}
+            {renderPushNote()}
+            {renderToggle('email', t('patient.settings.emailNotifications'), t('patient.settings.emailNotificationsBody'))}
+          </div>
           {renderComingSoonNote()}
           <div className={box}>
-            {renderToggle('email', t('patient.settings.emailNotifications'), t('patient.settings.emailNotificationsBody'), { comingSoon: true })}
             {renderToggle('sms', t('patient.settings.smsNotifications'), t('patient.settings.smsNotificationsBody'), { comingSoon: true })}
-            {renderToggle('push', t('patient.settings.pushNotifications'), t('patient.settings.pushNotificationsBody'), { comingSoon: true })}
           </div>
         </>
       );
