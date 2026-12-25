@@ -8,7 +8,9 @@ import { OTHER_REASON, isCountedVisit, isInClinicMonth, summariseClinicVisits, v
 import { CLINIC_APPOINTMENT_REASONS, visitReasonLabel } from '../../lib/clinic-booking';
 import { formatLocaleCurrency, formatLocaleDigits, resolveLocale, usesArabicEasternNumerals } from '../../lib/i18n-ui';
 import { estimatedVisitFee, sumEstimatedFees, type ClinicFeeLink } from '../../lib/clinic-visit-fee';
+import { doctorShares, MIN_VISITS_FOR_PERCENT, sharePercent, type PeriodVisit, type Share } from '../../lib/clinic-period-figures';
 import { Users, DollarSign, Calendar } from 'lucide-react';
+import { ClinicPeriodFigures } from './ClinicPeriodFigures';
 
 export default function ClinicAnalytics() {
   const { user } = useAuth();
@@ -21,8 +23,9 @@ export default function ClinicAnalytics() {
   const [totalAppointments, setTotalAppointments] = useState(0);
   const [activePatients, setActivePatients] = useState(0);
   const [monthlyRevenue, setMonthlyRevenue] = useState<{ key: string; value: number }[]>([]);
-  const [doctorPerf, setDoctorPerf] = useState<{ doctorId: string; name: string; specialty: string; appts: number; revenue: number | null; initials: string; gradient: string }[]>([]);
-  const [serviceBreakdown, setServiceBreakdown] = useState<{ name: string; pct: number; color: string }[]>([]);
+  const [doctorPerf, setDoctorPerf] = useState<{ doctorId: string; name: string; specialty: string; appts: number; noShow: Share; cancelled: Share; revenue: number | null; initials: string; gradient: string }[]>([]);
+  const [serviceBreakdown, setServiceBreakdown] = useState<{ name: string; count: number; pct: number; color: string }[]>([]);
+  const [visits, setVisits] = useState<PeriodVisit[]>([]);
   const [monthlyRevenueTotal, setMonthlyRevenueTotal] = useState<number | null>(null);
 
   useEffect(() => {
@@ -65,6 +68,7 @@ export default function ClinicAnalytics() {
           .range(from, to)
       );
       setTruncated(listTruncated);
+      setVisits(apptRows);
       // QA-226: cancelled visits did not happen and are left out everywhere
       const appts = apptRows.filter(isCountedVisit);
       const summary = summariseClinicVisits(apptRows);
@@ -75,7 +79,9 @@ export default function ClinicAnalytics() {
       // months in clinic time (Dubai), not the browser's; named in the UI language when shown
       setMonthlyRevenue(summary.months.map(m => ({ key: m.key, value: m.count })));
 
-      const doctorIds = [...new Set(appts.map(a => a.doctor_id))];
+      // QA-636: a doctor whose visits were all cancelled is listed too, with their cancellations
+      const doctorIds = [...new Set(apptRows.map(a => a.doctor_id))];
+      const shares = doctorShares(apptRows);
 
       // QA-227: the clinic's own fees per doctor (Doctors page -> Edit Fee), the same estimate as the
       // Appointments page (QA-195). Nothing is billed in the app, so these are estimates.
@@ -129,6 +135,8 @@ export default function ClinicAnalytics() {
           name,
           specialty: specMap.get(did) ?? t('clinic.appointments.generalPractice'),
           appts: summary.perDoctor.get(did) ?? 0,
+          noShow: shares.get(did)?.noShow ?? { part: 0, whole: 0 },
+          cancelled: shares.get(did)?.cancelled ?? { part: 0, whole: 0 },
           revenue: sumEstimatedFees(completedAppts.map(feeFor)),
           initials,
           gradient: gradients[idx % gradients.length],
@@ -141,6 +149,7 @@ export default function ClinicAnalytics() {
       const colors = ['bg-teal-500', 'bg-blue-500', 'bg-amber-500', 'bg-emerald-500', 'bg-violet-500', 'bg-cyan-500', 'bg-rose-500', 'bg-indigo-500'];
       const breakdown = visitReasonBreakdown(apptRows, CLINIC_APPOINTMENT_REASONS).map((row, idx) => ({
         name: row.reason,
+        count: row.count,
         pct: row.pct,
         color: row.reason === OTHER_REASON ? 'bg-slate-400' : colors[idx % colors.length],
       }));
@@ -165,6 +174,12 @@ export default function ClinicAnalytics() {
       style: 'percent',
       ...(usesArabicEasternNumerals(lang) ? { numberingSystem: 'arab' } : {}),
     }).format(value / 100);
+  /** QA-636 (Parnia): under 10 visits a count, not a percentage. */
+  const share = (value: Share) => {
+    const pct = sharePercent(value);
+    return pct === null ? t(`${A}.period.share`, { part: num(value.part), whole: num(value.whole) }) : percent(pct);
+  };
+  const reasonTotal = serviceBreakdown.reduce((total, row) => total + row.count, 0);
   const monthName = (key: string) =>
     new Intl.DateTimeFormat(resolveLocale(lang), { month: 'short', timeZone: 'UTC' }).format(
       new Date(Date.UTC(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, 1))
@@ -207,7 +222,7 @@ export default function ClinicAnalytics() {
         ) : null}
       </div>
 
-      {/* KPIs (QA-229: no "Avg. Rating — Coming soon" placeholder and no growth arrows, nothing measures them) */}
+      {/* KPIs (QA-229: no "Avg. Rating — Coming soon" placeholder, nothing measures it. The comparisons are in ClinicPeriodFigures) */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {[
           { key: 'revenue', label: t('clinic.analyticsPage.estimatedFees'), value: monthlyRevenueTotal === null ? '—' : formatLocaleCurrency(monthlyRevenueTotal, i18n.language), sub: t('clinic.analyticsPage.estimatedFeesSub'), icon: DollarSign, color: 'text-teal-600', bg: 'bg-teal-50' },
@@ -227,6 +242,8 @@ export default function ClinicAnalytics() {
           );
         })}
       </div>
+
+      {error ? null : <ClinicPeriodFigures visits={visits} historyComplete={!truncated} />}
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
         {/* Appointment volume chart */}
@@ -265,7 +282,7 @@ export default function ClinicAnalytics() {
                     <span className="text-sm text-slate-600 truncate">
                       {s.name === OTHER_REASON ? t('clinic.analyticsPage.otherReason') : visitReasonLabel(t, s.name)}
                     </span>
-                    <span className="text-sm font-bold text-slate-800 shrink-0" style={{ fontFamily: 'DM Mono, monospace' }}>{percent(s.pct)}</span>
+                    <span className="text-sm font-bold text-slate-800 shrink-0" style={{ fontFamily: 'DM Mono, monospace' }}>{reasonTotal < MIN_VISITS_FOR_PERCENT ? num(s.count) : percent(s.pct)}</span>
                   </div>
                   <div className="h-2 bg-slate-100 rounded-full overflow-hidden" aria-hidden="true">
                     <div className={`h-full rounded-full ${s.color}`} style={{ width: `${s.pct}%` }} />
@@ -281,7 +298,7 @@ export default function ClinicAnalytics() {
       <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-100">
           <div className="font-bold text-slate-800" style={{ fontFamily: 'Plus Jakarta Sans, sans-serif' }}>{t(`${A}.doctorPerformance`)}</div>
-          <p data-testid="analytics-fees-note" className="mt-1 text-xs text-slate-400">{t('clinic.analyticsPage.feesNote')}</p>
+          <p data-testid="analytics-fees-note" className="mt-1 text-xs text-slate-400">{t(`${A}.period.doctorsAllTime`)} {t('clinic.analyticsPage.feesNote')}</p>
         </div>
         {doctorPerf.length === 0 ? (
           <div className="text-center py-16 text-slate-400 text-sm">{t(`${A}.noDoctors`)}</div>
@@ -306,6 +323,14 @@ export default function ClinicAnalytics() {
                     <dt className="text-slate-400">{t(`${A}.colEstimatedFees`)}</dt>
                     <dd className="font-bold text-teal-700 text-sm" style={{ fontFamily: 'DM Mono, monospace' }}>{d.revenue === null ? '—' : num(d.revenue)}</dd>
                   </div>
+                  <div>
+                    <dt className="text-slate-400">{t(`${A}.period.colNoShow`)}</dt>
+                    <dd className="font-bold text-slate-800 text-sm">{share(d.noShow)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-400">{t(`${A}.period.colCancelled`)}</dt>
+                    <dd className="font-bold text-slate-800 text-sm">{share(d.cancelled)}</dd>
+                  </div>
                 </dl>
               </li>
             ))}
@@ -315,7 +340,7 @@ export default function ClinicAnalytics() {
           <table className="w-full min-w-[640px]">
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50/50">
-                {[t(`${A}.colDoctor`), t(`${A}.colSpecialty`), t(`${A}.colAppointments`), t(`${A}.colEstimatedFees`)].map(h => (
+                {[t(`${A}.colDoctor`), t(`${A}.colSpecialty`), t(`${A}.colAppointments`), t(`${A}.period.colNoShow`), t(`${A}.period.colCancelled`), t(`${A}.colEstimatedFees`)].map(h => (
                   <th key={h} scope="col" className="text-start text-xs font-semibold text-slate-500 uppercase tracking-wide px-6 py-3">{h}</th>
                 ))}
               </tr>
@@ -338,6 +363,8 @@ export default function ClinicAnalytics() {
                       <span className="font-bold text-slate-800 text-sm" style={{ fontFamily: 'DM Mono, monospace' }}>{num(d.appts)}</span>
                     </div>
                   </td>
+                  <td className="px-6 py-4 text-sm text-slate-700 whitespace-nowrap">{share(d.noShow)}</td>
+                  <td className="px-6 py-4 text-sm text-slate-700 whitespace-nowrap">{share(d.cancelled)}</td>
                   <td className="px-6 py-4 font-bold text-teal-700 text-sm" style={{ fontFamily: 'DM Mono, monospace' }}>{d.revenue === null ? '—' : num(d.revenue)}</td>
                 </tr>
               ))}
