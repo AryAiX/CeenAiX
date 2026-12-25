@@ -1,0 +1,83 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { AdminSystemHealthPayload, ServiceHealthSnapshot } from '../../types';
+
+/**
+ * QA-628 (backlog B-A06; Q10, Parnia 24 Dec 2026): the platform monitor checks every service each
+ * 5 minutes. A service without a check in the last 15 minutes is "Unknown", never green.
+ */
+export const SERVICE_CHECK_FRESH_MS = 15 * 60 * 1000;
+const CLOCK_TICK_MS = 60 * 1000;
+const RELOAD_MS = 5 * 60 * 1000;
+
+/**
+ * The monitor's own checks, `elapsedMs` after the page loaded them. The age comes from the
+ * database's clock plus the time passed here, so a wrong clock on this computer changes nothing.
+ * Rows without `monitored` are the old seeded examples (QA-518) and are left out.
+ */
+export const currentServiceHealth = (
+  payload: AdminSystemHealthPayload | null,
+  elapsedMs: number
+): AdminSystemHealthPayload | null => {
+  if (!payload) return null;
+  const loadedAt = Date.parse(payload.generatedAt);
+  const current = (rows: ServiceHealthSnapshot[] | undefined): ServiceHealthSnapshot[] =>
+    (rows ?? [])
+      .filter((row) => row.monitored === true)
+      .map((row) => {
+        const age = row.observed_at ? loadedAt - Date.parse(row.observed_at) + elapsedMs : Number.NaN;
+        if (age <= SERVICE_CHECK_FRESH_MS) return row;
+        return {
+          ...row,
+          status: 'unknown',
+          latency_ms: null,
+          reason_code: row.observed_at ? 'no_recent_check' : 'never_checked',
+        };
+      });
+  return {
+    ...payload,
+    services: current(payload.services),
+    integrations: current(payload.integrations),
+    aiServices: current(payload.aiServices),
+  };
+};
+
+/** Keeps an open page honest: checks age while it stays open, and new ones load every 5 minutes. */
+export const useCurrentServiceHealth = (
+  payload: AdminSystemHealthPayload | null,
+  reload: () => void
+): AdminSystemHealthPayload | null => {
+  const [now, setNow] = useState(() => Date.now());
+  const received = useRef({ payload, at: now });
+  if (received.current.payload !== payload) received.current = { payload, at: Date.now() };
+  const reloadRef = useRef(reload);
+  reloadRef.current = reload;
+
+  useEffect(() => {
+    const clock = window.setInterval(() => setNow(Date.now()), CLOCK_TICK_MS);
+    const loader = window.setInterval(() => reloadRef.current(), RELOAD_MS);
+    return () => {
+      window.clearInterval(clock);
+      window.clearInterval(loader);
+    };
+  }, []);
+
+  const elapsed = Math.max(0, now - received.current.at);
+  return useMemo(() => currentServiceHealth(payload, elapsed), [payload, elapsed]);
+};
+
+export const allServices = (health: AdminSystemHealthPayload | null): ServiceHealthSnapshot[] => [
+  ...(health?.services ?? []),
+  ...(health?.aiServices ?? []),
+  ...(health?.integrations ?? []),
+];
+
+/** Slow or down. "Unknown" and "Not set up" are not a warning. */
+export const troubledCount = (rows: ServiceHealthSnapshot[]) =>
+  rows.filter((row) => row.status === 'down' || row.status === 'degraded').length;
+
+export const isNotSetUp = (row: ServiceHealthSnapshot) => row.reason_code === 'not_configured';
+
+/** No service has a check from the last 15 minutes: the monitor itself is not running. */
+export const monitorIsSilent = (rows: ServiceHealthSnapshot[]) =>
+  rows.length > 0 &&
+  rows.every((row) => row.reason_code === 'never_checked' || row.reason_code === 'no_recent_check');

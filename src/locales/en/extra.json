@@ -4158,19 +4158,55 @@
         }
       },
       "services": {
-        "noLiveChecks": "No live health checks are recorded. A service shows here only when a health monitor has checked it in the last 15 minutes.",
+        "noLiveChecks": "No services to show yet. The health monitor is not installed in this environment.",
         "integrationsTitle": "Integrations",
         "systemTitle": "System Health",
-        "subtitle": "Health checks recorded in the last 15 minutes.",
+        "subtitle": "Checked every 5 minutes. Without a check in the last 15 minutes a service shows as Unknown.",
         "loadFailed": "Health checks couldn't be loaded.",
         "latency": "Response time",
         "ms": "{{value}} ms",
         "checked": "Checked {{when}}",
+        "monitorSilent": "The health monitor is not running: no service was checked in the last 15 minutes.",
+        "last24h": "Last 24 hours: {{ok}} of {{total}} checks answered",
+        "names": {
+          "web_app": "Web app",
+          "database": "Database",
+          "sign_in": "Sign-in",
+          "file_storage": "File storage",
+          "live_updates": "Live updates",
+          "ai_assistant": "AI assistant",
+          "ai_speech": "AI speech to text",
+          "video_visits": "Video visits",
+          "nabidh": "NABIDH"
+        },
+        "what": {
+          "web_app": "The CeenAiX website opens.",
+          "database": "The database answers a small read.",
+          "sign_in": "The sign-in service answers.",
+          "file_storage": "The file storage service answers.",
+          "live_updates": "A live connection for notifications opens.",
+          "ai_assistant": "The AI service answers and accepts our key. No question is sent.",
+          "ai_speech": "The speech service answers and accepts our key. No audio is sent.",
+          "video_visits": "The video call server answers.",
+          "nabidh": "The NABIDH server answers. Whether visits were accepted is on the NABIDH page."
+        },
+        "reasons": {
+          "slow": "It answered, but took more than 3 seconds.",
+          "timeout": "It did not answer within 8 seconds, twice.",
+          "unreachable": "It could not be reached, twice.",
+          "http_error": "It answered with an error, twice.",
+          "key_refused": "It answered, but refused our key.",
+          "bad_settings": "Its settings are wrong, so it can't work.",
+          "not_configured": "It is not set up in this environment, so it is not checked.",
+          "never_checked": "The monitor has not checked it yet.",
+          "no_recent_check": "No check in the last 15 minutes."
+        },
         "status": {
           "healthy": "Healthy",
           "degraded": "Slow",
           "down": "Down",
-          "unknown": "Not known"
+          "unknown": "Unknown",
+          "notSetUp": "Not set up"
         },
         "category": {
           "core": "Platform",

@@ -92,6 +92,7 @@ import { AdminExportButton } from './AdminExportButton';
 import { DashboardActivity } from './DashboardActivity';
 import { AdminFrameSearch } from './AdminFrameSearch';
 import { useSearchFromLink } from './frame-search';
+import { isNotSetUp, monitorIsSilent, troubledCount, useCurrentServiceHealth } from './service-health';
 import { adminActionErrorMessage } from './admin-errors';
 import { useIsPhone } from '../../hooks/use-is-phone';
 import { formatClinicDate, formatClinicTime } from '../../lib/clinic-booking-time';
@@ -231,7 +232,7 @@ const buildAdminSections = (context: AdminContext, t: TFunction): AdminNavSectio
           href: '/admin/integrations',
           label: t('admin.portal.nav.items.integrations'),
           icon: Plug,
-          badge: degradedServiceCount(context.systemHealth) > 0 ? '⚠️' : undefined,
+          badge: troubledCount(context.systemHealth?.integrations ?? []) > 0 ? '⚠️' : undefined,
           badgeTone: 'amber',
         },
         {
@@ -282,6 +283,12 @@ const buildAdminSections = (context: AdminContext, t: TFunction): AdminNavSectio
           href: '/admin/system-health',
           label: t('admin.portal.nav.items.system'),
           icon: Terminal,
+          // QA-628: a platform or AI service is slow or down (the badge was only on Integrations).
+          badge:
+            troubledCount([...(context.systemHealth?.services ?? []), ...(context.systemHealth?.aiServices ?? [])]) > 0
+              ? '⚠️'
+              : undefined,
+          badgeTone: 'amber',
         },
         {
           page: 'settings',
@@ -294,43 +301,12 @@ const buildAdminSections = (context: AdminContext, t: TFunction): AdminNavSectio
   ];
 };
 
-/**
- * QA-518: a service health check counts only if it was observed in the last 15 minutes.
- * Nothing in the platform writes service_health_snapshots; its rows are seeded examples
- * (e.g. "NABIDH Gateway degraded", "Daman API 3,200 ms", "Sign-in success rate 99.9%") stamped
- * with the time the seed ran, so the pages showed them as live. A real monitor that writes
- * fresh checks will show up again.
- */
-const SERVICE_CHECK_FRESH_MS = 15 * 60 * 1000;
-const freshChecks = (rows: ServiceHealthSnapshot[] | undefined, now: number) =>
-  (rows ?? []).filter((row) => {
-    const observed = Date.parse(row.observed_at);
-    return Number.isFinite(observed) && now - observed <= SERVICE_CHECK_FRESH_MS && observed - now <= 60_000;
-  });
-const onlyFreshChecks = (payload: AdminSystemHealthPayload | null): AdminSystemHealthPayload | null => {
-  if (!payload) return null;
-  const now = Date.now();
-  return {
-    ...payload,
-    services: freshChecks(payload.services, now),
-    integrations: freshChecks(payload.integrations, now),
-    aiServices: freshChecks(payload.aiServices, now),
-  };
-};
-
-const degradedServiceCount = (systemHealth: AdminSystemHealthPayload | null) => {
-  const services = [
-    ...(systemHealth?.services ?? []),
-    ...(systemHealth?.integrations ?? []),
-    ...(systemHealth?.aiServices ?? []),
-  ];
-  return services.filter((service) => service.status !== 'healthy').length;
-};
-
 const useAdminContextValue = (): AdminContext => {
   const organizations = useAdminOrganizations();
   const compliance = useAdminCompliance();
   const systemHealth = useAdminSystemHealth();
+  // QA-518 / QA-628: only the monitor's own checks, and none older than 15 minutes counts.
+  const currentHealth = useCurrentServiceHealth(systemHealth.data ?? null, systemHealth.refetch);
   const insurancePlans = useAdminInsurancePlans();
 
   const error =
@@ -344,7 +320,7 @@ const useAdminContextValue = (): AdminContext => {
   return {
     organizations: organizations.data ?? [],
     compliance: compliance.data ?? null,
-    systemHealth: onlyFreshChecks(systemHealth.data ?? null),
+    systemHealth: currentHealth,
     insurancePlans: insurancePlans.data ?? [],
     loading:
       organizations.loading ||
@@ -2182,6 +2158,14 @@ const ServicesView = ({
         </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {monitorIsSilent(services) ? (
+            <div
+              role="status"
+              className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 md:col-span-2 xl:col-span-3"
+            >
+              {t('admin.portal.services.monitorSilent')}
+            </div>
+          ) : null}
           {services.map((service) => (
             <ServiceCard key={service.id} service={service} />
           ))}
@@ -2207,37 +2191,48 @@ const NabidhView = () => {
   );
 };
 
+/** QA-628: one service, what the monitor checks on it, and the result in words. */
 const ServiceCard = ({ service }: { service: ServiceHealthSnapshot }) => {
   const { t, i18n } = useTranslation();
+  const S = 'admin.portal.services';
+  const digits = (value: number) => formatLocaleDigits(value, i18n.language);
+  const checks = service.checks_24h ?? 0;
+  const what = t(`${S}.what.${service.service_key}`, { defaultValue: '' });
+  const reason = service.reason_code ? t(`${S}.reasons.${service.reason_code}`, { defaultValue: '' }) : '';
+  const tones = { healthy: 'emerald', degraded: 'amber', down: 'rose', unknown: 'slate' } as const;
   return (
     <Card>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">{service.service_name}</h3>
+          <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">
+            {t(`${S}.names.${service.service_key}`, { defaultValue: service.service_name })}
+          </h3>
           <p className="text-xs text-slate-500">
-            {[service.region, t(`admin.portal.services.category.${service.category}`, { defaultValue: service.category })]
-              .filter(Boolean)
-              .join(' · ')}
+            {t(`${S}.category.${service.category}`, { defaultValue: service.category })}
           </p>
         </div>
-        <Pill tone={service.status === 'healthy' ? 'emerald' : service.status === 'degraded' ? 'amber' : 'rose'}>
-          {t(`admin.portal.services.status.${service.status}`, { defaultValue: service.status })}
-        </Pill>
+        <Pill tone={tones[service.status]}>{t(`${S}.status.${isNotSetUp(service) ? 'notSetUp' : service.status}`)}</Pill>
       </div>
+      {what ? <p className="mt-3 text-sm text-slate-600">{what}</p> : null}
       <div className="mt-3 rounded-xl bg-slate-50 p-3 text-sm">
-        <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{t('admin.portal.services.latency')}</div>
+        <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{t(`${S}.latency`)}</div>
         <div className="font-['DM_Mono'] text-2xl font-bold text-slate-900">
-          {service.latency_ms == null
-            ? '—'
-            : t('admin.portal.services.ms', { value: formatLocaleDigits(service.latency_ms, i18n.language) })}
+          {service.latency_ms == null ? '—' : t(`${S}.ms`, { value: digits(service.latency_ms) })}
         </div>
       </div>
-      {service.message ? <p className="mt-3 text-sm text-slate-500">{service.message}</p> : null}
-      <p className="mt-2 text-xs text-slate-400">
-        {t('admin.portal.services.checked', {
-          when: `${formatClinicDate(service.observed_at, i18n.language)} · ${formatClinicTime(service.observed_at, i18n.language)}`,
-        })}
-      </p>
+      {reason ? <p className="mt-3 text-sm text-slate-500">{reason}</p> : null}
+      {checks > 0 ? (
+        <p className="mt-2 text-xs text-slate-500">
+          {t(`${S}.last24h`, { ok: digits(service.checks_ok_24h ?? 0), total: digits(checks) })}
+        </p>
+      ) : null}
+      {service.observed_at ? (
+        <p className="mt-2 text-xs text-slate-400">
+          {t(`${S}.checked`, {
+            when: `${formatClinicDate(service.observed_at, i18n.language)} · ${formatClinicTime(service.observed_at, i18n.language)}`,
+          })}
+        </p>
+      ) : null}
     </Card>
   );
 };
