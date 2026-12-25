@@ -21,6 +21,7 @@ const chrome = (overrides: Record<string, unknown> = {}) =>
     data: {
       todayAppointmentsCount: 4,
       completedTodayAppointmentsCount: 1,
+      bookedValueToday: 450,
       unreadMessagesCount: 0,
       unreadNotificationsCount: 0,
       criticalResultsCount: 0,
@@ -65,17 +66,17 @@ describe('Doctor sidebar and top bar facts (QA-187)', () => {
     await i18n.changeLanguage('en');
   });
 
-  it('shows earnings as an estimate from completed visits, in the money format', () => {
+  it('shows the booked value of today from the saved prices, in the money format (QA-637)', () => {
     renderAt('/doctor/dashboard');
-    expect(screen.getByText('Earned today (estimate)')).toBeInTheDocument();
-    expect(plain(screen.getByTestId('doctor-sidebar-earned').textContent)).toBe('AED 300');
+    expect(screen.getByText('Booked value today (not payments)')).toBeInTheDocument();
+    expect(plain(screen.getByTestId('doctor-sidebar-booked-value').textContent)).toBe('AED 450');
     expect(screen.queryByText('Revenue today')).not.toBeInTheDocument();
   });
 
-  it('shows a dash when no fee is set instead of "AED --"', () => {
-    auth({ city: 'Dubai' }, { consultation_fee: null });
+  it('shows a dash when no price was saved instead of "AED --"', () => {
+    chrome({ bookedValueToday: null });
     renderAt('/doctor/dashboard');
-    expect(screen.getByTestId('doctor-sidebar-earned')).toHaveTextContent('—');
+    expect(screen.getByTestId('doctor-sidebar-booked-value')).toHaveTextContent('—');
     expect(screen.queryByText('AED --')).not.toBeInTheDocument();
   });
 

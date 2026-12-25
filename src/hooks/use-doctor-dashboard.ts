@@ -6,6 +6,7 @@ import {
   type DashboardLabItemRow,
   type DashboardLabResult,
 } from '../lib/doctor-dashboard-labs';
+import { bookedValueOf, savedPrice, type BookedValue } from '../lib/booked-value';
 import { CLINIC_TIME_ZONE, clinicDayUtcBounds, isSameCalendarDayInTimeZone } from '../lib/i18n-ui';
 import { getMessagePreviewText } from '../lib/messaging';
 import type { AppointmentStatus, AppointmentType, LabOrderStatus, PreVisitAssessmentStatus } from '../types';
@@ -59,12 +60,16 @@ export interface DoctorQueueAppointment {
   preVisitStatus: PreVisitAssessmentStatus | null;
   insuranceName: string | null;
   flags: string[];
+  /** QA-637: AED price saved at booking, or null when none was saved. */
+  bookedPrice: number | null;
 }
 
 export interface DoctorDashboardData {
   totalPatients: number;
   todayAppointments: number;
   completedTodayAppointments: number;
+  /** QA-637: booked value (not payments) of today's visits. */
+  bookedToday: BookedValue;
   remainingTodayAppointments: number;
   inProgressAppointments: number;
   unreadMessages: number;
@@ -88,6 +93,8 @@ interface AppointmentRow {
   type: AppointmentType;
   status: AppointmentStatus;
   chief_complaint: string | null;
+  price_amount: number | string | null;
+  price_currency: string | null;
 }
 
 interface PatientProfileRow {
@@ -230,7 +237,7 @@ export function useDoctorDashboard(userId: string | null | undefined) {
     ] = await Promise.all([
       supabase
         .from('appointments')
-        .select('id, patient_id, scheduled_at, duration_minutes, type, status, chief_complaint')
+        .select('id, patient_id, scheduled_at, duration_minutes, type, status, chief_complaint, price_amount, price_currency')
         .eq('doctor_id', userId)
         .eq('is_deleted', false)
         .order('scheduled_at', { ascending: true }),
@@ -497,6 +504,7 @@ export function useDoctorDashboard(userId: string | null | undefined) {
             ? [`${(medicationsByPatientId.get(appointment.patient_id) ?? []).length} active medications`]
             : []),
         ],
+        bookedPrice: savedPrice(appointment),
       }));
     const todaySchedule = safeAppointments
       .filter(
@@ -521,6 +529,7 @@ export function useDoctorDashboard(userId: string | null | undefined) {
             ? [`${(medicationsByPatientId.get(appointment.patient_id) ?? []).length} active medications`]
             : []),
         ],
+        bookedPrice: savedPrice(appointment),
       }));
 
     const preVisitReviewCount = (preVisitAssessments ?? []).filter(
@@ -627,6 +636,7 @@ export function useDoctorDashboard(userId: string | null | undefined) {
       totalPatients: patientIds.length,
       todayAppointments,
       completedTodayAppointments,
+      bookedToday: bookedValueOf(todayAppointmentRows),
       remainingTodayAppointments,
       inProgressAppointments,
       unreadMessages,

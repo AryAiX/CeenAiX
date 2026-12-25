@@ -1,5 +1,6 @@
 import i18n from 'i18next';
 import { supabase } from '../lib/supabase';
+import { bookedValueOf } from '../lib/booked-value';
 import { isCriticalLabItem } from '../lib/lab-severity';
 import { CLINIC_TIME_ZONE, isSameCalendarDayInTimeZone } from '../lib/i18n-ui';
 import type { AppointmentStatus } from '../types';
@@ -8,6 +9,8 @@ import { useQuery } from './use-query';
 interface DoctorPortalChromeData {
   todayAppointmentsCount: number;
   completedTodayAppointmentsCount: number;
+  /** QA-637: booked value (not payments) of today's visits in AED; null when no price was saved. */
+  bookedValueToday: number | null;
   unreadMessagesCount: number;
   unreadNotificationsCount: number;
   criticalResultsCount: number;
@@ -20,6 +23,8 @@ interface AppointmentRow {
   patient_id: string;
   scheduled_at: string;
   status: AppointmentStatus;
+  price_amount: number | string | null;
+  price_currency: string | null;
 }
 
 const TODAY_ACTIVE_STATUSES = new Set<AppointmentStatus>(['scheduled', 'confirmed', 'in_progress', 'completed']);
@@ -38,7 +43,7 @@ export function useDoctorPortalChrome(userId: string | null | undefined) {
     ] = await Promise.all([
       supabase
         .from('appointments')
-        .select('patient_id, scheduled_at, status')
+        .select('patient_id, scheduled_at, status, price_amount, price_currency')
         .eq('doctor_id', userId)
         .eq('is_deleted', false)
         .order('scheduled_at', { ascending: true }),
@@ -65,14 +70,13 @@ export function useDoctorPortalChrome(userId: string | null | undefined) {
 
     const now = new Date();
     const safeAppointments = (appointments ?? []) as AppointmentRow[];
-    const todayAppointmentsCount = safeAppointments.filter(
+    const todayAppointments = safeAppointments.filter(
       (appointment) =>
         TODAY_ACTIVE_STATUSES.has(appointment.status) &&
         isSameCalendarDayInTimeZone(appointment.scheduled_at, now, CLINIC_TIME_ZONE)
-    ).length;
-    const completedTodayAppointmentsCount = safeAppointments.filter(
-      (appointment) => appointment.status === 'completed' && isSameCalendarDayInTimeZone(appointment.scheduled_at, now, CLINIC_TIME_ZONE)
-    ).length;
+    );
+    const todayAppointmentsCount = todayAppointments.length;
+    const completedTodayAppointmentsCount = todayAppointments.filter((appointment) => appointment.status === 'completed').length;
     const activeConsultation = safeAppointments.find((appointment) => appointment.status === 'in_progress') ?? null;
 
     let activeConsultationPatientName: string | null = null;
@@ -149,6 +153,7 @@ export function useDoctorPortalChrome(userId: string | null | undefined) {
     return {
       todayAppointmentsCount,
       completedTodayAppointmentsCount,
+      bookedValueToday: bookedValueOf(todayAppointments).value,
       unreadMessagesCount,
       unreadNotificationsCount: unreadNotificationsCount ?? 0,
       criticalResultsCount,

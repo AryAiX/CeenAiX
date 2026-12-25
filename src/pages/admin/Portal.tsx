@@ -53,6 +53,7 @@ import {
   useAdminDoctorList,
   useAdminDoctorSummary,
   useAdminOrganizationMemberCounts,
+  useBookedValue,
 } from '../../hooks';
 import type {
   AdminAccountStatus,
@@ -90,6 +91,8 @@ import { ReasonDialog } from './ReasonDialog';
 import { InsurersSection } from './InsurersSection';
 import { adminActionErrorMessage } from './admin-errors';
 import { useIsPhone } from '../../hooks/use-is-phone';
+import { bookedValueByOrganization, type BookedValue } from '../../lib/booked-value';
+import { BookedValueReport } from '../../components/BookedValueReport';
 import { formatClinicDate, formatClinicTime } from '../../lib/clinic-booking-time';
 import { formatLocaleCurrency, formatLocaleDigits } from '../../lib/i18n-ui';
 
@@ -1379,6 +1382,9 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
   // QA-485: members of an organization (add by email, end membership), audited.
   const [membersTarget, setMembersTarget] = useState<Organization | null>(null);
   const memberCounts = useAdminOrganizationMemberCounts();
+  // QA-637 (B-A07): booked value of each organization's clinics ("Billing" showed made-up revenue).
+  const bookedValue = useBookedValue('admin', 30);
+  const bookedByOrg = useMemo(() => bookedValueByOrganization(bookedValue.data?.places ?? []), [bookedValue.data]);
   // QA-488: edit an organization's details (audited).
   const [editTarget, setEditTarget] = useState<Organization | null>(null);
 
@@ -1611,6 +1617,7 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
                 key={org.id}
                 org={org}
                 activeMembers={memberCounts.data ? (memberCounts.data[org.id] ?? 0) : null}
+                bookedValue={bookedByOrg.get(org.id) ?? null}
                 onChangeStatus={() => setStatusTarget(org)}
                 onMembers={() => setMembersTarget(org)}
                 onEdit={() => setEditTarget(org)}
@@ -1654,6 +1661,7 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
 const OrganizationCard = ({
   org,
   activeMembers,
+  bookedValue,
   onChangeStatus,
   onMembers,
   onEdit,
@@ -1661,6 +1669,8 @@ const OrganizationCard = ({
   org: Organization;
   /** QA-487: real count of current members; null while loading or when it failed. */
   activeMembers: number | null;
+  /** QA-637: null when no visit was booked at its clinics in the last 30 days, or while loading. */
+  bookedValue: BookedValue | null;
   onChangeStatus: () => void;
   onMembers: () => void;
   onEdit: () => void;
@@ -1718,6 +1728,25 @@ const OrganizationCard = ({
           </dt>
           <dd className="text-base font-bold text-slate-900">{t(`admin.portal.orgs.kind.${org.kind}`)}</dd>
         </div>
+        {bookedValue ? (
+          <div className="col-span-2 rounded-xl bg-slate-50 p-2" data-testid="org-booked-value">
+            <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-500 rtl:tracking-normal">
+              {t('admin.portal.orgs.card.bookedValue')}
+            </dt>
+            <dd className="font-['DM_Mono'] text-base font-bold text-slate-900">
+              {bookedValue.value === null ? '—' : formatLocaleCurrency(bookedValue.value, i18n.language)}
+            </dd>
+            <dd className="text-slate-500">
+              {t('shared.bookedValue.visits', {
+                count: bookedValue.visits,
+                value: formatLocaleDigits(bookedValue.visits, i18n.language),
+              })}
+              {bookedValue.withoutPrice > 0
+                ? ` · ${t('shared.bookedValue.withoutPrice', { value: formatLocaleDigits(bookedValue.withoutPrice, i18n.language) })}`
+                : ''}
+            </dd>
+          </div>
+        ) : null}
       </dl>
       <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
         {/* QA-488: "View" (an ignored ?org= on Users), "Billing" (made-up revenue) and "Audit"
@@ -2683,16 +2712,15 @@ const AuditLogsView = () => {
 /**
  * QA-521: the platform has no payment, invoice or billing records, so the revenue figures
  * (today, target, AI revenue, margin, the "April 2026" daily trend) all came from seeded tables
- * (admin_portal_context, admin_revenue_daily). They are removed until real revenue exists.
+ * (admin_portal_context, admin_revenue_daily) and were removed.
+ * QA-637 (B-A04): the page shows the booked value of real visits, labelled "not payments".
  */
 const RevenueView = () => {
   const { t } = useTranslation();
   return (
     <div className="space-y-5">
       <PageHeader title={t('admin.portal.revenue.title')} subtitle={t('admin.portal.revenue.subtitle')} />
-      <Card>
-        <div className="py-12 text-center text-slate-500">{t('admin.portal.revenue.empty')}</div>
-      </Card>
+      <BookedValueReport scope="admin" />
     </div>
   );
 };

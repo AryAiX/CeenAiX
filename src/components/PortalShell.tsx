@@ -1214,9 +1214,8 @@ export const PortalShell = ({
       { prefix: '/doctor/settings', label: t('nav.settings') },
     ].find((item) => location.pathname === item.prefix || location.pathname.startsWith(`${item.prefix}/`))
       ?.label ?? t('nav.dashboard');
-  // QA-187: same estimate as Earnings and the Dashboard (QA-158 / QA-184): completed visits x fee.
-  const doctorFee = doctorProfile?.consultation_fee ?? 0;
-  const earnedTodayEstimate = doctorFee > 0 ? completedTodayAppointmentsCount * doctorFee : null;
+  // QA-637: the prices saved at booking, like Earnings and the Dashboard (it was completed visits x today's fee).
+  const bookedValueToday = doctorChromeData?.bookedValueToday ?? null;
 
   const doctorBadgeToneClass = (tone: DoctorNavItem['badgeTone']) => {
     switch (tone) {
@@ -1394,11 +1393,11 @@ export const PortalShell = ({
             </div>
             <div className="flex items-center justify-between px-2">
               <div className="flex items-center gap-2 text-slate-400">
-                <Banknote className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{t('doctor.earnings.earnedTodayEstimate')}</span>
+                <Banknote className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{t('shared.bookedValue.today')}</span>
               </div>
-              <span className="font-mono text-[12px] font-semibold text-emerald-400" data-testid="doctor-sidebar-earned">
-                {earnedTodayEstimate !== null ? formatLocaleCurrency(earnedTodayEstimate, i18n.language) : '—'}
+              <span className="font-mono text-[12px] font-semibold text-emerald-400" data-testid="doctor-sidebar-booked-value">
+                {bookedValueToday !== null ? formatLocaleCurrency(bookedValueToday, i18n.language) : '—'}
               </span>
             </div>
             <div className="flex items-center justify-between px-2">

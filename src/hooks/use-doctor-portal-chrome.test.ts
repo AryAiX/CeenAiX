@@ -56,6 +56,30 @@ describe('useDoctorPortalChrome counts (QA-161)', () => {
     ]);
   });
 
+  it('adds the prices saved at booking for the visits of today (QA-637)', async () => {
+    const at = new Date().toISOString();
+    const visit = (status: string, price_amount: number | null) => ({
+      patient_id: 'p', scheduled_at: at, status, price_amount, price_currency: price_amount === null ? null : 'AED',
+    });
+    results.appointments = {
+      data: [
+        visit('completed', 250),
+        visit('scheduled', 200),
+        visit('confirmed', null),
+        visit('cancelled', 999),
+        visit('no_show', 999),
+        { ...visit('completed', 999), scheduled_at: '2020-01-01T08:00:00Z' },
+      ],
+    };
+
+    const { result } = renderHook(() => useDoctorPortalChrome('doc-1'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    expect(result.current.data?.bookedValueToday).toBe(450);
+    expect(result.current.data?.todayAppointmentsCount).toBe(3);
+    expect(result.current.data?.completedTodayAppointmentsCount).toBe(1);
+  });
+
   it('does not count deleted messages as unread', async () => {
     results.conversations = { data: [{ id: 'conv-1' }] };
 
