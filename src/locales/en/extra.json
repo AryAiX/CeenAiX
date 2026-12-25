@@ -3423,6 +3423,79 @@
       "fieldAdminEmail": "Clinic admin email"
     },
     "portal": {
+      "export": {
+        "button": "Export CSV",
+        "title": {
+          "doctors": "Export doctors",
+          "organizations": "Export organizations",
+          "patients": "Export patients",
+          "insurers": "Export insurers",
+          "ai_usage": "Export AI figures"
+        },
+        "what": {
+          "doctors": "Every doctor on the platform: name, specialty, licence and clinics. No email or phone.",
+          "organizations": "Every organization: name, kind, city, status, contract dates and seats. No notes or contacts.",
+          "patients": "Every patient account: account ID and name only. No Emirates ID, phone, email or health data.",
+          "insurers": "Every insurer: name, status, city, members, claims and open fraud alerts. No patient or claim details.",
+          "ai_usage": "The AI chat figures on this page. No conversations."
+        },
+        "whatCount": {
+          "doctors_one": "{{count}} doctor: name, specialty, licence and clinics. No email or phone.",
+          "doctors_other": "All {{count}} doctors: name, specialty, licence and clinics. No email or phone.",
+          "organizations_one": "{{count}} organization: name, kind, city, status, contract dates and seats. No notes or contacts.",
+          "organizations_other": "All {{count}} organizations: name, kind, city, status, contract dates and seats. No notes or contacts.",
+          "patients_one": "{{count}} patient account: account ID and name only. No Emirates ID, phone, email or health data.",
+          "patients_other": "All {{count}} patient accounts: account ID and name only. No Emirates ID, phone, email or health data."
+        },
+        "recorded": "The export is recorded in the audit log under your name. Keep the file safe and delete it when you are done.",
+        "confirm": "Export",
+        "exporting": "Exporting…",
+        "cancel": "Cancel",
+        "close": "Close",
+        "done_one": "Downloaded {{count}} row.",
+        "done_other": "Downloaded {{count}} rows.",
+        "doneTruncated_one": "Downloaded the first {{count}} row. There are more; the file stops at 20,000.",
+        "doneTruncated_other": "Downloaded the first {{count}} rows. There are more; the file stops at 20,000.",
+        "failed": "The export did not work. Try again.",
+        "noPermission": "Only super admins can export.",
+        "col": {
+          "name": "Name",
+          "specialty": "Specialty",
+          "licenceNumber": "Licence number",
+          "licenceStatus": "Licence",
+          "licenceExpiry": "Licence expiry",
+          "clinics": "Clinics",
+          "accountStatus": "Account",
+          "accountId": "Account ID",
+          "kind": "Kind",
+          "city": "City",
+          "status": "Status",
+          "contractStart": "Contract start",
+          "contractEnd": "Contract end",
+          "seatsAllocated": "Seats allocated",
+          "seatsUsed": "Seats used",
+          "created": "Created",
+          "organizationId": "Organization ID",
+          "activeMembers": "Active members",
+          "claimsToday": "Claims today",
+          "claimsTodayAed": "Claims today (AED)",
+          "claimsPending": "Claims pending",
+          "openFraudAlerts": "Open fraud alerts",
+          "measure": "Measure",
+          "value": "Value"
+        },
+        "ai": {
+          "sessionsToday": "Chats today (Dubai day)",
+          "sessions7d": "Chats, last 7 days",
+          "sessions30d": "Chats, last 30 days",
+          "signedIn30d": "Signed-in chats, last 30 days",
+          "guests30d": "Guest chats, last 30 days",
+          "questions30d": "Questions, last 30 days",
+          "replies30d": "AI replies, last 30 days",
+          "helpful30d": "Rated helpful, last 30 days",
+          "notHelpful30d": "Rated not helpful, last 30 days"
+        }
+      },
       "roles": {
         "patient": "Patient",
         "doctor": "Doctor",
@@ -3841,6 +3914,7 @@
           "access": "Viewed"
         },
         "areas": {
+          "admin_export": "Admin exports",
           "user_profiles": "User account",
           "organizations": "Organization",
           "organization_members": "Organization member",
@@ -4084,19 +4158,55 @@
         }
       },
       "services": {
-        "noLiveChecks": "No live health checks are recorded. A service shows here only when a health monitor has checked it in the last 15 minutes.",
+        "noLiveChecks": "No services to show yet. The health monitor is not installed in this environment.",
         "integrationsTitle": "Integrations",
         "systemTitle": "System Health",
-        "subtitle": "Health checks recorded in the last 15 minutes.",
+        "subtitle": "Checked every 5 minutes. Without a check in the last 15 minutes a service shows as Unknown.",
         "loadFailed": "Health checks couldn't be loaded.",
         "latency": "Response time",
         "ms": "{{value}} ms",
         "checked": "Checked {{when}}",
+        "monitorSilent": "The health monitor is not running: no service was checked in the last 15 minutes.",
+        "last24h": "Last 24 hours: {{ok}} of {{total}} checks answered",
+        "names": {
+          "web_app": "Web app",
+          "database": "Database",
+          "sign_in": "Sign-in",
+          "file_storage": "File storage",
+          "live_updates": "Live updates",
+          "ai_assistant": "AI assistant",
+          "ai_speech": "AI speech to text",
+          "video_visits": "Video visits",
+          "nabidh": "NABIDH"
+        },
+        "what": {
+          "web_app": "The CeenAiX website opens.",
+          "database": "The database answers a small read.",
+          "sign_in": "The sign-in service answers.",
+          "file_storage": "The file storage service answers.",
+          "live_updates": "A live connection for notifications opens.",
+          "ai_assistant": "The AI service answers and accepts our key. No question is sent.",
+          "ai_speech": "The speech service answers and accepts our key. No audio is sent.",
+          "video_visits": "The video call server answers.",
+          "nabidh": "The NABIDH server answers. Whether visits were accepted is on the NABIDH page."
+        },
+        "reasons": {
+          "slow": "It answered, but took more than 3 seconds.",
+          "timeout": "It did not answer within 8 seconds, twice.",
+          "unreachable": "It could not be reached, twice.",
+          "http_error": "It answered with an error, twice.",
+          "key_refused": "It answered, but refused our key.",
+          "bad_settings": "Its settings are wrong, so it can't work.",
+          "not_configured": "It is not set up in this environment, so it is not checked.",
+          "never_checked": "The monitor has not checked it yet.",
+          "no_recent_check": "No check in the last 15 minutes."
+        },
         "status": {
           "healthy": "Healthy",
           "degraded": "Slow",
           "down": "Down",
-          "unknown": "Not known"
+          "unknown": "Unknown",
+          "notSetUp": "Not set up"
         },
         "category": {
           "core": "Platform",
@@ -4159,12 +4269,72 @@
         "portalName": "Super Admin Portal",
         "signOut": "Sign Out",
         "breadcrumb": "Admin Portal",
-        "openAudit": "Open audit log",
-        "tabSuffix": "CeenAiX Admin"
+        "tabSuffix": "CeenAiX Admin",
+        "search": {
+          "label": "Search doctors, organizations and patients",
+          "placeholder": "Search doctors, organizations, patients…",
+          "results": "Search results",
+          "searching": "Searching…",
+          "failed": "The search couldn't be done.",
+          "none": "No doctors, organizations or patients match “{{term}}”.",
+          "tooShort_one": "Type at least {{count}} letter.",
+          "tooShort_other": "Type at least {{count}} letters.",
+          "groups": {
+            "doctors_one": "Doctors ({{count}})",
+            "doctors_other": "Doctors ({{count}})",
+            "organizations_one": "Organizations ({{count}})",
+            "organizations_other": "Organizations ({{count}})",
+            "patients_one": "Patients ({{count}})",
+            "patients_other": "Patients ({{count}})"
+          },
+          "seeAll": {
+            "doctors_one": "See {{count}} doctor",
+            "doctors_other": "See all {{count}} doctors",
+            "organizations_one": "See {{count}} organization",
+            "organizations_other": "See all {{count}} organizations",
+            "patients_one": "See {{count}} patient",
+            "patients_other": "See all {{count}} patients"
+          }
+        }
+      },
+      "notifications": {
+        "unreadTitle": "Unread notifications",
+        "refresh": "Refresh",
+        "markAllRead": "Mark all as read",
+        "listTitle": "All notifications",
+        "filter": "Show",
+        "filterAll": "All",
+        "filterUnread_one": "Unread ({{formatted}})",
+        "filterUnread_other": "Unread ({{formatted}})",
+        "loading": "Loading…",
+        "empty": "No notifications yet",
+        "emptyUnread": "No unread notifications",
+        "unreadBadge": "Unread",
+        "open": "Open",
+        "markRead": "Mark as read",
+        "dismiss": "Dismiss",
+        "dismissLabel": "Dismiss \"{{title}}\"",
+        "loadFailed": "Could not load the notifications. Please try again.",
+        "updateFailed": "Could not update the notifications. Please try again.",
+        "emptyHint": "Licences to review or about to expire, new organizations, incidents, failed NABIDH submissions and failed health checks will appear here.",
+        "retry": "Try again",
+        "bell_zero": "Notifications, none unread",
+        "bell_one": "Notifications, {{formatted}} unread",
+        "bell_other": "Notifications, {{formatted}} unread",
+        "titles": {
+          "licenceToReview": "Licence to review",
+          "newOrganization": "New organization",
+          "incidentOpened": "Incident opened",
+          "nabidhFailed": "NABIDH submissions failed",
+          "licenceExpiring": "Licence expires soon",
+          "healthCheckFailed": "Health check failed",
+          "monitorStopped": "Health monitor stopped"
+        }
       },
       "nav": {
         "items": {
           "dashboard": "Dashboard",
+          "notifications": "Notifications",
           "patients": "Patients",
           "doctors": "Doctors",
           "organizations": "Organizations",
@@ -4183,6 +4353,7 @@
         },
         "titles": {
           "dashboard": "Platform Dashboard",
+          "notifications": "Notifications",
           "patients": "Patients",
           "doctors": "Doctors",
           "organizations": "Organizations",
@@ -4209,6 +4380,55 @@
         }
       },
       "dashboard": {
+        "health": {
+          "title": "Platform health",
+          "open": "Open System Health",
+          "lastCheck": "Last check: {{when}}"
+        },
+        "portals": {
+          "title": "Portal status",
+          "note": "Worked out from the health checks each portal depends on.",
+          "waiting": "Shown once the health checks are available.",
+          "names": {
+            "patient": "Patient portal and app",
+            "doctor": "Doctor portal",
+            "clinic": "Clinic portal",
+            "pharmacy": "Pharmacy portal",
+            "lab": "Lab portal",
+            "insurance": "Insurance portal"
+          },
+          "state": {
+            "working": "Working",
+            "partly": "Partly working",
+            "slow": "Slow",
+            "down": "Down",
+            "unknown": "Unknown"
+          },
+          "affected": {
+            "partly": "Affected: {{services}}",
+            "slow": "Slow: {{services}}",
+            "down": "Not answering: {{services}}",
+            "unknown": "No recent check: {{services}}"
+          }
+        },
+        "activity": {
+          "title": "Recent activity",
+          "note": "The newest events in the audit log, as loaded with this page.",
+          "openAudit": "Open audit log",
+          "line": "{{action}} · {{area}}",
+          "loading": "Loading…",
+          "empty": "No activity recorded yet.",
+          "loadFailed": "Recent activity couldn't be loaded."
+        },
+        "cities": {
+          "title": "Organizations by city",
+          "note": "Organizations that are not archived, by the city on their record.",
+          "openOrganizations": "Open organizations",
+          "empty": "No organizations yet.",
+          "noCity": "City not set",
+          "cityLabel_one": "{{city}}: {{count}} organization",
+          "cityLabel_other": "{{city}}: {{count}} organizations"
+        },
         "attention": {
           "title": "Needs attention",
           "loading": "Checking…",

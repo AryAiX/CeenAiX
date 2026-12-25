@@ -79,7 +79,7 @@ describe('Admin frame in Arabic (QA-526)', () => {
     expect(within(side).getByRole('link', { name: 'المستخدمون' })).toHaveAttribute('href', '/admin/users');
     expect(side).toHaveTextContent('المستخدمون والمؤسسات');
     expect(within(side).getByRole('button', { name: 'تسجيل الخروج' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'فتح سجل التدقيق' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'الإشعارات، لا يوجد غير مقروء' })).toBeInTheDocument();
   });
 
   it('the browser tab title is in Arabic', async () => {

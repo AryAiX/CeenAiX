@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import {
@@ -80,6 +80,7 @@ import { OrgEditDialog } from './OrgEditDialog';
 import { OrgMembersDialog } from './OrgMembersDialog';
 import { OrgStatusDialog } from './OrgStatusDialog';
 import { useRoleLabel } from './admin-roles';
+import { AdminNotificationsView } from './AdminNotifications';
 import { AiUsageSection } from './AiUsageSection';
 import { DashboardAttention } from './DashboardAttention';
 import { DashboardTiles } from './DashboardTiles';
@@ -88,7 +89,14 @@ import { IncidentsRegister } from './IncidentsRegister';
 import { NabidhSection } from './NabidhSection';
 import { ReasonDialog } from './ReasonDialog';
 import { InsurersSection } from './InsurersSection';
+import { AdminExportButton } from './AdminExportButton';
+import { DashboardActivity } from './DashboardActivity';
+import { DashboardHealth } from './DashboardHealth';
+import { AdminFrameSearch } from './AdminFrameSearch';
+import { useSearchFromLink } from './frame-search';
+import { isNotSetUp, monitorIsSilent, troubledCount, useCurrentServiceHealth } from './service-health';
 import { adminActionErrorMessage } from './admin-errors';
+import { useAdminUnreadNotifications } from '../../hooks/use-admin-notifications';
 import { useIsPhone } from '../../hooks/use-is-phone';
 import { formatClinicDate, formatClinicTime } from '../../lib/clinic-booking-time';
 import { formatLocaleCurrency, formatLocaleDigits } from '../../lib/i18n-ui';
@@ -99,6 +107,7 @@ import { formatLocaleCurrency, formatLocaleDigits } from '../../lib/i18n-ui';
 
 type AdminPage =
   | 'dashboard'
+  | 'notifications'
   | 'patients'
   | 'doctors'
   | 'organizations'
@@ -153,7 +162,11 @@ const compactBadge = (value: number | undefined) => {
 };
 
 // QA-526: menu labels and section headings come from the page language.
-const buildAdminSections = (context: AdminContext, t: TFunction): AdminNavSection[] => {
+const buildAdminSections = (
+  context: AdminContext,
+  t: TFunction,
+  unreadBadge: string | undefined
+): AdminNavSection[] => {
   return [
     {
       label: t('admin.portal.nav.sections.overview'),
@@ -164,6 +177,15 @@ const buildAdminSections = (context: AdminContext, t: TFunction): AdminNavSectio
           label: t('admin.portal.nav.items.dashboard'),
           icon: BarChart3,
           // QA-523: the badge counted seeded "issues".
+        },
+        // QA-630: the admin's own notifications, with the unread count.
+        {
+          page: 'notifications',
+          href: '/admin/notifications',
+          label: t('admin.portal.nav.items.notifications'),
+          icon: Bell,
+          badge: unreadBadge,
+          badgeTone: 'blue',
         },
       ],
     },
@@ -227,7 +249,7 @@ const buildAdminSections = (context: AdminContext, t: TFunction): AdminNavSectio
           href: '/admin/integrations',
           label: t('admin.portal.nav.items.integrations'),
           icon: Plug,
-          badge: degradedServiceCount(context.systemHealth) > 0 ? '⚠️' : undefined,
+          badge: troubledCount(context.systemHealth?.integrations ?? []) > 0 ? '⚠️' : undefined,
           badgeTone: 'amber',
         },
         {
@@ -278,6 +300,12 @@ const buildAdminSections = (context: AdminContext, t: TFunction): AdminNavSectio
           href: '/admin/system-health',
           label: t('admin.portal.nav.items.system'),
           icon: Terminal,
+          // QA-628: a platform or AI service is slow or down (the badge was only on Integrations).
+          badge:
+            troubledCount([...(context.systemHealth?.services ?? []), ...(context.systemHealth?.aiServices ?? [])]) > 0
+              ? '⚠️'
+              : undefined,
+          badgeTone: 'amber',
         },
         {
           page: 'settings',
@@ -290,43 +318,12 @@ const buildAdminSections = (context: AdminContext, t: TFunction): AdminNavSectio
   ];
 };
 
-/**
- * QA-518: a service health check counts only if it was observed in the last 15 minutes.
- * Nothing in the platform writes service_health_snapshots; its rows are seeded examples
- * (e.g. "NABIDH Gateway degraded", "Daman API 3,200 ms", "Sign-in success rate 99.9%") stamped
- * with the time the seed ran, so the pages showed them as live. A real monitor that writes
- * fresh checks will show up again.
- */
-const SERVICE_CHECK_FRESH_MS = 15 * 60 * 1000;
-const freshChecks = (rows: ServiceHealthSnapshot[] | undefined, now: number) =>
-  (rows ?? []).filter((row) => {
-    const observed = Date.parse(row.observed_at);
-    return Number.isFinite(observed) && now - observed <= SERVICE_CHECK_FRESH_MS && observed - now <= 60_000;
-  });
-const onlyFreshChecks = (payload: AdminSystemHealthPayload | null): AdminSystemHealthPayload | null => {
-  if (!payload) return null;
-  const now = Date.now();
-  return {
-    ...payload,
-    services: freshChecks(payload.services, now),
-    integrations: freshChecks(payload.integrations, now),
-    aiServices: freshChecks(payload.aiServices, now),
-  };
-};
-
-const degradedServiceCount = (systemHealth: AdminSystemHealthPayload | null) => {
-  const services = [
-    ...(systemHealth?.services ?? []),
-    ...(systemHealth?.integrations ?? []),
-    ...(systemHealth?.aiServices ?? []),
-  ];
-  return services.filter((service) => service.status !== 'healthy').length;
-};
-
 const useAdminContextValue = (): AdminContext => {
   const organizations = useAdminOrganizations();
   const compliance = useAdminCompliance();
   const systemHealth = useAdminSystemHealth();
+  // QA-518 / QA-628: only the monitor's own checks, and none older than 15 minutes counts.
+  const currentHealth = useCurrentServiceHealth(systemHealth.data ?? null, systemHealth.refetch);
   const insurancePlans = useAdminInsurancePlans();
 
   const error =
@@ -340,7 +337,7 @@ const useAdminContextValue = (): AdminContext => {
   return {
     organizations: organizations.data ?? [],
     compliance: compliance.data ?? null,
-    systemHealth: onlyFreshChecks(systemHealth.data ?? null),
+    systemHealth: currentHealth,
     insurancePlans: insurancePlans.data ?? [],
     loading:
       organizations.loading ||
@@ -421,8 +418,14 @@ const AdminShell = ({
   const { profile, signOut } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const { t } = useTranslation();
-  const sections = useMemo(() => buildAdminSections(context, t), [context, t]);
+  const { t, i18n } = useTranslation();
+  const unread = useAdminUnreadNotifications() ?? 0;
+  const unreadBadge = unread > 0 ? (unread > 99 ? '99+' : formatLocaleDigits(unread, i18n.language)) : undefined;
+  const bellLabel = t('admin.portal.notifications.bell', {
+    count: unread,
+    formatted: formatLocaleDigits(unread, i18n.language),
+  });
+  const sections = useMemo(() => buildAdminSections(context, t, unreadBadge), [context, t, unreadBadge]);
   // QA-523: the signed-in admin's own name (it showed the seeded "Dr. Parnia Yazdkhasti · CEO &
   // Co-Founder · AryAiX LLC" to every admin).
   const displayName = profile?.full_name?.trim() || t('admin.portal.frame.superAdmin');
@@ -508,18 +511,33 @@ const AdminShell = ({
             {t('admin.portal.frame.breadcrumb')} <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />{' '}
             <span className="truncate font-semibold text-slate-700">{titleForPage(page, t)}</span>
           </div>
-          {/* QA-524: the top-bar search box was not connected to anything; each page has its own search. */}
-          <div className="ms-auto flex items-center gap-3">
+          {/* QA-524 removed a top-bar search box that searched nothing. QA-612 (B-A11): this one finds
+              doctors, organizations and patients and opens the page with its search filled. */}
+          <div className="ms-auto flex min-w-0 flex-1 justify-end">
+            <AdminFrameSearch organizations={context.organizations} />
+          </div>
+          <div className="flex shrink-0 items-center gap-3">
             {/* QA-523: "N active sessions" (the user count) and "N issues detected" (seeded) are removed. */}
-            <button
-              type="button"
-              onClick={() => navigate('/admin/audit')}
-              className="relative rounded-xl border border-slate-200 p-2 text-slate-500 hover:bg-slate-100"
-              aria-label={t('admin.portal.frame.openAudit')}
-              title={t('admin.portal.frame.openAudit')}
+            {/* QA-630: the bell opened the audit log, which stays in the menu. */}
+            <Link
+              to="/admin/notifications"
+              aria-label={bellLabel}
+              title={bellLabel}
+              aria-current={page === 'notifications' ? 'page' : undefined}
+              className={`relative rounded-xl border p-2 hover:bg-slate-100 ${
+                page === 'notifications' ? 'border-teal-200 bg-teal-50 text-teal-700' : 'border-slate-200 text-slate-500'
+              }`}
             >
-              <Bell className="h-4 w-4" />
-            </button>
+              <Bell className="h-4 w-4" aria-hidden="true" />
+              {unreadBadge ? (
+                <span
+                  className="absolute -end-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-blue-600 px-1 text-[9px] font-bold text-white"
+                  aria-hidden="true"
+                >
+                  {unreadBadge}
+                </span>
+              ) : null}
+            </Link>
             <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-purple-500 to-fuchsia-600 text-sm font-bold text-white">
               {initials}
             </div>
@@ -709,7 +727,23 @@ const DashboardView = ({ context }: { context: AdminContext }) => {
           (seeded events, dead Pause button), "Portal Status" (seeded users and latency, nothing checks the
           portals), "Platform Revenue" (no payment records, dead Daily / Weekly / Monthly buttons) and the
           "System Health" card ("All Healthy" even with no recent checks; the System Health page shows the
-          real checks). */}
+          real checks).
+          QA-611 (B-A08): Recent activity from the real audit log and Organizations by city from their
+          recorded city.
+          QA-629 (B-A06, B-A08): platform health and portal status, from the platform monitor. */}
+      <DashboardHealth
+        health={context.systemHealth}
+        failed={Boolean(context.systemHealthError)}
+        onRetry={context.refreshSystemHealth}
+      />
+      <DashboardActivity
+        events={context.compliance?.recentAuditEvents ?? []}
+        eventsLoaded={Boolean(context.compliance)}
+        eventsError={Boolean(context.complianceError) && !context.compliance}
+        onRetryEvents={context.refreshCompliance}
+        organizations={context.organizations}
+        organizationsLoaded={!context.loading || context.organizations.length > 0}
+      />
       <DashboardShortcuts />
     </div>
   );
@@ -724,8 +758,9 @@ const DashboardView = ({ context }: { context: AdminContext }) => {
  * searched on the server, with suspend / reactivate and a reason (QA-472). It listed
  * admin_patient_directory, a table of made-up patients with blood type, risk level and masked
  * Emirates ID / insurance numbers; no health data is shown now.
- * QA-504 (and QA-506): "Export" downloaded the made-up list's names, ages, genders, cities and
- * insurance plans as a CSV with nothing recorded; removed for now.
+ * QA-504 (and QA-506) removed an "Export" of the made-up list's names, ages, genders, cities and
+ * insurance plans with nothing recorded. QA-610 (B-A01): Export CSV has the account id and name
+ * only, and is recorded.
  */
 const PatientsView = () => {
   const { t, i18n } = useTranslation();
@@ -736,6 +771,8 @@ const PatientsView = () => {
   // filter: an account is active or suspended ("Inactive" and "Flagged" did not exist).
   const counts = useAdminUserAccountCounts('patient');
   const [status, setStatus] = useState<AdminAccountStatus | null>(null);
+  // QA-612: a patient opened from the top-bar search shows whatever their account status.
+  useSearchFromLink(() => setStatus(null));
   const digits = (value: number | undefined) =>
     counts.loading && !counts.data ? '…' : formatLocaleDigits(value ?? 0, i18n.language);
   const filterTiles: { key: AdminAccountStatus | null; label: string; value: number | undefined }[] = [
@@ -755,6 +792,7 @@ const PatientsView = () => {
       onChanged={() => void counts.refetch()}
       title={t('admin.portal.patients.title')}
       showingKey="admin.portal.patients.showing"
+      actions={<AdminExportButton kind="patients" count={counts.data?.all ?? null} />}
     >
       {counts.error && !counts.data ? (
         <div role="alert" className="flex flex-wrap items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
@@ -826,6 +864,12 @@ const DoctorsView = () => {
     return () => window.clearTimeout(timer);
   }, [search]);
   const [specialty, setSpecialty] = useState('');
+  // QA-612: opened from the top-bar search with the search filled.
+  useSearchFromLink((term) => {
+    setFilter('all');
+    setSpecialty('');
+    setSearch(term);
+  });
   const list = useAdminDoctorList({
     search: debouncedSearch,
     licence: filter === 'all' ? null : filter,
@@ -875,6 +919,8 @@ const DoctorsView = () => {
         >
           {t('admin.portal.doctors.linkToClinic')}
         </button>
+        {/* QA-478 removed an export with no record; QA-610 (B-A01): recorded, no email. */}
+        <AdminExportButton kind="doctors" count={summary.data?.all ?? null} />
       </PageHeader>
 
       <section aria-label={t('admin.portal.doctors.summary.label')} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -1373,6 +1419,12 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
     setStatusFilter('all');
     setSearch('');
   };
+  // QA-612: opened from the top-bar search with the search filled.
+  useSearchFromLink((term) => {
+    setFilterKind('all');
+    setStatusFilter('all');
+    setSearch(term);
+  });
   // QA-484: status change with a reason (audited); new organizations stayed pending.
   const [statusTarget, setStatusTarget] = useState<Organization | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
@@ -1426,7 +1478,8 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
   return (
     <div className="space-y-5">
       <PageHeader title={t('admin.portal.orgs.page.title')} subtitle={t('admin.portal.orgs.page.subtitle')}>
-        {/* QA-489: the Export (CSV with free-text notes) is removed for now, like the Doctors export. */}
+        {/* QA-489 removed an export with free-text notes. QA-610 (B-A01): recorded, no notes or contacts. */}
+        <AdminExportButton kind="organizations" count={orgs.length} />
         <button
           type="button"
           onClick={() => openOnboard('pharmacy')}
@@ -1893,6 +1946,8 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
         >
           {t('admin.portal.insurance.onboard')}
         </button>
+        {/* QA-610 (B-A01): the real insurers' figures, recorded (QA-508 removed an export of made-up ones). */}
+        <AdminExportButton kind="insurers" />
       </PageHeader>
 
       {/* QA-508: real insurers and figures (the banner, tiles and cards were seeded examples:
@@ -2097,7 +2152,10 @@ const AiView = () => {
       {/* QA-513 (and QA-516): the status pill (operational / response / uptime), the always-disabled
           today / week / month buttons and "Export AI Report" (made-up figures) are removed.
           QA-514: the model, vendor and region claims are removed. */}
-      <PageHeader title={t('admin.portal.ai.title')} subtitle={t('admin.portal.ai.subtitle')} />
+      {/* QA-610 (B-A01): Export CSV of the real AI chat figures (no conversations), recorded. */}
+      <PageHeader title={t('admin.portal.ai.title')} subtitle={t('admin.portal.ai.subtitle')}>
+        <AdminExportButton kind="ai_usage" />
+      </PageHeader>
       <AiUsageSection />
     </div>
   );
@@ -2140,6 +2198,14 @@ const ServicesView = ({
         </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {monitorIsSilent(services) ? (
+            <div
+              role="status"
+              className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 md:col-span-2 xl:col-span-3"
+            >
+              {t('admin.portal.services.monitorSilent')}
+            </div>
+          ) : null}
           {services.map((service) => (
             <ServiceCard key={service.id} service={service} />
           ))}
@@ -2165,37 +2231,48 @@ const NabidhView = () => {
   );
 };
 
+/** QA-628: one service, what the monitor checks on it, and the result in words. */
 const ServiceCard = ({ service }: { service: ServiceHealthSnapshot }) => {
   const { t, i18n } = useTranslation();
+  const S = 'admin.portal.services';
+  const digits = (value: number) => formatLocaleDigits(value, i18n.language);
+  const checks = service.checks_24h ?? 0;
+  const what = t(`${S}.what.${service.service_key}`, { defaultValue: '' });
+  const reason = service.reason_code ? t(`${S}.reasons.${service.reason_code}`, { defaultValue: '' }) : '';
+  const tones = { healthy: 'emerald', degraded: 'amber', down: 'rose', unknown: 'slate' } as const;
   return (
     <Card>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">{service.service_name}</h3>
+          <h3 className="font-['Plus_Jakarta_Sans'] text-base font-bold text-slate-900">
+            {t(`${S}.names.${service.service_key}`, { defaultValue: service.service_name })}
+          </h3>
           <p className="text-xs text-slate-500">
-            {[service.region, t(`admin.portal.services.category.${service.category}`, { defaultValue: service.category })]
-              .filter(Boolean)
-              .join(' · ')}
+            {t(`${S}.category.${service.category}`, { defaultValue: service.category })}
           </p>
         </div>
-        <Pill tone={service.status === 'healthy' ? 'emerald' : service.status === 'degraded' ? 'amber' : 'rose'}>
-          {t(`admin.portal.services.status.${service.status}`, { defaultValue: service.status })}
-        </Pill>
+        <Pill tone={tones[service.status]}>{t(`${S}.status.${isNotSetUp(service) ? 'notSetUp' : service.status}`)}</Pill>
       </div>
+      {what ? <p className="mt-3 text-sm text-slate-600">{what}</p> : null}
       <div className="mt-3 rounded-xl bg-slate-50 p-3 text-sm">
-        <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{t('admin.portal.services.latency')}</div>
+        <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{t(`${S}.latency`)}</div>
         <div className="font-['DM_Mono'] text-2xl font-bold text-slate-900">
-          {service.latency_ms == null
-            ? '—'
-            : t('admin.portal.services.ms', { value: formatLocaleDigits(service.latency_ms, i18n.language) })}
+          {service.latency_ms == null ? '—' : t(`${S}.ms`, { value: digits(service.latency_ms) })}
         </div>
       </div>
-      {service.message ? <p className="mt-3 text-sm text-slate-500">{service.message}</p> : null}
-      <p className="mt-2 text-xs text-slate-400">
-        {t('admin.portal.services.checked', {
-          when: `${formatClinicDate(service.observed_at, i18n.language)} · ${formatClinicTime(service.observed_at, i18n.language)}`,
-        })}
-      </p>
+      {reason ? <p className="mt-3 text-sm text-slate-500">{reason}</p> : null}
+      {checks > 0 ? (
+        <p className="mt-2 text-xs text-slate-500">
+          {t(`${S}.last24h`, { ok: digits(service.checks_ok_24h ?? 0), total: digits(checks) })}
+        </p>
+      ) : null}
+      {service.observed_at ? (
+        <p className="mt-2 text-xs text-slate-400">
+          {t(`${S}.checked`, {
+            when: `${formatClinicDate(service.observed_at, i18n.language)} · ${formatClinicTime(service.observed_at, i18n.language)}`,
+          })}
+        </p>
+      ) : null}
     </Card>
   );
 };
@@ -2760,6 +2837,8 @@ const UsersView = ({
     const timer = window.setTimeout(() => setDebouncedSearch(search), 300);
     return () => window.clearTimeout(timer);
   }, [search]);
+  // QA-612: opened from the top-bar search with the search filled.
+  useSearchFromLink(setSearch);
   const directory = useAdminUserDirectory({ search: debouncedSearch, role: role ?? null, status });
   const rows = directory.rows;
   const left = Math.max(directory.total - rows.length, 0);
@@ -3012,6 +3091,7 @@ const AdminBody = ({ page, context }: { page: AdminPage; context: AdminContext }
     );
   }
   if (page === 'dashboard') return <DashboardView context={context} />;
+  if (page === 'notifications') return <AdminNotificationsView />;
   if (page === 'patients') return <PatientsView />;
   if (page === 'doctors') return <DoctorsView />;
   if (page === 'organizations') return <OrganizationsView context={context} />;
@@ -3042,6 +3122,7 @@ const AdminRoute = ({ page }: { page: AdminPage }) => {
 };
 
 export const AdminDashboard = () => <AdminRoute page="dashboard" />;
+export const AdminNotifications = () => <AdminRoute page="notifications" />;
 export const AdminPatients = () => <AdminRoute page="patients" />;
 export const AdminDoctors = () => <AdminRoute page="doctors" />;
 export const AdminOrganizations = () => <AdminRoute page="organizations" />;

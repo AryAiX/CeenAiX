@@ -206,7 +206,7 @@ describe('Doctors page lists real doctors (QA-476)', () => {
     await waitFor(() => expect(lastListCall()).toMatchObject({ p_search: 'TEST-LIC-0001' }));
     await waitFor(() => expect(within(doctorTable()).queryByText('Test Doctor Pending')).not.toBeInTheDocument());
 
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'nobody' } });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search doctors' }), { target: { value: 'nobody' } });
     expect(await screen.findByText('No doctors match this search or tab.')).toBeInTheDocument();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Reset' }));

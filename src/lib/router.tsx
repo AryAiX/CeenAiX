@@ -65,6 +65,7 @@ import {
   AdminInsurance,
   AdminIntegrations,
   AdminNabidh,
+  AdminNotifications,
   AdminOrganizations,
   AdminPatients,
   AdminPlatformSettings,
@@ -394,6 +395,12 @@ export const router = createBrowserRouter([
     path: '/admin/dashboard',
     element: (
       <ProtectedRoute allowedRoles={['super_admin']}>{withLayout(<AdminDashboard />)}</ProtectedRoute>
+    ),
+  },
+  {
+    path: '/admin/notifications',
+    element: (
+      <ProtectedRoute allowedRoles={['super_admin']}>{withLayout(<AdminNotifications />)}</ProtectedRoute>
     ),
   },
   {
