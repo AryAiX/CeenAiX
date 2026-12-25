@@ -834,6 +834,19 @@
       "pillLifestyle": "Lifestyle tips for my conditions",
       "listening": "Listening...",
       "voiceInput": "Voice input",
+      "voice": {
+        "asking": "Allow the microphone to start.",
+        "recording": "Listening…",
+        "writing": "Turning your voice into text…",
+        "time": "{{seconds}} / {{max}} s",
+        "done": "Done",
+        "privacy": "When you tap Done, or after 55 seconds, your voice goes to Microsoft Azure to become text. CeenAiX doesn't keep the recording. You can change the text before you send it.",
+        "ready": "Check the text, then send it.",
+        "blocked": "The microphone is blocked. Allow it for CeenAiX in your browser or phone settings, then try again.",
+        "noMicrophone": "No microphone could be used. Check that one is connected and that no other app is using it.",
+        "noWords": "We couldn't hear any words. Please try again, or type your message.",
+        "failed": "Your voice couldn't be turned into text. Please try again, or type your message."
+      },
       "thinking": "Thinking...",
       "clearChat": "Clear chat",
       "clearChatConfirm": "This starts a new chat. Your current conversation stays saved in your chat history.",
@@ -1855,6 +1868,7 @@
       "whatTitle": "What is sent",
       "dataItems": [
         "The messages you type to the assistant, and any files you attach.",
+        "Your voice, only if you use the microphone, to turn it into text. CeenAiX does not keep the recording.",
         "Relevant parts of your CeenAiX health record: conditions, allergies, medications, appointments, lab results and consultation notes.",
         "Health details you told the assistant in earlier chats."
       ],
