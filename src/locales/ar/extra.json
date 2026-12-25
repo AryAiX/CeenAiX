@@ -1971,6 +1971,20 @@
       "dismissUpdates": "تعذّر تجاهل تلك التحديثات الآن."
     }
   },
+  "labUptime": {
+    "label": "وقت التشغيل",
+    "lastDays_zero": "آخر {{count}} يوم",
+    "lastDays_one": "آخر يوم",
+    "lastDays_two": "آخر يومين",
+    "lastDays_few": "آخر {{count}} أيام",
+    "lastDays_many": "آخر {{count}} يومًا",
+    "lastDays_other": "آخر {{count}} يوم",
+    "since": "منذ بدء التسجيل في {{date}}",
+    "noLog": "لم تُسجَّل أي تغييرات في الحالة بعد",
+    "loading": "جارٍ التحميل…",
+    "failed": "تعذّر تحميل وقت التشغيل",
+    "percent": "{{percent}}٪"
+  },
   "doctor": {
     "messages": {
       "title": "الرسائل",

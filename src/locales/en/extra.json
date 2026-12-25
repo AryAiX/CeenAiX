@@ -1881,6 +1881,16 @@
       "dismissUpdates": "Unable to dismiss those updates right now."
     }
   },
+  "labUptime": {
+    "label": "Uptime",
+    "lastDays_one": "Last {{count}} day",
+    "lastDays_other": "Last {{count}} days",
+    "since": "Since logging started on {{date}}",
+    "noLog": "No status changes logged yet",
+    "loading": "Loading…",
+    "failed": "Couldn't load uptime",
+    "percent": "{{percent}}%"
+  },
   "doctor": {
     "messages": {
       "title": "Messages",

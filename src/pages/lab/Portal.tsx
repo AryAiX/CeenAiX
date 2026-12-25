@@ -26,6 +26,8 @@ import { useAuth } from '../../lib/auth-context';
 import { clinicTodayKey, formatClinicTime } from '../../lib/clinic-booking-time';
 import { CLINIC_TIME_ZONE, calendarDayKeyInTimeZone, formatLocaleDigits, formatRelativeTime } from '../../lib/i18n-ui';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
+import { EquipmentUptimeLine } from './EquipmentUptime';
+import { useLabEquipmentUptime, type LabEquipmentUptime } from './equipment-uptime';
 import { useLabOpsActions, useLabOpsPortal, useLabUnreadNotifications } from '../../hooks';
 import type {
   LabPortalCriticalValue,
@@ -3575,6 +3577,8 @@ const EquipmentCard = ({
   maintenanceLogs,
   onMaintenanceClick,
   onMarkOnlineClick,
+  uptime,
+  uptimeState = 'ready',
 }: {
   item: LabPortalEquipment;
   department: LabDepartment;
@@ -3582,6 +3586,8 @@ const EquipmentCard = ({
   maintenanceLogs?: LabPortalMaintenanceLog[];
   onMaintenanceClick?: () => void;
   onMarkOnlineClick?: () => void;
+  uptime?: LabEquipmentUptime;
+  uptimeState?: 'loading' | 'failed' | 'ready';
 }) => {
   const { t, i18n } = useTranslation();
   // QA-437: the badge shows the recorded status. It was guessed from free text: a warning was
@@ -3632,6 +3638,8 @@ const EquipmentCard = ({
         <span className="text-[10px] font-bold uppercase">{t('lab.equipment.lastQc')}</span>
         <span className="font-bold">{lastQc ? t(`lab.qcLog.statuses.${lastQc.status}`) : '—'}</span>
       </div>
+      {/* QA-627 (B-L05): uptime from the logged status changes (no longer a fixed number). */}
+      <EquipmentUptimeLine uptime={uptime} state={uptimeState} />
 
       {item.alert ? <div className="mt-2 text-xs text-amber-700">{item.alert}</div> : null}
 
@@ -3692,6 +3700,12 @@ const EquipmentPage = ({ context, department }: { context: LabPageContext; depar
   const lowReagents = items.filter((i) => (i.reagents ?? []).some((r) => r.percent < 50));
   const [maintenanceTarget, setMaintenanceTarget] = useState<{ id: string; name: string } | null>(null);
   const [onlineTarget, setOnlineTarget] = useState<{ id: string; name: string } | null>(null);
+  // QA-627 (B-L05): reloaded whenever an instrument's status changes.
+  const uptimeResult = useLabEquipmentUptime(
+    data?.facility?.id,
+    items.map((item) => `${item.id}:${item.status}`).join(','),
+  );
+  const uptimeState = uptimeResult.failed ? 'failed' : uptimeResult.uptime ? 'ready' : 'loading';
 
   return (
     <div className="h-full overflow-y-auto bg-slate-50">
@@ -3744,6 +3758,8 @@ const EquipmentPage = ({ context, department }: { context: LabPageContext; depar
               )}
               onMaintenanceClick={() => setMaintenanceTarget({ id: item.id, name: item.name })}
               onMarkOnlineClick={() => setOnlineTarget({ id: item.id, name: item.name })}
+              uptime={uptimeResult.uptime?.get(item.id)}
+              uptimeState={uptimeState}
             />
           ))}
         </div>

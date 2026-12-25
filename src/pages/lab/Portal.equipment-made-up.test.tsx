@@ -59,7 +59,9 @@ describe('Equipment made-up figures (QA-443)', () => {
   it('does not show fixed "Today" and "Uptime" numbers or stale QC text', () => {
     const page = renderEquipment();
 
-    expect(page).not.toHaveTextContent(/Today|Uptime|312|99%|QC passed 08:00/);
+    // QA-627 (B-L05): "Uptime" is now worked out from the status log; the stored 99% is never shown.
+    expect(page).not.toHaveTextContent(/Today|312|99%|QC passed 08:00/);
+    expect(within(page).getByTestId('equipment-uptime')).toHaveTextContent('—');
     expect(page).toHaveTextContent('Last QCFailed');
   });
 });
