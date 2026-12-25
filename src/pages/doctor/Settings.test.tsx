@@ -442,23 +442,33 @@ describe('DoctorSettings notification switches (QA-176)', () => {
     await i18n.changeLanguage('en');
   });
 
-  it('shows the 5 switches off, disabled and named, each marked Coming soon', () => {
+  it('shows the 4 switches that do nothing yet off, disabled and named, each marked Coming soon', () => {
     renderPage('/doctor/settings?section=notifications');
 
-    expect(screen.getByText(/These options are not active yet/)).toBeInTheDocument();
+    expect(screen.getByText(/You always get every alert inside the portal/)).toBeInTheDocument();
     expect(screen.getAllByRole('switch')).toHaveLength(5);
-    for (const name of ['Email notifications', 'SMS alerts', 'Portal notifications', 'Auto-confirm follow-ups', 'Share calendar availability']) {
+    for (const name of ['SMS alerts', 'Portal notifications', 'Auto-confirm follow-ups', 'Share calendar availability']) {
       const toggle = screen.getByRole('switch', { name });
       expect(toggle).toBeDisabled();
       expect(toggle).toHaveAttribute('aria-checked', 'false');
     }
-    expect(within(screen.getByTestId('notification-switches')).getAllByText('Coming soon')).toHaveLength(5);
+    expect(within(screen.getByTestId('notification-switches')).getAllByText('Coming soon')).toHaveLength(4);
     expect(screen.getByRole('switch', { name: 'Share calendar availability' })).toHaveAccessibleDescription(
       /Today patients can always book your open slots/
     );
   });
 
-  it('clicking a switch saves nothing', () => {
+  it('the page stays while a saved choice is loaded again (QA-634)', () => {
+    vi.mocked(useUserProfile).mockReturnValue({
+      data: { full_name: 'Dr. Sara Ali', notification_preferences: { email: false } },
+      loading: true,
+      refetch: vi.fn(),
+    } as never);
+    renderPage('/doctor/settings?section=notifications');
+    expect(screen.getByRole('switch', { name: 'Email notifications' })).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('clicking a switch that is coming soon saves nothing', () => {
     renderPage('/doctor/settings?section=notifications');
     fireEvent.click(screen.getByRole('switch', { name: 'Share calendar availability' }));
     expect(calls.filter((call) => call.table === 'user_profiles')).toEqual([]);
@@ -468,7 +478,7 @@ describe('DoctorSettings notification switches (QA-176)', () => {
     await i18n.changeLanguage('ar');
     renderPage('/doctor/settings?section=notifications');
     expect(screen.getByRole('switch', { name: 'مشاركة أوقات التوفر' })).toBeDisabled();
-    expect(within(screen.getByTestId('notification-switches')).getAllByText('قريبًا')).toHaveLength(5);
+    expect(within(screen.getByTestId('notification-switches')).getAllByText('قريبًا')).toHaveLength(4);
   });
 });
 

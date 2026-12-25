@@ -1323,7 +1323,7 @@
       "shareInsurance": "Share with insurance",
       "shareInsuranceBody": "Allow insurer workflows to use needed claim and eligibility data.",
       "emailNotifications": "Email notifications",
-      "emailNotificationsBody": "Receive appointment, document, and message updates by email.",
+      "emailNotificationsBody": "A short email when something new is still unread after 15 minutes, at most one every 4 hours. It never shows medical details.",
       "smsNotifications": "SMS notifications",
       "smsNotificationsBody": "Receive urgent care reminders and appointment updates by SMS.",
       "pushNotifications": "Push notifications",
@@ -3015,11 +3015,13 @@
       },
       "notificationSwitches": {
         "title": "Notification preferences",
-        "intro": "These options are not active yet. Today you get every alert inside the portal, and no emails or text messages are sent.",
+        "intro": "You always get every alert inside the portal. Options marked \"Coming soon\" are not active yet.",
+        "saved": "Saved.",
+        "saveError": "Your choice could not be saved. Please try again.",
         "items": {
           "email": {
             "title": "Email notifications",
-            "body": "Appointment, lab and patient message updates by email."
+            "body": "A short email when something new is still unread after 15 minutes, at most one every 4 hours. It never shows patient details."
           },
           "sms": {
             "title": "SMS alerts",
