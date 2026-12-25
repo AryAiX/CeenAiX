@@ -42,6 +42,7 @@ import { formatClinicDate, formatClinicTime } from '../../lib/clinic-booking-tim
 import { formatLocaleCurrency, resolveLocale, usesArabicEasternNumerals } from '../../lib/i18n-ui';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import { ClaimDecisionDialog, type ClaimDecisionKind } from './ClaimDecisionDialog';
+import { ContactDetailsCard } from './ContactDetailsCard';
 import { FraudResolveDialog } from './FraudResolveDialog';
 import { insuranceActionErrorMessage, insuranceLoadErrorMessage } from './insurance-errors';
 import { PreAuthDecisionDialog, type PreAuthDecisionKind } from './PreAuthDecisionDialog';
@@ -2656,6 +2657,7 @@ export const InsuranceSettings = () => {
         </article>
       ) : null}
       <div className="space-y-5">
+        {data?.organization?.id ? <ContactDetailsCard organizationId={data.organization.id} /> : null}
         {Object.entries(grouped).map(([category, items]) => (
           <article key={category} className="rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div className="border-b border-slate-100 px-5 py-4">
