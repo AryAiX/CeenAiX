@@ -152,11 +152,10 @@ describe('Patient Settings page (B-M11)', () => {
     expect(supabase.from).not.toHaveBeenCalled();
   });
 
-  // Push has its own tests (Settings.push.test.tsx, QA-632).
-  it('shows email and SMS notifications as "Coming soon"', () => {
+  // Push and email have their own tests (Settings.push.test.tsx, QA-632 and QA-634).
+  it('shows SMS notifications as "Coming soon"', () => {
     renderSettings('notifications');
 
-    expect(within(sectionBox()).getByText('Email notifications').parentElement).toHaveTextContent('Coming soon');
     expect(within(sectionBox()).getByText('SMS notifications').parentElement).toHaveTextContent('Coming soon');
   });
 
