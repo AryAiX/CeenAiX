@@ -2016,6 +2016,29 @@
     }
   },
   "pharmacyRegulatory": {
+    "title": "الترخيص والربط",
+    "number": "رقم الترخيص",
+    "validUntil": "ساري حتى",
+    "dha": "الربط مع هيئة الصحة بدبي",
+    "nabidh": "الربط مع نابض",
+    "connected": "مؤكد",
+    "notConnected": "غير مؤكد",
+    "notRecorded": "غير مسجّل",
+    "openProfile": "فتح الملف",
+    "state": {
+      "expired": "الترخيص منتهٍ",
+      "unconfirmed": "الترخيص غير مؤكد",
+      "expiring": "الترخيص ينتهي قريبًا",
+      "valid": "الترخيص ساري"
+    },
+    "help": {
+      "expired": "أرسلوا الترخيص المجدَّد إلى فريق المنصة للتحقق منه.",
+      "unconfirmed": "لم يتحقق فريق المنصة من هذا الترخيص بعد.",
+      "expiring": "أرسلوا الترخيص المجدَّد إلى فريق المنصة قبل تاريخ الانتهاء."
+    },
+    "source": "المصدر: تحقق فريق المنصة.",
+    "lastChecked": "آخر تحقق: {{date}}.",
+    "never": "لا يوجد تحقق مسجّل",
     "confirmedOn": "أكدت CeenAiX الترخيص والربط في {{date}}",
     "notConfirmed": "لم تؤكد CeenAiX الترخيص والربط بعد"
   },
@@ -4299,11 +4322,54 @@
       },
       "compliance": {
         "title": "الامتثال لهيئة الصحة بدبي",
-        "subtitle": "سجل الحوادث ونشاط التدقيق.",
+        "subtitle": "التراخيص ونابض وسجل الحوادث ونشاط التدقيق.",
         "loadFailed": "تعذّر تحميل بيانات الامتثال.",
         "openIncidents": "الحوادث المفتوحة",
         "auditEvents30d": "أحداث التدقيق، آخر ٣٠ يومًا",
-        "openHighSeverity": "حوادث مفتوحة عالية أو حرجة"
+        "openHighSeverity": "حوادث مفتوحة عالية أو حرجة",
+        "facts": {
+          "title": "التراخيص ونابض",
+          "subtitle": "ما هو مسجّل لدى المنصة. هذه ليست درجة امتثال.",
+          "openPage": "فتح صفحة الامتثال",
+          "loading": "جارٍ تحميل السجلات...",
+          "failed": "تعذّر تحميل سجلات التراخيص ونابض.",
+          "counted": "{{label}}: {{value}}",
+          "licences": {
+            "doctor": "تراخيص الأطباء",
+            "clinic": "تراخيص العيادات",
+            "pharmacy": "تراخيص الصيدليات"
+          },
+          "kind": {
+            "doctor": "طبيب",
+            "clinic": "عيادة",
+            "pharmacy": "صيدلية"
+          },
+          "expired": "منتهية",
+          "blocked": "موقوفة أو مرفوضة",
+          "unconfirmed": "غير مؤكدة",
+          "expiring": "تنتهي خلال ٣٠ يومًا",
+          "valid": "سارية",
+          "sourceLicence": "المصدر: عمليات تحقق سجّلها مسؤول المنصة مع الدليل.",
+          "lastChecked": "آخر تحقق: {{date}}",
+          "never": "لا يوجد تحقق مسجّل",
+          "noneYet": "لا توجد بعد",
+          "nabidhSetUp": "إعداد نابض: {{ready}} من {{total}} (عيادات)",
+          "nabidhFailed": "رسائل فاشلة",
+          "nabidhBlocked": "رسائل محظورة",
+          "nabidhKeyExpired": "عيادات انتهت بيانات اعتمادها",
+          "nabidhWaiting": "رسائل قيد الانتظار",
+          "nabidhAccepted": "آخر رسالة مقبولة: {{date}}",
+          "sourceNabidh": "المصدر: إعدادات نابض للعيادات وسجل الرسائل.",
+          "notChecked": "لا تتحقق المنصة من هذه التراخيص بعد. المختبرات: {{labs}}. شركات التأمين: {{insurers}}.",
+          "listTitle": "تراخيص تحتاج إلى متابعة",
+          "listEmpty": "كل التراخيص المسجّلة مؤكدة وسارية لأكثر من ٣٠ يومًا.",
+          "expiry": "تاريخ الانتهاء: {{date}}",
+          "noDate": "غير مسجّل",
+          "noName": "الاسم غير مسجّل",
+          "open": "فتح",
+          "openFor": "فتح الصفحة الخاصة بـ {{name}}",
+          "showMore": "عرض المزيد"
+        }
       },
       "patients": {
         "title": "المرضى",
@@ -4595,6 +4661,12 @@
           "licencePending_few": "{{formatted}} تراخيص أطباء بانتظار القرار",
           "licencePending_many": "{{formatted}} ترخيصًا بانتظار القرار",
           "licencePending_other": "{{formatted}} ترخيص بانتظار القرار",
+          "placeLicences_zero": "لا توجد تراخيص عيادات أو صيدليات منتهية أو غير مؤكدة",
+          "placeLicences_one": "ترخيص واحد لعيادة أو صيدلية منتهٍ أو غير مؤكد",
+          "placeLicences_two": "ترخيصان لعيادات أو صيدليات منتهيان أو غير مؤكدين",
+          "placeLicences_few": "{{formatted}} تراخيص لعيادات أو صيدليات منتهية أو غير مؤكدة",
+          "placeLicences_many": "{{formatted}} ترخيصًا لعيادات أو صيدليات منتهية أو غير مؤكدة",
+          "placeLicences_other": "{{formatted}} ترخيص لعيادات أو صيدليات منتهية أو غير مؤكدة",
           "orgsPending_one": "مؤسسة واحدة قيد الانتظار",
           "orgsPending_two": "مؤسستان قيد الانتظار",
           "orgsPending_few": "{{formatted}} مؤسسات قيد الانتظار",

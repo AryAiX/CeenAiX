@@ -1926,6 +1926,29 @@
     }
   },
   "pharmacyRegulatory": {
+    "title": "Licence and connections",
+    "number": "Licence number",
+    "validUntil": "Valid until",
+    "dha": "DHA connection",
+    "nabidh": "NABIDH connection",
+    "connected": "Confirmed",
+    "notConnected": "Not confirmed",
+    "notRecorded": "Not recorded",
+    "openProfile": "Open profile",
+    "state": {
+      "expired": "Licence expired",
+      "unconfirmed": "Licence not confirmed",
+      "expiring": "Licence expires soon",
+      "valid": "Licence valid"
+    },
+    "help": {
+      "expired": "Send your renewed licence to the CeenAiX team so they can check it.",
+      "unconfirmed": "The CeenAiX team has not checked this licence yet.",
+      "expiring": "Send your renewed licence to the CeenAiX team before the expiry date."
+    },
+    "source": "Source: checked by the CeenAiX team.",
+    "lastChecked": "Last checked: {{date}}.",
+    "never": "no check recorded",
     "confirmedOn": "Licence and connections confirmed by CeenAiX on {{date}}",
     "notConfirmed": "Licence and connections not yet confirmed by CeenAiX"
   },
@@ -4073,11 +4096,54 @@
       },
       "compliance": {
         "title": "DHA Compliance",
-        "subtitle": "Incidents register and audit activity.",
+        "subtitle": "Licences, NABIDH, the incidents register and audit activity.",
         "loadFailed": "Compliance data couldn't be loaded.",
         "openIncidents": "Open incidents",
         "auditEvents30d": "Audit events, last 30 days",
-        "openHighSeverity": "Open high or critical incidents"
+        "openHighSeverity": "Open high or critical incidents",
+        "facts": {
+          "title": "Licences and NABIDH",
+          "subtitle": "What CeenAiX has on record. This is not a compliance score.",
+          "openPage": "Open compliance",
+          "loading": "Loading the records...",
+          "failed": "The licence and NABIDH records couldn't be loaded.",
+          "counted": "{{label}}: {{value}}",
+          "licences": {
+            "doctor": "Doctor licences",
+            "clinic": "Clinic licences",
+            "pharmacy": "Pharmacy licences"
+          },
+          "kind": {
+            "doctor": "Doctor",
+            "clinic": "Clinic",
+            "pharmacy": "Pharmacy"
+          },
+          "expired": "Expired",
+          "blocked": "Suspended or rejected",
+          "unconfirmed": "Not confirmed",
+          "expiring": "Expires within 30 days",
+          "valid": "Valid",
+          "sourceLicence": "Source: checks recorded by a CeenAiX admin, with evidence.",
+          "lastChecked": "Last checked: {{date}}",
+          "never": "no check recorded",
+          "noneYet": "none yet",
+          "nabidhSetUp": "NABIDH set up: {{ready}} of {{total}} clinics",
+          "nabidhFailed": "Messages failed",
+          "nabidhBlocked": "Messages blocked",
+          "nabidhKeyExpired": "Clinics with an expired key",
+          "nabidhWaiting": "Messages waiting",
+          "nabidhAccepted": "Last message accepted: {{date}}",
+          "sourceNabidh": "Source: clinic NABIDH settings and the message log.",
+          "notChecked": "CeenAiX does not check these licences yet. Labs: {{labs}}. Insurers: {{insurers}}.",
+          "listTitle": "Licences that need attention",
+          "listEmpty": "Every recorded licence is confirmed and valid for more than 30 days.",
+          "expiry": "Expiry date: {{date}}",
+          "noDate": "not recorded",
+          "noName": "Name not recorded",
+          "open": "Open",
+          "openFor": "Open the page for {{name}}",
+          "showMore": "Show more"
+        }
       },
       "patients": {
         "title": "Patients",
@@ -4330,6 +4396,8 @@
           "licenceExpiring_other": "{{formatted}} doctor licences expire within 30 days",
           "licencePending_one": "{{formatted}} doctor licence waiting for a decision",
           "licencePending_other": "{{formatted}} doctor licences waiting for a decision",
+          "placeLicences_one": "{{formatted}} clinic or pharmacy licence expired or not confirmed",
+          "placeLicences_other": "{{formatted}} clinic or pharmacy licences expired or not confirmed",
           "orgsPending_one": "{{formatted}} organization pending",
           "orgsPending_other": "{{formatted}} organizations pending"
         },

@@ -6,6 +6,7 @@ import type { LucideIcon } from 'lucide-react';
 import { useAdminNabidhTotals } from '../../hooks';
 import type { useAdminDoctorSummary } from '../../hooks';
 import { formatLocaleDigits } from '../../lib/i18n-ui';
+import type { useAdminComplianceFacts } from '../../hooks/use-admin-compliance-facts';
 import type { AdminIncident, Organization } from '../../types';
 
 /**
@@ -17,12 +18,15 @@ export const DashboardAttention = ({
   incidentsLoaded,
   organizations,
   doctors,
+  compliance,
 }: {
   incidents: AdminIncident[];
   incidentsLoaded: boolean;
   organizations: Organization[];
   /** QA-531: loaded once by the dashboard (the tiles use it too). */
   doctors: ReturnType<typeof useAdminDoctorSummary>;
+  /** QA-638: loaded once by the dashboard (the licences and NABIDH card uses it too). */
+  compliance: ReturnType<typeof useAdminComplianceFacts>;
 }) => {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
@@ -38,6 +42,9 @@ export const DashboardAttention = ({
   ).length;
   const pendingOrgs = organizations.filter((org) => org.status === 'pending').length;
 
+  const places = compliance.facts ? [compliance.facts.licences.clinic, compliance.facts.licences.pharmacy] : [];
+  const placeLicences = places.reduce((sum, fact) => sum + fact.expired + fact.unconfirmed + fact.blocked, 0);
+
   const items: Array<{ key: string; count: number; icon: LucideIcon; href: string; tone: string }> = [
     { key: 'incidents', count: openSerious, icon: AlertTriangle, href: '/admin/compliance', tone: 'rose' },
     {
@@ -50,11 +57,12 @@ export const DashboardAttention = ({
     { key: 'licenceExpired', count: doctors.data?.expired ?? 0, icon: FileWarning, href: '/admin/doctors', tone: 'rose' },
     { key: 'licenceExpiring', count: doctors.data?.expiring ?? 0, icon: FileWarning, href: '/admin/doctors', tone: 'amber' },
     { key: 'licencePending', count: doctors.data?.pending ?? 0, icon: Stethoscope, href: '/admin/doctors', tone: 'amber' },
+    { key: 'placeLicences', count: placeLicences, icon: FileWarning, href: '/admin/compliance', tone: 'amber' },
     { key: 'orgsPending', count: pendingOrgs, icon: Building2, href: '/admin/organizations', tone: 'amber' },
   ].filter((item) => item.count > 0);
 
-  const loading = doctors.loading || nabidh.loading || !incidentsLoaded;
-  const someFailed = Boolean(doctors.error || nabidh.error);
+  const loading = doctors.loading || nabidh.loading || (compliance.loading && !compliance.facts) || !incidentsLoaded;
+  const someFailed = Boolean(doctors.error || nabidh.error || (!compliance.loading && !compliance.facts));
 
   return (
     <section
@@ -104,6 +112,7 @@ export const DashboardAttention = ({
             onClick={() => {
               void doctors.refetch();
               void nabidh.refetch();
+              compliance.refetch();
             }}
             className="font-semibold underline"
           >
