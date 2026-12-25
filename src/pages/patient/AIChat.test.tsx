@@ -592,7 +592,7 @@ describe('PatientAIChat', () => {
     await user.click(screen.getByTitle('What does my HbA1c mean?'));
     expect(await screen.findByText(/average blood sugar/)).toBeInTheDocument();
 
-    // No "Coming soon" placeholders and no microphone or AI settings buttons any more.
+    // No "Coming soon" placeholders or AI settings button. No microphone here: this browser cannot record (QA-644).
     expect(screen.queryByText('Coming soon')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Voice input' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'AI settings' })).not.toBeInTheDocument();
@@ -625,6 +625,8 @@ describe('PatientAIChat', () => {
       )
     );
     expect(await screen.findByText('A fresh answer.')).toBeInTheDocument();
+    // "Ask again" keeps both answers (Parnia, 24 Dec 2026).
+    expect(screen.getByText(/average blood sugar/)).toBeInTheDocument();
   });
 
   it('says plainly that Clear chat keeps the conversation in the chat history (QA-555)', async () => {

@@ -32,6 +32,7 @@ import { useNavigate } from 'react-router-dom';
 import { usePatientPreVisitAssessments, usePatientDashboard } from '../../hooks';
 import { usePatientAiChat } from '../../hooks/use-patient-ai-chat';
 import { useQuery } from '../../hooks/use-query';
+import { canRecordVoice, useVoiceMessage } from '../../hooks/use-voice-message';
 import {
   type AiChatAssistantMetadata,
   invokeAiChat,
@@ -54,6 +55,7 @@ import { hasAiDataConsent, withdrawAiDataConsent } from '../../lib/ai-consent';
 import { selectMedicalCitations } from '../../lib/medical-citations';
 import { AiDataConsentCard } from '../../components/ai/AiDataConsentCard';
 import { MedicalSources } from '../../components/ai/MedicalSources';
+import { VoiceMessageButton, VoiceMessagePanel } from '../../components/ai/VoiceMessage';
 import { BotFace } from '../../components/ai/BotFace';
 import { APP_DIAL_SMALL } from '../../components/app-shell/app-art-data';
 import { BottomSheet } from '../../components/patient-ui/BottomSheet';
@@ -614,6 +616,14 @@ export const PatientAIChat: React.FC = () => {
       setIsSending(false);
     }
   };
+
+  // QA-644 (B-M05): the text of a voice message goes into the box. The patient checks it and sends it.
+  const [voiceSupported] = useState(canRecordVoice);
+  const voice = useVoiceMessage((text) => {
+    setInput((current) => `${current.trimEnd()}${current.trim() ? ' ' : ''}${text}`.slice(0, FORM_FIELD_LIMITS.chatMessage));
+    showActionNotice(t('patient.aiChat.voice.ready'));
+    textareaRef.current?.focus();
+  });
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -1432,6 +1442,7 @@ export const PatientAIChat: React.FC = () => {
                     {sendError}
                   </div>
                 ) : null}
+                <VoiceMessagePanel voice={voice} />
                 {recordUpdateFeedback && pendingCanonicalUpdates.length === 0 ? (
                   <div className="mb-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[13px] text-amber-100 ailt:text-amber-900">
                     {recordUpdateFeedback}
@@ -1465,7 +1476,7 @@ export const PatientAIChat: React.FC = () => {
                   >
                     <Paperclip className="h-[18px] w-[18px]" />
                   </button>
-                  {/* Voice input needs speech-to-text in the native app, which is not built yet, so there is no microphone button. */}
+                  {voiceSupported ? <VoiceMessageButton voice={voice} disabled={!aiConsentGiven || isSending} /> : null}
 
                   <input
                     ref={fileInputRef}
