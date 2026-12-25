@@ -69,6 +69,7 @@ import { QC_RESULT_LABEL } from './qc-log';
 import { QcReviewDialog } from './QcReviewDialog';
 import { ReportSignDialog } from './ReportSignDialog';
 import { RejectImagingDialog, RejectOrderDialog } from './RejectOrderDialog';
+import { ViewerLinkCard } from './ViewerLinkCard';
 import { LabNotificationsPanel } from './LabNotifications';
 
 // ============================================================================
@@ -3482,6 +3483,7 @@ const RadiologyReportsPage = ({ context }: { context: LabPageContext }) => {
               </p>
             </SectionCard>
 
+            <ViewerLinkCard key={`viewer-${selected.id}`} studyId={selected.id} />
             <RadiologyReportForm key={selected.id} study={selected} context={context} />
           </div>
         </div>

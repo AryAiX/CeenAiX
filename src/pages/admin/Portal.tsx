@@ -83,6 +83,7 @@ import { useRoleLabel } from './admin-roles';
 import { AiUsageSection } from './AiUsageSection';
 import { DashboardAttention } from './DashboardAttention';
 import { DashboardTiles } from './DashboardTiles';
+import { ViewerAddressesSection } from './ViewerAddressesSection';
 import { DashboardShortcuts } from './DashboardShortcuts';
 import { IncidentsRegister } from './IncidentsRegister';
 import { NabidhSection } from './NabidhSection';
@@ -3017,7 +3018,14 @@ const AdminBody = ({ page, context }: { page: AdminPage; context: AdminContext }
   if (page === 'organizations') return <OrganizationsView context={context} />;
   if (page === 'insurance') return <InsuranceView context={context} />;
   if (page === 'ai') return <AiView />;
-  if (page === 'integrations') return <ServicesView context={context} mode="integrations" />;
+  if (page === 'integrations') {
+    return (
+      <>
+        <ServicesView context={context} mode="integrations" />
+        <ViewerAddressesSection />
+      </>
+    );
+  }
   if (page === 'system') return <ServicesView context={context} mode="system" />;
   if (page === 'nabidh') return <NabidhView />;
   if (page === 'security') return <SecurityView />;

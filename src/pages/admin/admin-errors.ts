@@ -51,6 +51,9 @@ const KNOWN_REASONS: Array<{ match: string; key: string }> = [
   { match: 'Unknown incident status', key: 'admin.portal.errors.incidentStatus' },
   { match: 'The detection time is in the future', key: 'admin.portal.errors.incidentFuture' },
   { match: 'Affected records cannot be negative', key: 'admin.portal.errors.incidentAffected' },
+  // QA-641: admin_set_lab_viewer_address.
+  { match: 'viewer address is not valid', key: 'admin.portal.viewerAddresses.invalid' },
+  { match: 'Laboratory not found', key: 'admin.portal.viewerAddresses.errorNoLab' },
   { match: 'Incident not found', key: 'admin.portal.errors.incidentNotFound' },
   { match: 'The plan already has this status', key: 'admin.portal.errors.samePlanStatus' },
   { match: 'Use Activate or Deactivate', key: 'admin.portal.errors.planStatusByButton' },

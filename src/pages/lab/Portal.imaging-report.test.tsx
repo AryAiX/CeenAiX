@@ -3,6 +3,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../lib/supabase', () => ({ supabase: { rpc: vi.fn(), from: vi.fn() } }));
+// QA-641: the image link has its own tests.
+vi.mock('./ViewerLinkCard', () => ({ ViewerLinkCard: () => null }));
 vi.mock('../../lib/auth-context', () => ({
   useAuth: () => ({ user: { id: 'user-1' }, profile: { full_name: 'Test Lab User' }, signOut: vi.fn() }),
 }));
