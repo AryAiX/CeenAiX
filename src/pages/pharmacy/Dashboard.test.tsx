@@ -265,6 +265,16 @@ describe('PharmacyDashboard texts (QA-305)', () => {
     expect(refetch).toHaveBeenCalled();
   });
 
+  it('shows the licence a CeenAiX admin confirmed, and never "Compliant" (QA-638)', () => {
+    showDashboard({
+      profile: { displayName: 'QA Test Pharmacy', licenseNumber: 'PH-1', licenseValidUntil: '2026-11-29', dhaConnected: true, nabidhConnected: false, regulatoryConfirmedAt: '2026-01-10T08:00:00Z' },
+    });
+    renderPage();
+    // 30 Nov in Dubai: the licence ran out the day before.
+    expect(screen.getByTestId('licence-state')).toHaveTextContent('Licence expired');
+    expect(document.body).not.toHaveTextContent('Compliant');
+  });
+
   it('has no English left on the page in Arabic', async () => {
     await i18n.changeLanguage('ar');
     showDashboard({

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { OpsShell } from '../../components/OpsShell';
 import { useIsPhone } from '../../hooks/use-is-phone';
+import { PharmacyLicenceFacts } from './PharmacyLicenceFacts';
 import { PharmacyLoadError } from './PharmacyLoadError';
 import { usePharmacyPrescriptionQueue, usePharmacyUnreadMessages } from '../../hooks';
 import type { PharmacyQueuePrescriptionItem } from '../../hooks/use-pharmacy-prescription-queue';
@@ -347,6 +348,8 @@ export const PharmacyDashboard = () => {
             );
           })}
         </section>
+
+        {data ? <PharmacyLicenceFacts profile={data.profile ?? null} /> : null}
 
         <section className="mx-4 sm:mx-6 mt-4 rounded-xl border border-slate-100 bg-white shadow-sm">
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">

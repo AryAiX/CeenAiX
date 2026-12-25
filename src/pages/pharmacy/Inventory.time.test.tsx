@@ -112,7 +112,7 @@ describe('PharmacyInventory dates (QA-269)', () => {
 
     const cells = within(screen.getByRole('table')).getAllByRole('cell').map((cell) => cell.textContent);
     // 21:30 UTC on 1 May is 2 May in Dubai (and still 1 May in New York).
-    expect(cells).toEqual(['AMX-1', '40 caps', 'Dec 1, 2026', 'May 2, 2026', 'EXPIRING SOON']);
+    expect(cells).toEqual(['AMX-1', '40 caps', 'Dec 1, 2026', 'May 2, 2026', 'EXPIRING SOON', 'Correct']);
   });
 
   it('shows the dates in Arabic', async () => {

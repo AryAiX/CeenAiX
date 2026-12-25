@@ -30,6 +30,7 @@ import {
   DhaLicenceDecisionForm,
   type DhaLicenceTarget,
 } from '../../components/admin/DhaLicenceReview';
+import { PharmacyRegulatoryDialog } from '../../components/admin/PharmacyRegulatoryDialog';
 import { ClinicsView } from './Clinics';
 import {
   createOrganization,
@@ -52,6 +53,7 @@ import {
   useAdminSecurityList,
   useAdminDoctorList,
   useAdminDoctorSummary,
+  useAdminComplianceFacts,
   useAdminOrganizationMemberCounts,
 } from '../../hooks';
 import type {
@@ -81,6 +83,7 @@ import { OrgMembersDialog } from './OrgMembersDialog';
 import { OrgStatusDialog } from './OrgStatusDialog';
 import { useRoleLabel } from './admin-roles';
 import { AiUsageSection } from './AiUsageSection';
+import { ComplianceFacts } from './ComplianceFacts';
 import { DashboardAttention } from './DashboardAttention';
 import { DashboardTiles } from './DashboardTiles';
 import { DashboardShortcuts } from './DashboardShortcuts';
@@ -679,6 +682,7 @@ const DashboardView = ({ context }: { context: AdminContext }) => {
   const { t, i18n } = useTranslation();
   // QA-531: one doctor-count request for "Needs attention" and the tiles (each loaded its own).
   const doctors = useAdminDoctorSummary();
+  const complianceFacts = useAdminComplianceFacts();
   // QA-531: today in Dubai time and the page language (it used the browser's time zone and
   // language, with "GST" added).
   const now = new Date().toISOString();
@@ -698,10 +702,14 @@ const DashboardView = ({ context }: { context: AdminContext }) => {
         incidentsLoaded={Boolean(context.compliance) || Boolean(context.complianceError)}
         organizations={context.organizations}
         doctors={doctors}
+        compliance={complianceFacts}
       />
 
       {/* QA-528: real tiles (the six tiles were seeded, with made-up growth, revenue and uptime). */}
       <DashboardTiles doctors={doctors} organizations={context.organizations} organizationsLoaded={!context.loading || context.organizations.length > 0} />
+
+      {/* QA-638 (B-A02): licence and NABIDH facts, in place of the made-up "DHA Compliance" card. */}
+      <ComplianceFacts data={complianceFacts} summaryOnly />
 
       {/* QA-529: the DHA Compliance and AI Platform Analytics cards (made-up claims) were removed.
           QA-530: also removed, with nothing real behind them: the "Connected Organizations — UAE" map
@@ -1381,6 +1389,8 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
   const memberCounts = useAdminOrganizationMemberCounts();
   // QA-488: edit an organization's details (audited).
   const [editTarget, setEditTarget] = useState<Organization | null>(null);
+  // QA-623 / B-P06: the super admin confirms a pharmacy's licence and DHA / NABIDH connection.
+  const [pharmacyLicenceTarget, setPharmacyLicenceTarget] = useState<Organization | null>(null);
 
   useEffect(() => {
     return () => {
@@ -1468,6 +1478,18 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
           onClose={() => {
             setMembersTarget(null);
             memberCounts.refetch();
+          }}
+        />
+      ) : null}
+
+      {pharmacyLicenceTarget ? (
+        <PharmacyRegulatoryDialog
+          organizationId={pharmacyLicenceTarget.id}
+          pharmacyName={pharmacyLicenceTarget.name}
+          onClose={() => setPharmacyLicenceTarget(null)}
+          onSaved={() => {
+            setStatusNotice(t('adminPharmacyLicence.saved', { name: pharmacyLicenceTarget.name }));
+            setPharmacyLicenceTarget(null);
           }}
         />
       ) : null}
@@ -1614,6 +1636,7 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
                 onChangeStatus={() => setStatusTarget(org)}
                 onMembers={() => setMembersTarget(org)}
                 onEdit={() => setEditTarget(org)}
+                onPharmacyLicence={org.kind === 'pharmacy' ? () => setPharmacyLicenceTarget(org) : undefined}
               />
             ))}
             {filtered.length === 0 ? (
@@ -1657,6 +1680,7 @@ const OrganizationCard = ({
   onChangeStatus,
   onMembers,
   onEdit,
+  onPharmacyLicence,
 }: {
   org: Organization;
   /** QA-487: real count of current members; null while loading or when it failed. */
@@ -1664,6 +1688,8 @@ const OrganizationCard = ({
   onChangeStatus: () => void;
   onMembers: () => void;
   onEdit: () => void;
+  /** QA-623: pharmacies only. */
+  onPharmacyLicence?: () => void;
 }) => {
   const { t, i18n } = useTranslation();
   const kindTone =
@@ -1738,6 +1764,16 @@ const OrganizationCard = ({
         >
           {t('admin.portal.orgs.members.open')}
         </button>
+        {onPharmacyLicence ? (
+          <button
+            type="button"
+            onClick={onPharmacyLicence}
+            aria-label={t('adminPharmacyLicence.openFor', { name: org.name })}
+            className="rounded-lg border border-emerald-200 px-3 py-1 text-emerald-700 hover:bg-emerald-50"
+          >
+            {t('adminPharmacyLicence.open')}
+          </button>
+        ) : null}
         <button
           type="button"
           onClick={onChangeStatus}
@@ -2200,6 +2236,8 @@ const ServiceCard = ({ service }: { service: ServiceHealthSnapshot }) => {
   );
 };
 
+const ComplianceFactsSection = () => <ComplianceFacts data={useAdminComplianceFacts()} />;
+
 const ComplianceView = ({
   context,
   mode,
@@ -2220,10 +2258,11 @@ const ComplianceView = ({
     (i) => (i.severity === 'critical' || i.severity === 'high') && (i.status === 'open' || i.status === 'investigating')
   ).length;
   // QA-498: the compliance checklist (licence, NABIDH, ISO, encryption, retention claims, always
-  // ticked) and the DHA score (97.4% when missing) were made up; removed for now.
+  // ticked) and the DHA score (97.4% when missing) were made up. QA-638: facts on record instead.
   return (
     <div className="space-y-5">
       <PageHeader title={t('admin.portal.compliance.title')} subtitle={t('admin.portal.compliance.subtitle')} />
+      <ComplianceFactsSection />
       {failed ? (
         // QA-503: a failed load showed zeros and "No incidents recorded", as if that were the answer.
         <div role="alert" className="flex flex-wrap items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
