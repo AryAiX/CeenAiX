@@ -44,6 +44,13 @@ export async function setAiChatMessageFeedback(
   }
 }
 
+/** QA-643 (B-M08): deletes one of the patient's own chats from every screen at once. The database keeps it, hidden. */
+export async function hideAiChat(sessionId: string): Promise<void> {
+  const { data, error } = await supabase.rpc('patient_hide_ai_chat', { p_session_id: sessionId });
+  if (error) throw new Error(error.message);
+  if (data !== true) throw new Error('The chat was not hidden.');
+}
+
 /** Copies text, with a fallback for app web views where navigator.clipboard is missing. */
 export async function copyText(text: string): Promise<boolean> {
   try {

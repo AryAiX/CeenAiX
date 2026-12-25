@@ -1283,15 +1283,11 @@ Deno.serve(async (request) => {
     let sessionId = body.sessionId ?? null;
 
     if (sessionId) {
-      const sessionQuery = adminClient
-        .from('ai_chat_sessions')
-        .select('id, user_id')
-        .eq('id', sessionId)
-        .limit(1);
-
+      // QA-643 (B-M08): a signed-in patient's chat is looked up with their own access, which leaves out
+      // chats they deleted. A message sent from an old tab then starts a new chat.
       const { data: existingSessions, error: sessionLookupError } = user
-        ? await sessionQuery.eq('user_id', user.id)
-        : await sessionQuery.is('user_id', null);
+        ? await userClient.from('ai_chat_sessions').select('id, user_id').eq('id', sessionId).eq('user_id', user.id).limit(1)
+        : await adminClient.from('ai_chat_sessions').select('id, user_id').eq('id', sessionId).is('user_id', null).limit(1);
 
       if (sessionLookupError) {
         throw sessionLookupError;

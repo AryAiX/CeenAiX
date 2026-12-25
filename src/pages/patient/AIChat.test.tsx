@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import i18n from 'i18next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,12 +10,14 @@ import { invokeAiChat, uploadAiChatAttachment } from '../../lib/ai';
 import {
   buildAiChatTranscript,
   fetchAiChatMessageFeedback,
+  hideAiChat,
   setAiChatMessageFeedback,
   shareOrCopyText,
 } from '../../lib/ai-chat-actions';
 import { useAuth } from '../../lib/auth-context';
 import { AI_DATA_CONSENT_VERSION } from '../../lib/ai-consent';
 import { AiChatReplyBlockedError } from '../../lib/ai-content-filter';
+import { mockScreen } from '../../test/phone-screen';
 import { PatientAIChat } from './AIChat';
 
 vi.mock('../../components/Navigation', () => ({
@@ -57,6 +59,7 @@ vi.mock('../../lib/ai', () => ({
 
 vi.mock('../../lib/ai-chat-actions', () => ({
   fetchAiChatMessageFeedback: vi.fn(),
+  hideAiChat: vi.fn(),
   setAiChatMessageFeedback: vi.fn(),
   copyText: vi.fn(),
   shareOrCopyText: vi.fn(),
@@ -627,36 +630,113 @@ describe('PatientAIChat', () => {
     expect(await screen.findByText('A fresh answer.')).toBeInTheDocument();
   });
 
-  it('says plainly that Clear chat keeps the conversation in the chat history (QA-555)', async () => {
-    usePatientAiChatMock.mockReturnValue({
-      data: {
-        sessionId: 'session-1',
-        sessions: [
-          {
-            id: 'session-1',
-            startedAt: '2026-12-14T09:00:00Z',
-            lastMessageAt: '2026-12-14T09:00:00Z',
-            preview: 'Is my blood pressure OK?',
-          },
-        ],
-        messages: [
-          { id: 'm-1', role: 'user', content: 'Is my blood pressure OK?', createdAt: '2026-12-14T09:00:00Z', attachments: [] },
-        ],
-        contextSummary: null,
-        nextAppointment: null,
-      },
-      loading: false,
-      error: null,
-      refetch: vi.fn(),
-    } as never);
+  describe('Delete chat (QA-643, B-M08)', () => {
+    const refetch = vi.fn();
+    const chat = (id: string, preview: string) => ({
+      id,
+      startedAt: '2026-12-14T09:00:00Z',
+      lastMessageAt: '2026-12-14T09:00:00Z',
+      preview,
+    });
+    beforeEach(() => {
+      refetch.mockReset();
+      // The same object for the same chat, like the real hook (a new one on every render never settles).
+      const answers = new Map<string | null, unknown>();
+      usePatientAiChatMock.mockImplementation((_user, activeId = null) => {
+        if (!answers.has(activeId)) {
+          answers.set(activeId, {
+            data: {
+              sessionId: activeId,
+              sessions: [chat('session-1', 'Is my blood pressure OK?'), chat('session-2', 'What is HbA1c?')],
+              messages: activeId
+                ? [{ id: 'm-1', role: 'user', content: `Question in ${activeId}`, createdAt: '2026-12-14T09:00:00Z', attachments: [] }]
+                : [],
+              contextSummary: null,
+              nextAppointment: null,
+            },
+            loading: false,
+            error: null,
+            refetch,
+          });
+        }
+        return answers.get(activeId) as never;
+      });
+      vi.mocked(hideAiChat).mockResolvedValue(undefined);
+    });
+    const openChats = async () => userEvent.click(screen.getByRole('button', { name: /Chats/i }));
 
-    render(<PatientAIChat />);
-    await userEvent.click(screen.getAllByRole('button', { name: 'Clear chat' })[0]);
+    it('deletes the open chat after a clear question, then starts a new one', async () => {
+      render(<PatientAIChat />);
+      expect(screen.queryByRole('button', { name: 'Clear chat' })).not.toBeInTheDocument();
+      // Nothing is open yet, so there is nothing to delete.
+      expect(screen.getByTestId('ai-delete-open-chat')).toBeDisabled();
+      await openChats();
+      await userEvent.click(screen.getByTitle('What is HbA1c?'));
+      expect(await screen.findByText('Question in session-2')).toBeInTheDocument();
+      await userEvent.click(screen.getByTestId('ai-delete-open-chat'));
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog).toHaveTextContent('What is HbA1c?');
+      expect(dialog).toHaveTextContent('It disappears from your chats at once');
+      // It says that a hidden copy is kept, and never "permanently".
+      expect(dialog).toHaveTextContent('CeenAiX keeps a hidden copy');
+      expect(dialog).not.toHaveTextContent(/permanent|for good|forever/i);
+      expect(hideAiChat).not.toHaveBeenCalled();
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Delete chat' }));
+      expect(await screen.findByText('Chat deleted.')).toBeInTheDocument();
+      expect(hideAiChat).toHaveBeenCalledTimes(1);
+      expect(hideAiChat).toHaveBeenCalledWith('session-2');
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.queryByText('Question in session-2')).not.toBeInTheDocument();
+      expect(refetch).toHaveBeenCalled();
+    });
 
-    const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent(
-      'This starts a new chat. Your current conversation stays saved in your chat history.'
-    );
-    expect(dialog).not.toHaveTextContent('Clear this conversation?');
+    it('deletes another chat from the list and keeps the open one', async () => {
+      render(<PatientAIChat />);
+      await openChats();
+      await userEvent.click(screen.getByTitle('What is HbA1c?'));
+      await openChats();
+      await userEvent.click(screen.getByRole('button', { name: 'Delete chat: Is my blood pressure OK?' }));
+      const dialog = await screen.findByRole('dialog');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Delete chat' }));
+      await waitFor(() => expect(hideAiChat).toHaveBeenCalledWith('session-1'));
+      expect(await screen.findByText('Question in session-2')).toBeInTheDocument();
+    });
+
+    it('keeps the chat when the patient cancels, or when the database refuses', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.mocked(hideAiChat).mockRejectedValue(new Error('permission denied for function x'));
+      render(<PatientAIChat />);
+      await openChats();
+      await userEvent.click(screen.getByTitle('What is HbA1c?'));
+      await userEvent.click(screen.getByTestId('ai-delete-open-chat'));
+      await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+      expect(hideAiChat).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByTestId('ai-delete-open-chat'));
+      const dialog = await screen.findByRole('dialog');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Delete chat' }));
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent("The chat couldn't be deleted. Please try again.");
+      expect(dialog).not.toHaveTextContent('permission denied');
+      expect(screen.queryByText('Chat deleted.')).not.toBeInTheDocument();
+      expect(screen.getByText('Question in session-2')).toBeInTheDocument();
+    });
+
+    it('closes the full-screen chat list on a phone, so the question is not behind it', async () => {
+      const restore = mockScreen(true);
+      render(<PatientAIChat />);
+      await openChats();
+      expect(screen.getByTestId('ai-chats-panel')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Delete chat: What is HbA1c?' }));
+      expect(await screen.findByRole('dialog')).toHaveTextContent('What is HbA1c?');
+      expect(screen.queryByTestId('ai-chats-panel')).not.toBeInTheDocument();
+      restore();
+    });
+
+    it('works in Arabic', async () => {
+      await i18n.changeLanguage('ar');
+      render(<PatientAIChat />);
+      await userEvent.click(screen.getByRole('button', { name: /المحادثات/ }));
+      await userEvent.click(screen.getByRole('button', { name: 'حذف المحادثة: What is HbA1c?' }));
+      expect(await screen.findByRole('dialog')).toHaveTextContent('تختفي من محادثاتك فورًا');
+    });
   });
 });
