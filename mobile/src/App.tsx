@@ -10,8 +10,11 @@ import { WebView, type WebViewMessageEvent, type WebViewNavigation } from 'react
 import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
 import { RELOCK_AFTER_MS, START_PATH, USER_AGENT_SUFFIX, WEB_URL } from './config';
 import { IN_WEBVIEW_SCHEMES, SYSTEM_SCHEMES, deepLinkToWebUrl, isPortalUrl, isSignedInArea } from './links';
-import { onReminderTapped, reminderUrlAtLaunch, setMedicineReminders, type RemindersStatus } from './medicine-reminders';
+import { setMedicineReminders, type RemindersStatus } from './medicine-reminders';
 import { isOpenSettingsMessage, parseMedicineRemindersMessage } from './medicine-reminders-message';
+import { notificationUrlAtLaunch, onNotificationTapped } from './notifications';
+import { setPush, type PushStatus } from './push';
+import { parsePushMessage } from './push-message';
 import { saveAndShareFile } from './save-file';
 import { parseSaveFileMessage } from './save-file-message';
 import { isDarkStrip, parseBottomBarMessage, parseStatusBarMessage } from './status-bar-message';
@@ -36,7 +39,7 @@ const APP_LINK_HOSTS = ['maps.apple.com', 'waze.com', 'wa.me', 'api.whatsapp.com
 const BOOTSTRAP_SCRIPT = `
 (function () {
   try { sessionStorage.setItem('ceenaix_preview_access_v1', '1'); } catch (e) {}
-  window.CeenAiXApp = { platform: ${JSON.stringify(Platform.OS)}, medicineReminders: true };
+  window.CeenAiXApp = { platform: ${JSON.stringify(Platform.OS)}, medicineReminders: true, push: true };
   // iOS zooms into any focused input under 16px and stays zoomed; pinning the scale stops that (pinch-zoom still works).
   document.addEventListener('DOMContentLoaded', function () {
     var meta = document.querySelector('meta[name="viewport"]');
@@ -58,6 +61,10 @@ const RESEND_BARS_SCRIPT = `try { window.dispatchEvent(new Event('ceenaix:resend
 /** Tells the page whether this phone may ring, and at how many times of day (see src/lib/phone-reminders.ts). */
 const remindersStatusScript = (status: RemindersStatus) =>
   `try { window.dispatchEvent(new CustomEvent('ceenaix:medicine-reminders-status', { detail: ${JSON.stringify(status)} })); } catch (e) {} true;`;
+
+/** Tells the page whether this phone may show push notifications, and its address (see src/lib/phone-push.ts). */
+const pushStatusScript = (status: PushStatus) =>
+  `try { window.dispatchEvent(new CustomEvent('ceenaix:push-status', { detail: ${JSON.stringify(status)} })); } catch (e) {} true;`;
 
 const IGNORED_ERROR_CODES = new Set([-999, 102]);
 
@@ -107,7 +114,7 @@ export function App(): React.ReactElement | null {
   useEffect(() => {
     let cancelled = false;
     void Linking.getInitialURL().then((url) => {
-      if (!cancelled) setStartUrl(reminderUrlAtLaunch() ?? deepLinkToWebUrl(url) ?? `${WEB_URL}${START_PATH}`);
+      if (!cancelled) setStartUrl(notificationUrlAtLaunch() ?? deepLinkToWebUrl(url) ?? `${WEB_URL}${START_PATH}`);
     });
     const timeout = setTimeout(hideSplash, 10_000);
     return () => {
@@ -126,7 +133,7 @@ export function App(): React.ReactElement | null {
 
   useEffect(
     () =>
-      onReminderTapped((url) => {
+      onNotificationTapped((url) => {
         webRef.current?.injectJavaScript(`window.location.assign(${JSON.stringify(url)}); true;`);
       }),
     []
@@ -199,6 +206,13 @@ export function App(): React.ReactElement | null {
       setMedicineReminders(reminders)
         .then((status) => webRef.current?.injectJavaScript(remindersStatusScript(status)))
         .catch(() => webRef.current?.injectJavaScript(remindersStatusScript({ permission: 'failed', scheduled: 0 })));
+      return;
+    }
+    const push = parsePushMessage(data);
+    if (push) {
+      setPush(push)
+        .then((status) => webRef.current?.injectJavaScript(pushStatusScript(status)))
+        .catch(() => webRef.current?.injectJavaScript(pushStatusScript({ permission: 'failed', token: null })));
       return;
     }
     if (isOpenSettingsMessage(data)) {

@@ -1327,7 +1327,14 @@
       "smsNotifications": "SMS notifications",
       "smsNotificationsBody": "Receive urgent care reminders and appointment updates by SMS.",
       "pushNotifications": "Push notifications",
-      "pushNotificationsBody": "Receive in-app notifications in the CeenAiX portal.",
+      "pushNotificationsBody": "A short message on your phone when there is something new. It never shows medical details.",
+      "push": {
+        "browser": "Push notifications arrive on your phone. Install the CeenAiX app and sign in there once.",
+        "oldApp": "Update the CeenAiX app to get push notifications on this phone.",
+        "denied": "Notifications are off for CeenAiX on this phone.",
+        "openSettings": "Open phone settings",
+        "failed": "Push notifications couldn't be turned on for this phone. Close the app and open it again."
+      },
       "language": "Language",
       "largeText": "Large text",
       "largeTextBody": "Prefer larger text on patient portal screens.",
