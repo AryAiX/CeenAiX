@@ -139,7 +139,7 @@ describe('ClinicAnalytics estimated fees (QA-227)', () => {
     expect(card).toHaveTextContent('Completed visits this month');
     // the doctor's column covers all completed visits: 650 + 300 (October)
     const row = within(screen.getByRole('table')).getAllByRole('row')[1];
-    expect(within(row).getAllByRole('cell')[3]).toHaveTextContent('950');
+    expect(within(row).getAllByRole('cell')[5]).toHaveTextContent('950');
   });
 
   it('does not fall back to the doctor\'s private fee when the clinic has set none', async () => {
@@ -153,7 +153,7 @@ describe('ClinicAnalytics estimated fees (QA-227)', () => {
     expect(card).toHaveTextContent('—');
     expect(card).not.toHaveTextContent('500');
     const row = within(screen.getByRole('table')).getAllByRole('row')[1];
-    expect(within(row).getAllByRole('cell')[3]).toHaveTextContent('—');
+    expect(within(row).getAllByRole('cell')[5]).toHaveTextContent('—');
   });
 
   it('says the fees are estimates and calls nothing "revenue"', async () => {
@@ -175,7 +175,11 @@ describe('ClinicAnalytics visit reasons (QA-228)', () => {
 
   it('shows standard reasons and "Other", never the text patients typed', async () => {
     setup(
-      [v('a', 'Consultation'), v('b', 'Consultation'), v('c', 'Severe chest pain since Monday, please help'), v('d', 'Follow-up Visit')],
+      [
+        ...Array.from({ length: 6 }, (_, i) => v(`a${i}`, 'Consultation')),
+        ...Array.from({ length: 3 }, (_, i) => v(`c${i}`, 'Severe chest pain since Monday, please help')),
+        v('d', 'Follow-up Visit'),
+      ],
       [{ user_id: 'd1', full_name: 'Sara Ali' }]
     );
     expect(await screen.findByText('Appointments by Visit Reason')).toBeInTheDocument();
@@ -183,7 +187,7 @@ describe('ClinicAnalytics visit reasons (QA-228)', () => {
     expect(screen.getByText('Follow-up Visit')).toBeInTheDocument();
     expect(screen.getByText('Other')).toBeInTheDocument();
     expect(screen.queryByText(/chest pain/)).not.toBeInTheDocument();
-    expect(screen.getByText('50%')).toBeInTheDocument();
+    expect(screen.getByText('60%')).toBeInTheDocument();
   });
 
   it('shows the reasons in Arabic', async () => {
@@ -204,14 +208,14 @@ describe('ClinicAnalytics placeholders, Arabic and accessibility (QA-229)', () =
     await i18n.changeLanguage('en');
   });
 
-  it('has no rating placeholder and no growth arrows', async () => {
+  it('has no rating placeholder, and no growth arrows without a period before', async () => {
     setup([v('a', '2026-11-10T06:00:00Z')], [{ user_id: 'd1', full_name: 'Sara Ali' }]);
     await screen.findByTestId('analytics-kpi-appointments');
     expect(screen.queryByText(/Rating/)).not.toBeInTheDocument();
     expect(screen.queryByText('Coming soon')).not.toBeInTheDocument();
     expect(screen.queryByTestId('analytics-kpi-rating')).not.toBeInTheDocument();
     expect(document.querySelector('.lucide-arrow-up-right')).toBeNull();
-    expect(within(screen.getByRole('table')).getAllByRole('columnheader')).toHaveLength(4);
+    expect(within(screen.getByRole('table')).getAllByRole('columnheader')).toHaveLength(6);
   });
 
   it('describes the monthly chart for screen readers', async () => {
@@ -221,14 +225,17 @@ describe('ClinicAnalytics placeholders, Arabic and accessibility (QA-229)', () =
 
   it('shows the page in Arabic, with Arabic digits, months and percentages', async () => {
     await i18n.changeLanguage('ar');
-    setup([v('a', '2026-11-10T06:00:00Z'), v('b', '2026-11-11T06:00:00Z', 'Follow-up Visit')], [{ user_id: 'd1', full_name: 'Sara Ali' }]);
+    setup(
+      Array.from({ length: 10 }, (_, i) => v(`v${i}`, '2026-11-10T06:00:00Z', i % 2 ? 'Follow-up Visit' : 'Consultation')),
+      [{ user_id: 'd1', full_name: 'Sara Ali' }]
+    );
 
     expect(await screen.findByRole('heading', { name: 'التحليلات' })).toBeInTheDocument();
     expect(screen.getByText('نظرة عامة على أداء QA Clinic')).toBeInTheDocument();
-    expect(screen.getByTestId('analytics-kpi-appointments')).toHaveTextContent('٢');
+    expect(screen.getByTestId('analytics-kpi-appointments')).toHaveTextContent('١٠');
     expect(screen.getByTestId('analytics-kpi-appointments')).toHaveTextContent('إجمالي المواعيد');
     const novInArabic = new Intl.DateTimeFormat('ar-AE', { month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, 10, 1)));
-    expect(screen.getByRole('img').getAttribute('aria-label')).toContain(`${novInArabic} ٢`);
+    expect(screen.getByRole('img', { name: /المواعيد في كل شهر/ }).getAttribute('aria-label')).toContain(`${novInArabic} ١٠`);
     const fiftyPercent = new Intl.NumberFormat('ar-AE', { style: 'percent', numberingSystem: 'arab' }).format(0.5);
     expect(fiftyPercent).toContain('٥٠٪');
     expect(screen.getAllByText(fiftyPercent).length).toBe(2);
