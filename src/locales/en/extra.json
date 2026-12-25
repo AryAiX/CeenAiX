@@ -1470,6 +1470,17 @@
       "statusReleased": "Report released",
       "statusNotReleased": "Report not released yet"
     },
+    "insurerContact": {
+      "title": "Contact {{insurer}}",
+      "phone": "Phone",
+      "email": "Email",
+      "website": "Website",
+      "hours": "Opening hours",
+      "memberId": "Give your member ID:",
+      "updated": "Kept by your insurer. Updated {{date}}.",
+      "loading": "Loading contact details…",
+      "failed": "Contact details couldn't be loaded. Call the number on your insurance card."
+    },
     "insurance": {
       "title": "My Insurance",
       "titleApp": "Insurance",
@@ -3987,6 +3998,31 @@
           "loadFailed": "Patient counts couldn't be loaded."
         }
       },
+      "insurerLinks": {
+        "title": "Insurer names on the plans",
+        "subtitle": "Confirm which insurer each name belongs to. Patients with those plans then see the contact details that insurer keeps.",
+        "counts": "Plans: {{plans}} · Patients: {{patients}}",
+        "linkedTo": "Linked to",
+        "confirmed": "confirmed {{date}}",
+        "hasDetails": "Contact details are ready for patients.",
+        "noDetails": "This insurer hasn't added contact details yet.",
+        "notActive": "This insurer is not active, so patients don't see its details.",
+        "suggestion": "Possible match: {{name}}.",
+        "useSuggestion": "Choose it",
+        "choose": "Choose an insurer",
+        "chooseFor": "Insurer for {{name}}",
+        "link": "Confirm link",
+        "linkFor": "Confirm link for {{name}}",
+        "unlink": "Remove link",
+        "unlinkFor": "Remove link for {{name}}",
+        "linked": "{{name}} is linked.",
+        "unlinked": "The link for {{name}} is removed.",
+        "loadFailed": "Insurer names couldn't be loaded.",
+        "loading": "Loading…",
+        "empty": "No plan has an insurer name yet.",
+        "errorNotActive": "Choose an active insurer.",
+        "errorNoPlan": "No plan has this insurer name any more. Reload the page."
+      },
       "insurers": {
         "title": "Insurers",
         "tiles": {
@@ -6186,6 +6222,36 @@
       "categoryCount_one": "{{count}} report in this category",
       "categoryCount_other": "{{count}} reports in this category",
       "empty": "No reports yet."
+    },
+    "contactDetails": {
+      "title": "Contact details for patients",
+      "subtitle": "Patients with your plans see these on their insurance page. Leave a field empty if you don't use it.",
+      "phone": "Phone",
+      "email": "Email",
+      "website": "Website",
+      "hours": "Opening hours",
+      "help": {
+        "phone": "For example +971 4 000 0000",
+        "email": "An address your team reads",
+        "website": "Starts with https://",
+        "hours": "Patients see this as you write it"
+      },
+      "invalid": {
+        "phone": "Enter a phone number with digits only (+, spaces and dashes are fine).",
+        "email": "Enter a valid email address.",
+        "website": "Enter a website address that starts with https://",
+        "hours": "Keep the opening hours to 200 characters."
+      },
+      "visibleEmpty": "Patients don't see contact details yet. Add a phone, an email or a website.",
+      "visibleNotLinked": "Saved, but patients don't see them yet. The CeenAiX team first confirms which plans are yours.",
+      "visibleYes": "Patients with your plans can see these details.",
+      "save": "Save contact details",
+      "saving": "Saving…",
+      "saved": "Contact details saved.",
+      "updated": "Updated {{date}}",
+      "loadFailed": "Contact details couldn't be loaded.",
+      "retry": "Try again",
+      "loading": "Loading…"
     },
     "settingsPage": {
       "on": "On",

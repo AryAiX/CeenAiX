@@ -2697,7 +2697,8 @@ describe('Settings that do nothing are shown read-only (QA-372)', () => {
     expect(main.queryAllByRole('button', { pressed: true })).toHaveLength(0);
     expect(main.getAllByTestId('setting-state').map((el) => el.textContent)).toEqual(['On', 'Off']);
     expect(main.getAllByText("Not active yet — this option doesn't change anything in the app yet.")).toHaveLength(2);
-    expect(supabase.rpc).not.toHaveBeenCalled();
+    // QA-640: the page also reads the insurer's contact details; it saves nothing by itself.
+    expect(vi.mocked(supabase.rpc).mock.calls.map(([name]) => name)).toEqual(['insurance_contact_details']);
   });
 });
 

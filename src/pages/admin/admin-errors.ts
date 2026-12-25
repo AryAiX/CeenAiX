@@ -55,6 +55,9 @@ const KNOWN_REASONS: Array<{ match: string; key: string }> = [
   { match: 'The plan already has this status', key: 'admin.portal.errors.samePlanStatus' },
   { match: 'Use Activate or Deactivate', key: 'admin.portal.errors.planStatusByButton' },
   { match: 'Insurance plan not found', key: 'admin.portal.errors.planNotFound' },
+  // QA-640: admin_set_insurer_company_link.
+  { match: 'Choose an active insurer', key: 'admin.portal.insurerLinks.errorNotActive' },
+  { match: 'No plan has this insurer name', key: 'admin.portal.insurerLinks.errorNoPlan' },
   { match: 'Plan name is required', key: 'admin.portal.errors.planNameRequired' },
   { match: 'Provider company is required', key: 'admin.portal.errors.planProviderRequired' },
   { match: 'Co-pay percentage must be between 0 and 100', key: 'admin.portal.plans.form.coPayInvalid' },
