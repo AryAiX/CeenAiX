@@ -26,6 +26,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react';
+import { AiModelCard } from './AiModelCard';
 import {
   DhaLicenceDecisionForm,
   type DhaLicenceTarget,
@@ -2099,6 +2100,7 @@ const AiView = () => {
           QA-514: the model, vendor and region claims are removed. */}
       <PageHeader title={t('admin.portal.ai.title')} subtitle={t('admin.portal.ai.subtitle')} />
       <AiUsageSection />
+      <AiModelCard />
     </div>
   );
 };
