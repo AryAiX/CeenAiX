@@ -1,8 +1,7 @@
 import React, { useEffect, useId, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { FamilyTree } from '../../components/FamilyTree';
+import { FamilyLinks } from '../../components/patient/FamilyLinks';
 import { PatientAccountSecurityBody } from '../../components/AccountSecurityPanel';
 import { ui } from '../../components/patient-ui/ui';
 import {
@@ -43,15 +42,6 @@ import { dateTimeFormatWithNumerals, formatLocaleDigits, planWordLabel, resolveL
 import { supabase } from '../../lib/supabase';
 import { useAppLook } from '../../lib/app-look';
 
-interface FamilyMember {
-  id: string;
-  name: string;
-  relationship: string;
-  dateOfBirth: string;
-  emiratesId: string;
-  profileImage?: string;
-}
-
 const EMIRATES_ID_FILE_NAMES = { emiratesFront: 'emirates-id-front', emiratesBack: 'emirates-id-back' } as const;
 const ALLOWED_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_PHOTO_MB = { profile: 5, document: 10 } as const;
@@ -83,7 +73,6 @@ const CARD =
   'rounded-[20px] border border-[#E8EDF3] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.06),0_2px_8px_-4px_rgba(15,23,42,0.08)]';
 const FIELD_WELL = 'flex items-center gap-3 rounded-[14px] bg-slate-50 px-3 py-2.5 ring-1 ring-inset ring-[#E8EDF3]';
 const BLOOD_TYPES = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
-const FAMILY_FACES = ['from-orange-400 to-orange-700', 'from-amber-400 to-amber-600', 'from-rose-300 to-rose-600'];
 
 /** Section button: a glassy button on the desktop band; on phones a white small button at the END of the section (rezhina's pick A, 2026-12-07). */
 const SectionAction = ({
@@ -92,14 +81,12 @@ const SectionAction = ({
   disabled = false,
   icon,
   label,
-  badge,
 }: {
   variant: ActionVariant;
   onClick?: () => void;
   disabled?: boolean;
   icon: React.ReactNode;
   label: string;
-  badge?: string;
 }) => (
   <button
     type="button"
@@ -113,15 +100,6 @@ const SectionAction = ({
   >
     {icon}
     <span>{label}</span>
-    {badge ? (
-      <span
-        className={`rounded-full px-2 py-0.5 text-[13px] font-bold ${
-          variant === 'desktop' ? 'cx-prof-act-badge bg-white/25 text-white' : 'bg-orange-50 text-orange-700'
-        }`}
-      >
-        {badge}
-      </span>
-    ) : null}
   </button>
 );
 
@@ -348,22 +326,6 @@ export const Profile: React.FC = () => {
       })
     );
   };
-  const relationshipLabel = (relationship: string) => {
-    switch (relationship) {
-      case 'Spouse':
-        return t('patient.profile.relSpouse');
-      case 'Child':
-        return t('patient.profile.relChild');
-      case 'Parent':
-        return t('patient.profile.relParent');
-      case 'Sibling':
-        return t('patient.profile.relSibling');
-      case 'Other':
-        return t('patient.profile.relOther');
-      default:
-        return relationship;
-    }
-  };
   const { user } = useAuth();
   const { data: profile, loading: profileLoading, refetch: refetchProfile } = useUserProfile();
   const { data: records } = usePatientRecords(user?.id);
@@ -414,13 +376,17 @@ export const Profile: React.FC = () => {
   });
   const [insuranceCardPreview, setInsuranceCardPreview] = useState<string>('');
 
-  const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([]);
-  const [showAddFamily, setShowAddFamily] = useState(false);
-  const [newFamilyMember, setNewFamilyMember] = useState<Partial<FamilyMember>>({});
-  const [confirmDeleteFamilyId, setConfirmDeleteFamilyId] = useState<string | null>(null);
+  const [addingFamily, setAddingFamily] = useState(false);
   const [photoError, setPhotoError] = useState<{ target: PhotoUploadTarget; message: string } | null>(null);
   // Phone only: which sections are open (all start closed; desktop always shows every section).
   const [openSections, setOpenSections] = useState<ProfileSectionId[]>([]);
+  // QA-646: a family notification opens the page at the family section.
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash !== '#profile-family') return;
+    setOpenSections((open) => (open.includes('family') ? open : [...open, 'family']));
+    document.getElementById('profile-family')?.scrollIntoView?.({ block: 'start' });
+  }, [hash, profileLoading]);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -695,27 +661,6 @@ export const Profile: React.FC = () => {
     // remains useful (capture / attach photo) rather than firing a
     // dead-end alert that blocks the page.
     handleImageUpload('emiratesFront');
-  };
-
-  const addFamilyMember = () => {
-    if (!newFamilyMember.name || !newFamilyMember.relationship) return;
-    setFamilyMembers((prev) => [
-      ...prev,
-      {
-        id: Date.now().toString(),
-        name: newFamilyMember.name ?? '',
-        relationship: newFamilyMember.relationship ?? '',
-        dateOfBirth: newFamilyMember.dateOfBirth || '',
-        emiratesId: newFamilyMember.emiratesId || '',
-        profileImage: newFamilyMember.profileImage,
-      },
-    ]);
-    setNewFamilyMember({});
-    setShowAddFamily(false);
-  };
-
-  const removeFamilyMember = (id: string) => {
-    setFamilyMembers((prev) => prev.filter((member) => member.id !== id));
   };
 
   const photoErrorFor = (...targets: PhotoUploadTarget[]) =>
@@ -1276,156 +1221,13 @@ export const Profile: React.FC = () => {
               action={(variant) => (
                 <SectionAction
                   variant={variant}
-                  disabled
+                  onClick={() => setAddingFamily(true)}
                   icon={<Plus className="h-4 w-4" />}
                   label={t('patient.profile.addMember')}
-                  badge={t('patient.profile.comingSoon')}
                 />
               )}
             >
-              {familyMembers.length === 0 ? (
-                <div className="flex flex-col items-center px-2 pb-1.5 pt-2.5 text-center">
-                  <div className="mb-1.5 flex items-center" aria-hidden="true">
-                    {FAMILY_FACES.map((gradient, index) => (
-                      <span
-                        key={gradient}
-                        className={`grid h-[52px] w-[52px] place-items-center rounded-full border-[3px] border-white bg-gradient-to-br text-white ${gradient} ${
-                          index > 0 ? '-ms-3' : ''
-                        }`}
-                      >
-                        <User className="h-[22px] w-[22px]" />
-                      </span>
-                    ))}
-                    <span className="-ms-3 grid h-[52px] w-[52px] place-items-center rounded-full border-2 border-dashed border-orange-300 bg-white text-orange-700">
-                      <Plus className="h-[22px] w-[22px]" />
-                    </span>
-                  </div>
-                  <b className="mt-1.5 text-base font-bold text-slate-900">{t('patient.profile.familyComingSoonTitle')}</b>
-                  <p className="mt-1 max-w-[340px] text-sm text-slate-500">{t('patient.profile.familyComingSoonBody')}</p>
-                </div>
-              ) : (
-                <FamilyTree
-                  members={familyMembers}
-                  primaryUser={{
-                    name: personalInfo.fullName || t('patient.profile.you'),
-                    profileImage: profileImage,
-                  }}
-                />
-              )}
-
-                {familyMembers.length > 0 && (
-                  <div className="mt-12 pt-8 border-t-2 border-gray-100">
-                    <h4 className="font-bold text-gray-900 mb-6 text-[17px] flex items-center gap-2">
-                      <Users className="w-5 h-5 text-orange-600" />
-                      {t('patient.profile.familyListTitle')}
-                    </h4>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                      {familyMembers.map((member) => (
-                        <div key={member.id} className="group border-2 border-gray-200 rounded-2xl p-5 hover:shadow-xl hover:border-orange-200 transition-all duration-300 bg-gradient-to-br from-white to-orange-50/30">
-                          <div className="flex items-start justify-between">
-                            <div className="flex items-center gap-4">
-                              <div className="w-14 h-14 rounded-full bg-gradient-to-br from-orange-400 to-amber-400 flex items-center justify-center ring-4 ring-orange-100 group-hover:ring-orange-200 transition-all duration-300">
-                                {member.profileImage ? (
-                                  <img src={member.profileImage} alt={member.name} className="w-full h-full rounded-full object-cover" />
-                                ) : (
-                                  <User className="w-7 h-7 text-white" />
-                                )}
-                              </div>
-                              <div>
-                                <h4 className="font-bold text-gray-900 text-base">{member.name}</h4>
-                                <p className="text-sm text-orange-600 font-medium">{relationshipLabel(member.relationship)}</p>
-                                {member.dateOfBirth && (
-                                  <p className="text-[13px] text-gray-500 mt-1">{member.dateOfBirth}</p>
-                                )}
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteFamilyId(member.id)}
-                              className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all duration-200"
-                              aria-label={t('patient.profile.removeFamilyMember', { defaultValue: 'Remove family member' })}
-                            >
-                              <Trash2 className="w-5 h-5" />
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {showAddFamily && (
-                  <div className="mt-6 p-6 bg-gradient-to-br from-orange-50 to-amber-50 rounded-2xl border-2 border-orange-200">
-                    <h4 className="font-bold text-gray-900 mb-5 text-[17px]">{t('patient.profile.addFamilyTitle')}</h4>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                      <div>
-                        <label className="block text-sm font-semibold text-gray-700 mb-2">{t('patient.profile.name')}</label>
-                        <input
-                          type="text"
-                          value={newFamilyMember.name || ''}
-                          maxLength={FORM_FIELD_LIMITS.personName}
-                          onChange={(e) => setNewFamilyMember({ ...newFamilyMember, name: e.target.value })}
-                          className={ui.input}
-                          placeholder={t('patient.profile.phMemberName')}
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-sm font-semibold text-gray-700 mb-2">{t('patient.profile.relationship')}</label>
-                        <select
-                          value={newFamilyMember.relationship || ''}
-                          onChange={(e) => setNewFamilyMember({ ...newFamilyMember, relationship: e.target.value })}
-                          className={ui.select}
-                        >
-                          <option value="">{t('patient.profile.selectRelationship')}</option>
-                          <option value="Spouse">{t('patient.profile.relSpouse')}</option>
-                          <option value="Child">{t('patient.profile.relChild')}</option>
-                          <option value="Parent">{t('patient.profile.relParent')}</option>
-                          <option value="Sibling">{t('patient.profile.relSibling')}</option>
-                          <option value="Other">{t('patient.profile.relOther')}</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block text-sm font-semibold text-gray-700 mb-2">{t('patient.profile.dob')}</label>
-                        <input
-                          type="date"
-                          value={newFamilyMember.dateOfBirth || ''}
-                          onChange={(e) => setNewFamilyMember({ ...newFamilyMember, dateOfBirth: e.target.value })}
-                          className={ui.input}
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-sm font-semibold text-gray-700 mb-2">{t('patient.profile.familyEmiratesId')}</label>
-                        <input
-                          type="text"
-                          value={newFamilyMember.emiratesId || ''}
-                          onChange={(e) => setNewFamilyMember({ ...newFamilyMember, emiratesId: e.target.value })}
-                          className={`${ui.input} rtl:text-right`}
-                          placeholder="784-XXXX-XXXXXXX-X"
-                          dir="ltr"
-                        />
-                      </div>
-                    </div>
-                    <div className="mt-6 flex gap-3">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowAddFamily(false);
-                          setNewFamilyMember({});
-                        }}
-                        className={ui.btnSecondary}
-                      >
-                        {t('patient.profile.cancel')}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void addFamilyMember()}
-                        className={ui.btnPrimary}
-                      >
-                        {t('patient.profile.addMember')}
-                      </button>
-                    </div>
-                  </div>
-                )}
+              <FamilyLinks adding={addingFamily} onCloseAdd={() => setAddingFamily(false)} />
             </ProfileSection>
 
             <ProfileSection
@@ -1454,53 +1256,6 @@ export const Profile: React.FC = () => {
         </div>
       ) : null}
 
-      {/* QA-104: placed at the top level of the page, so an animated section can't trap the full-screen layer. */}
-      {confirmDeleteFamilyId ? createPortal(
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 sheet-backdrop"
-          onClick={() => setConfirmDeleteFamilyId(null)}
-        >
-          <div
-            className="w-full max-w-sm overflow-hidden rounded-3xl bg-white shadow-2xl sheet-panel"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="p-5">
-              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-red-100">
-                <Trash2 className="h-6 w-6 text-red-600" />
-              </div>
-              <h2 className="text-base font-semibold text-slate-900">
-                {t('patient.profile.removeFamilyTitle', { defaultValue: 'Remove family member?' })}
-              </h2>
-              <p className="mt-1 text-sm text-slate-500">
-                <span className="font-semibold text-slate-700">
-                  {familyMembers.find((m) => m.id === confirmDeleteFamilyId)?.name}
-                </span>
-                {' '}{t('patient.profile.removeFamilyConfirm', { defaultValue: 'will be removed from your family members. This cannot be undone.' })}
-              </p>
-            </div>
-            <div className="flex gap-3 border-t border-slate-100 px-5 py-4">
-              <button
-                type="button"
-                onClick={() => setConfirmDeleteFamilyId(null)}
-                className={`${ui.btnSecondary} flex-1`}
-              >
-                {t('patient.profile.cancel', { defaultValue: 'Cancel' })}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  void removeFamilyMember(confirmDeleteFamilyId);
-                  setConfirmDeleteFamilyId(null);
-                }}
-                className={`${ui.btnDangerSolid} flex-1`}
-              >
-                {t('patient.records.remove', { defaultValue: 'Remove' })}
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body
-      ) : null}
     </>
   );
 };

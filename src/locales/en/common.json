@@ -625,6 +625,7 @@
         "title": "Who we share information with",
         "items": [
           "Healthcare providers and organisations involved in your care on CeenAiX (doctors, clinics, pharmacies, laboratories, imaging centres and your insurer), only as needed for the services you use.",
+          "A family member, only if you both agree to link your accounts: the date, time and clinic of your upcoming visits. You can end this at any time in your profile.",
           "Service providers that run CeenAiX on our behalf under contract: Supabase (database, authentication and file storage), Vercel (website hosting), Microsoft (Azure OpenAI and Azure AI Speech for AI processing) and LiveKit (video consultations).",
           "Authorities, where the law requires us to, or to protect the safety of you or others."
         ]
