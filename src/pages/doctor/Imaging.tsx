@@ -8,6 +8,7 @@ import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import { useAuth } from '../../lib/auth-context';
 import { dateTimeFormatWithNumerals, formatLocaleDigits, resolveLocale } from '../../lib/i18n-ui';
 import { imagingReportState, releasedReportText } from '../../lib/imaging-report';
+import { StudyImages } from './StudyImages';
 
 export const DoctorImaging = () => {
   const { t, i18n } = useTranslation('common');
@@ -330,6 +331,7 @@ export const DoctorImaging = () => {
                       <dd>{formatDateTime(study.releasedAt)}</dd>
                     </div>
                   </dl>
+                  <StudyImages studyId={study.id} />
                   {study.alerts.length > 0 ? (
                     <div className="rounded-lg border border-red-200 bg-red-50 p-3">
                       <p className="mb-1 flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-red-700">

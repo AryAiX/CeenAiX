@@ -7,6 +7,12 @@
     "no": "No",
     "previousMonth": "Previous month",
     "nextMonth": "Next month",
+    "imageViewer": {
+      "open": "Open images",
+      "signIn": "Opens the lab's image system in a new tab. Sign in there with your own account.",
+      "loadFailed": "The image link couldn't be loaded.",
+      "retry": "Try again"
+    },
     "errors": {
       "unknown": "An unknown error occurred"
     },
@@ -4083,6 +4089,25 @@
           "noRatings": "No ratings yet"
         }
       },
+      "viewerAddresses": {
+        "title": "Image viewer addresses",
+        "subtitle": "The image systems (PACS) each lab may link to. Labs and doctors see nothing until an address is added here.",
+        "lab": "Lab",
+        "chooseLab": "Choose a lab",
+        "address": "Address",
+        "help": "Only the server name, for example pacs.example.ae",
+        "invalid": "Enter a server name, for example pacs.example.ae",
+        "add": "Allow address",
+        "added": "{{host}} is allowed.",
+        "removed": "{{host}} is no longer allowed. Its links are hidden.",
+        "links": "Links: {{value}}",
+        "remove": "Remove",
+        "removeFor": "Remove {{host}} from {{lab}}",
+        "empty": "No address is allowed yet.",
+        "loadFailed": "Viewer addresses couldn't be loaded.",
+        "loading": "Loading…",
+        "errorNoLab": "This lab no longer exists. Reload the page."
+      },
       "services": {
         "noLiveChecks": "No live health checks are recorded. A service shows here only when a health monitor has checked it in the last 15 minutes.",
         "integrationsTitle": "Integrations",
@@ -4664,6 +4689,21 @@
       "cancel": "Cancel",
       "confirm": "Sign and release",
       "signing": "Releasing…"
+    },
+    "viewerLink": {
+      "title": "Images",
+      "label": "Link to this study in your image system (PACS)",
+      "help": "Seen by your lab and the ordering doctor, never by the patient. No patient name, patient ID or login token.",
+      "allowed": "Allowed addresses:",
+      "save": "Save link",
+      "saving": "Saving…",
+      "remove": "Remove link",
+      "saved": "Image link saved.",
+      "removed": "Image link removed.",
+      "errorInvalid": "This link isn't valid. It must start with https:// and have no spaces or % signs.",
+      "errorAddress": "This address isn't allowed for your lab. Use one of the allowed addresses.",
+      "errorToken": "Remove the login token or password from the link.",
+      "errorPatient": "Remove the patient's name or ID from the link."
     },
     "imagingOrders": {
       "preauth": "Pre-auth:",

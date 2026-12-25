@@ -35,6 +35,11 @@ const KNOWN_REASONS: Array<{ match: string; key: string }> = [
   { match: 'already been reviewed by the doctor', key: 'lab.errors.orderReviewed' },
   { match: 'do not have results yet', key: 'lab.errors.testsNotResulted' },
   { match: 'already been marked as notified', key: 'lab.errors.criticalAlreadyNotified' },
+  // QA-641: lab_set_imaging_viewer_link.
+  { match: 'viewer link is not valid', key: 'lab.viewerLink.errorInvalid' },
+  { match: 'must start with an allowed address', key: 'lab.viewerLink.errorAddress' },
+  { match: 'viewer link has a login token', key: 'lab.viewerLink.errorToken' },
+  { match: 'viewer link has patient details', key: 'lab.viewerLink.errorPatient' },
   { match: 'Say who was told', key: 'lab.errors.notifiedToRequired' },
   { match: 'too long', key: 'lab.errors.notifiedToTooLong' },
   { match: 'Only lab members', key: 'lab.errors.noPermission' },
