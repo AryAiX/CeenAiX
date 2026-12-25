@@ -22,6 +22,7 @@ import type { MedicationChangeRequest } from '../../types';
 import { useAuth } from '../../lib/auth-context';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import { useIsPhone } from '../../hooks/use-is-phone';
+import { PharmacyScanButton } from './PharmacyScanButton';
 import { formatLocaleCurrency, formatLocaleDigits, formatRelativeTime } from '../../lib/i18n-ui';
 import {
   clinicDateKey,
@@ -803,6 +804,15 @@ export const PharmacyDispensing = () => {
               </button>
             ) : null}
           </div>
+
+          {/* QA-626 (B-P01): scan the prescription's QR code; finds it only in this list. */}
+          <PharmacyScanButton
+            prescriptionIds={rows.map((row) => row.id)}
+            onFound={(prescriptionId) => {
+              setFilter('all');
+              setSearch(prescriptionId);
+            }}
+          />
 
           <div className="flex flex-wrap items-center gap-1.5">
             {FILTER_KEYS.map((key) => (

@@ -3374,6 +3374,59 @@
       "doctorOpenPortal": "Open practice dashboard"
     }
   },
+  "scanCodes": {
+    "close": "Close",
+    "inputLabel": "Scan or type the code",
+    "inputHelp": "Click here, then scan. A scanner types the code and presses Enter. You can also type the number under the code.",
+    "find": "Find",
+    "testOk": "Your scanner works: it typed the test code correctly.",
+    "errors": {
+      "empty": "Scan or type a code first.",
+      "format": "That isn't a CeenAiX code. Check you scanned the right label, or type the number under the code.",
+      "checkDigit": "The code didn't read correctly (the check digit doesn't match). Scan it again, or type the number carefully.",
+      "unknown": "That isn't a CeenAiX code. Check you scanned the right label, or type the number under the code.",
+      "wrongKind": {
+        "lab-order": "That's a prescription code, not a sample label.",
+        "prescription": "That's a lab sample label, not a prescription code."
+      },
+      "notFound": {
+        "lab-order": "No sample with this code is in your lab's list.",
+        "prescription": "No prescription with this code is in your pharmacy's list."
+      }
+    },
+    "setup": {
+      "toggle": "Set up a scanner",
+      "steps": [
+        "Use any 2D imager in keyboard (HID) mode, for example a Zebra DS2208 or Honeywell Voyager 1470g. No driver or extra software is needed.",
+        "Make sure the scanner adds Enter after each scan (most do by default).",
+        "Click in the scan box above and scan the test code below. You should see “Your scanner works”."
+      ],
+      "testBarcodeAlt": "Test barcode",
+      "testQrAlt": "Test QR code",
+      "troubleshoot": "If symbols come out instead of numbers, set the scanner's keyboard country to match this computer (see the scanner's quick start guide). Our codes are numbers only, so an Arabic keyboard layout is fine."
+    },
+    "tubeLabel": {
+      "patientNumber": "Patient no."
+    },
+    "lab": {
+      "button": "Scan sample",
+      "title": "Scan a sample label",
+      "foundLabel": "Sample found",
+      "openResults": "Open results",
+      "openQueue": "Open sample queue"
+    },
+    "pharmacy": {
+      "button": "Scan prescription",
+      "title": "Scan a prescription"
+    },
+    "prescription": {
+      "label": "Pharmacy code",
+      "show": "Show pharmacy code",
+      "hide": "Hide pharmacy code",
+      "alt": "Pharmacy QR code for this prescription",
+      "help": "Show this at the pharmacy. It holds only a number, never your name or medicines."
+    }
+  },
   "admin": {
     "clinics": {
       "title": "Clinics",

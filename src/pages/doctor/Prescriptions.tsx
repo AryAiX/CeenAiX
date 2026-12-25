@@ -21,6 +21,7 @@ import {
   type PrescriptionPrintContent,
 } from '../../lib/prescription-print';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
+import { prescriptionScanCode } from '../../lib/scan-codes';
 
 /** Lets keyboard users open the summary cards with Enter or Space, like a button. */
 const activateOnKey = (event: React.KeyboardEvent, action: () => void) => {
@@ -233,6 +234,9 @@ export const DoctorPrescriptions: React.FC = () => {
       pageLabel: (page, total) =>
         t('shared.pdf.pageOf', { page: formatLocaleDigits(page, uiLang), total: formatLocaleDigits(total, uiLang) }),
       fileName: `prescription-${shortId}`,
+      // QA-626 (B-P01): the pharmacy scans this QR code to find the prescription in its own list.
+      scanCode: prescriptionScanCode(prescription.id),
+      scanCodeLabel: t('scanCodes.prescription.label'),
     };
   };
 

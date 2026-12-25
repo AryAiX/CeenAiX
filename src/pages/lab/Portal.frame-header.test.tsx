@@ -44,10 +44,12 @@ const renderQueue = () => {
 };
 
 describe('Lab top bar (QA-463)', () => {
-  it('has no "Scan Sample / Study" button (it opened the results page)', () => {
+  it('"Scan sample" opens a real scan box instead of the results page (QA-463, QA-626)', () => {
     const header = renderQueue();
 
-    expect(within(header).queryByRole('button', { name: /Scan/ })).not.toBeInTheDocument();
+    expect(within(header).queryByRole('button', { name: /Scan Sample \/ Study/ })).not.toBeInTheDocument();
+    fireEvent.click(within(header).getByRole('button', { name: 'Scan sample' }));
+    expect(screen.getByRole('dialog', { name: 'Scan a sample label' })).toBeInTheDocument();
   });
 
   it('the bell opens the Notifications page (QA-466; critical values stay on the Dashboard menu badge)', () => {
