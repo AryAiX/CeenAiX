@@ -9,9 +9,6 @@ import {
   Info,
   MapPin,
   MessageSquare,
-  Pause,
-  Pencil,
-  Play,
   Plus,
   RefreshCw,
   Send,
@@ -39,6 +36,7 @@ import {
   type PatientPrescriptionItem,
   type PatientPrescriptionRecord,
 } from '../../hooks/use-patient-prescriptions';
+import { useMedicationReminders } from '../../hooks/use-medication-reminders';
 import { usePatientPrimaryInsurance } from '../../hooks/use-patient-primary-insurance';
 import { usePatientDashboardAlert } from '../../hooks/use-patient-dashboard-alert';
 import {
@@ -47,6 +45,8 @@ import {
 } from '../../hooks/use-medication-change-requests';
 import { useAuth } from '../../lib/auth-context';
 import { supabase } from '../../lib/supabase';
+import { reminderKey } from '../../lib/medication-reminders';
+import { MedicationReminders, type ReminderDose } from './MedicationReminders';
 import {
   estimateDaysOfSupplyRemaining,
   estimateDosesPerDay,
@@ -190,14 +190,8 @@ export const PatientPrescriptions: React.FC = () => {
   const [loadingPharmacies, setLoadingPharmacies] = useState(false);
   const [sendingToPharmacy, setSendingToPharmacy] = useState(false);
   const [pharmacySentId, setPharmacySentId] = useState<string | null>(null);
-  const [editingReminderId, setEditingReminderId] = useState<string | null>(null);
-  const [editingReminderTime, setEditingReminderTime] = useState('');
-  const [pausedReminderIds, setPausedReminderIds] = useState<Set<string>>(new Set());
-  const [deletedReminderIds, setDeletedReminderIds] = useState<Set<string>>(new Set());
-  const [undoReminderId, setUndoReminderId] = useState<string | null>(null);
   const [showMissedDoseAnalysis, setShowMissedDoseAnalysis] = useState(false);
   const [pickedUpIds, setPickedUpIds] = useState<Set<string>>(new Set());
-  const [dbReminders, setDbReminders] = useState<Map<string, { time: string; isPaused: boolean; isDeleted: boolean }>>(new Map());
   const [pharmacyError, setPharmacyError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [reportedMeds, setReportedMeds] = useState<Array<{
@@ -218,6 +212,11 @@ export const PatientPrescriptions: React.FC = () => {
   const [addMedFailed, setAddMedFailed] = useState(false);
   // Phone app: Home's empty medications row opens this page with ?add=1 so "Add a medication" opens the form straight away.
   const [searchParams, setSearchParams] = useSearchParams();
+  // A tap on a reminder in the phone app opens today's doses (?tab=schedule).
+  const requestedTab = searchParams.get('tab');
+  useEffect(() => {
+    if (requestedTab === 'schedule' || requestedTab === 'reminders') setActiveTab(requestedTab);
+  }, [requestedTab]);
   const [showAddModal, setShowAddModal] = useState(() => appMode && searchParams.get('add') === '1');
   useEffect(() => {
     if (!appMode || searchParams.get('add') !== '1') return;
@@ -258,6 +257,8 @@ export const PatientPrescriptions: React.FC = () => {
     markTaken: markMedicationTaken,
     clearError: clearMedicationLogError,
   } = useMedicationLogs(user?.id);
+
+  const medicationReminders = useMedicationReminders(user?.id, uiLang);
 
   // QA-548 (A-007): the patient sees plain, translated messages; database details only go to the console.
   useEffect(() => {
@@ -623,19 +624,32 @@ export const PatientPrescriptions: React.FC = () => {
     [scheduleBlocks]
   );
 
-  const reminderRows = useMemo(
-    () =>
-      activeLineItems.flatMap((row) =>
-        inferDoseSlots(row.item).map((slot, index) => ({
-          id: `${row.item.id}-${slot}-${index}`,
-          row,
-          slot,
-          time: SLOT_META[slot].time,
-          doseLabel: `${t(SLOT_META[slot].labelKey)} ${index + 1}`,
-        }))
-      ),
-    [activeLineItems, t]
+  const medicineName = (item: PatientPrescriptionItem) => (
+    <MedicationNameDisplay
+      canonicalName={item.medication_name}
+      localizedName={item.medication_name_ar}
+      language={uiLang}
+      variant="compact"
+      primaryClassName="text-slate-900"
+    />
   );
+
+  // QA-631: every dose of an active medicine can have a reminder; none rings until the patient turns it on.
+  const reminderDoses: ReminderDose[] = activeLineItems.flatMap((row) =>
+    inferDoseSlots(row.item).map((slot, index) => ({
+      itemId: row.item.id,
+      doseNumber: index + 1,
+      suggestedTime: toTimeInputValue(SLOT_META[slot].time),
+      slotLabel: t(SLOT_SHORT_KEY[slot]),
+      name: medicineName(row.item),
+      plainName: uiLang.startsWith('ar') ? row.item.medication_name_ar || row.item.medication_name : row.item.medication_name,
+      dosage: row.item.dosage,
+    }))
+  );
+  const activeKeys = new Set(reminderDoses.map((dose) => reminderKey(dose.itemId, dose.doseNumber)));
+  const remindersOn = [...medicationReminders.reminders.entries()].filter(
+    ([key, reminder]) => activeKeys.has(key) && !reminder.paused
+  ).length;
 
   const insuranceCoveragePercent =
     primaryInsurance?.coPayPercent == null ? null : Math.max(0, 100 - primaryInsurance.coPayPercent);
@@ -665,76 +679,6 @@ export const PatientPrescriptions: React.FC = () => {
       }
       return next;
     });
-  };
-
-  const handleEditReminder = (reminderId: string, currentTime: string) => {
-    setEditingReminderId(reminderId);
-    setEditingReminderTime(currentTime);
-  };
-
-  const handleSaveReminderTime = async (reminderId: string) => {
-    const reminder = reminderRows.find((r) => r.id === reminderId);
-    if (!reminder) return;
-    setDbReminders((prev) => {
-      const next = new Map(prev);
-      next.set(reminderId, { time: editingReminderTime, isPaused: false, isDeleted: false });
-      return next;
-    });
-    setEditingReminderId(null);
-    setEditingReminderTime('');
-  };
-
-  const handlePauseReminder = async (reminderId: string) => {
-    const reminder = reminderRows.find((r) => r.id === reminderId);
-    if (!reminder) return;
-    const isPaused = !pausedReminderIds.has(reminderId);
-    setPausedReminderIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(reminderId)) {
-        next.delete(reminderId);
-      } else {
-        next.add(reminderId);
-      }
-      return next;
-    });
-    setDbReminders((prev) => {
-      const next = new Map(prev);
-      next.set(reminderId, {
-        time: prev.get(reminderId)?.time ?? reminder.time,
-        isPaused,
-        isDeleted: false,
-      });
-      return next;
-    });
-  };
-
-  const handleDeleteReminder = (reminderId: string) => {
-    setDeletedReminderIds((prev) => new Set([...prev, reminderId]));
-    setUndoReminderId(reminderId);
-    const timer = setTimeout(() => {
-      setUndoReminderId(null);
-      const reminder = reminderRows.find((r) => r.id === reminderId);
-      if (!reminder) return;
-      setDbReminders((prev) => {
-        const next = new Map(prev);
-        next.set(reminderId, {
-          time: prev.get(reminderId)?.time ?? reminder.time,
-          isPaused: false,
-          isDeleted: true,
-        });
-        return next;
-      });
-    }, 5000);
-    return () => clearTimeout(timer);
-  };
-
-  const handleUndoDeleteReminder = (reminderId: string) => {
-    setDeletedReminderIds((prev) => {
-      const next = new Set(prev);
-      next.delete(reminderId);
-      return next;
-    });
-    setUndoReminderId(null);
   };
 
   const digits = (value: number) => formatLocaleDigits(value, uiLang);
@@ -781,15 +725,6 @@ export const PatientPrescriptions: React.FC = () => {
     return { tone, title: plain(copy.title), body: copy.body };
   };
 
-  const medicineName = (item: PatientPrescriptionItem) => (
-    <MedicationNameDisplay
-      canonicalName={item.medication_name}
-      localizedName={item.medication_name_ar}
-      language={uiLang}
-      variant="compact"
-      primaryClassName="text-slate-900"
-    />
-  );
 
   if (loading) {
     return (
@@ -1213,7 +1148,7 @@ export const PatientPrescriptions: React.FC = () => {
   // ---------- Reminders ----------
 
   const renderRemindersTab = () => {
-    if (reminderRows.length === 0) {
+    if (reminderDoses.length === 0) {
       return (
         <EmptyBox
           icon="alarm"
@@ -1242,7 +1177,8 @@ export const PatientPrescriptions: React.FC = () => {
             </b>
             <span className="text-sm text-slate-500">
               {t('patientUi.meds.reminderSummarySub', {
-                configured: digits(reminderRows.length),
+                count: remindersOn,
+                configured: digits(remindersOn),
                 active: digits(activeMedicationCount),
               })}
             </span>
@@ -1255,146 +1191,7 @@ export const PatientPrescriptions: React.FC = () => {
           </div>
         </div>
 
-        <div className={`${BOX} mb-3`}>
-          <div className="flex flex-wrap items-center gap-3 px-4 pt-4">
-            <h2 className={`${ui.sectionTitle} flex-1`}>{t('patient.prescriptions.activeReminders')}</h2>
-            <button type="button" onClick={() => navigate('/patient/settings')} className={ui.btnSmallSecondary}>
-              <Plus className="h-4 w-4" />
-              {t('patientUi.meds.setNewReminder')}
-            </button>
-          </div>
-          <div className="mt-2.5 divide-y divide-slate-100">
-            {reminderRows.map((reminder) => {
-              const isPaused = pausedReminderIds.has(reminder.id) || (dbReminders.get(reminder.id)?.isPaused ?? false);
-              const isDeleted = deletedReminderIds.has(reminder.id);
-              const time = dbReminders.get(reminder.id)?.time ?? reminder.time;
-              const [clock, meridiem] = clockParts(time);
-
-              if (isDeleted) {
-                return undoReminderId === reminder.id ? (
-                  <div key={reminder.id} className="flex items-center justify-between gap-2.5 bg-slate-50 px-4 py-3 text-sm text-slate-600">
-                    <span>
-                      {t('patientUi.meds.reminderDeletedLine', {
-                        name: reminder.row.item.medication_name,
-                        time: `${clock} ${meridiem}`.trim(),
-                      })}
-                    </span>
-                    <button type="button" onClick={() => handleUndoDeleteReminder(reminder.id)} className={ui.link}>
-                      {t('patient.prescriptions.reminderUndo')}
-                    </button>
-                  </div>
-                ) : null;
-              }
-
-              const editing = editingReminderId === reminder.id;
-              return (
-                <div
-                  key={reminder.id}
-                  className="grid grid-cols-1 items-start gap-x-3.5 gap-y-1.5 px-4 py-3.5 md:grid-cols-[auto_minmax(0,1fr)_auto]"
-                >
-                  <span className={`min-w-[84px] leading-tight ${isPaused ? 'text-slate-400' : 'text-slate-800'}`}>
-                    {editing ? (
-                      <input
-                        type="time"
-                        value={toTimeInputValue(editingReminderTime)}
-                        onChange={(event) => setEditingReminderTime(event.target.value)}
-                        aria-label={t('patient.prescriptions.reminderEdit')}
-                        className={`${ui.input} !w-auto !px-2.5`}
-                      />
-                    ) : (
-                      <>
-                        <span className="text-base font-bold" dir="ltr">
-                          {clock} {meridiem}
-                        </span>
-                        <small className="ms-2 text-[13px] font-semibold text-slate-400 md:ms-0 md:block">
-                          {t(SLOT_SHORT_KEY[reminder.slot])}
-                        </small>
-                      </>
-                    )}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="flex flex-wrap items-center gap-2">
-                      <b className={`text-base font-bold ${isPaused ? 'text-slate-400' : 'text-slate-900'}`}>
-                        {medicineName(reminder.row.item)} {reminder.row.item.dosage ?? ''}
-                      </b>
-                      <StatusPill tone={isPaused ? 'grey' : 'green'}>
-                        {isPaused ? t('patientUi.meds.reminderPaused') : t('patientUi.meds.reminderActive')}
-                      </StatusPill>
-                    </span>
-                    <span className="my-0.5 block text-[13px] text-slate-500">
-                      “
-                      {t('patient.prescriptions.reminderPreview', {
-                        name: reminder.row.item.medication_name,
-                        dose: reminder.row.item.dosage ?? t('patient.prescriptions.frequencyDosing'),
-                        time: `${clock} ${meridiem}`.trim(),
-                      })}
-                      ”
-                    </span>
-                    <span className="mt-1 flex flex-wrap gap-1.5">
-                      <StatusPill tone="blue" dot={false}>
-                        <Check className="h-3.5 w-3.5" />
-                        {plain(t('patient.prescriptions.reminderAppOn'))}
-                      </StatusPill>
-                      <StatusPill tone="grey" dot={false}>
-                        {t('patient.prescriptions.reminderSmsOff')}
-                      </StatusPill>
-                      <StatusPill tone="grey" dot={false}>
-                        {t('patient.prescriptions.reminderWhatsAppOff')}
-                      </StatusPill>
-                    </span>
-                  </span>
-                  <span className="mt-1.5 flex flex-wrap gap-1.5 md:mt-0">
-                    {editing ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => setEditingReminderId(null)}
-                          className={ui.btnSmallSecondary}
-                        >
-                          {t('patient.prescriptions.reminderTimeCancel')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleSaveReminderTime(reminder.id)}
-                          className={mui.btnSmallPrimary}
-                        >
-                          {t('patient.prescriptions.reminderTimeSave')}
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => handleEditReminder(reminder.id, toTimeInputValue(time))}
-                          className={ui.btnSmallSecondary}
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                          {t('patient.prescriptions.reminderEdit')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handlePauseReminder(reminder.id)}
-                          className={ui.btnSmallSecondary}
-                        >
-                          {isPaused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
-                          {isPaused ? t('patient.prescriptions.reminderResume') : t('patient.prescriptions.reminderPause')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteReminder(reminder.id)}
-                          className={ui.btnSmallSecondary}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          {t('patient.prescriptions.reminderDelete')}
-                        </button>
-                      </>
-                    )}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        <MedicationReminders doses={reminderDoses} state={medicationReminders} clockParts={clockParts} />
 
         <div className={`${BOX} mb-3`}>
           <button

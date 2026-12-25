@@ -2455,11 +2455,39 @@
       "blockScheduled": "{{time}} · {{count}} scheduled",
       "overall": "Overall {{percent}}%",
       "takenToday": "Taken today",
-      "reminderSummarySub": "Keep it up! · {{configured}} reminders inferred · {{active}} active medications",
-      "setNewReminder": "Set new reminder",
-      "reminderActive": "Active",
-      "reminderPaused": "Paused",
-      "reminderDeletedLine": "Reminder deleted · {{name}} at {{time}}",
+      "reminderSummarySub_one": "{{configured}} reminder on · Active medications: {{active}}",
+      "reminderSummarySub_other": "{{configured}} reminders on · Active medications: {{active}}",
+      "reminder": {
+        "title": "Medicine reminders",
+        "intro": "The times are suggestions. Set the ones your doctor told you, then turn each reminder on.",
+        "suggested": "Suggested",
+        "on": "On",
+        "off": "Off",
+        "paused": "Paused",
+        "turnOn": "Turn on",
+        "edit": "Edit time",
+        "pause": "Pause",
+        "resume": "Resume",
+        "delete": "Delete",
+        "undo": "Undo delete",
+        "save": "Save",
+        "cancel": "Cancel",
+        "timeLabel": "Reminder time for {{name}}",
+        "loading": "Loading your reminders…",
+        "loadFailed": "Your reminders couldn't be loaded.",
+        "saveFailed": "The reminder wasn't changed. Please try again.",
+        "retry": "Try again",
+        "privacy": "For your privacy, the reminder never names your medicine. It rings every day until you pause or delete it, or your doctor ends the prescription.",
+        "phone": {
+          "browser": "Reminders ring on your phone, in the CeenAiX app. Nothing rings in this browser.",
+          "oldApp": "Update the CeenAiX app to get reminders on this phone.",
+          "denied": "Notifications are off for CeenAiX on this phone, so reminders can't ring.",
+          "openSettings": "Open phone settings",
+          "failed": "This phone couldn't set your reminders. Close the app and open it again.",
+          "ready": "This phone will remind you every day, even without internet. If you change a reminder on another device, open the app here once.",
+          "app": "Turn on a reminder and this phone will ring every day at that time, even without internet."
+        }
+      },
       "markedAnalysisTitle": "Marked doses · last 7 days",
       "show": "Show",
       "hide": "Hide",
@@ -2486,7 +2514,7 @@
         },
         "reminders": {
           "title": "No reminders yet",
-          "body": "Reminders by app, SMS or WhatsApp will show here for each medicine you take."
+          "body": "When a doctor prescribes a medicine, you can turn on a reminder for each dose here."
         },
         "past": {
           "title": "No past medications",
