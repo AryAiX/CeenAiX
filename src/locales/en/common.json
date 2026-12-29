@@ -2546,6 +2546,7 @@
       "takenToday": "Taken today",
       "reminderSummarySub_one": "{{configured}} reminder on · Active medications: {{active}}",
       "reminderSummarySub_other": "{{configured}} reminders on · Active medications: {{active}}",
+      "reminderSummaryComingSoon": "Reminders are coming soon · Active medications: {{active}}",
       "reminder": {
         "title": "Medicine reminders",
         "intro": "The times are suggestions. Set the ones your doctor told you, then turn each reminder on.",
@@ -2568,6 +2569,7 @@
         "retry": "Try again",
         "privacy": "For your privacy, the reminder never names your medicine. It rings every day until you pause or delete it, or your doctor ends the prescription.",
         "phone": {
+          "comingSoon": "Phone reminders are coming soon. Until then nothing will ring, so please set your own alarm for your medicines.",
           "browser": "Reminders ring on your phone, in the CeenAiX app. Nothing rings in this browser.",
           "oldApp": "Update the CeenAiX app to get reminders on this phone.",
           "denied": "Notifications are off for CeenAiX on this phone, so reminders can't ring.",

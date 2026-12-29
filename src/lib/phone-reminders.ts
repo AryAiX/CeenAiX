@@ -26,3 +26,15 @@ export function openPhoneNotificationSettings(): void {
 }
 
 export const usePhoneRemindersState = createPhoneState(REMINDERS_STATUS_EVENT, phoneCanRing);
+
+/**
+ * Reminders stay "Coming soon" until VITE_PHONE_REMINDERS_ENABLED=true: set it once the app version that
+ * can ring is in the App Store and Google Play. Before that nothing would ring, and there is no update to install.
+ */
+const arePhoneRemindersReleased = (): boolean => import.meta.env.VITE_PHONE_REMINDERS_ENABLED === 'true';
+
+/** QA-648: true while nothing can ring here yet. An app version that can ring (a test build) always works. */
+export const usePhoneRemindersComingSoon = (): boolean => {
+  const phone = usePhoneRemindersState();
+  return !arePhoneRemindersReleased() && (phone === 'browser' || phone === 'old-app');
+};

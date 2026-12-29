@@ -46,6 +46,7 @@ import {
 import { useAuth } from '../../lib/auth-context';
 import { supabase } from '../../lib/supabase';
 import { reminderKey } from '../../lib/medication-reminders';
+import { usePhoneRemindersComingSoon } from '../../lib/phone-reminders';
 import { MedicationReminders, type ReminderDose } from './MedicationReminders';
 import {
   estimateDaysOfSupplyRemaining,
@@ -260,6 +261,7 @@ export const PatientPrescriptions: React.FC = () => {
   } = useMedicationLogs(user?.id);
 
   const medicationReminders = useMedicationReminders(user?.id, uiLang);
+  const remindersComingSoon = usePhoneRemindersComingSoon();
 
   // QA-548 (A-007): the patient sees plain, translated messages; database details only go to the console.
   useEffect(() => {
@@ -1158,7 +1160,7 @@ export const PatientPrescriptions: React.FC = () => {
           icon="alarm"
           tone="amber"
           title={t('patientUi.meds.empty.reminders.title')}
-          body={t('patientUi.meds.empty.reminders.body')}
+          body={t(remindersComingSoon ? 'patientUi.meds.reminder.phone.comingSoon' : 'patientUi.meds.empty.reminders.body')}
         />
       );
     }
@@ -1180,11 +1182,13 @@ export const PatientPrescriptions: React.FC = () => {
               {t('patient.prescriptions.reminderMarkedTitle', { percent: digits(weeklyMarkedPercent) })}
             </b>
             <span className="text-sm text-slate-500">
-              {t('patientUi.meds.reminderSummarySub', {
-                count: remindersOn,
-                configured: digits(remindersOn),
-                active: digits(activeMedicationCount),
-              })}
+              {remindersComingSoon
+                ? t('patientUi.meds.reminderSummaryComingSoon', { active: digits(activeMedicationCount) })
+                : t('patientUi.meds.reminderSummarySub', {
+                    count: remindersOn,
+                    configured: digits(remindersOn),
+                    active: digits(activeMedicationCount),
+                  })}
             </span>
             <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
               <i

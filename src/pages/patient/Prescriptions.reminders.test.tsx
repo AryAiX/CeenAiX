@@ -76,6 +76,7 @@ beforeEach(() => {
   stored = [{ prescription_item_id: 'item-2', dose_number: 2, remind_at: '21:30:00', is_paused: false }];
   loadError = null;
   writeResult = { data: [{ prescription_item_id: 'x' }], error: null };
+  vi.stubEnv('VITE_PHONE_REMINDERS_ENABLED', 'true');
   vi.mocked(usePatientPrescriptions).mockReturnValue({
     data: prescriptions,
     loading: false,
@@ -100,6 +101,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  vi.unstubAllEnvs();
   delete window.ReactNativeWebView;
   delete window.CeenAiXApp;
   vi.clearAllMocks();
@@ -234,5 +236,57 @@ describe('Medicine reminders (QA-631)', () => {
     expect(rows[2]).toHaveTextContent(/٩:٣٠ م.*ميتفورمين.*مفعّل/);
     expect(within(rows[0]).getByRole('button', { name: /^تفعيل: لوسارتان/ })).toBeInTheDocument();
     expect(screen.getByText('تذكير واحد مفعّل · الأدوية الحالية: ٢')).toBeInTheDocument();
+  });
+});
+
+describe('Medicine reminders before the app version that rings is released (QA-648)', () => {
+  beforeEach(() => vi.stubEnv('VITE_PHONE_REMINDERS_ENABLED', ''));
+
+  it.each([
+    ['the current phone app', true],
+    ['a browser', false],
+  ])('in %s they are coming soon: no update to install, nothing to turn on', async (_place, app) => {
+    if (app) inApp();
+    const rows = await open();
+
+    expect(screen.getByText(/Phone reminders are coming soon\. Until then nothing will ring/)).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/Update the CeenAiX app|Reminders ring on your phone|rings every day/);
+    expect(screen.getByText('Reminders are coming soon · Active medications: 2')).toBeInTheDocument();
+    // The times stay as information; a saved reminder doesn't say "On" while nothing rings.
+    expect(rows[2]).toHaveTextContent(/9:30 PM.*Metformin/);
+    for (const row of rows) {
+      expect(row).not.toHaveTextContent(/\b(On|Off|Paused)\b/);
+      expect(within(row).queryAllByRole('button')).toHaveLength(0);
+    }
+  });
+
+  it('an app version that can ring works at once, for the test build', async () => {
+    inApp(true);
+    const rows = await open();
+
+    phoneSays('granted');
+    expect(screen.getByText(/This phone will remind you every day/)).toBeInTheDocument();
+    expect(rows[2]).toHaveTextContent('On');
+    expect(within(rows[0]).getByRole('button', { name: /^Turn on: Losartan/ })).toBeInTheDocument();
+  });
+
+  it('without a medicine the page doesn\'t offer reminders either', async () => {
+    vi.mocked(usePatientPrescriptions).mockReturnValue({ data: [], loading: false, error: null, refetch: vi.fn() } as never);
+    render(
+      <MemoryRouter initialEntries={['/patient/prescriptions?tab=reminders']}>
+        <PatientPrescriptions />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText(/Phone reminders are coming soon/)).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/you can turn on a reminder/);
+  });
+
+  it('is in Arabic', async () => {
+    await i18n.changeLanguage('ar');
+    await open();
+
+    expect(screen.getByText(/تذكيرات الهاتف قادمة قريبًا/)).toBeInTheDocument();
+    expect(screen.getByText('التذكيرات قادمة قريبًا · الأدوية الحالية: ٢')).toBeInTheDocument();
   });
 });

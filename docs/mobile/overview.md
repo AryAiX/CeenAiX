@@ -42,7 +42,10 @@ shell if it ever needs to.
 - They are local notifications, so no Apple or Google push key is needed.
 - Android may deliver a reminder some minutes late, because the app doesn't ask for the exact alarm
   permission.
-- App versions without `window.CeenAiXApp.medicineReminders` show "Update the CeenAiX app".
+- The page says reminders are "coming soon", with nothing to turn on, until the app version that rings is in
+  the App Store and Google Play. Then set `VITE_PHONE_REMINDERS_ENABLED=true` for the web build and deploy it
+  again. A test build of the app can ring before that, without the setting.
+- After that, app versions without `window.CeenAiXApp.medicineReminders` show "Update the CeenAiX app".
 
 ## Push notifications
 
