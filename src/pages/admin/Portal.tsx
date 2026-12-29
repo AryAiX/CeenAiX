@@ -26,10 +26,12 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react';
+import { AiModelCard } from './AiModelCard';
 import {
   DhaLicenceDecisionForm,
   type DhaLicenceTarget,
 } from '../../components/admin/DhaLicenceReview';
+import { PharmacyRegulatoryDialog } from '../../components/admin/PharmacyRegulatoryDialog';
 import { ClinicsView } from './Clinics';
 import {
   createOrganization,
@@ -53,6 +55,7 @@ import {
   useAdminDoctorList,
   useAdminDoctorSummary,
   useAdminOrganizationMemberCounts,
+  useBookedValue,
 } from '../../hooks';
 import type {
   AdminAccountStatus,
@@ -67,6 +70,7 @@ import type {
 } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
+import { INSURANCE_PLAN_TIERS, planTierLabel } from '../../lib/insurance-plan-tiers';
 import type {
   AdminSystemHealthPayload,
   AdminUserRow,
@@ -83,13 +87,21 @@ import { useRoleLabel } from './admin-roles';
 import { AiUsageSection } from './AiUsageSection';
 import { DashboardAttention } from './DashboardAttention';
 import { DashboardTiles } from './DashboardTiles';
+import { ViewerAddressesSection } from './ViewerAddressesSection';
 import { DashboardShortcuts } from './DashboardShortcuts';
 import { IncidentsRegister } from './IncidentsRegister';
 import { NabidhSection } from './NabidhSection';
 import { ReasonDialog } from './ReasonDialog';
+import { InsurerLinksSection } from './InsurerLinksSection';
 import { InsurersSection } from './InsurersSection';
+import { AdminExportButton } from './AdminExportButton';
+import { DashboardActivity } from './DashboardActivity';
+import { AdminFrameSearch } from './AdminFrameSearch';
+import { useSearchFromLink } from './frame-search';
 import { adminActionErrorMessage } from './admin-errors';
 import { useIsPhone } from '../../hooks/use-is-phone';
+import { bookedValueByOrganization, type BookedValue } from '../../lib/booked-value';
+import { BookedValueReport } from '../../components/BookedValueReport';
 import { formatClinicDate, formatClinicTime } from '../../lib/clinic-booking-time';
 import { formatLocaleCurrency, formatLocaleDigits } from '../../lib/i18n-ui';
 
@@ -508,8 +520,12 @@ const AdminShell = ({
             {t('admin.portal.frame.breadcrumb')} <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />{' '}
             <span className="truncate font-semibold text-slate-700">{titleForPage(page, t)}</span>
           </div>
-          {/* QA-524: the top-bar search box was not connected to anything; each page has its own search. */}
-          <div className="ms-auto flex items-center gap-3">
+          {/* QA-524 removed a top-bar search box that searched nothing. QA-612 (B-A11): this one finds
+              doctors, organizations and patients and opens the page with its search filled. */}
+          <div className="ms-auto flex min-w-0 flex-1 justify-end">
+            <AdminFrameSearch organizations={context.organizations} />
+          </div>
+          <div className="flex shrink-0 items-center gap-3">
             {/* QA-523: "N active sessions" (the user count) and "N issues detected" (seeded) are removed. */}
             <button
               type="button"
@@ -709,7 +725,17 @@ const DashboardView = ({ context }: { context: AdminContext }) => {
           (seeded events, dead Pause button), "Portal Status" (seeded users and latency, nothing checks the
           portals), "Platform Revenue" (no payment records, dead Daily / Weekly / Monthly buttons) and the
           "System Health" card ("All Healthy" even with no recent checks; the System Health page shows the
-          real checks). */}
+          real checks).
+          QA-611 (B-A08): Recent activity from the real audit log and Organizations by city from their
+          recorded city. Portal status still needs a monitor (managers' decision). */}
+      <DashboardActivity
+        events={context.compliance?.recentAuditEvents ?? []}
+        eventsLoaded={Boolean(context.compliance)}
+        eventsError={Boolean(context.complianceError) && !context.compliance}
+        onRetryEvents={context.refreshCompliance}
+        organizations={context.organizations}
+        organizationsLoaded={!context.loading || context.organizations.length > 0}
+      />
       <DashboardShortcuts />
     </div>
   );
@@ -724,8 +750,9 @@ const DashboardView = ({ context }: { context: AdminContext }) => {
  * searched on the server, with suspend / reactivate and a reason (QA-472). It listed
  * admin_patient_directory, a table of made-up patients with blood type, risk level and masked
  * Emirates ID / insurance numbers; no health data is shown now.
- * QA-504 (and QA-506): "Export" downloaded the made-up list's names, ages, genders, cities and
- * insurance plans as a CSV with nothing recorded; removed for now.
+ * QA-504 (and QA-506) removed an "Export" of the made-up list's names, ages, genders, cities and
+ * insurance plans with nothing recorded. QA-610 (B-A01): Export CSV has the account id and name
+ * only, and is recorded.
  */
 const PatientsView = () => {
   const { t, i18n } = useTranslation();
@@ -736,6 +763,8 @@ const PatientsView = () => {
   // filter: an account is active or suspended ("Inactive" and "Flagged" did not exist).
   const counts = useAdminUserAccountCounts('patient');
   const [status, setStatus] = useState<AdminAccountStatus | null>(null);
+  // QA-612: a patient opened from the top-bar search shows whatever their account status.
+  useSearchFromLink(() => setStatus(null));
   const digits = (value: number | undefined) =>
     counts.loading && !counts.data ? '…' : formatLocaleDigits(value ?? 0, i18n.language);
   const filterTiles: { key: AdminAccountStatus | null; label: string; value: number | undefined }[] = [
@@ -755,6 +784,7 @@ const PatientsView = () => {
       onChanged={() => void counts.refetch()}
       title={t('admin.portal.patients.title')}
       showingKey="admin.portal.patients.showing"
+      actions={<AdminExportButton kind="patients" count={counts.data?.all ?? null} />}
     >
       {counts.error && !counts.data ? (
         <div role="alert" className="flex flex-wrap items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
@@ -826,6 +856,12 @@ const DoctorsView = () => {
     return () => window.clearTimeout(timer);
   }, [search]);
   const [specialty, setSpecialty] = useState('');
+  // QA-612: opened from the top-bar search with the search filled.
+  useSearchFromLink((term) => {
+    setFilter('all');
+    setSpecialty('');
+    setSearch(term);
+  });
   const list = useAdminDoctorList({
     search: debouncedSearch,
     licence: filter === 'all' ? null : filter,
@@ -875,6 +911,8 @@ const DoctorsView = () => {
         >
           {t('admin.portal.doctors.linkToClinic')}
         </button>
+        {/* QA-478 removed an export with no record; QA-610 (B-A01): recorded, no email. */}
+        <AdminExportButton kind="doctors" count={summary.data?.all ?? null} />
       </PageHeader>
 
       <section aria-label={t('admin.portal.doctors.summary.label')} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -1373,14 +1411,25 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
     setStatusFilter('all');
     setSearch('');
   };
+  // QA-612: opened from the top-bar search with the search filled.
+  useSearchFromLink((term) => {
+    setFilterKind('all');
+    setStatusFilter('all');
+    setSearch(term);
+  });
   // QA-484: status change with a reason (audited); new organizations stayed pending.
   const [statusTarget, setStatusTarget] = useState<Organization | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   // QA-485: members of an organization (add by email, end membership), audited.
   const [membersTarget, setMembersTarget] = useState<Organization | null>(null);
   const memberCounts = useAdminOrganizationMemberCounts();
+  // QA-637 (B-A07): booked value of each organization's clinics ("Billing" showed made-up revenue).
+  const bookedValue = useBookedValue('admin', 30);
+  const bookedByOrg = useMemo(() => bookedValueByOrganization(bookedValue.data?.places ?? []), [bookedValue.data]);
   // QA-488: edit an organization's details (audited).
   const [editTarget, setEditTarget] = useState<Organization | null>(null);
+  // QA-623 / B-P06: the super admin confirms a pharmacy's licence and DHA / NABIDH connection.
+  const [pharmacyLicenceTarget, setPharmacyLicenceTarget] = useState<Organization | null>(null);
 
   useEffect(() => {
     return () => {
@@ -1426,7 +1475,8 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
   return (
     <div className="space-y-5">
       <PageHeader title={t('admin.portal.orgs.page.title')} subtitle={t('admin.portal.orgs.page.subtitle')}>
-        {/* QA-489: the Export (CSV with free-text notes) is removed for now, like the Doctors export. */}
+        {/* QA-489 removed an export with free-text notes. QA-610 (B-A01): recorded, no notes or contacts. */}
+        <AdminExportButton kind="organizations" count={orgs.length} />
         <button
           type="button"
           onClick={() => openOnboard('pharmacy')}
@@ -1468,6 +1518,18 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
           onClose={() => {
             setMembersTarget(null);
             memberCounts.refetch();
+          }}
+        />
+      ) : null}
+
+      {pharmacyLicenceTarget ? (
+        <PharmacyRegulatoryDialog
+          organizationId={pharmacyLicenceTarget.id}
+          pharmacyName={pharmacyLicenceTarget.name}
+          onClose={() => setPharmacyLicenceTarget(null)}
+          onSaved={() => {
+            setStatusNotice(t('adminPharmacyLicence.saved', { name: pharmacyLicenceTarget.name }));
+            setPharmacyLicenceTarget(null);
           }}
         />
       ) : null}
@@ -1611,9 +1673,11 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
                 key={org.id}
                 org={org}
                 activeMembers={memberCounts.data ? (memberCounts.data[org.id] ?? 0) : null}
+                bookedValue={bookedByOrg.get(org.id) ?? null}
                 onChangeStatus={() => setStatusTarget(org)}
                 onMembers={() => setMembersTarget(org)}
                 onEdit={() => setEditTarget(org)}
+                onPharmacyLicence={org.kind === 'pharmacy' ? () => setPharmacyLicenceTarget(org) : undefined}
               />
             ))}
             {filtered.length === 0 ? (
@@ -1654,16 +1718,22 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
 const OrganizationCard = ({
   org,
   activeMembers,
+  bookedValue,
   onChangeStatus,
   onMembers,
   onEdit,
+  onPharmacyLicence,
 }: {
   org: Organization;
   /** QA-487: real count of current members; null while loading or when it failed. */
   activeMembers: number | null;
+  /** QA-637: null when no visit was booked at its clinics in the last 30 days, or while loading. */
+  bookedValue: BookedValue | null;
   onChangeStatus: () => void;
   onMembers: () => void;
   onEdit: () => void;
+  /** QA-623: pharmacies only. */
+  onPharmacyLicence?: () => void;
 }) => {
   const { t, i18n } = useTranslation();
   const kindTone =
@@ -1718,6 +1788,25 @@ const OrganizationCard = ({
           </dt>
           <dd className="text-base font-bold text-slate-900">{t(`admin.portal.orgs.kind.${org.kind}`)}</dd>
         </div>
+        {bookedValue ? (
+          <div className="col-span-2 rounded-xl bg-slate-50 p-2" data-testid="org-booked-value">
+            <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-500 rtl:tracking-normal">
+              {t('admin.portal.orgs.card.bookedValue')}
+            </dt>
+            <dd className="font-['DM_Mono'] text-base font-bold text-slate-900">
+              {bookedValue.value === null ? '—' : formatLocaleCurrency(bookedValue.value, i18n.language)}
+            </dd>
+            <dd className="text-slate-500">
+              {t('shared.bookedValue.visits', {
+                count: bookedValue.visits,
+                value: formatLocaleDigits(bookedValue.visits, i18n.language),
+              })}
+              {bookedValue.withoutPrice > 0
+                ? ` · ${t('shared.bookedValue.withoutPrice', { value: formatLocaleDigits(bookedValue.withoutPrice, i18n.language) })}`
+                : ''}
+            </dd>
+          </div>
+        ) : null}
       </dl>
       <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
         {/* QA-488: "View" (an ignored ?org= on Users), "Billing" (made-up revenue) and "Audit"
@@ -1738,6 +1827,16 @@ const OrganizationCard = ({
         >
           {t('admin.portal.orgs.members.open')}
         </button>
+        {onPharmacyLicence ? (
+          <button
+            type="button"
+            onClick={onPharmacyLicence}
+            aria-label={t('adminPharmacyLicence.openFor', { name: org.name })}
+            className="rounded-lg border border-emerald-200 px-3 py-1 text-emerald-700 hover:bg-emerald-50"
+          >
+            {t('adminPharmacyLicence.open')}
+          </button>
+        ) : null}
         <button
           type="button"
           onClick={onChangeStatus}
@@ -1762,6 +1861,8 @@ const emptyInsurancePlanForm = {
   annualLimit: '',
   coPayPercentage: '',
   networkType: '',
+  // QA-639: empty means the plan has no tier.
+  tier: '',
   isActive: true,
 };
 
@@ -1794,6 +1895,7 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
       annualLimit: plan.annual_limit?.toString() ?? '',
       coPayPercentage: plan.co_pay_percentage?.toString() ?? '',
       networkType: plan.network_type ?? '',
+      tier: plan.tier ?? '',
       isActive: plan.is_active,
     });
   };
@@ -1823,6 +1925,7 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
         annualLimit: limitValue,
         coPayPercentage: coPayValue,
         networkType: planForm.networkType || null,
+        tier: planForm.tier || null,
         isActive: planForm.isActive,
       });
       setPlanMessage(t(editingPlanId ? 'admin.portal.plans.form.updated' : 'admin.portal.plans.form.created'));
@@ -1893,12 +1996,15 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
         >
           {t('admin.portal.insurance.onboard')}
         </button>
+        {/* QA-610 (B-A01): the real insurers' figures, recorded (QA-508 removed an export of made-up ones). */}
+        <AdminExportButton kind="insurers" />
       </PageHeader>
 
       {/* QA-508: real insurers and figures (the banner, tiles and cards were seeded examples:
           API "degraded since 1:20 PM", revenue, members, claims). QA-508 also removed "Export",
           which downloaded that made-up list. */}
       <InsurersSection />
+      <InsurerLinksSection />
 
       <Card>
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
@@ -1965,6 +2071,21 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
             />
           </label>
           <label className="block text-xs font-semibold text-slate-600">
+            {t('admin.portal.plans.tier.label')}
+            <select
+              value={planForm.tier}
+              onChange={(event) => setPlanForm((current) => ({ ...current, tier: event.target.value }))}
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-900"
+            >
+              <option value="">{planTierLabel(null, t)}</option>
+              {INSURANCE_PLAN_TIERS.map((tier) => (
+                <option key={tier} value={tier}>
+                  {planTierLabel(tier, t)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block text-xs font-semibold text-slate-600">
             {t('admin.portal.plans.form.limit')}
             <input
               value={planForm.annualLimit}
@@ -2012,6 +2133,9 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
                 </div>
                 <div className="text-slate-700">{plan.name}</div>
                 <div className="text-xs text-slate-500">
+                  {t('admin.portal.plans.tier.label')}: {planTierLabel(plan.tier, t)}
+                </div>
+                <div className="text-xs text-slate-500">
                   {[plan.coverage_type, aed(plan.annual_limit), coPay(plan)].filter(Boolean).join(' · ')}
                 </div>
                 <div className="flex gap-2 pt-1">{planActions(plan)}</div>
@@ -2025,6 +2149,7 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
                 <tr>
                   <th className="px-3 py-2 text-start">{t('admin.portal.plans.columns.provider')}</th>
                   <th className="px-3 py-2 text-start">{t('admin.portal.plans.columns.plan')}</th>
+                  <th className="px-3 py-2 text-start">{t('admin.portal.plans.tier.label')}</th>
                   <th className="px-3 py-2 text-start">{t('admin.portal.plans.columns.coverage')}</th>
                   <th className="px-3 py-2 text-start">{t('admin.portal.plans.columns.limit')}</th>
                   <th className="px-3 py-2 text-start">{t('admin.portal.plans.columns.coPay')}</th>
@@ -2037,6 +2162,7 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
                   <tr key={plan.id}>
                     <td className="px-3 py-2 font-semibold text-slate-900">{plan.provider_company}</td>
                     <td className="px-3 py-2 text-slate-700">{plan.name}</td>
+                    <td className="px-3 py-2 text-slate-500">{planTierLabel(plan.tier, t)}</td>
                     <td className="px-3 py-2 text-slate-500">{plan.coverage_type ?? '—'}</td>
                     <td className="px-3 py-2 text-slate-500">{aed(plan.annual_limit)}</td>
                     <td className="px-3 py-2 text-slate-500">{coPay(plan)}</td>
@@ -2097,8 +2223,12 @@ const AiView = () => {
       {/* QA-513 (and QA-516): the status pill (operational / response / uptime), the always-disabled
           today / week / month buttons and "Export AI Report" (made-up figures) are removed.
           QA-514: the model, vendor and region claims are removed. */}
-      <PageHeader title={t('admin.portal.ai.title')} subtitle={t('admin.portal.ai.subtitle')} />
+      {/* QA-610 (B-A01): Export CSV of the real AI chat figures (no conversations), recorded. */}
+      <PageHeader title={t('admin.portal.ai.title')} subtitle={t('admin.portal.ai.subtitle')}>
+        <AdminExportButton kind="ai_usage" />
+      </PageHeader>
       <AiUsageSection />
+      <AiModelCard />
     </div>
   );
 };
@@ -2683,16 +2813,15 @@ const AuditLogsView = () => {
 /**
  * QA-521: the platform has no payment, invoice or billing records, so the revenue figures
  * (today, target, AI revenue, margin, the "April 2026" daily trend) all came from seeded tables
- * (admin_portal_context, admin_revenue_daily). They are removed until real revenue exists.
+ * (admin_portal_context, admin_revenue_daily) and were removed.
+ * QA-637 (B-A04): the page shows the booked value of real visits, labelled "not payments".
  */
 const RevenueView = () => {
   const { t } = useTranslation();
   return (
     <div className="space-y-5">
       <PageHeader title={t('admin.portal.revenue.title')} subtitle={t('admin.portal.revenue.subtitle')} />
-      <Card>
-        <div className="py-12 text-center text-slate-500">{t('admin.portal.revenue.empty')}</div>
-      </Card>
+      <BookedValueReport scope="admin" />
     </div>
   );
 };
@@ -2760,6 +2889,8 @@ const UsersView = ({
     const timer = window.setTimeout(() => setDebouncedSearch(search), 300);
     return () => window.clearTimeout(timer);
   }, [search]);
+  // QA-612: opened from the top-bar search with the search filled.
+  useSearchFromLink(setSearch);
   const directory = useAdminUserDirectory({ search: debouncedSearch, role: role ?? null, status });
   const rows = directory.rows;
   const left = Math.max(directory.total - rows.length, 0);
@@ -3017,7 +3148,14 @@ const AdminBody = ({ page, context }: { page: AdminPage; context: AdminContext }
   if (page === 'organizations') return <OrganizationsView context={context} />;
   if (page === 'insurance') return <InsuranceView context={context} />;
   if (page === 'ai') return <AiView />;
-  if (page === 'integrations') return <ServicesView context={context} mode="integrations" />;
+  if (page === 'integrations') {
+    return (
+      <>
+        <ServicesView context={context} mode="integrations" />
+        <ViewerAddressesSection />
+      </>
+    );
+  }
   if (page === 'system') return <ServicesView context={context} mode="system" />;
   if (page === 'nabidh') return <NabidhView />;
   if (page === 'security') return <SecurityView />;

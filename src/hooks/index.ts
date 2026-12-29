@@ -42,6 +42,7 @@ export type { PatientLabOrderRecord } from './use-patient-lab-results';
 export { usePatientRecords } from './use-patient-records';
 export { useMessagingHub } from './use-messaging-hub';
 export { useDoctorDashboard } from './use-doctor-dashboard';
+export { useBookedValue } from './use-booked-value';
 export { useDoctorPortalChrome } from './use-doctor-portal-chrome';
 export { useDoctorPatients } from './use-doctor-patients';
 export { useDoctorPatientDetail } from './use-doctor-patient-detail';
@@ -166,9 +167,11 @@ export type {
 } from './use-pharmacy-prescription-queue';
 export {
   INSURANCE_DECISION_NOTE_MAX_LENGTH,
+  INSURANCE_FRAUD_SAVINGS_MAX_AED,
   INSURANCE_NO_MEMBERSHIP_MESSAGE,
   INSURANCE_PORTAL_DECISION_ACTION_UNAVAILABLE_MESSAGE,
   INSURANCE_PORTAL_DECISION_RPC_NAMES,
+  INSURANCE_REPORT_KINDS,
   adjudicateInsuranceClaim,
   approvePreAuthorization,
   denyPreAuthorization,
@@ -189,6 +192,7 @@ export type {
   InsurancePayerProfile,
   InsurancePortalData,
   InsurancePreAuthorization,
+  InsuranceReportKind,
   InsuranceReportRun,
   InsuranceRiskSegment,
   InsuranceSetting,

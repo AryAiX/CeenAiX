@@ -63,3 +63,16 @@ export const nabidhSubmissionLabel = (
       return { key: 'queued' };
   }
 };
+
+/** Days before a DHA licence or NABIDH credentials expiry when the clinic is warned (same as nabidh_raise_clinic_alerts). */
+export const NABIDH_EXPIRY_WARNING_DAYS = 30;
+
+/** QA-600: 'expired' before the clinic (Dubai) day todayKey, 'soon' within 30 days, else null. Dates are YYYY-MM-DD. */
+export const nabidhExpiryNotice = (expiry: string | null, todayKey: string): 'expired' | 'soon' | null => {
+  if (!expiry || !/^\d{4}-\d{2}-\d{2}/.test(expiry)) return null;
+  const day = expiry.slice(0, 10);
+  if (day < todayKey) return 'expired';
+  const limit = new Date(`${todayKey}T00:00:00Z`);
+  limit.setUTCDate(limit.getUTCDate() + NABIDH_EXPIRY_WARNING_DAYS);
+  return day <= limit.toISOString().slice(0, 10) ? 'soon' : null;
+};

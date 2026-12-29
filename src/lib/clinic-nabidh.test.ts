@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nabidhSubmissionLabel, parseUnsentHours, validateNabidhCredentials, validateNabidhSetup } from './clinic-nabidh';
+import { nabidhExpiryNotice, nabidhSubmissionLabel, parseUnsentHours, validateNabidhCredentials, validateNabidhSetup } from './clinic-nabidh';
 
 describe('validateNabidhSetup (QA-231)', () => {
   it('needs a facility code to turn NABIDH on', () => {
@@ -52,5 +52,16 @@ describe('nabidhSubmissionLabel', () => {
       key: 'failed', values: { attempts: 8 },
     });
     expect(nabidhSubmissionLabel({ ...base, status: 'failed', attempts: 1, lastOutcome: 'rejected' })).toEqual({ key: 'rejected' });
+  });
+});
+
+describe('nabidhExpiryNotice (QA-600)', () => {
+  it('says expired before the clinic day, soon within 30 days, and nothing later or without a date', () => {
+    expect(nabidhExpiryNotice('2026-12-22', '2026-12-23')).toBe('expired');
+    expect(nabidhExpiryNotice('2026-12-23', '2026-12-23')).toBe('soon');
+    expect(nabidhExpiryNotice('2027-01-22', '2026-12-23')).toBe('soon');
+    expect(nabidhExpiryNotice('2027-01-23', '2026-12-23')).toBeNull();
+    expect(nabidhExpiryNotice(null, '2026-12-23')).toBeNull();
+    expect(nabidhExpiryNotice('not a date', '2026-12-23')).toBeNull();
   });
 });
