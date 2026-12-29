@@ -10,6 +10,7 @@ import { ui } from '../../components/patient-ui/ui';
 import { StatusPill } from '../../components/patient-ui/ui-parts';
 import { useUserProfile } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
+import { isEmailNotificationsEnabled } from '../../lib/email-notifications';
 import { isPushEnabled, usePhonePushState } from '../../lib/phone-push';
 import { openPhoneNotificationSettings } from '../../lib/phone-reminders';
 import { supabase } from '../../lib/supabase';
@@ -174,7 +175,8 @@ export const PatientSettings = () => {
     void savePreferences(next);
   };
 
-  if (loading) {
+  // Not while a saved choice is being loaded again: the page would flash and lose its place.
+  if (loading && !profile) {
     return (
       <div className="mx-auto w-full max-w-6xl animate-fadeIn pb-6">
         <h1 className={ui.pageTitle}>{t('patient.settings.title')}</h1>
@@ -231,7 +233,8 @@ export const PatientSettings = () => {
         ) : (
           <button
             type="button"
-            disabled={saving}
+            // Without the saved choices, one switch would overwrite all the others.
+            disabled={saving || !profile}
             onClick={() => updatePref(key, !prefs[key] as Preferences[typeof key])}
             className={`relative h-7 w-12 shrink-0 rounded-full transition ${prefs[key] ? 'bg-[#0A6A96]' : 'bg-slate-300'}`}
             aria-pressed={Boolean(prefs[key])}
@@ -373,15 +376,24 @@ export const PatientSettings = () => {
     if (section === 'notifications') {
       return (
         <>
-          {isPushEnabled() ? (
+          {isPushEnabled() || isEmailNotificationsEnabled() ? (
             <div className={box}>
-              {renderToggle('push', t('patient.settings.pushNotifications'), t('patient.settings.pushNotificationsBody'))}
-              {renderPushNote()}
+              {isPushEnabled() ? (
+                <>
+                  {renderToggle('push', t('patient.settings.pushNotifications'), t('patient.settings.pushNotificationsBody'))}
+                  {renderPushNote()}
+                </>
+              ) : null}
+              {isEmailNotificationsEnabled()
+                ? renderToggle('email', t('patient.settings.emailNotifications'), t('patient.settings.emailNotificationsBody'))
+                : null}
             </div>
           ) : null}
           {renderComingSoonNote()}
           <div className={box}>
-            {renderToggle('email', t('patient.settings.emailNotifications'), t('patient.settings.emailNotificationsBody'), { comingSoon: true })}
+            {isEmailNotificationsEnabled()
+              ? null
+              : renderToggle('email', t('patient.settings.emailNotifications'), t('patient.settings.emailNotificationsBody'), { comingSoon: true })}
             {renderToggle('sms', t('patient.settings.smsNotifications'), t('patient.settings.smsNotificationsBody'), { comingSoon: true })}
             {isPushEnabled()
               ? null

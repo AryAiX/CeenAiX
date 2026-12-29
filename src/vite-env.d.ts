@@ -9,6 +9,8 @@ interface ImportMetaEnv {
   readonly VITE_UAE_PASS_ENABLED?: string;
   /** Set to "true" to offer push notifications (QA-632), once the Apple and Google keys are set. */
   readonly VITE_PUSH_NOTIFICATIONS_ENABLED?: string;
+  /** Set to "true" to offer the email switches (QA-634), once the email sender is turned on. */
+  readonly VITE_EMAIL_NOTIFICATIONS_ENABLED?: string;
 }
 
 interface ImportMeta {

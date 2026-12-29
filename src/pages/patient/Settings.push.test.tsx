@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -21,10 +21,10 @@ const save = (error: unknown = null) => {
   vi.mocked(supabase.from).mockReturnValue(builder as never);
   return builder;
 };
-const show = (preferences: Record<string, unknown> = {}) => {
+const show = (preferences: Record<string, unknown> | null = {}, loading = false) => {
   vi.mocked(useUserProfile).mockReturnValue({
-    data: { user_id: 'patient-1', notification_preferences: preferences },
-    loading: false,
+    data: preferences && { user_id: 'patient-1', notification_preferences: preferences },
+    loading,
     error: null,
     refetch: vi.fn(),
   } as never);
@@ -40,6 +40,7 @@ const phoneAnswers = (permission: string) =>
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv('VITE_PUSH_NOTIFICATIONS_ENABLED', 'true');
+  vi.stubEnv('VITE_EMAIL_NOTIFICATIONS_ENABLED', 'true');
   vi.mocked(useAuth).mockReturnValue({ user: { id: 'patient-1' }, requestPasswordReset: vi.fn(), refreshProfile } as never);
 });
 afterEach(async () => {
@@ -50,25 +51,48 @@ afterEach(async () => {
 });
 
 describe('Patient Settings: push notifications (QA-632)', () => {
-  it('stays "Coming soon" without a switch until push is switched on for this environment', () => {
+  it('push and email stay "Coming soon" without a switch until they are switched on for this environment', () => {
     vi.stubEnv('VITE_PUSH_NOTIFICATIONS_ENABLED', '');
+    vi.stubEnv('VITE_EMAIL_NOTIFICATIONS_ENABLED', '');
     show();
+    expect(screen.getAllByText('Coming soon')).toHaveLength(3);
+    expect(screen.queryByRole('button', { name: 'Email notifications' })).toBeNull();
     expect(screen.getByText('Push notifications')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Push notifications' })).toBeNull();
     expect(screen.queryByText(/arrive on your phone\. Install/)).toBeNull();
   });
 
-  it('is a real switch that saves the choice; email and SMS are still coming soon', async () => {
+  it('is a real switch that saves the choice; SMS is still coming soon', async () => {
     const builder = save();
     show();
     const push = screen.getByRole('button', { name: 'Push notifications' });
     expect(push).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getAllByText('Coming soon')).toHaveLength(2);
+    expect(screen.getAllByText('Coming soon')).toHaveLength(1);
 
     await userEvent.click(push);
     expect(push).toHaveAttribute('aria-pressed', 'false');
     expect(builder.update).toHaveBeenCalledWith({ notification_preferences: expect.objectContaining({ push: false }) });
     await waitFor(() => expect(refreshProfile).toHaveBeenCalled());
+  });
+
+  it('email is a real switch too, and leaves push as it was (QA-634)', async () => {
+    const builder = save();
+    show({ push: false });
+    const email = screen.getByRole('button', { name: 'Email notifications' });
+    expect(email).toHaveAttribute('aria-pressed', 'true');
+
+    await userEvent.click(email);
+    expect(email).toHaveAttribute('aria-pressed', 'false');
+    expect(builder.update).toHaveBeenCalledWith({ notification_preferences: expect.objectContaining({ email: false, push: false }) });
+    expect(refreshProfile).not.toHaveBeenCalled();
+  });
+
+  it('stays in place while the saved choice is loaded again, and is locked when the choices are unknown', () => {
+    show({ push: false }, true);
+    expect(screen.getByRole('button', { name: 'Push notifications' })).toHaveAttribute('aria-pressed', 'false');
+    cleanup();
+    show(null);
+    expect(screen.getByRole('button', { name: 'Push notifications' })).toBeDisabled();
   });
 
   it('goes back when the choice could not be saved', async () => {
