@@ -31,6 +31,7 @@ import remarkGfm from 'remark-gfm';
 import { useNavigate } from 'react-router-dom';
 import { usePatientPreVisitAssessments, usePatientDashboard } from '../../hooks';
 import { usePatientAiChat } from '../../hooks/use-patient-ai-chat';
+import { useIsPhone } from '../../hooks/use-is-phone';
 import { useQuery } from '../../hooks/use-query';
 import {
   type AiChatAssistantMetadata,
@@ -46,6 +47,7 @@ import {
   buildAiChatTranscript,
   copyText,
   fetchAiChatMessageFeedback,
+  hideAiChat,
   setAiChatMessageFeedback,
   shareOrCopyText,
 } from '../../lib/ai-chat-actions';
@@ -233,6 +235,7 @@ export const PatientAIChat: React.FC = () => {
   const [sendError, setSendError] = useState<string | null>(null);
   const [isSending, setIsSending] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const isPhone = useIsPhone();
   // App look: Chats, delete and export sit in the app's top row beside the bell (the slot is in PortalShell),
   // so the page does not spend a second row on them. The slot only exists, and is only visible, in the phone app.
   const [appToolsSlot, setAppToolsSlot] = useState<HTMLElement | null>(null);
@@ -249,7 +252,10 @@ export const PatientAIChat: React.FC = () => {
     window.addEventListener('resize', find);
     return () => window.removeEventListener('resize', find);
   }, [appLook.app]);
-  const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
+  // QA-643 (B-M08): the chat the patient is about to delete. It is hidden at once, not erased.
+  const [chatToDelete, setChatToDelete] = useState<{ id: string; preview: string } | null>(null);
+  const [isDeletingChat, setIsDeletingChat] = useState(false);
+  const [deleteChatFailed, setDeleteChatFailed] = useState(false);
   const [recordUpdateFeedback, setRecordUpdateFeedback] = useState<string | null>(null);
   const [isApplyingRecordUpdates, setIsApplyingRecordUpdates] = useState(false);
   const [feedbackByMessageId, setFeedbackByMessageId] = useState<Record<string, AiChatFeedbackRating>>({});
@@ -653,9 +659,32 @@ export const PatientAIChat: React.FC = () => {
     }
   };
 
-  const handleClearConversation = () => {
-    setClearConfirmOpen(false);
-    startNewSession();
+  const askToDeleteChat = (sessionId: string | null) => {
+    if (!sessionId || isSending) return;
+    setDeleteChatFailed(false);
+    // On a phone the chat list covers the whole screen, and the question would open behind it.
+    if (isPhone || appToolsSlot) setIsHistoryOpen(false);
+    setChatToDelete({ id: sessionId, preview: sessions.find((session) => session.id === sessionId)?.preview ?? '' });
+  };
+
+  const handleDeleteChat = async () => {
+    if (!chatToDelete || isDeletingChat) return;
+    setIsDeletingChat(true);
+    setDeleteChatFailed(false);
+    try {
+      await hideAiChat(chatToDelete.id);
+    } catch (deleteError) {
+      console.error('[ai-chat] delete failed:', deleteError);
+      setDeleteChatFailed(true);
+      return;
+    } finally {
+      setIsDeletingChat(false);
+    }
+    if (chatToDelete.id === selectedSessionId) startNewSession();
+    setChatToDelete(null);
+    showActionNotice(t('patient.aiChat.deleteChatDone'));
+    void refetch();
+    void refetchCanonicalUpdates();
   };
 
   const handleCopyMessage = async (message: ChatMessage) => {
@@ -866,10 +895,12 @@ export const PatientAIChat: React.FC = () => {
             <>
             <button
               type="button"
-              onClick={() => setClearConfirmOpen(true)}
+              onClick={() => askToDeleteChat(selectedSessionId)}
+              disabled={!selectedSessionId || isSending}
               className={iconButton}
-              title={t('patient.aiChat.clearChat')}
-              aria-label={t('patient.aiChat.clearChat')}
+              title={t('patient.aiChat.deleteChat')}
+              aria-label={t('patient.aiChat.deleteChat')}
+              data-testid="ai-delete-open-chat"
             >
               <Trash2 className="h-[18px] w-[18px]" />
             </button>
@@ -1587,7 +1618,7 @@ export const PatientAIChat: React.FC = () => {
                         setIsHistoryOpen(false);
                       }}
                       title={session.preview}
-                      className={`w-full rounded-[14px] border px-3 py-2.5 text-start transition ${
+                      className={`w-full rounded-[14px] border py-2.5 pe-12 ps-3 text-start transition ${
                         selectedSessionId === session.id
                           ? 'border-teal-500/40 bg-teal-500/10 ailt:border-[#5EEAD4] ailt:bg-[#F0FDFA]'
                           : 'border-white/10 bg-white/[0.04] hover:border-white/20 ailt:border-slate-200 ailt:bg-white ailt:hover:bg-slate-100'
@@ -1602,13 +1633,27 @@ export const PatientAIChat: React.FC = () => {
                       </span>
                     </button>
                   );
-                  return <React.Fragment key={session.id}>{row}</React.Fragment>;
+                  return (
+                    <div key={session.id} className="relative">
+                      {row}
+                      <button
+                        type="button"
+                        onClick={() => askToDeleteChat(session.id)}
+                        disabled={isSending}
+                        aria-label={t('patient.aiChat.deleteChatNamed', { preview: session.preview })}
+                        data-testid="ai-delete-chat"
+                        className="absolute end-1 top-1/2 grid h-11 w-10 -translate-y-1/2 place-items-center rounded-xl text-white/60 transition hover:bg-white/10 hover:text-[#FCA5A5] disabled:opacity-40 ailt:text-slate-500 ailt:hover:bg-slate-100 ailt:hover:text-[#B91C1C]"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden />
+                      </button>
+                    </div>
+                  );
                 })}
                 {!loading && sessions.length === 0 ? (
                   <p className="px-3 py-3.5 text-center text-sm text-white/60 ailt:text-slate-500">{t('patient.aiChat.noChats')}</p>
                 ) : null}
               </div>
-              {/* Parnia's review #24: the actions for the open chat show only when it has something to export or clear */}
+              {/* Parnia's review #24: the actions for the open chat show only when it has something to export or delete */}
               {appToolsSlot && exportableMessages.length > 0 ? (
                 // App look: the two actions for the open chat, with their names written out.
                 <div className="grid gap-0.5 border-t border-white/10 p-2.5 ailt:border-slate-200">
@@ -1626,12 +1671,10 @@ export const PatientAIChat: React.FC = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setIsHistoryOpen(false);
-                      setClearConfirmOpen(true);
-                    }}
-                    data-testid="ai-clear-chat"
-                    className="flex min-h-[44px] w-full items-center gap-3 rounded-[12px] px-3 text-start text-sm font-semibold text-[#FCA5A5] transition active:bg-red-400/15 ailt:text-[#B91C1C]"
+                    onClick={() => askToDeleteChat(selectedSessionId)}
+                    disabled={!selectedSessionId || isSending}
+                    data-testid="ai-delete-open-chat"
+                    className="flex min-h-[44px] w-full items-center gap-3 rounded-[12px] px-3 text-start text-sm font-semibold text-[#FCA5A5] transition active:bg-red-400/15 disabled:cursor-not-allowed disabled:opacity-40 ailt:text-[#B91C1C]"
                   >
                     <Trash2 className="h-[18px] w-[18px] shrink-0" aria-hidden />
                     {t('patient.aiChat.clearChat')}
@@ -1644,22 +1687,37 @@ export const PatientAIChat: React.FC = () => {
       </main>
 
       {/* Our own window instead of the browser's confirm box; same question, same result. */}
-      {clearConfirmOpen ? (
+      {chatToDelete ? (
         <BottomSheet
-          title={t('patient.aiChat.clearChat')}
-          onClose={() => setClearConfirmOpen(false)}
+          title={t('patient.aiChat.deleteChat')}
+          onClose={() => {
+            if (!isDeletingChat) setChatToDelete(null);
+          }}
           footer={
             <div className="flex gap-2.5 [&>*]:min-w-0 [&>*]:flex-1 [&>*]:whitespace-nowrap max-sm:[&>*]:!px-2.5">
-              <button type="button" onClick={() => setClearConfirmOpen(false)} className={ui.btnSecondary}>
+              <button type="button" onClick={() => setChatToDelete(null)} disabled={isDeletingChat} className={ui.btnSecondary}>
                 {t('shared.cancel')}
               </button>
-              <button type="button" onClick={handleClearConversation} className={ui.btnDangerSolid}>
-                {t('patient.aiChat.clearChat')}
+              <button type="button" onClick={() => void handleDeleteChat()} disabled={isDeletingChat} className={ui.btnDangerSolid}>
+                {isDeletingChat ? t('patient.aiChat.deletingChat') : t('patient.aiChat.deleteChat')}
               </button>
             </div>
           }
         >
-          <p className="pb-3 text-sm leading-normal text-slate-600">{t('patient.aiChat.clearChatConfirm')}</p>
+          <div className="grid gap-2 pb-3 text-sm leading-normal text-slate-600">
+            {chatToDelete.preview ? (
+              <p className="font-semibold text-slate-900">
+                <bdi>{chatToDelete.preview}</bdi>
+              </p>
+            ) : null}
+            <p>{t('patient.aiChat.deleteChatConfirm')}</p>
+            <p>{t('patient.aiChat.deleteChatKept')}</p>
+            {deleteChatFailed ? (
+              <p role="alert" className="font-semibold text-red-700">
+                {t('patient.aiChat.deleteChatFailed')}
+              </p>
+            ) : null}
+          </div>
         </BottomSheet>
       ) : null}
     </div>
