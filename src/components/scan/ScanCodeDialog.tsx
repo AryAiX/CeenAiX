@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { ScanLine, X } from 'lucide-react';
 import { parseScanCode, type ScanKind, type ScanResult } from '../../lib/scan-codes';
+import { CameraScan } from './CameraScan';
 import { ScannerSetupPanel } from './ScannerSetupPanel';
 
 // QA-626 / B-P01: one scan box for a keyboard-mode scanner or typing (Parnia, 24 Dec: any 2D imager
@@ -38,9 +39,8 @@ export const ScanCodeDialog = ({ title, expected, onCode, onClose, children }: S
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
-  const handleSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    const result = parseScanCode(value);
+  const read = (raw: string) => {
+    const result = parseScanCode(raw);
     setValue('');
     inputRef.current?.focus();
     if (!result.ok) {
@@ -57,6 +57,11 @@ export const ScanCodeDialog = ({ title, expected, onCode, onClose, children }: S
     }
     const outcome = onCode(result);
     setMessage(outcome === 'found' ? null : { tone: 'error', text: t(`scanCodes.errors.notFound.${expected}`) });
+  };
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    read(value);
   };
 
   return createPortal(
@@ -106,6 +111,7 @@ export const ScanCodeDialog = ({ title, expected, onCode, onClose, children }: S
           </div>
           <p className="text-xs text-slate-500">{t('scanCodes.inputHelp')}</p>
         </form>
+        <CameraScan codes="our-codes" onText={read} />
 
         {message ? (
           <p

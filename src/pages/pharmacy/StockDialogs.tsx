@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { X } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import type { PharmacyInventoryBatch, PharmacyInventoryDerivedItem, PharmacyQueuePrescriptionItem } from '../../hooks';
+import { PackScanBox, type PackScanMessage } from '../../components/scan/PackScanBox';
+import type { PackCode } from '../../lib/pack-codes';
 import { formatLocaleDigits } from '../../lib/i18n-ui';
-import { formatClinicDate } from '../../lib/clinic-booking-time';
+import { clinicTodayKey, formatClinicDate } from '../../lib/clinic-booking-time';
 import {
   correctPharmacyStock,
   dispensePharmacyTask,
+  findStockItemByGtin,
   pharmacyStockErrorKey,
   receivePharmacyStock,
   suggestStockItem,
@@ -110,6 +113,9 @@ function Buttons({ busy, onClose, submitLabel, busyLabel, disabled }: { busy: bo
 
 const NEW_ITEM = '__new__';
 
+/** A Latin medicine name or batch number inside an Arabic sentence keeps its own direction. */
+const isolate = (value: string) => `\u2068${value}\u2069`;
+
 /** Receive a batch of an existing stock item or of a new medicine. */
 export function ReceiveStockDialog({
   organizationId,
@@ -124,7 +130,7 @@ export function ReceiveStockDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [itemId, setItemId] = useState<string>(initialItemId ?? items[0]?.id ?? NEW_ITEM);
   const [genericName, setGenericName] = useState('');
   const [brandName, setBrandName] = useState('');
@@ -136,16 +142,65 @@ export function ReceiveStockDialog({
   const [expiryDate, setExpiryDate] = useState('');
   const [unitCost, setUnitCost] = useState('');
   const [supplierName, setSupplierName] = useState('');
+  // QA-649: the scanned pack, and the item its number is saved for (null: not saved yet).
+  const [scan, setScan] = useState<{ gtin: string; savedItemId: string | null } | null>(null);
+  const [scanMessage, setScanMessage] = useState<PackScanMessage | null>(null);
+  const [moveBarcode, setMoveBarcode] = useState(false);
+  const latestScan = useRef(0);
   const [busy, setBusy] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const isNew = itemId === NEW_ITEM;
+  const savedItem = scan?.savedItemId ? items.find((item) => item.id === scan.savedItemId) : undefined;
+  const otherItem = Boolean(scan?.savedItemId && itemId && itemId !== scan.savedItemId);
+
+  const onPack = (pack: PackCode) => {
+    const current = (latestScan.current += 1);
+    // The last pack's details must never stay with this one.
+    setScan(null);
+    setMoveBarcode(false);
+    setErrorKey(null);
+    setItemId('');
+    setBatchNumber(pack.batch ?? '');
+    setExpiryDate(pack.expiryDate ?? '');
+    setScanMessage(null);
+    findStockItemByGtin(organizationId, pack.gtin).then(
+      (savedItemId) => {
+        if (current !== latestScan.current) return;
+        const item = items.find((candidate) => candidate.id === savedItemId);
+        setScan({ gtin: pack.gtin, savedItemId: item ? item.id : null });
+        if (item) setItemId(item.id);
+        const lines = [
+          item ? t('packScan.receive.found', { item: isolate(item.name) }) : t('packScan.receive.newBarcode'),
+          pack.separatorLost
+            ? t('packScan.receive.separatorLost')
+            : pack.batch && pack.expiryDate
+              ? t('packScan.receive.filled')
+              : t('packScan.receive.typeRest'),
+        ];
+        setScanMessage(
+          pack.expiryDate && pack.expiryDate < clinicTodayKey()
+            ? { tone: 'error', text: t('packScan.receive.expired', { date: formatClinicDate(pack.expiryDate, i18n.language) }) }
+            : { tone: item && !pack.separatorLost ? 'ok' : 'warning', text: lines.join(' ') }
+        );
+      },
+      (err: unknown) => {
+        if (current !== latestScan.current) return;
+        console.warn('[pharmacy] pack barcode lookup failed:', err);
+        setScanMessage({ tone: 'error', text: t('packScan.errors.lookup') });
+      }
+    );
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setErrorKey(null);
     const amount = Number(quantity);
-    if ((isNew && !genericName.trim()) || !batchNumber.trim() || !expiryDate || !Number.isInteger(amount) || amount < 1) {
+    if (!itemId || (isNew && !genericName.trim()) || !batchNumber.trim() || !expiryDate || !Number.isInteger(amount) || amount < 1) {
       setErrorKey('missingReceive');
+      return;
+    }
+    if (otherItem && !moveBarcode) {
+      setErrorKey('barcodeOtherItem');
       return;
     }
     setBusy(true);
@@ -163,6 +218,8 @@ export function ReceiveStockDialog({
         expiryDate,
         unitCostAed: unitCost.trim() === '' ? null : Number(unitCost),
         supplierName,
+        gtin: scan?.gtin ?? null,
+        moveBarcode: otherItem && moveBarcode,
       });
       onSaved();
     } catch (err) {
@@ -174,9 +231,18 @@ export function ReceiveStockDialog({
 
   return (
     <StockDialog titleId="receive-stock-title" title={t('pharmacyStock.receive.title')} busy={busy} onClose={onClose} onSubmit={(event) => void submit(event)}>
+      <PackScanBox onPack={onPack} message={scanMessage} help={t('packScan.receive.help')} disabled={busy} />
       <label className={labelClass}>
         {t('pharmacyStock.receive.item')}
-        <select value={itemId} onChange={(event) => setItemId(event.target.value)} className={inputClass}>
+        <select
+          value={itemId}
+          onChange={(event) => {
+            setItemId(event.target.value);
+            setMoveBarcode(false);
+          }}
+          className={inputClass}
+        >
+          {itemId === '' ? <option value="">{t('packScan.receive.chooseItem')}</option> : null}
           {items.map((item) => (
             <option key={item.id} value={item.id}>
               {item.name}
@@ -185,6 +251,13 @@ export function ReceiveStockDialog({
           <option value={NEW_ITEM}>{t('pharmacyStock.receive.newItem')}</option>
         </select>
       </label>
+
+      {otherItem ? (
+        <label className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <input type="checkbox" checked={moveBarcode} onChange={(event) => setMoveBarcode(event.target.checked)} className="mt-0.5 h-4 w-4" />
+          <span>{t('packScan.receive.move', { item: isolate(savedItem?.name ?? '') })}</span>
+        </label>
+      ) : null}
 
       {isNew ? (
         <div className="grid gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-2">
@@ -319,6 +392,7 @@ export function CorrectStockDialog({
  * confirms. Without enough usable stock it can't be dispensed: put it on hold as "Out of stock".
  */
 export function DispenseFromStockDialog({
+  organizationId,
   reference,
   tasks,
   items,
@@ -326,6 +400,8 @@ export function DispenseFromStockDialog({
   onDone,
   onHoldOutOfStock,
 }: {
+  /** Needed to look up scanned packs; without it there is no scan box. */
+  organizationId?: string | null;
   reference: string;
   tasks: PharmacyQueuePrescriptionItem[];
   items: PharmacyInventoryDerivedItem[];
@@ -343,6 +419,59 @@ export function DispenseFromStockDialog({
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const itemById = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
   const digits = (value: number) => formatLocaleDigits(value, i18n.language);
+  // QA-649: medicines whose pack was scanned and is the chosen stock item. A check only: nothing is
+  // chosen, changed or dispensed by a scan.
+  const [checked, setChecked] = useState<Set<string>>(() => new Set());
+  const [scanMessage, setScanMessage] = useState<PackScanMessage | null>(null);
+  const latestScan = useRef(0);
+
+  const onPack = (pack: PackCode) => {
+    if (!organizationId) return;
+    const current = (latestScan.current += 1);
+    setScanMessage(null);
+    findStockItemByGtin(organizationId, pack.gtin).then(
+      (itemId) => {
+        if (current !== latestScan.current) return;
+        const item = itemId ? itemById.get(itemId) : undefined;
+        if (pack.expiryDate && pack.expiryDate < clinicTodayKey()) {
+          setScanMessage({
+            tone: 'error',
+            text: t('packScan.dispense.expired', { date: formatClinicDate(pack.expiryDate, i18n.language) }),
+          });
+          return;
+        }
+        if (!item) {
+          setScanMessage({ tone: 'warning', text: t('packScan.dispense.unknown') });
+          return;
+        }
+        const matches = tasks.filter((task) => !done.has(task.id) && choice[task.id] === item.id);
+        if (matches.length === 0) {
+          setScanMessage({ tone: 'error', text: t('packScan.dispense.wrong', { item: isolate(item.name) }) });
+          return;
+        }
+        // The database takes the stock from the batch that expires first, so that is the pack to hand out.
+        const first = item.batches.find((batch) => batch.state === 'usable' || batch.state === 'expiring_soon');
+        if (pack.batch && first && first.batchNumber.toUpperCase() !== pack.batch.toUpperCase()) {
+          setScanMessage({
+            tone: 'warning',
+            text: t('packScan.dispense.otherBatch', {
+              item: isolate(item.name),
+              batch: isolate(pack.batch),
+              first: isolate(first.batchNumber),
+            }),
+          });
+        } else {
+          setScanMessage({ tone: 'ok', text: t('packScan.dispense.right', { item: isolate(item.name) }) });
+        }
+        setChecked((previous) => new Set([...previous, ...matches.map((task) => task.id)]));
+      },
+      (err: unknown) => {
+        if (current !== latestScan.current) return;
+        console.warn('[pharmacy] pack barcode lookup failed:', err);
+        setScanMessage({ tone: 'error', text: t('packScan.errors.lookup') });
+      }
+    );
+  };
 
   const shortTasks = tasks.filter((task) => {
     const item = itemById.get(choice[task.id] ?? '');
@@ -380,6 +509,9 @@ export function DispenseFromStockDialog({
       onSubmit={(event) => void submit(event)}
     >
       <p className="text-sm text-slate-600">{t('pharmacyStock.dispense.intro')}</p>
+      {organizationId ? (
+        <PackScanBox onPack={onPack} message={scanMessage} help={t('packScan.dispense.help')} disabled={busy} />
+      ) : null}
       <ul className="space-y-3">
         {tasks.map((task) => {
           const item = itemById.get(choice[task.id] ?? '');
@@ -399,7 +531,11 @@ export function DispenseFromStockDialog({
                     {t('pharmacyStock.dispense.fromItem', { medicine: task.medication })}
                     <select
                       value={choice[task.id] ?? ''}
-                      onChange={(event) => setChoice((current) => ({ ...current, [task.id]: event.target.value }))}
+                      onChange={(event) => {
+                        setChoice((current) => ({ ...current, [task.id]: event.target.value }));
+                        setChecked((current) => new Set([...current].filter((id) => id !== task.id)));
+                        setScanMessage(null);
+                      }}
                       disabled={busy}
                       className={inputClass}
                     >
@@ -411,6 +547,12 @@ export function DispenseFromStockDialog({
                       ))}
                     </select>
                   </label>
+                  {checked.has(task.id) ? (
+                    <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-emerald-700">
+                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      {t('packScan.dispense.checked')}
+                    </p>
+                  ) : null}
                   {short ? (
                     <p className="mt-1 text-xs font-semibold text-rose-700" role="status">
                       {needed < 1
