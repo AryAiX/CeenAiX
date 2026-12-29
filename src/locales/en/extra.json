@@ -3341,6 +3341,37 @@
       "licencePending": "License pending"
     }
   },
+  "doctorBooking": {
+    "button": "Book a visit",
+    "title": "Book a visit for {{name}}",
+    "intro": "The visit is booked straight away in one of your free times. The patient is notified and can cancel or reschedule it.",
+    "dateLabel": "Date",
+    "timeLabel": "Time (Dubai)",
+    "loadingSlots": "Loading your free times…",
+    "slotsFailed": "Couldn't load your free times. Try again.",
+    "noSlots": "No free times on this day. Choose another date, or check your working hours in Schedule.",
+    "typeLabel": "Visit type",
+    "inPerson": "In person",
+    "video": "Video",
+    "reasonLabel": "Reason",
+    "notesLabel": "Note for the patient (optional)",
+    "price": "Fee",
+    "priceFailed": "Couldn't load the fee",
+    "priceNotSet": "Not set",
+    "patientTold": "The patient gets a notification with the date and time.",
+    "cancel": "Cancel",
+    "confirm": "Book visit",
+    "booking": "Booking…",
+    "booked": "Booked {{when}} for {{name}}. They have been notified.",
+    "errors": {
+      "slotTaken": "This time was just booked. Choose another time.",
+      "slotUnavailable": "This time is no longer free (outside your hours, blocked or passed). Choose another time.",
+      "notYourPatient": "You can book only patients you already have a visit with.",
+      "patientMissing": "This patient account was not found.",
+      "failed": "Couldn't book the visit. Try again.",
+      "slotTakenPatient": "This time was just booked by someone else. Please choose another time."
+    }
+  },
   "public": {
     "stub": {
       "backHome": "Back to Home",
