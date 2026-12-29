@@ -5,6 +5,7 @@ import type { TFunction } from 'i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronDown, FileText, MessageSquare, Play, Search, X } from 'lucide-react';
 import { PharmacyLoadError } from './PharmacyLoadError';
+import { PharmacyNewPrescriptionsBanner } from './PharmacyNewPrescriptionsBanner';
 import { OpsShell } from '../../components/OpsShell';
 import { MedicationChangeStatusBadge } from '../../components/medication-change/MedicationChangeBadges';
 import {
@@ -751,6 +752,16 @@ export const PharmacyDispensing = () => {
       variant="pharmacy"
     >
       <PharmacyLoadError error={error} onRetry={() => void refetch()} />
+      {/* QA-602 (B-P04): prescriptions that arrived while the page is open */}
+      <PharmacyNewPrescriptionsBanner
+        organizationId={data?.organization?.id}
+        queue={data?.queue}
+        onRefresh={() => {
+          setNowMs(Date.now());
+          void refetch();
+        }}
+        className="mx-6 mt-4"
+      />
         <div className="relative flex min-h-full flex-col overflow-y-auto bg-slate-50">
         {actionError ? (
           <div

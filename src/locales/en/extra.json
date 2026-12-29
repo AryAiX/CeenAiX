@@ -5129,6 +5129,11 @@
     }
   },
   "pharmacy": {
+    "liveQueue": {
+      "newPrescriptions_one": "{{count}} new prescription",
+      "newPrescriptions_other": "{{count}} new prescriptions",
+      "refresh": "Refresh"
+    },
     "queue": {},
     "dashboard": {
       "title": "Pharmacy dashboard",
