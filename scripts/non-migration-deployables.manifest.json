@@ -182,6 +182,21 @@
       ],
       "requiredSecrets": [],
       "notes": "Clinic admin (or super admin) stores a clinic's NABIDH client credentials in Supabase Vault (QA-231). Never returns secrets."
+    },
+    {
+      "id": "supabase-edge-function-message-attachments",
+      "type": "supabase-edge-function",
+      "name": "message-attachments",
+      "path": "supabase/functions/message-attachments",
+      "deployCommand": [
+        "supabase",
+        "functions",
+        "deploy",
+        "message-attachments",
+        "--no-verify-jwt"
+      ],
+      "requiredSecrets": [],
+      "notes": "QA-622 / B-D02: stores files sent in messages (real type check from the first bytes, GPS removed from photos) in the private bucket message-attachments, and signs 5-minute links only for conversation members once the virus scan says clean. Optional: SUPABASE_PUBLIC_URL for links on the self-hosted stack."
     }
   ]
 }
