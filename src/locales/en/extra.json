@@ -232,6 +232,17 @@
       "pageOf": "Page {{page}} of {{total}}"
     }
   },
+  "cameraScan": {
+    "open": "Use the camera",
+    "close": "Close the camera",
+    "view": "Camera picture",
+    "hint": "Hold the code in front of the camera, close and in good light. The picture stays on this device.",
+    "problems": {
+      "blocked": "The browser may not use the camera. Allow it in the browser's settings for this site, or type the code.",
+      "none": "No camera was found. Use a scanner or type the code.",
+      "failed": "The camera couldn't be used. Use a scanner or type the code."
+    }
+  },
   "packScan": {
     "label": "Scan the medicine pack",
     "read": "Read",

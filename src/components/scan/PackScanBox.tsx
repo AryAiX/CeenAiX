@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScanLine } from 'lucide-react';
+import { CameraScan } from './CameraScan';
 import { isSeparatorKey, PACK_SEPARATOR, parsePackCode, TEST_PACK, testPackSvg, type PackCode } from '../../lib/pack-codes';
 
 // QA-649 / B-P01 part 2: scans a medicine pack inside a stock form. It is not a form of its own: the
@@ -102,6 +103,7 @@ export const PackScanBox = ({
         </button>
       </div>
       <p className="mt-1 text-xs text-slate-500">{help}</p>
+      <CameraScan codes="packs" onText={read} disabled={disabled} />
       {shown ? (
         <p role={shown.tone === 'error' ? 'alert' : 'status'} className={`mt-2 rounded-lg border px-3 py-2 text-sm ${TONES[shown.tone]}`}>
           {shown.text}
