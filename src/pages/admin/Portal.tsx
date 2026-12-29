@@ -26,10 +26,12 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react';
+import { AiModelCard } from './AiModelCard';
 import {
   DhaLicenceDecisionForm,
   type DhaLicenceTarget,
 } from '../../components/admin/DhaLicenceReview';
+import { PharmacyRegulatoryDialog } from '../../components/admin/PharmacyRegulatoryDialog';
 import { ClinicsView } from './Clinics';
 import {
   createOrganization,
@@ -52,7 +54,9 @@ import {
   useAdminSecurityList,
   useAdminDoctorList,
   useAdminDoctorSummary,
+  useAdminComplianceFacts,
   useAdminOrganizationMemberCounts,
+  useBookedValue,
 } from '../../hooks';
 import type {
   AdminAccountStatus,
@@ -67,6 +71,7 @@ import type {
 } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
+import { INSURANCE_PLAN_TIERS, planTierLabel } from '../../lib/insurance-plan-tiers';
 import type {
   AdminSystemHealthPayload,
   AdminUserRow,
@@ -82,12 +87,15 @@ import { OrgStatusDialog } from './OrgStatusDialog';
 import { useRoleLabel } from './admin-roles';
 import { AdminNotificationsView } from './AdminNotifications';
 import { AiUsageSection } from './AiUsageSection';
+import { ComplianceFacts } from './ComplianceFacts';
 import { DashboardAttention } from './DashboardAttention';
 import { DashboardTiles } from './DashboardTiles';
+import { ViewerAddressesSection } from './ViewerAddressesSection';
 import { DashboardShortcuts } from './DashboardShortcuts';
 import { IncidentsRegister } from './IncidentsRegister';
 import { NabidhSection } from './NabidhSection';
 import { ReasonDialog } from './ReasonDialog';
+import { InsurerLinksSection } from './InsurerLinksSection';
 import { InsurersSection } from './InsurersSection';
 import { AdminExportButton } from './AdminExportButton';
 import { DashboardActivity } from './DashboardActivity';
@@ -98,6 +106,8 @@ import { isNotSetUp, monitorIsSilent, troubledCount, useCurrentServiceHealth } f
 import { adminActionErrorMessage } from './admin-errors';
 import { useAdminUnreadNotifications } from '../../hooks/use-admin-notifications';
 import { useIsPhone } from '../../hooks/use-is-phone';
+import { bookedValueByOrganization, type BookedValue } from '../../lib/booked-value';
+import { BookedValueReport } from '../../components/BookedValueReport';
 import { formatClinicDate, formatClinicTime } from '../../lib/clinic-booking-time';
 import { formatLocaleCurrency, formatLocaleDigits } from '../../lib/i18n-ui';
 
@@ -697,6 +707,7 @@ const DashboardView = ({ context }: { context: AdminContext }) => {
   const { t, i18n } = useTranslation();
   // QA-531: one doctor-count request for "Needs attention" and the tiles (each loaded its own).
   const doctors = useAdminDoctorSummary();
+  const complianceFacts = useAdminComplianceFacts();
   // QA-531: today in Dubai time and the page language (it used the browser's time zone and
   // language, with "GST" added).
   const now = new Date().toISOString();
@@ -716,10 +727,14 @@ const DashboardView = ({ context }: { context: AdminContext }) => {
         incidentsLoaded={Boolean(context.compliance) || Boolean(context.complianceError)}
         organizations={context.organizations}
         doctors={doctors}
+        compliance={complianceFacts}
       />
 
       {/* QA-528: real tiles (the six tiles were seeded, with made-up growth, revenue and uptime). */}
       <DashboardTiles doctors={doctors} organizations={context.organizations} organizationsLoaded={!context.loading || context.organizations.length > 0} />
+
+      {/* QA-638 (B-A02): licence and NABIDH facts, in place of the made-up "DHA Compliance" card. */}
+      <ComplianceFacts data={complianceFacts} summaryOnly />
 
       {/* QA-529: the DHA Compliance and AI Platform Analytics cards (made-up claims) were removed.
           QA-530: also removed, with nothing real behind them: the "Connected Organizations — UAE" map
@@ -1431,8 +1446,13 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
   // QA-485: members of an organization (add by email, end membership), audited.
   const [membersTarget, setMembersTarget] = useState<Organization | null>(null);
   const memberCounts = useAdminOrganizationMemberCounts();
+  // QA-637 (B-A07): booked value of each organization's clinics ("Billing" showed made-up revenue).
+  const bookedValue = useBookedValue('admin', 30);
+  const bookedByOrg = useMemo(() => bookedValueByOrganization(bookedValue.data?.places ?? []), [bookedValue.data]);
   // QA-488: edit an organization's details (audited).
   const [editTarget, setEditTarget] = useState<Organization | null>(null);
+  // QA-623 / B-P06: the super admin confirms a pharmacy's licence and DHA / NABIDH connection.
+  const [pharmacyLicenceTarget, setPharmacyLicenceTarget] = useState<Organization | null>(null);
 
   useEffect(() => {
     return () => {
@@ -1521,6 +1541,18 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
           onClose={() => {
             setMembersTarget(null);
             memberCounts.refetch();
+          }}
+        />
+      ) : null}
+
+      {pharmacyLicenceTarget ? (
+        <PharmacyRegulatoryDialog
+          organizationId={pharmacyLicenceTarget.id}
+          pharmacyName={pharmacyLicenceTarget.name}
+          onClose={() => setPharmacyLicenceTarget(null)}
+          onSaved={() => {
+            setStatusNotice(t('adminPharmacyLicence.saved', { name: pharmacyLicenceTarget.name }));
+            setPharmacyLicenceTarget(null);
           }}
         />
       ) : null}
@@ -1664,9 +1696,11 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
                 key={org.id}
                 org={org}
                 activeMembers={memberCounts.data ? (memberCounts.data[org.id] ?? 0) : null}
+                bookedValue={bookedByOrg.get(org.id) ?? null}
                 onChangeStatus={() => setStatusTarget(org)}
                 onMembers={() => setMembersTarget(org)}
                 onEdit={() => setEditTarget(org)}
+                onPharmacyLicence={org.kind === 'pharmacy' ? () => setPharmacyLicenceTarget(org) : undefined}
               />
             ))}
             {filtered.length === 0 ? (
@@ -1707,16 +1741,22 @@ const OrganizationsView = ({ context }: { context: AdminContext }) => {
 const OrganizationCard = ({
   org,
   activeMembers,
+  bookedValue,
   onChangeStatus,
   onMembers,
   onEdit,
+  onPharmacyLicence,
 }: {
   org: Organization;
   /** QA-487: real count of current members; null while loading or when it failed. */
   activeMembers: number | null;
+  /** QA-637: null when no visit was booked at its clinics in the last 30 days, or while loading. */
+  bookedValue: BookedValue | null;
   onChangeStatus: () => void;
   onMembers: () => void;
   onEdit: () => void;
+  /** QA-623: pharmacies only. */
+  onPharmacyLicence?: () => void;
 }) => {
   const { t, i18n } = useTranslation();
   const kindTone =
@@ -1771,6 +1811,25 @@ const OrganizationCard = ({
           </dt>
           <dd className="text-base font-bold text-slate-900">{t(`admin.portal.orgs.kind.${org.kind}`)}</dd>
         </div>
+        {bookedValue ? (
+          <div className="col-span-2 rounded-xl bg-slate-50 p-2" data-testid="org-booked-value">
+            <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-500 rtl:tracking-normal">
+              {t('admin.portal.orgs.card.bookedValue')}
+            </dt>
+            <dd className="font-['DM_Mono'] text-base font-bold text-slate-900">
+              {bookedValue.value === null ? '—' : formatLocaleCurrency(bookedValue.value, i18n.language)}
+            </dd>
+            <dd className="text-slate-500">
+              {t('shared.bookedValue.visits', {
+                count: bookedValue.visits,
+                value: formatLocaleDigits(bookedValue.visits, i18n.language),
+              })}
+              {bookedValue.withoutPrice > 0
+                ? ` · ${t('shared.bookedValue.withoutPrice', { value: formatLocaleDigits(bookedValue.withoutPrice, i18n.language) })}`
+                : ''}
+            </dd>
+          </div>
+        ) : null}
       </dl>
       <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
         {/* QA-488: "View" (an ignored ?org= on Users), "Billing" (made-up revenue) and "Audit"
@@ -1791,6 +1850,16 @@ const OrganizationCard = ({
         >
           {t('admin.portal.orgs.members.open')}
         </button>
+        {onPharmacyLicence ? (
+          <button
+            type="button"
+            onClick={onPharmacyLicence}
+            aria-label={t('adminPharmacyLicence.openFor', { name: org.name })}
+            className="rounded-lg border border-emerald-200 px-3 py-1 text-emerald-700 hover:bg-emerald-50"
+          >
+            {t('adminPharmacyLicence.open')}
+          </button>
+        ) : null}
         <button
           type="button"
           onClick={onChangeStatus}
@@ -1815,6 +1884,8 @@ const emptyInsurancePlanForm = {
   annualLimit: '',
   coPayPercentage: '',
   networkType: '',
+  // QA-639: empty means the plan has no tier.
+  tier: '',
   isActive: true,
 };
 
@@ -1847,6 +1918,7 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
       annualLimit: plan.annual_limit?.toString() ?? '',
       coPayPercentage: plan.co_pay_percentage?.toString() ?? '',
       networkType: plan.network_type ?? '',
+      tier: plan.tier ?? '',
       isActive: plan.is_active,
     });
   };
@@ -1876,6 +1948,7 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
         annualLimit: limitValue,
         coPayPercentage: coPayValue,
         networkType: planForm.networkType || null,
+        tier: planForm.tier || null,
         isActive: planForm.isActive,
       });
       setPlanMessage(t(editingPlanId ? 'admin.portal.plans.form.updated' : 'admin.portal.plans.form.created'));
@@ -1954,6 +2027,7 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
           API "degraded since 1:20 PM", revenue, members, claims). QA-508 also removed "Export",
           which downloaded that made-up list. */}
       <InsurersSection />
+      <InsurerLinksSection />
 
       <Card>
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
@@ -2020,6 +2094,21 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
             />
           </label>
           <label className="block text-xs font-semibold text-slate-600">
+            {t('admin.portal.plans.tier.label')}
+            <select
+              value={planForm.tier}
+              onChange={(event) => setPlanForm((current) => ({ ...current, tier: event.target.value }))}
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-900"
+            >
+              <option value="">{planTierLabel(null, t)}</option>
+              {INSURANCE_PLAN_TIERS.map((tier) => (
+                <option key={tier} value={tier}>
+                  {planTierLabel(tier, t)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block text-xs font-semibold text-slate-600">
             {t('admin.portal.plans.form.limit')}
             <input
               value={planForm.annualLimit}
@@ -2067,6 +2156,9 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
                 </div>
                 <div className="text-slate-700">{plan.name}</div>
                 <div className="text-xs text-slate-500">
+                  {t('admin.portal.plans.tier.label')}: {planTierLabel(plan.tier, t)}
+                </div>
+                <div className="text-xs text-slate-500">
                   {[plan.coverage_type, aed(plan.annual_limit), coPay(plan)].filter(Boolean).join(' · ')}
                 </div>
                 <div className="flex gap-2 pt-1">{planActions(plan)}</div>
@@ -2080,6 +2172,7 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
                 <tr>
                   <th className="px-3 py-2 text-start">{t('admin.portal.plans.columns.provider')}</th>
                   <th className="px-3 py-2 text-start">{t('admin.portal.plans.columns.plan')}</th>
+                  <th className="px-3 py-2 text-start">{t('admin.portal.plans.tier.label')}</th>
                   <th className="px-3 py-2 text-start">{t('admin.portal.plans.columns.coverage')}</th>
                   <th className="px-3 py-2 text-start">{t('admin.portal.plans.columns.limit')}</th>
                   <th className="px-3 py-2 text-start">{t('admin.portal.plans.columns.coPay')}</th>
@@ -2092,6 +2185,7 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
                   <tr key={plan.id}>
                     <td className="px-3 py-2 font-semibold text-slate-900">{plan.provider_company}</td>
                     <td className="px-3 py-2 text-slate-700">{plan.name}</td>
+                    <td className="px-3 py-2 text-slate-500">{planTierLabel(plan.tier, t)}</td>
                     <td className="px-3 py-2 text-slate-500">{plan.coverage_type ?? '—'}</td>
                     <td className="px-3 py-2 text-slate-500">{aed(plan.annual_limit)}</td>
                     <td className="px-3 py-2 text-slate-500">{coPay(plan)}</td>
@@ -2157,6 +2251,7 @@ const AiView = () => {
         <AdminExportButton kind="ai_usage" />
       </PageHeader>
       <AiUsageSection />
+      <AiModelCard />
     </div>
   );
 };
@@ -2277,6 +2372,8 @@ const ServiceCard = ({ service }: { service: ServiceHealthSnapshot }) => {
   );
 };
 
+const ComplianceFactsSection = () => <ComplianceFacts data={useAdminComplianceFacts()} />;
+
 const ComplianceView = ({
   context,
   mode,
@@ -2297,10 +2394,11 @@ const ComplianceView = ({
     (i) => (i.severity === 'critical' || i.severity === 'high') && (i.status === 'open' || i.status === 'investigating')
   ).length;
   // QA-498: the compliance checklist (licence, NABIDH, ISO, encryption, retention claims, always
-  // ticked) and the DHA score (97.4% when missing) were made up; removed for now.
+  // ticked) and the DHA score (97.4% when missing) were made up. QA-638: facts on record instead.
   return (
     <div className="space-y-5">
       <PageHeader title={t('admin.portal.compliance.title')} subtitle={t('admin.portal.compliance.subtitle')} />
+      <ComplianceFactsSection />
       {failed ? (
         // QA-503: a failed load showed zeros and "No incidents recorded", as if that were the answer.
         <div role="alert" className="flex flex-wrap items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
@@ -2760,16 +2858,15 @@ const AuditLogsView = () => {
 /**
  * QA-521: the platform has no payment, invoice or billing records, so the revenue figures
  * (today, target, AI revenue, margin, the "April 2026" daily trend) all came from seeded tables
- * (admin_portal_context, admin_revenue_daily). They are removed until real revenue exists.
+ * (admin_portal_context, admin_revenue_daily) and were removed.
+ * QA-637 (B-A04): the page shows the booked value of real visits, labelled "not payments".
  */
 const RevenueView = () => {
   const { t } = useTranslation();
   return (
     <div className="space-y-5">
       <PageHeader title={t('admin.portal.revenue.title')} subtitle={t('admin.portal.revenue.subtitle')} />
-      <Card>
-        <div className="py-12 text-center text-slate-500">{t('admin.portal.revenue.empty')}</div>
-      </Card>
+      <BookedValueReport scope="admin" />
     </div>
   );
 };
@@ -3097,7 +3194,14 @@ const AdminBody = ({ page, context }: { page: AdminPage; context: AdminContext }
   if (page === 'organizations') return <OrganizationsView context={context} />;
   if (page === 'insurance') return <InsuranceView context={context} />;
   if (page === 'ai') return <AiView />;
-  if (page === 'integrations') return <ServicesView context={context} mode="integrations" />;
+  if (page === 'integrations') {
+    return (
+      <>
+        <ServicesView context={context} mode="integrations" />
+        <ViewerAddressesSection />
+      </>
+    );
+  }
   if (page === 'system') return <ServicesView context={context} mode="system" />;
   if (page === 'nabidh') return <NabidhView />;
   if (page === 'security') return <SecurityView />;

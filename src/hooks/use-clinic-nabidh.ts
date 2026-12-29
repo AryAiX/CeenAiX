@@ -3,6 +3,7 @@ import type {
   ClinicNabidhCredentialsInput,
   ClinicNabidhOverview,
   ClinicNabidhSettings,
+  ClinicNabidhStatusCard,
   ClinicNabidhSubmission,
   NabidhAttemptOutcome,
   NabidhSetupState,
@@ -118,6 +119,41 @@ export async function fetchClinicNabidhOverview(): Promise<ClinicNabidhOverview>
 /** QA-231: the clinic's NABIDH settings, queue counts and recent submissions. */
 export function useClinicNabidh() {
   return useQuery<ClinicNabidhOverview>(fetchClinicNabidhOverview, []);
+}
+
+interface StatusCardRpc {
+  has_settings?: boolean | null;
+  enabled?: boolean | null;
+  has_facility_code?: boolean | null;
+  has_credentials?: boolean | null;
+  credentials_expiry?: string | null;
+  facility_license_expiry?: string | null;
+  last_7_days?: Partial<Record<string, number>> | null;
+  needs_attention?: number | null;
+}
+
+/** QA-600 (B-C03): the dashboard card; the setup state follows the same rules as the Settings page. */
+export const toClinicNabidhStatusCard = (raw: StatusCardRpc): ClinicNabidhStatusCard => ({
+  state: nabidhSetupState({
+    settings: raw.has_settings
+      ? toSettings({ enabled: raw.enabled, nabidh_facility_code: raw.has_facility_code ? 'on file' : null })
+      : null,
+    hasCredentials: Boolean(raw.has_credentials),
+  }),
+  credentialsExpiry: raw.credentials_expiry ?? null,
+  facilityLicenseExpiry: raw.facility_license_expiry ?? null,
+  last7Days: Object.fromEntries(NABIDH_STATUSES.map((status) => [status, Number(raw.last_7_days?.[status] ?? 0)])) as Record<
+    NabidhSubmissionStatus,
+    number
+  >,
+  needsAttention: Number(raw.needs_attention ?? 0),
+});
+
+export async function fetchClinicNabidhStatusCard(): Promise<ClinicNabidhStatusCard> {
+  const { data, error } = await supabase.rpc('clinic_nabidh_status_card');
+  if (error) throw error;
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('No NABIDH status returned.');
+  return toClinicNabidhStatusCard(data as StatusCardRpc);
 }
 
 export async function saveClinicNabidhSettings(settings: ClinicNabidhSettings): Promise<void> {

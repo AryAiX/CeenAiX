@@ -299,3 +299,19 @@ describe('DoctorLabOrders Mark reviewed (QA-574)', () => {
     expect(await screen.findByText(i18n.t('doctor.labOrders.reviewedSuccess'))).toBeInTheDocument();
   });
 });
+
+describe('DoctorLabOrders corrected result (QA-619, Q9)', () => {
+  it('shows the doctor that the lab corrected a released result, when and why', async () => {
+    renderWith([
+      order('9', 'Corrected Patient', 'resulted', [
+        labItem('k', 'Potassium', { result_value: '4.9', corrected_at: '2026-12-08T06:30:00.000Z', correction_reason: 'Haemolysed sample, re-run' }),
+      ]),
+    ]);
+    await userEvent.click(screen.getByRole('button', { name: /^All/ }));
+
+    const note = screen.getByTestId('corrected-result');
+    expect(note).toHaveTextContent('Corrected');
+    expect(note).toHaveTextContent('The lab corrected this result on Dec 8, 2026 at 10:30.');
+    expect(note).toHaveTextContent('Reason: Haemolysed sample, re-run');
+  });
+});
