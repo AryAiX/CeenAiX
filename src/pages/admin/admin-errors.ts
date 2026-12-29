@@ -12,6 +12,7 @@ import { AdminChangeNotSavedError } from '../../hooks';
  * QA-502: reasons from admin_record_incident / admin_update_incident.
  * QA-509: reasons from admin_set_insurance_plan_active / admin_upsert_insurance_plan.
  * QA-510: reasons from admin_upsert_insurance_plan (plan form).
+ * QA-639: reasons from admin_save_insurance_plan (plan form with the tier).
  */
 const KNOWN_REASONS: Array<{ match: string; key: string }> = [
   { match: 'A reason is required', key: 'admin.portal.errors.reasonRequired' },
@@ -58,6 +59,7 @@ const KNOWN_REASONS: Array<{ match: string; key: string }> = [
   { match: 'Plan name is required', key: 'admin.portal.errors.planNameRequired' },
   { match: 'Provider company is required', key: 'admin.portal.errors.planProviderRequired' },
   { match: 'Co-pay percentage must be between 0 and 100', key: 'admin.portal.plans.form.coPayInvalid' },
+  { match: 'Unknown plan tier', key: 'admin.portal.errors.planTierUnknown' },
   { match: 'Only super_admin users', key: 'admin.portal.errors.noPermission' },
 ];
 

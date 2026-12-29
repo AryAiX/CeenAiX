@@ -44,12 +44,13 @@ const plan = {
   co_pay_percentage: 20,
   network_type: null,
   is_active: true,
+  tier: null as string | null,
   created_at: '2026-12-01T08:00:00Z',
   updated_at: '2026-12-01T08:00:00Z',
 };
 
 let upsertAnswer: (args: Record<string, unknown>) => { data: unknown; error: unknown } = (args) => ({
-  data: { ...plan, id: (args.p_plan_id as string) ?? 'plan-new', name: String(args.p_name).trim(), provider_company: String(args.p_provider_company).trim() },
+  data: { ...plan, id: (args.p_plan_id as string) ?? 'plan-new', name: String(args.p_name).trim(), provider_company: String(args.p_provider_company).trim(), tier: args.p_tier },
   error: null,
 });
 
@@ -60,12 +61,12 @@ const renderInsurance = async () => {
   }
   vi.mocked(hooks.useAdminUsers).mockReturnValue(queryResult([]) as never);
   vi.mocked(hooks.useAdminInsurancePlans).mockReturnValue({
-    ...queryResult([{ ...plan, network_type: 'UAE network' }]),
+    ...queryResult([{ ...plan, network_type: 'UAE network' }, { ...plan, id: 'plan-2', name: 'Test Care', tier: 'platinum' }]),
     refetch: plansRefetch,
   } as never);
   rpcMock.mockImplementation(((name: string, args: Record<string, unknown>) =>
     Promise.resolve(
-      name === 'admin_upsert_insurance_plan'
+      name === 'admin_save_insurance_plan'
         ? upsertAnswer(args)
         : name === 'admin_list_insurers_page'
           ? { data: { total: 0, rows: [], totals: {} }, error: null }
@@ -81,7 +82,7 @@ const renderInsurance = async () => {
   await screen.findByText('Test Gold');
 };
 
-const upsertCalls = () => rpcMock.mock.calls.filter(([name]) => name === 'admin_upsert_insurance_plan');
+const upsertCalls = () => rpcMock.mock.calls.filter(([name]) => name === 'admin_save_insurance_plan');
 const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const submit = async (name = 'Create plan') => {
   await act(async () => {
@@ -91,7 +92,7 @@ const submit = async (name = 'Create plan') => {
 
 beforeEach(() => {
   upsertAnswer = (args) => ({
-    data: { ...plan, id: (args.p_plan_id as string) ?? 'plan-new', name: String(args.p_name).trim(), provider_company: String(args.p_provider_company).trim() },
+    data: { ...plan, id: (args.p_plan_id as string) ?? 'plan-new', name: String(args.p_name).trim(), provider_company: String(args.p_provider_company).trim(), tier: args.p_tier },
     error: null,
   });
   rpcMock.mockReset();
@@ -127,7 +128,7 @@ describe('Insurance plan form (QA-510)', () => {
     fill('Co-pay (%)', '10');
     await submit();
 
-    expect(rpcMock).toHaveBeenCalledWith('admin_upsert_insurance_plan', {
+    expect(rpcMock).toHaveBeenCalledWith('admin_save_insurance_plan', {
       p_plan_id: null,
       p_name: 'Test Silver',
       p_provider_company: 'Test Insurer',
@@ -136,6 +137,7 @@ describe('Insurance plan form (QA-510)', () => {
       p_co_pay_percentage: 10,
       p_network_type: 'Dubai network',
       p_is_active: true,
+      p_tier: null,
     });
     expect(await screen.findByRole('status')).toHaveTextContent('Insurance plan created.');
     expect(plansRefetch).toHaveBeenCalled();
@@ -192,5 +194,67 @@ describe('Insurance plan form (QA-510)', () => {
     await submit('Save changes');
     expect(upsertCalls().slice(-1)[0][1]).toMatchObject({ p_plan_id: 'plan-1', p_name: 'Test Gold Plus', p_network_type: 'UAE network' });
     expect(await screen.findByRole('status')).toHaveTextContent('Insurance plan updated.');
+  });
+});
+
+describe('Insurance plan tiers (QA-639, B-I02)', () => {
+  const rowOf = (name: string) => screen.getByText(name).closest('tr') as HTMLElement;
+
+  it('the list shows the saved tier, and never guesses one from the name', async () => {
+    await renderInsurance();
+    expect(screen.getByRole('columnheader', { name: 'Tier' })).toBeInTheDocument();
+    expect(within(rowOf('Test Care')).getByRole('cell', { name: 'Platinum' })).toBeInTheDocument();
+    expect(within(rowOf('Test Gold')).getByRole('cell', { name: 'Not set' })).toBeInTheDocument();
+  });
+
+  it('a new plan is saved with the chosen tier', async () => {
+    await renderInsurance();
+    const tier = screen.getByLabelText('Tier');
+    expect(within(tier).getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Not set', 'Platinum', 'Gold', 'Silver', 'Bronze', 'Basic',
+    ]);
+    fill('Insurer (provider)', 'Test Insurer');
+    fill('Plan name', 'Test Silver');
+    fill('Tier', 'silver');
+    await submit();
+    expect(upsertCalls()[0][1]).toMatchObject({ p_plan_id: null, p_tier: 'silver' });
+    expect(await screen.findByRole('status')).toHaveTextContent('Insurance plan created.');
+    expect(tier).toHaveValue('');
+  });
+
+  it('Edit opens with the saved tier, and it can be cleared', async () => {
+    await renderInsurance();
+    fireEvent.click(within(rowOf('Test Care')).getByRole('button', { name: /^Edit/ }));
+    expect(screen.getByLabelText('Tier')).toHaveValue('platinum');
+    fill('Tier', '');
+    await submit('Save changes');
+    expect(upsertCalls()[0][1]).toMatchObject({ p_plan_id: 'plan-2', p_tier: null });
+  });
+
+  it('a tier that does not come back as sent is reported as not saved', async () => {
+    upsertAnswer = () => ({ data: { ...plan, id: 'plan-new', name: 'Test Silver', provider_company: 'Test Insurer', tier: null }, error: null });
+    await renderInsurance();
+    fill('Insurer (provider)', 'Test Insurer');
+    fill('Plan name', 'Test Silver');
+    fill('Tier', 'silver');
+    await submit();
+    expect(await screen.findByRole('alert')).toHaveTextContent("The change wasn't saved. Try again.");
+  });
+
+  it('a tier the database refuses is a plain message', async () => {
+    upsertAnswer = () => ({ data: null, error: { message: 'Unknown plan tier.' } });
+    await renderInsurance();
+    fill('Insurer (provider)', 'X');
+    fill('Plan name', 'Y');
+    await submit();
+    expect(await screen.findByRole('alert')).toHaveTextContent('This plan tier is not in the list.');
+  });
+
+  it('is in Arabic', async () => {
+    await i18n.changeLanguage('ar');
+    await renderInsurance();
+    expect(screen.getByLabelText('الفئة')).toBeInTheDocument();
+    expect(within(rowOf('Test Care')).getByRole('cell', { name: 'بلاتينية' })).toBeInTheDocument();
+    expect(within(rowOf('Test Gold')).getByRole('cell', { name: 'غير محددة' })).toBeInTheDocument();
   });
 });

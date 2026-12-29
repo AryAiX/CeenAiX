@@ -69,6 +69,7 @@ import type {
 } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
+import { INSURANCE_PLAN_TIERS, planTierLabel } from '../../lib/insurance-plan-tiers';
 import type {
   AdminSystemHealthPayload,
   AdminUserRow,
@@ -1857,6 +1858,8 @@ const emptyInsurancePlanForm = {
   annualLimit: '',
   coPayPercentage: '',
   networkType: '',
+  // QA-639: empty means the plan has no tier.
+  tier: '',
   isActive: true,
 };
 
@@ -1889,6 +1892,7 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
       annualLimit: plan.annual_limit?.toString() ?? '',
       coPayPercentage: plan.co_pay_percentage?.toString() ?? '',
       networkType: plan.network_type ?? '',
+      tier: plan.tier ?? '',
       isActive: plan.is_active,
     });
   };
@@ -1918,6 +1922,7 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
         annualLimit: limitValue,
         coPayPercentage: coPayValue,
         networkType: planForm.networkType || null,
+        tier: planForm.tier || null,
         isActive: planForm.isActive,
       });
       setPlanMessage(t(editingPlanId ? 'admin.portal.plans.form.updated' : 'admin.portal.plans.form.created'));
@@ -2062,6 +2067,21 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
             />
           </label>
           <label className="block text-xs font-semibold text-slate-600">
+            {t('admin.portal.plans.tier.label')}
+            <select
+              value={planForm.tier}
+              onChange={(event) => setPlanForm((current) => ({ ...current, tier: event.target.value }))}
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-900"
+            >
+              <option value="">{planTierLabel(null, t)}</option>
+              {INSURANCE_PLAN_TIERS.map((tier) => (
+                <option key={tier} value={tier}>
+                  {planTierLabel(tier, t)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block text-xs font-semibold text-slate-600">
             {t('admin.portal.plans.form.limit')}
             <input
               value={planForm.annualLimit}
@@ -2109,6 +2129,9 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
                 </div>
                 <div className="text-slate-700">{plan.name}</div>
                 <div className="text-xs text-slate-500">
+                  {t('admin.portal.plans.tier.label')}: {planTierLabel(plan.tier, t)}
+                </div>
+                <div className="text-xs text-slate-500">
                   {[plan.coverage_type, aed(plan.annual_limit), coPay(plan)].filter(Boolean).join(' · ')}
                 </div>
                 <div className="flex gap-2 pt-1">{planActions(plan)}</div>
@@ -2122,6 +2145,7 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
                 <tr>
                   <th className="px-3 py-2 text-start">{t('admin.portal.plans.columns.provider')}</th>
                   <th className="px-3 py-2 text-start">{t('admin.portal.plans.columns.plan')}</th>
+                  <th className="px-3 py-2 text-start">{t('admin.portal.plans.tier.label')}</th>
                   <th className="px-3 py-2 text-start">{t('admin.portal.plans.columns.coverage')}</th>
                   <th className="px-3 py-2 text-start">{t('admin.portal.plans.columns.limit')}</th>
                   <th className="px-3 py-2 text-start">{t('admin.portal.plans.columns.coPay')}</th>
@@ -2134,6 +2158,7 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
                   <tr key={plan.id}>
                     <td className="px-3 py-2 font-semibold text-slate-900">{plan.provider_company}</td>
                     <td className="px-3 py-2 text-slate-700">{plan.name}</td>
+                    <td className="px-3 py-2 text-slate-500">{planTierLabel(plan.tier, t)}</td>
                     <td className="px-3 py-2 text-slate-500">{plan.coverage_type ?? '—'}</td>
                     <td className="px-3 py-2 text-slate-500">{aed(plan.annual_limit)}</td>
                     <td className="px-3 py-2 text-slate-500">{coPay(plan)}</td>
