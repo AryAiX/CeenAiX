@@ -40,6 +40,7 @@ import { useAuth } from '../../lib/auth-context';
 import { OpsSignOutDialog } from '../../components/OpsSignOutDialog';
 import { LanguageSwitcher } from '../../components/LanguageSwitcher';
 import { useInsuranceUnreadNotifications } from '../../hooks/use-insurance-notifications';
+import { BulkApprove } from './BulkApprove';
 import { formatClinicDate, formatClinicTime } from '../../lib/clinic-booking-time';
 import { formatLocaleCurrency, resolveLocale, usesArabicEasternNumerals } from '../../lib/i18n-ui';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
@@ -1656,6 +1657,7 @@ export const InsurancePreAuthorizations = () => {
             </div>
           </div>
         </div>
+        {data?.organization && lists.open.length > 0 ? <BulkApprove organizationId={data.organization.id} onDone={() => void refetch()} /> : null}
         <div className="p-5">
           <PreAuthHostedTable rows={filtered} max={limit} onApproved={refetch} />
           {filtered.length > 0 ? (
