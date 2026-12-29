@@ -65,6 +65,7 @@ import {
   AdminInsurance,
   AdminIntegrations,
   AdminNabidh,
+  AdminNotifications,
   AdminOrganizations,
   AdminPatients,
   AdminPlatformSettings,
@@ -92,6 +93,7 @@ import {
   LabResultEntry,
   LabResults,
   LabNotifications,
+  LabMessages,
   LabSettings,
 } from '../pages/lab/Portal';
 import { PharmacyDashboard } from '../pages/pharmacy/Dashboard';
@@ -117,6 +119,7 @@ import {
 import { InsuranceNotifications } from '../pages/insurance/Notifications';
 // clinic pages are rendered via ClinicPortal
 import ClinicPortal from '../pages/clinic/ClinicPortal';
+import ClinicJoin from '../pages/clinic/ClinicJoin';
 import { AppointmentDesignShowcase } from '../pages/AppointmentDesignShowcase';
 import { AccessDenied } from '../pages/system/AccessDenied';
 
@@ -397,6 +400,12 @@ export const router = createBrowserRouter([
     ),
   },
   {
+    path: '/admin/notifications',
+    element: (
+      <ProtectedRoute allowedRoles={['super_admin']}>{withLayout(<AdminNotifications />)}</ProtectedRoute>
+    ),
+  },
+  {
     path: '/admin/compliance',
     element: (
       <ProtectedRoute allowedRoles={['super_admin']}>{withLayout(<AdminCompliance />)}</ProtectedRoute>
@@ -570,6 +579,14 @@ export const router = createBrowserRouter([
     element: <ProtectedRoute allowedRoles={['lab']}>{withLayout(<LabNotifications />)}</ProtectedRoute>,
   },
   {
+    path: '/lab/messages',
+    element: <ProtectedRoute allowedRoles={['lab']}>{withLayout(<LabMessages />)}</ProtectedRoute>,
+  },
+  {
+    path: '/lab/messages/:conversationId',
+    element: <ProtectedRoute allowedRoles={['lab']}>{withLayout(<LabMessages />)}</ProtectedRoute>,
+  },
+  {
     path: '/pharmacy/dashboard',
     element: (
       <ProtectedRoute allowedRoles={['pharmacy']}>{withLayout(<PharmacyDashboard />)}</ProtectedRoute>
@@ -720,6 +737,16 @@ export const router = createBrowserRouter([
   {
     path: '/clinic/settings',
     element: <ProtectedRoute allowedRoles={['clinic', 'facility_admin']}><ClinicPortal /></ProtectedRoute>,
+  },
+  {
+    // QA-620 (B-C04): clinic team (admin only; the database refuses anyone else).
+    path: '/clinic/team',
+    element: <ProtectedRoute allowedRoles={['clinic', 'facility_admin']}><ClinicPortal /></ProtectedRoute>,
+  },
+  {
+    // QA-620: a staff invite link opens here, signed in or not.
+    path: '/clinic/join',
+    element: <ClinicJoin />,
   },
   {
     path: '/clinic/notifications',

@@ -35,16 +35,20 @@ import {
   type InsuranceReportRun,
 } from '../../hooks';
 import { useIsPhone } from '../../hooks/use-is-phone';
+import { useInsuranceMemberTiers } from '../../hooks/use-insurance-member-tiers';
 import i18n from '../../i18n';
 import { useAuth } from '../../lib/auth-context';
 import { OpsSignOutDialog } from '../../components/OpsSignOutDialog';
 import { LanguageSwitcher } from '../../components/LanguageSwitcher';
 import { useInsuranceUnreadNotifications } from '../../hooks/use-insurance-notifications';
+import { BulkApprove } from './BulkApprove';
 import { formatClinicDate, formatClinicTime } from '../../lib/clinic-booking-time';
 import { formatLocaleCurrency, resolveLocale, usesArabicEasternNumerals } from '../../lib/i18n-ui';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import { ClaimDecisionDialog, type ClaimDecisionKind } from './ClaimDecisionDialog';
+import { ContactDetailsCard } from './ContactDetailsCard';
 import { FraudResolveDialog } from './FraudResolveDialog';
+import { MemberTierBadge, MemberTierFilter, type MemberTierFilterValue } from './MemberTiers';
 import { insuranceActionErrorMessage, insuranceLoadErrorMessage } from './insurance-errors';
 import { PreAuthDecisionDialog, type PreAuthDecisionKind } from './PreAuthDecisionDialog';
 import { PreAuthExportDialog } from './PreAuthExportDialog';
@@ -1701,6 +1705,7 @@ export const InsurancePreAuthorizations = () => {
             </div>
           </div>
         </div>
+        {data?.organization && lists.open.length > 0 ? <BulkApprove organizationId={data.organization.id} onDone={() => void refetch()} /> : null}
         <div className="p-5">
           <PreAuthHostedTable rows={filtered} max={limit} onApproved={refetch} targets={effectivePreAuthTargets(data?.profile)} />
           {filtered.length > 0 ? (
@@ -2128,10 +2133,17 @@ export const InsuranceMembers = () => {
   const [riskFilter, setRiskFilter] = useState<'all' | 'low' | 'medium' | 'high'>('all');
   // QA-350: inactive members were listed with no sign of it; the list opens on active members.
   const [activeFilter, setActiveFilter] = useState<'active' | 'inactive' | 'all'>('active');
+  // QA-639: members by the tier of their plan. It loads apart, so the list never waits for it.
+  const memberTiers = useInsuranceMemberTiers(data?.organization?.id);
+  const tierById = memberTiers.data;
+  const [tierFilter, setTierFilter] = useState<MemberTierFilterValue>('all');
+  const inStatusTab = useMemo(
+    () => (activeFilter === 'all' ? members : members.filter((m) => m.isActive === (activeFilter === 'active'))),
+    [members, activeFilter]
+  );
   const filtered = useMemo(() => {
-    let rows = members;
-    if (activeFilter === 'active') rows = rows.filter((m) => m.isActive);
-    else if (activeFilter === 'inactive') rows = rows.filter((m) => !m.isActive);
+    let rows = inStatusTab;
+    if (tierFilter !== 'all' && tierById) rows = rows.filter((m) => (tierById[m.id] ?? 'none') === tierFilter);
     if (riskFilter !== 'all') rows = rows.filter((m) => m.riskLevel === riskFilter);
     // QA-353: extra spaces (before, after or between words) are ignored.
     const normalize = (value: string | null | undefined) => (value ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -2140,7 +2152,7 @@ export const InsuranceMembers = () => {
       rows = rows.filter((m) => [m.patientName, m.externalMemberId, m.planName].some((value) => normalize(value).includes(q)));
     }
     return rows;
-  }, [members, riskFilter, activeFilter, search]);
+  }, [inStatusTab, tierById, tierFilter, riskFilter, search]);
   const activeTabs: Array<{ id: typeof activeFilter; label: string; count: number }> = [
     { id: 'active', label: t('insurance.membersPage.tabActive'), count: activeCount },
     { id: 'inactive', label: t('insurance.membersPage.tabInactive'), count: members.length - activeCount },
@@ -2228,6 +2240,20 @@ export const InsuranceMembers = () => {
               ))}
             </div>
           </div>
+          <div className="mt-3 empty:hidden">
+            <MemberTierFilter
+              members={inStatusTab}
+              tiers={tierById}
+              loading={loading || memberTiers.loading}
+              error={memberTiers.error}
+              onRetry={memberTiers.refetch}
+              value={tierFilter}
+              onChange={(value) => {
+                setTierFilter(value);
+                setLimit(PRE_AUTH_PAGE_SIZE);
+              }}
+            />
+          </div>
         </div>
         <div className="grid grid-cols-1 gap-3 p-5 xl:grid-cols-2">
           {filtered.slice(0, limit).map((member) => (
@@ -2237,6 +2263,7 @@ export const InsuranceMembers = () => {
                   <div className="text-sm font-bold text-slate-900">{member.patientName}</div>
                   <div className="text-xs text-slate-500">
                     <span className="font-mono" dir="ltr">{member.externalMemberId}</span> · {member.planName}
+                    <MemberTierBadge tier={tierById?.[member.id]} />
                   </div>
                 </div>
                 <div className="flex shrink-0 flex-wrap justify-end gap-1">
@@ -2893,6 +2920,7 @@ export const InsuranceSettings = () => {
         </article>
       ) : null}
       <div className="space-y-5">
+        {data?.organization?.id ? <ContactDetailsCard organizationId={data.organization.id} /> : null}
         {Object.entries(grouped).map(([category, items]) => (
           <article key={category} className="rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div className="border-b border-slate-100 px-5 py-4">

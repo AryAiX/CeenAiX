@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 import type { AdminDoctorListRow } from '../../hooks';
-import type { AdminUserRow, Organization } from '../../types';
+import type { AdminSystemHealthPayload, AdminUserRow, Organization, ServiceHealthSnapshot } from '../../types';
 
 /** One query result as the admin hooks return it. */
 export const queryResult = <T,>(data: T) => ({ data, loading: false, error: null, refetch: vi.fn() });
@@ -153,3 +153,49 @@ export const adminOrganization = (overrides: Partial<Organization> = {}): Organi
     updated_at: '2026-12-01T08:00:00.000Z',
     ...overrides,
   }) as Organization;
+
+/** The services the platform monitor checks (QA-628), as the migration lists them. */
+export const monitoredServices = [
+  { key: 'web_app', category: 'core' },
+  { key: 'database', category: 'core' },
+  { key: 'sign_in', category: 'core' },
+  { key: 'file_storage', category: 'core' },
+  { key: 'live_updates', category: 'core' },
+  { key: 'ai_assistant', category: 'ai' },
+  { key: 'ai_speech', category: 'ai' },
+  { key: 'video_visits', category: 'integration' },
+  { key: 'nabidh', category: 'integration' },
+] as const;
+
+/** admin_get_system_health with every service healthy, checked `minutesAgo`, except `overrides`. */
+export const healthPayload = (
+  overrides: Record<string, Partial<ServiceHealthSnapshot>> = {},
+  minutesAgo = 2
+): AdminSystemHealthPayload => {
+  const observed = new Date(Date.now() - minutesAgo * 60_000).toISOString();
+  const rows = monitoredServices.map(
+    ({ key, category }): ServiceHealthSnapshot => ({
+      id: key,
+      service_key: key,
+      service_name: key,
+      category,
+      status: 'healthy',
+      latency_ms: 20,
+      region: null,
+      message: null,
+      observed_at: observed,
+      created_at: observed,
+      monitored: true,
+      reason_code: null,
+      checks_24h: 10,
+      checks_ok_24h: 10,
+      ...overrides[key],
+    })
+  );
+  return {
+    generatedAt: new Date().toISOString(),
+    services: rows.filter((row) => row.category === 'core'),
+    integrations: rows.filter((row) => row.category === 'integration'),
+    aiServices: rows.filter((row) => row.category === 'ai'),
+  };
+};

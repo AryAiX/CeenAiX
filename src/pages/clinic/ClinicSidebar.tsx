@@ -5,7 +5,7 @@ import { formatLocaleCurrency, formatLocaleDigits } from '../../lib/i18n-ui';
 import {
   LayoutDashboard, Stethoscope, CalendarDays, DollarSign, Settings,
   ChevronLeft, ChevronRight, LogOut, Users, BarChart2, Building2,
-  MessageSquare, Bell
+  MessageSquare, Bell, UserCog
 } from 'lucide-react';
 import { LanguageSwitcher } from '../../components/LanguageSwitcher';
 import type { ClinicPortalMeta } from './ClinicPortal';
@@ -37,6 +37,8 @@ function buildNavItems(meta: ClinicPortalMeta): NavItem[] {
     { id: 'messages',      icon: MessageSquare,   href: '/clinic/messages',      badge: meta.unreadMessages,      badgeColor: 'bg-blue-500' },
     { id: 'notifications', icon: Bell,            href: '/clinic/notifications', badge: meta.unreadNotifications, badgeColor: 'bg-red-500' },
     { id: 'analytics',     icon: BarChart2,       href: '/clinic/analytics',     section: 'insights' },
+    // QA-620 (B-C04): the team page is for the clinic admin only.
+    ...(meta.userRole === 'clinic_admin' ? [{ id: 'team', icon: UserCog, href: '/clinic/team', section: 'account' as const }] : []),
     { id: 'settings',      icon: Settings,        href: '/clinic/settings',      section: 'account' },
   ];
 }

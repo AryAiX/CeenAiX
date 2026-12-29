@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -63,15 +63,18 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('Organizations page has no data export (QA-489)', () => {
-  it('has no Export button and downloads nothing', () => {
+describe('Organizations page export (QA-489, QA-610)', () => {
+  it('has no one-click export: Export asks first and downloads nothing by itself', async () => {
     const createObjectURL = vi.fn(() => 'blob:test');
     const original = URL.createObjectURL;
     URL.createObjectURL = createObjectURL;
     try {
       renderOrgs([adminOrganization({ notes: 'Test free-text note' })]);
+      fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
 
-      expect(screen.queryByRole('button', { name: /export/i })).not.toBeInTheDocument();
+      // QA-610 (B-A01): the safe export (no notes) is tested in Portal.exports.test.tsx.
+      expect(await screen.findByRole('dialog', { name: 'Export organizations' })).toBeInTheDocument();
+      expect(rpcMock.mock.calls.some(([name]) => name === 'admin_export')).toBe(false);
       expect(createObjectURL).not.toHaveBeenCalled();
     } finally {
       URL.createObjectURL = original;

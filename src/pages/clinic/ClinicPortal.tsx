@@ -9,7 +9,7 @@ import { MESSAGES_READ_EVENT, NOTIFICATIONS_CHANGED_EVENT } from '../../lib/noti
 import ClinicSidebar from './ClinicSidebar';
 import ClinicTopBar from './ClinicTopBar';
 import { LanguageSwitcher } from '../../components/LanguageSwitcher';
-import { BarChart2, Bell, CalendarDays, DollarSign, LayoutDashboard, LogOut, MessageSquare, Settings, Stethoscope, Users, type LucideIcon } from 'lucide-react';
+import { BarChart2, Bell, CalendarDays, DollarSign, LayoutDashboard, LogOut, MessageSquare, Settings, Stethoscope, UserCog, Users, type LucideIcon } from 'lucide-react';
 import { formatLocaleDigits } from '../../lib/i18n-ui';
 import { isDhaLicenceBadgeVisible } from '../../lib/dha-licence';
 import ClinicSignOutDialog from './ClinicSignOutDialog';
@@ -22,8 +22,9 @@ import ClinicAnalytics from './ClinicAnalytics';
 import ClinicMessages from './ClinicMessages';
 import ClinicNotifications from './ClinicNotifications';
 import ClinicSettings from './ClinicSettings';
+import ClinicTeam from './ClinicTeam';
 
-type ClinicPage = 'dashboard' | 'doctors' | 'appointments' | 'patients' | 'pricing' | 'analytics' | 'messages' | 'notifications' | 'settings';
+type ClinicPage = 'dashboard' | 'doctors' | 'appointments' | 'patients' | 'pricing' | 'analytics' | 'messages' | 'notifications' | 'team' | 'settings';
 
 export interface ClinicPortalMeta {
   facilityName: string;
@@ -58,7 +59,7 @@ const defaultMeta: ClinicPortalMeta = {
 
 // QA-250: icons and the same badges as the sidebar (the phone menu showed text only, so unread
 // messages, notifications and doctors waiting for approval were invisible on phones)
-const mobileNavItems: Array<{ page: ClinicPage; href: string; icon: LucideIcon; badge?: (meta: ClinicPortalMeta) => number; badgeColor?: string }> = [
+const mobileNavItems: Array<{ page: ClinicPage; href: string; icon: LucideIcon; badge?: (meta: ClinicPortalMeta) => number; badgeColor?: string; adminOnly?: boolean }> = [
   { page: 'dashboard', href: '/clinic/dashboard', icon: LayoutDashboard },
   { page: 'doctors', href: '/clinic/doctors', icon: Stethoscope, badge: (m) => m.pendingDoctors, badgeColor: 'bg-amber-500' },
   { page: 'appointments', href: '/clinic/appointments', icon: CalendarDays, badge: (m) => m.todayApptCount, badgeColor: 'bg-teal-500' },
@@ -67,6 +68,8 @@ const mobileNavItems: Array<{ page: ClinicPage; href: string; icon: LucideIcon; 
   { page: 'messages', href: '/clinic/messages', icon: MessageSquare, badge: (m) => m.unreadMessages, badgeColor: 'bg-blue-500' },
   { page: 'notifications', href: '/clinic/notifications', icon: Bell, badge: (m) => m.unreadNotifications, badgeColor: 'bg-red-500' },
   { page: 'analytics', href: '/clinic/analytics', icon: BarChart2 },
+  // QA-620 (B-C04): the team page is for the clinic admin only.
+  { page: 'team', href: '/clinic/team', icon: UserCog, adminOnly: true },
   { page: 'settings', href: '/clinic/settings', icon: Settings },
 ];
 
@@ -78,6 +81,7 @@ function getPageFromPath(path: string): ClinicPage {
   if (path.includes('/clinic/analytics'))    return 'analytics';
   if (path.includes('/clinic/messages'))     return 'messages';
   if (path.includes('/clinic/notifications')) return 'notifications';
+  if (path.includes('/clinic/team'))         return 'team';
   if (path.includes('/clinic/settings'))     return 'settings';
   return 'dashboard';
 }
@@ -207,7 +211,7 @@ export default function ClinicPortal() {
               <LogOut size={14} className="rtl:rotate-180" aria-hidden="true" />
             </button>
           )}
-          {mobileNavItems.map((item) => {
+          {mobileNavItems.filter((item) => !item.adminOnly || portalMeta.userRole === 'clinic_admin').map((item) => {
             const active = page === item.page;
             const Icon = item.icon;
             const badge = item.badge?.(portalMeta) ?? 0;
@@ -243,6 +247,7 @@ export default function ClinicPortal() {
           {page === 'analytics'    && <ClinicAnalytics />}
           {page === 'messages'     && <ClinicMessages />}
           {page === 'notifications' && <ClinicNotifications />}
+          {page === 'team'         && <ClinicTeam />}
           {page === 'settings'     && <ClinicSettings />}
         </main>
       </div>

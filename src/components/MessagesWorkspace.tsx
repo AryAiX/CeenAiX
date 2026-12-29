@@ -40,12 +40,16 @@ import {
   trimMessageDraft,
 } from '../lib/messaging';
 import { Skeleton } from './Skeleton';
+import { AttachedFiles, AttachFileButton, MessageAttachmentList } from './messages/MessageAttachments';
+import { useMessageAttachments } from '../hooks/use-message-attachments';
+import { isMessageAttachmentsEnabled, type MessageAttachmentPickProblem } from '../lib/message-attachments';
 import { ClinicContactPicker } from './ClinicContactPicker';
 import { appointmentUi, initialsOf, ui } from './patient-ui/ui';
 import { specialtyLabel } from '../lib/specialty-label';
 
 interface MessagesWorkspaceProps {
-  role: 'patient' | 'doctor' | 'pharmacy' | 'clinic';
+  // QA-606 (B-L02): lab staff read and answer the messages they sent to ordering doctors.
+  role: 'patient' | 'doctor' | 'pharmacy' | 'clinic' | 'lab';
 }
 
 const AVATAR_GRADIENTS: readonly string[] = [
@@ -116,7 +120,16 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
   const [searchParams] = useSearchParams();
   const { t, i18n } = useTranslation('common');
   const { user } = useAuth();
-  const namespace = role === 'patient' ? 'patient.messages' : role === 'pharmacy' ? 'pharmacy.messages' : role === 'clinic' ? 'clinic.messages' : 'doctor.messages';
+  const namespace =
+    role === 'patient'
+      ? 'patient.messages'
+      : role === 'pharmacy'
+        ? 'pharmacy.messages'
+        : role === 'clinic'
+          ? 'clinic.messages'
+          : role === 'lab'
+            ? 'lab.messages'
+            : 'doctor.messages';
   const pharmacyParam = searchParams.get('pharmacy');
   const composeParam = role === 'patient'
     ? 'doctor'
@@ -125,9 +138,12 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
       : role === 'clinic'
         ? (searchParams.get('doctor') ? 'doctor' : 'patient')
         : 'patient';
-  const composeTargetId = role === 'patient'
-    ? (pharmacyParam ?? searchParams.get('doctor'))
-    : searchParams.get(composeParam);
+  // QA-606: the lab starts a conversation only from a lab order (lab_message_order_doctor), never from the URL.
+  const composeTargetId = role === 'lab'
+    ? null
+    : role === 'patient'
+      ? (pharmacyParam ?? searchParams.get('doctor'))
+      : searchParams.get(composeParam);
   const draftParam = searchParams.get('draft');
   const [searchQuery, setSearchQuery] = useState('');
   const [draft, setDraft] = useState('');
@@ -167,6 +183,25 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
     updateMessage,
     assignConversation,
   } = useMessagingHub(user?.id, conversationId ?? null);
+
+  // QA-622 / B-D02: files for the next message, and the files of sent messages.
+  const [attachedFiles, setAttachedFiles] = useState<File[]>([]);
+  const [attachProblem, setAttachProblem] = useState<MessageAttachmentPickProblem | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<{ done: number; total: number } | null>(null);
+  const messageIds = useMemo(() => messages.map((message) => message.id), [messages]);
+  const attachmentsByMessage = useMessageAttachments(activeConversationId, messageIds);
+  useEffect(() => {
+    setAttachedFiles([]);
+    setAttachProblem(null);
+  }, [activeConversationId]);
+  const pickFiles = (files: File[], problem: MessageAttachmentPickProblem | null) => {
+    setAttachedFiles(files);
+    setAttachProblem(problem);
+  };
+  const removeAttachedFile = (index: number) => {
+    setAttachedFiles((current) => current.filter((_, position) => position !== index));
+    setAttachProblem(null);
+  };
 
   // QA-014: patients start a conversation from here by picking a doctor from their care team.
   const isPatient = role === 'patient';
@@ -400,13 +435,18 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
   const submitCurrentComposer = async () => {
     const composerBody = getCurrentComposerBody();
 
-    if (!trimMessageDraft(composerBody)) {
+    if (!trimMessageDraft(composerBody) && attachedFiles.length === 0) {
       return false;
     }
 
-    const didSend = await sendMessage(composerBody);
+    const didSend =
+      attachedFiles.length > 0
+        ? await sendMessage(composerBody, attachedFiles, setUploadProgress)
+        : await sendMessage(composerBody);
 
     if (didSend) {
+      setAttachedFiles([]);
+      setAttachProblem(null);
       setDraft('');
       setDoctorComposerBody('');
       doctorComposerSelectionRef.current = null;
@@ -585,7 +625,7 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
 
     event.preventDefault();
 
-    if (!trimMessageDraft(draft)) {
+    if (!trimMessageDraft(draft) && attachedFiles.length === 0) {
       return;
     }
 
@@ -812,6 +852,15 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
           composerBorder: 'focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20',
           composerButton: 'bg-emerald-600 hover:bg-emerald-700',
           ownBubble: 'border-emerald-200 bg-emerald-600 text-white',
+        }
+      : role === 'lab'
+      ? {
+          selected: 'border-indigo-200 bg-indigo-50',
+          badge: 'bg-indigo-100 text-indigo-700',
+          button: 'from-[#0f2d4a] to-indigo-600',
+          composerBorder: 'focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/20',
+          composerButton: 'bg-indigo-600 hover:bg-indigo-700',
+          ownBubble: 'border-indigo-200 bg-indigo-600 text-white',
         }
       : role === 'pharmacy'
       ? {
@@ -1209,6 +1258,7 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
                                   }`}
                                 >
                                   {renderPatientMessageBody(message.body, isOwn)}
+                                  <MessageAttachmentList attachments={attachmentsByMessage[message.id]} isOwn={isOwn} />
                                 </div>
                               )}
                               {editingMessageId !== message.id ? (
@@ -1311,6 +1361,7 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
                   <label className="sr-only" htmlFor={`${role}-message-draft`}>
                     {t(`${namespace}.composerLabel`)}
                   </label>
+                  <AttachedFiles files={attachedFiles} problem={attachProblem} progress={uploadProgress} onRemove={removeAttachedFile} />
                   <div className="flex items-end gap-2 rounded-2xl border border-slate-200 bg-white py-1.5 pe-1.5 ps-3.5 transition focus-within:border-[#93C1F3] focus-within:shadow-[0_0_0_3px_#E3EFFD]">
                     <textarea
                       id={`${role}-message-draft`}
@@ -1322,8 +1373,13 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
                       placeholder={t(`${namespace}.composerPlaceholder`)}
                       className="max-h-[110px] min-h-[22px] flex-1 resize-none border-0 bg-transparent px-0 py-[9px] text-sm leading-normal text-slate-900 outline-none placeholder:text-slate-500 focus:outline-none focus:ring-0"
                     />
-                    {/* QA-153: no attach button (files were never uploaded; see the note on the other layout). */}
-                    <button type="submit" disabled={working || !trimMessageDraft(draft)} className={PATIENT_MSG.primary}>
+                    {/* QA-622: files are checked and stored on the server, then sent with the message. */}
+                    {isMessageAttachmentsEnabled() ? <AttachFileButton files={attachedFiles} disabled={working} onChange={pickFiles} /> : null}
+                    <button
+                      type="submit"
+                      disabled={working || (!trimMessageDraft(draft) && attachedFiles.length === 0)}
+                      className={PATIENT_MSG.primary}
+                    >
                       <Send className="h-4 w-4 rtl:-scale-x-100" aria-hidden />
                       <span>{working ? t(`${namespace}.sending`) : t(`${namespace}.send`)}</span>
                     </button>
@@ -1836,7 +1892,10 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
                         </div>
                       </div>
                     ) : (
-                      <div className="mt-2">{renderMessageBody(message.body, isOwn)}</div>
+                      <div className="mt-2">
+                        {renderMessageBody(message.body, isOwn)}
+                        <MessageAttachmentList attachments={attachmentsByMessage[message.id]} isOwn={isOwn} />
+                      </div>
                     )}
                     {/* QA-156: both sides can see that a message was changed after it was sent. */}
                     {message.edited_at && editingMessageId !== message.id ? (
@@ -1909,6 +1968,7 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
               <label className="sr-only" htmlFor={`${role}-message-draft`}>
                 {t(`${namespace}.composerLabel`)}
               </label>
+              <AttachedFiles files={attachedFiles} problem={attachProblem} progress={uploadProgress} onRemove={removeAttachedFile} />
               {role === 'doctor' ? (
                 <div className={`relative w-full rounded-2xl border border-gray-200 px-4 py-3 transition ${theme.composerBorder}`}>
                   {!doctorComposerFocused && !doctorComposerBody ? (
@@ -1964,13 +2024,11 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
               )}
 
               <div className="mt-3 flex items-center justify-between gap-3">
-                {/* QA-153: no attach button. Files were never uploaded: the other person only got
-                    "📎 file name" and the preview lived in the sender's browser. Real file sharing
-                    (secure storage + access rules) is logged for Tooraj. */}
-                <span />
+                {/* QA-622: files are checked and stored on the server, then sent with the message. */}
+                {isMessageAttachmentsEnabled() ? <AttachFileButton files={attachedFiles} disabled={working} onChange={pickFiles} /> : <span />}
                 <button
                   type="submit"
-                  disabled={working || !trimMessageDraft(getCurrentComposerBody())}
+                  disabled={working || (!trimMessageDraft(getCurrentComposerBody()) && attachedFiles.length === 0)}
                   className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-60 ${theme.composerButton}`}
                 >
                   <Send className="h-4 w-4" />
@@ -2256,12 +2314,14 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
                       ? 'bg-teal-100 text-teal-700'
                       : role === 'pharmacy'
                       ? 'bg-emerald-100 text-emerald-700'
+                      : role === 'lab'
+                      ? 'bg-indigo-100 text-indigo-700'
                       : role === 'clinic'
                       ? 'bg-cyan-100 text-cyan-700'
                       : 'bg-blue-100 text-blue-700'
                   }`}
                 >
-                  {role === 'patient'
+                  {role === 'patient' || role === 'lab'
                     ? t('messaging.roleDoctor')
                     : role === 'clinic' || role === 'pharmacy'
                       ? t('messaging.roleContact')
@@ -2284,7 +2344,7 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
                   <UserCircle2 className='h-4 w-4 shrink-0 text-gray-400' aria-hidden='true' />
                   <span className='text-gray-500'>{t('messaging.role')}</span>
                   <span className='ms-auto font-medium text-gray-800'>
-                    {role === 'patient'
+                    {role === 'patient' || role === 'lab'
                       ? t('messaging.roleHealthcareProvider')
                       : role === 'clinic' || role === 'pharmacy'
                         ? t('messaging.roleContact')
