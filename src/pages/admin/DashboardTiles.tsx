@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
-import { useAdminAiUsage, useAdminUserAccountCounts } from '../../hooks';
+import { useAdminAiUsage, useAdminUserAccountCounts, useBookedValue } from '../../hooks';
 import type { useAdminDoctorSummary } from '../../hooks';
-import { formatLocaleDigits } from '../../lib/i18n-ui';
+import { formatLocaleCurrency, formatLocaleDigits } from '../../lib/i18n-ui';
 import type { Organization } from '../../types';
 
 const ORG_KINDS = ['clinic', 'hospital', 'pharmacy', 'lab', 'insurance'] as const;
@@ -24,6 +24,8 @@ export const DashboardTiles = ({
   const { t, i18n } = useTranslation();
   const patients = useAdminUserAccountCounts('patient');
   const ai = useAdminAiUsage();
+  // QA-637 (B-A04): the booked value of real visits, labelled "not payments".
+  const booked = useBookedValue('admin', 30);
   const digits = (value: number) => formatLocaleDigits(value, i18n.language);
 
   const orgKinds = ORG_KINDS.map((kind) => ({ kind, count: organizations.filter((org) => org.kind === kind).length })).filter(
@@ -71,10 +73,26 @@ export const DashboardTiles = ({
       failed: Boolean(ai.error && !ai.data),
       waiting: ai.loading && !ai.data,
     },
+    {
+      key: 'booked',
+      value: booked.data?.current.value == null ? '—' : formatLocaleCurrency(booked.data.current.value, i18n.language),
+      caption: booked.data
+        ? [
+            t('shared.bookedValue.visits', { count: booked.data.current.visits, value: digits(booked.data.current.visits) }),
+            booked.data.current.withoutPrice > 0
+              ? t('shared.bookedValue.withoutPrice', { value: digits(booked.data.current.withoutPrice) })
+              : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        : undefined,
+      failed: Boolean(booked.error && !booked.data),
+      waiting: booked.loading && !booked.data,
+    },
   ];
 
   return (
-    <section aria-label={t('admin.portal.dashboard.tiles.label')} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <section aria-label={t('admin.portal.dashboard.tiles.label')} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
       {tiles.map((tile) => (
         <div key={tile.key} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">

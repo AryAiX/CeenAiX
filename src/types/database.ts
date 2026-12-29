@@ -133,6 +133,9 @@ export interface Appointment extends BaseRecord, SoftDeletable {
   duration_minutes: number;
   chief_complaint: string | null;
   notes: string | null;
+  /** CLN-05: price saved at booking; empty when no fee was set or the visit is older. */
+  price_amount?: number | string | null;
+  price_currency?: string | null;
 }
 
 export interface ConsultationNote extends BaseRecord, SoftDeletable {
