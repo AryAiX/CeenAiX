@@ -50,7 +50,15 @@ The database makes the shared secret itself and never shows it. Until this line 
 checked and every service shows as Unknown.
 
 Needs the `pg_cron` and `pg_net` extensions. If the migration printed a NOTICE that one is missing,
-turn it on and run the migration file again (it is safe to run twice).
+turn it on and run the migration file again (it is safe to run twice), then
+`20261225000003_admin_notifications.sql` again, because it replaces `run_platform_health_check()`.
+
+## Who is told
+
+QA-630 (`supabase/migrations/20261225000003_admin_notifications.sql`): every active super admin gets a
+notification in the admin portal when a service goes Down (once, not at every check, and at most once
+an hour for a service that keeps going up and down) and when the monitor has saved nothing for 15
+minutes (once a day). Slow services are not reported.
 
 ## Outside uptime service
 
