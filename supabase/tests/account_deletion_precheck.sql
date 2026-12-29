@@ -1,4 +1,4 @@
--- Behaviour test for 20261229000021_account_deletion_precheck.sql (QA-651): can_delete_current_user_account()
+-- Behaviour test for 20261229000002_account_deletion_precheck.sql (QA-651): can_delete_current_user_account()
 -- answers what delete_current_user_account() would do, and changes nothing.
 -- Run as the migration owner (postgres) in a database with the migrations applied:
 --   psql -v ON_ERROR_STOP=1 -f supabase/tests/account_deletion_precheck.sql

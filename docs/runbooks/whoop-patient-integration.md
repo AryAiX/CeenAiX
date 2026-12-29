@@ -69,7 +69,7 @@ Until all three are set the function answers `not_configured` and the page shows
    It needs Supabase Vault (`vault.create_secret`); `qa-589-dev-check.sql` shows `vault_ready`.
    Then `20261222000003_patient_whoop_consents` (QA-597, consent record); run it **before** deploying
    the QA-597 Edge Function, which calls `whoop_begin_connect_with_consent`.
-   Then `20261229000021_account_deletion_precheck` (QA-651); the web app works without it (as before).
+   Then `20261229000002_account_deletion_precheck` (QA-651); the web app works without it (as before).
 2. Edge Function `whoop` (listed in `scripts/non-migration-deployables.manifest.json`; the Azure deploy copies it).
 3. The web app (My Health box + `/whoop/callback`).
 4. Phone app: a new build (QA-647; the app has no over-the-air updates). Older builds still finish the
