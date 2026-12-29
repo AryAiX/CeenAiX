@@ -90,6 +90,7 @@ import { DashboardShortcuts } from './DashboardShortcuts';
 import { IncidentsRegister } from './IncidentsRegister';
 import { NabidhSection } from './NabidhSection';
 import { ReasonDialog } from './ReasonDialog';
+import { InsurerLinksSection } from './InsurerLinksSection';
 import { InsurersSection } from './InsurersSection';
 import { AdminExportButton } from './AdminExportButton';
 import { DashboardActivity } from './DashboardActivity';
@@ -2001,6 +2002,7 @@ const InsuranceView = ({ context }: { context: AdminContext }) => {
           API "degraded since 1:20 PM", revenue, members, claims). QA-508 also removed "Export",
           which downloaded that made-up list. */}
       <InsurersSection />
+      <InsurerLinksSection />
 
       <Card>
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">

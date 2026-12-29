@@ -12,6 +12,8 @@ import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import { dateTimeFormatWithNumerals, formatLocaleDigits, localePercentSign, planWordLabel, resolveLocale } from '../../lib/i18n-ui';
 import { saveTextFile } from '../../lib/save-file';
 import { useAppLook } from '../../lib/app-look';
+import { usePatientInsurerContacts } from '../../hooks/use-insurer-contact';
+import { ContactInsurerNote } from './ContactInsurerNote';
 
 type InsuranceTab = 'claims' | 'preauth' | 'benefits' | 'documents';
 type StatusFilter = 'all' | PatientInsuranceActivity['status'];
@@ -63,6 +65,10 @@ export const PatientInsurance = () => {
   const [cardActionMessage, setCardActionMessage] = useState<string | null>(null);
   const [cardPhotoLink, setCardPhotoLink] = useState<string | null>(null);
   const [contactInfoOpen, setContactInfoOpen] = useState(false);
+  const contacts = usePatientInsurerContacts(user?.id);
+  useEffect(() => {
+    if (contacts.error) console.error('[PatientInsurance] insurer contacts failed to load:', contacts.error);
+  }, [contacts.error]);
 
   const uiLang = i18n.language ?? 'en';
   const locale = resolveLocale(uiLang);
@@ -129,7 +135,7 @@ export const PatientInsurance = () => {
     });
   };
 
-  // No insurer email or phone is stored, so this only shows a message.
+  // QA-640: opens the insurer's own contact details, or what to do when there are none.
   const handleContactInsurer = () => {
     setContactInfoOpen((open) => !open);
   };
@@ -290,18 +296,13 @@ export const PatientInsurance = () => {
   const contactNote = contactInfoOpen ? (
     <div data-testid="contact-insurer-info" className={`${NAVY_NOTE} mb-3`}>
       <PathIcon name="info" size={16} className="mt-px text-[#1E3A8A]" />
-      <span className="min-w-0">
-        {memberReference ? (
-          <>
-            {t('patient.insurance.contactInsurerInfo', { insurer: `⁨${insurerName}⁩` })}{' '}
-            <span dir="ltr" className="inline-block whitespace-nowrap font-mono font-semibold text-slate-900">
-              {memberReference}
-            </span>
-          </>
-        ) : (
-          t('patient.insurance.contactInsurerInfoNoId', { insurer: `⁨${insurerName}⁩` })
-        )}
-      </span>
+      <ContactInsurerNote
+        insurerName={insurerName}
+        memberReference={memberReference}
+        contact={(primaryPlan && contacts.data?.[primaryPlan.id]) || null}
+        loading={contacts.loading}
+        failed={Boolean(contacts.error)}
+      />
     </div>
   ) : null;
 

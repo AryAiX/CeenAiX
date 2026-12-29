@@ -26,6 +26,9 @@ vi.mock('../../hooks', async (importOriginal) => {
   };
 });
 
+// QA-640: the insurer links have their own tests.
+vi.mock('./InsurerLinksSection', () => ({ InsurerLinksSection: () => null }));
+
 import * as hooks from '../../hooks';
 import { supabase } from '../../lib/supabase';
 import i18n from '../../i18n';
