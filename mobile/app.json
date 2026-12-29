@@ -61,7 +61,7 @@
         {
           "icon": "./assets/android-icon-monochrome.png",
           "color": "#0A6A96",
-          "enableRemoteNotifications": false
+          "enableRemoteNotifications": true
         }
       ],
       "expo-sharing",
