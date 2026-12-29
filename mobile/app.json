@@ -14,7 +14,7 @@
       "infoPlist": {
         "NSFaceIDUsageDescription": "CeenAiX uses Face ID to unlock your health records.",
         "NSCameraUsageDescription": "CeenAiX uses the camera for video consultations and to photograph documents such as your Emirates ID or insurance card.",
-        "NSMicrophoneUsageDescription": "CeenAiX uses the microphone during video consultations with your doctor.",
+        "NSMicrophoneUsageDescription": "CeenAiX uses the microphone during video consultations with your doctor, and to turn your voice into text when you tap the microphone in the AI Assistant.",
         "NSPhotoLibraryUsageDescription": "CeenAiX lets you choose photos of medical documents to upload to your secure records.",
         "ITSAppUsesNonExemptEncryption": false
       },

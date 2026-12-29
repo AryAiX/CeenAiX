@@ -135,6 +135,24 @@
       "notes": "Doctor AI Scribe: Azure AI Speech transcription (batch with diarization for recordings, short-audio for live chunks), Azure OpenAI SOAP note generation, and smart-suggestion extraction for consultation recordings. SUPABASE_PUBLIC_URL must be the public API origin so Azure Speech can download signed audio URLs. Optional secrets: AZURE_OPENAI_REASONING_EFFORT (reasoning deployments; live cues always use low), AZURE_SPEECH_ENDPOINT, AZURE_SPEECH_LOCALES (default en-US,ar-AE), AZURE_SPEECH_BATCH_WAIT_MS (default 40000), AI_PROVIDER, OPENAI_API_KEY (Whisper and OpenAI fallback when AI_PROVIDER=openai)."
     },
     {
+      "id": "supabase-edge-function-voice-to-text",
+      "type": "supabase-edge-function",
+      "name": "voice-to-text",
+      "path": "supabase/functions/voice-to-text",
+      "deployCommand": [
+        "supabase",
+        "functions",
+        "deploy",
+        "voice-to-text",
+        "--no-verify-jwt"
+      ],
+      "requiredSecrets": [
+        "AZURE_SPEECH_KEY",
+        "AZURE_SPEECH_REGION"
+      ],
+      "notes": "Patient AI chat microphone (QA-644): one recording of up to 60 seconds becomes text with Azure AI Speech. Checks sign-in and the AI data consent itself, stores and logs nothing. Uses the same speech secrets as consultation-scribe."
+    },
+    {
       "id": "supabase-edge-function-telemedicine-token",
       "type": "supabase-edge-function",
       "name": "telemedicine-token",
