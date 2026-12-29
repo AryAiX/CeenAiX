@@ -26,6 +26,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react';
+import { AiModelCard } from './AiModelCard';
 import {
   DhaLicenceDecisionForm,
   type DhaLicenceTarget,
@@ -2227,6 +2228,7 @@ const AiView = () => {
         <AdminExportButton kind="ai_usage" />
       </PageHeader>
       <AiUsageSection />
+      <AiModelCard />
     </div>
   );
 };
