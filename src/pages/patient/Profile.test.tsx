@@ -27,13 +27,15 @@ vi.mock('../../hooks', () => ({
 }));
 vi.mock('../../lib/auth-context', () => ({ useAuth: vi.fn() }));
 vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn(), storage: { from: vi.fn() } } }));
-vi.mock('../../components/FamilyTree', () => ({ FamilyTree: () => null }));
+vi.mock('../../components/patient/FamilyLinks', () => ({
+  FamilyLinks: ({ adding }: { adding: boolean }) => <p>{adding ? 'family form open' : 'family list'}</p>,
+}));
 vi.mock('../../components/AccountSecurityPanel', () => ({ PatientAccountSecurityBody: () => null }));
 
 /**
  * B-M11: the patient Profile page had tests for its error messages only (QA-567). These cover what
  * the page shows and saves: the summary, personal details, insurance, photos and the Emirates ID,
- * and that family members are not offered yet.
+ * and that the family section opens its form (FamilyLinks has its own tests).
  */
 const refetchProfile = vi.fn(() => Promise.resolve());
 const refetchVault = vi.fn(() => Promise.resolve());
@@ -301,14 +303,15 @@ describe('Patient Profile page (B-M11)', () => {
     expect(refetchVault).toHaveBeenCalled();
   });
 
-  it('does not offer family members yet', () => {
+  it('opens the family form from the family section', async () => {
+    const user = userEvent.setup();
     renderProfile();
+    await screen.findAllByText('O+');
 
     const family = document.getElementById('profile-family')!;
-    for (const button of within(family).getAllByRole('button', { name: /Add member/ })) {
-      expect(button).toBeDisabled();
-      expect(button).toHaveTextContent('Coming soon');
-    }
+    expect(family).toHaveTextContent('family list');
+    await user.click(within(family).getAllByRole('button', { name: /Add member/ })[0]);
+    expect(family).toHaveTextContent('family form open');
   });
 
   it('is in Arabic, with Arabic digits', async () => {
