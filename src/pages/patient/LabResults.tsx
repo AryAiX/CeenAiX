@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
-  CalendarPlus,
   Check,
   ChevronDown,
   ChevronRight,
@@ -14,7 +13,6 @@ import {
   Download,
   Eye,
   FileText,
-  Info,
   Mail,
   MessageSquare,
   Minus,
@@ -31,6 +29,7 @@ import { ToneIcon } from '../../components/patient-ui/ToneIcon';
 import { labResultsUi as lui, ui, type StatusTone } from '../../components/patient-ui/ui';
 import { StatusPill } from '../../components/patient-ui/ui-parts';
 import { usePatientLabResults } from '../../hooks';
+import { LabBookingPanel } from './LabBookingPanel';
 import type { PatientLabOrderRecord, PatientLabTrendSeries } from '../../hooks/use-patient-lab-results';
 import { useAuth } from '../../lib/auth-context';
 import {
@@ -44,7 +43,7 @@ import {
 } from '../../lib/i18n-ui';
 import { labItemDisplayStatus, summarizeLabItemForReport, type LabDisplayStatus } from '../../lib/lab-report-item';
 import { createPdfReport, drawPdfFooters, drawPdfHeader } from '../../lib/pdf-report';
-import { savePdf, saveTextFile } from '../../lib/save-file';
+import { savePdf } from '../../lib/save-file';
 import type { LabOrderItem } from '../../types';
 import { selectLabResultCitations } from '../../lib/medical-citations';
 import { MedicalSources } from '../../components/ai/MedicalSources';
@@ -452,10 +451,6 @@ export const PatientLabResults: React.FC = () => {
   const [activeTab, setActiveTab] = useState<LabTab>('recent');
   const [expandedTests, setExpandedTests] = useState<string[]>([]);
   const [expandedVisits, setExpandedVisits] = useState<string[]>([]);
-  const [showBookingForm, setShowBookingForm] = useState(false);
-  const [bookingDate, setBookingDate] = useState('');
-  const [bookingTime, setBookingTime] = useState('08:00');
-  const [bookingConfirmed, setBookingConfirmed] = useState(false);
   const [historyFilter, setHistoryFilter] = useState<'all' | 'abnormal' | 'normal'>('all');
   const [historySort, setHistorySort] = useState<'newest' | 'oldest'>('newest');
   const [previewOrder, setPreviewOrder] = useState<PatientLabOrderRecord | null>(null);
@@ -1080,78 +1075,6 @@ export const PatientLabResults: React.FC = () => {
       );
     }
 
-    if (bookingConfirmed && upcomingPrimary) {
-      const rows: Array<[string, React.ReactNode]> = [
-        [t('patient.labResults.upcomingConfirmedLab'), upcomingPrimary.labName ?? t('patient.labResults.labNotAssigned')],
-        [t('patient.labResults.upcomingConfirmedDate'), bookingDate || '—'],
-        [t('patient.labResults.upcomingConfirmedTime'), bookingTime],
-      ];
-      if (upcomingPrimary.labAddress) rows.push([t('patient.labResults.upcomingConfirmedAddress'), upcomingPrimary.labAddress]);
-      if (upcomingPrimary.lab_order_code) rows.push([t('patient.labResults.upcomingConfirmedRef'), upcomingPrimary.lab_order_code]);
-      return (
-        <div className={`${BOX} mx-auto mb-3 max-w-xl p-5 text-center`}>
-          <div className="grid justify-items-center gap-1.5">
-            <ToneIcon name="check" hue="green" size={56} />
-            <b className="mt-1.5 text-[17px] font-bold text-slate-900">{plain(t('patient.labResults.upcomingConfirmedTitle'))}</b>
-          </div>
-          <div className="mt-4 text-start">
-            {rows.map(([label, value]) => (
-              <div key={label} className="flex justify-between gap-2.5 border-t border-slate-100 py-2 text-sm">
-                <span className="text-slate-500">{label}</span>
-                <b className="font-bold text-slate-900">{value}</b>
-              </div>
-            ))}
-          </div>
-          {upcomingPrimary.fasting_required ? (
-            <Note tone="violet" className="mt-3 text-start" icon={<Clock className="mt-px h-4 w-4 shrink-0" aria-hidden="true" />}>
-              {plain(t('patient.labResults.upcomingFastingReminder'))}
-            </Note>
-          ) : null}
-          <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => {
-                if (!upcomingPrimary) return;
-                const start = upcomingPrimary.due_by ? new Date(upcomingPrimary.due_by) : new Date();
-                const end = new Date(start.getTime() + 60 * 60 * 1000);
-                const toIcs = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-                const icsContent = [
-                  'BEGIN:VCALENDAR',
-                  'VERSION:2.0',
-                  'PRODID:-//CeenAiX//LabResults//EN',
-                  'BEGIN:VEVENT',
-                  `UID:lab-${upcomingPrimary.id}@ceenaix`,
-                  `DTSTAMP:${toIcs(new Date())}`,
-                  `DTSTART:${toIcs(start)}`,
-                  `DTEND:${toIcs(end)}`,
-                  `SUMMARY:Lab Tests at ${upcomingPrimary.labName ?? 'Lab'}`,
-                  `DESCRIPTION:${upcomingPrimary.parentItems.map((i) => i.test_name).join(', ')}`,
-                  `LOCATION:${upcomingPrimary.labAddress ?? upcomingPrimary.labCity ?? ''}`,
-                  'END:VEVENT',
-                  'END:VCALENDAR',
-                ].join('\r\n');
-                void saveTextFile(icsContent, `lab-booking-${upcomingPrimary.id}.ics`, 'text/calendar').catch(() => undefined);
-              }}
-              className={lui.btnPrimary}
-            >
-              <CalendarPlus className="h-4 w-4" />
-              {t('patient.labResults.upcomingAddToCalendar')}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setBookingConfirmed(false);
-                setActiveTab('recent');
-              }}
-              className={ui.btnSecondary}
-            >
-              {t('patient.labResults.upcomingBackToResults')}
-            </button>
-          </div>
-        </div>
-      );
-    }
-
     return (
       <div>
         {upcomingOrders.map((order) => {
@@ -1287,56 +1210,8 @@ export const PatientLabResults: React.FC = () => {
                 ) : null}
               </div>
 
-              {showBookingForm ? (
-                <div className={`${BOX} mt-3`}>
-                  <div className="px-4 pt-4">
-                    <h2 className={`${ui.sectionTitle}`}>{t('patient.labResults.upcomingBookingFormTitle')}</h2>
-                  </div>
-                  <div className="grid gap-3 px-4 pb-4 pt-3">
-                    <label className="grid gap-1.5">
-                      <span className="text-sm font-semibold text-slate-700">{t('patient.labResults.upcomingPreferredDate')}</span>
-                      <input
-                        type="date"
-                        value={bookingDate}
-                        onChange={(event) => setBookingDate(event.target.value)}
-                        className={ui.input}
-                      />
-                    </label>
-                    <label className="grid gap-1.5">
-                      <span className="text-sm font-semibold text-slate-700">{t('patient.labResults.upcomingPreferredTime')}</span>
-                      <select value={bookingTime} onChange={(event) => setBookingTime(event.target.value)} className={ui.select}>
-                        {Array.from({ length: 28 }).map((_, i) => {
-                          const totalMinutes = 7 * 60 + i * 30;
-                          const hours = Math.floor(totalMinutes / 60);
-                          const minutes = totalMinutes % 60;
-                          const value = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
-                          return (
-                            <option key={value} value={value}>
-                              {value}
-                            </option>
-                          );
-                        })}
-                      </select>
-                    </label>
-                    <Note tone="violet" icon={<Info className="mt-px h-4 w-4 shrink-0" aria-hidden="true" />}>
-                      {t('patient.labResults.bookingComingSoonNote')}
-                    </Note>
-                    <div className="flex justify-end">
-                      <button type="button" onClick={() => navigate('/patient/messages')} className={`${lui.btnPrimary} max-sm:w-full`}>
-                        {t('patient.labResults.upcomingConfirmBtn')}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="mt-3 flex justify-end">
-                  <button type="button" onClick={() => setShowBookingForm(true)} className={`${lui.btnPrimary} max-sm:w-full`}>
-                    {order.labName
-                      ? plain(t('patient.labResults.upcomingBookCta', { labName: order.labName }))
-                      : plain(t('patient.labResults.upcomingBookCtaNoLab'))}
-                  </button>
-                </div>
-              )}
+              {/* QA-625 (B-M10): book one of the lab's 2-hour windows. */}
+              <LabBookingPanel order={order} />
             </div>
           );
         })}

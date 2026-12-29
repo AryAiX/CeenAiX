@@ -321,8 +321,7 @@ describe('PatientPrescriptions', () => {
     expect(screen.getAllByText(/Needs dose-level confirmation|Scheduled/i).length).toBeGreaterThan(0);
 
     await user.click(screen.getByRole('tab', { name: /Reminders/i }));
-    expect(await screen.findByText('Active reminders')).toBeInTheDocument();
-    expect(screen.getAllByText(/This reminder is inferred/i).length).toBeGreaterThan(0);
+    expect(await screen.findByRole('heading', { name: 'Medicine reminders' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('tab', { name: /Costs & Coverage/i }));
     expect(await screen.findByText('Coverage breakdown')).toBeInTheDocument();

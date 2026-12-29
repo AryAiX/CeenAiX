@@ -45,7 +45,7 @@ const fetchPage = async <Row,>(
  */
 export function useAdminPagedList<Row extends Record<string, unknown>>(
   rpcName: string,
-  params: Record<string, string | null>,
+  params: Record<string, string | string[] | null>,
   rowKey: keyof Row
 ): AdminPagedList<Row> {
   const paramsKey = JSON.stringify(params);

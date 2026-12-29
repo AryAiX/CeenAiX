@@ -12,6 +12,7 @@ import { AdminChangeNotSavedError } from '../../hooks';
  * QA-502: reasons from admin_record_incident / admin_update_incident.
  * QA-509: reasons from admin_set_insurance_plan_active / admin_upsert_insurance_plan.
  * QA-510: reasons from admin_upsert_insurance_plan (plan form).
+ * QA-639: reasons from admin_save_insurance_plan (plan form with the tier).
  */
 const KNOWN_REASONS: Array<{ match: string; key: string }> = [
   { match: 'A reason is required', key: 'admin.portal.errors.reasonRequired' },
@@ -51,13 +52,20 @@ const KNOWN_REASONS: Array<{ match: string; key: string }> = [
   { match: 'Unknown incident status', key: 'admin.portal.errors.incidentStatus' },
   { match: 'The detection time is in the future', key: 'admin.portal.errors.incidentFuture' },
   { match: 'Affected records cannot be negative', key: 'admin.portal.errors.incidentAffected' },
+  // QA-641: admin_set_lab_viewer_address.
+  { match: 'viewer address is not valid', key: 'admin.portal.viewerAddresses.invalid' },
+  { match: 'Laboratory not found', key: 'admin.portal.viewerAddresses.errorNoLab' },
   { match: 'Incident not found', key: 'admin.portal.errors.incidentNotFound' },
   { match: 'The plan already has this status', key: 'admin.portal.errors.samePlanStatus' },
   { match: 'Use Activate or Deactivate', key: 'admin.portal.errors.planStatusByButton' },
   { match: 'Insurance plan not found', key: 'admin.portal.errors.planNotFound' },
+  // QA-640: admin_set_insurer_company_link.
+  { match: 'Choose an active insurer', key: 'admin.portal.insurerLinks.errorNotActive' },
+  { match: 'No plan has this insurer name', key: 'admin.portal.insurerLinks.errorNoPlan' },
   { match: 'Plan name is required', key: 'admin.portal.errors.planNameRequired' },
   { match: 'Provider company is required', key: 'admin.portal.errors.planProviderRequired' },
   { match: 'Co-pay percentage must be between 0 and 100', key: 'admin.portal.plans.form.coPayInvalid' },
+  { match: 'Unknown plan tier', key: 'admin.portal.errors.planTierUnknown' },
   { match: 'Only super_admin users', key: 'admin.portal.errors.noPermission' },
 ];
 

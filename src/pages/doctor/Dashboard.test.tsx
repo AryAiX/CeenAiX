@@ -31,6 +31,7 @@ const dashboard = (overrides: Partial<DoctorDashboardData> = {}): DoctorDashboar
   totalPatients: 0,
   todayAppointments: 0,
   completedTodayAppointments: 0,
+  bookedToday: { value: null, visits: 0, withoutPrice: 0 },
   remainingTodayAppointments: 0,
   inProgressAppointments: 0,
   unreadMessages: 0,
@@ -240,24 +241,30 @@ describe('DoctorDashboard cards and links (QA-184)', () => {
     await i18n.changeLanguage('en');
   });
 
-  it('shows earnings as an estimate from completed visits, with the projection, like the Earnings page', () => {
+  it('shows the booked value of today from the saved prices, not from the current fee (QA-637)', () => {
     withAuth(300);
-    renderWith(dashboard({ todayAppointments: 4, completedTodayAppointments: 1 }));
+    renderWith(
+      dashboard({ todayAppointments: 4, completedTodayAppointments: 1, bookedToday: { value: 750, visits: 4, withoutPrice: 1 } })
+    );
 
     const card = screen.getByTestId('metric-revenue-today');
-    expect(plain(card.textContent)).toContain('AED 300');
-    expect(plain(card.textContent)).toContain('Projected for today: AED 1,200');
+    expect(plain(card.textContent)).toContain('Booked value today (not payments)');
+    expect(plain(card.textContent)).toContain('AED 750');
+    expect(plain(card.textContent)).toContain('4 visits · Without a saved price: 1');
+    expect(plain(card.textContent)).not.toContain('AED 300');
     expect(screen.queryByText('Revenue Today')).not.toBeInTheDocument();
 
     fireEvent.click(card);
     expect(screen.getByTestId('where')).toHaveTextContent('/doctor/earnings');
   });
 
-  it('says the fee is missing instead of "AED --"', () => {
-    withAuth(null);
-    renderWith(dashboard({ todayAppointments: 2 }));
-    expect(screen.getByText("Your consultation fee isn't set, so earnings can't be estimated yet.")).toBeInTheDocument();
-    expect(screen.queryByText('AED --')).not.toBeInTheDocument();
+  it('shows a dash when no price was saved, even if the doctor has a fee now', () => {
+    withAuth(300);
+    renderWith(dashboard({ todayAppointments: 2, bookedToday: { value: null, visits: 2, withoutPrice: 2 } }));
+    const card = screen.getByTestId('metric-revenue-today');
+    expect(card).toHaveTextContent('—');
+    expect(card).toHaveTextContent('Without a saved price: 2');
+    expect(card).not.toHaveTextContent('AED');
   });
 
   it('no longer shows a "Review" badge on Prescriptions written for unrelated reviews', () => {

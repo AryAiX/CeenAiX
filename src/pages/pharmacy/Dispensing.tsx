@@ -5,6 +5,7 @@ import type { TFunction } from 'i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronDown, FileText, MessageSquare, Play, Search, X } from 'lucide-react';
 import { PharmacyLoadError } from './PharmacyLoadError';
+import { PharmacyNewPrescriptionsBanner } from './PharmacyNewPrescriptionsBanner';
 import { OpsShell } from '../../components/OpsShell';
 import { MedicationChangeStatusBadge } from '../../components/medication-change/MedicationChangeBadges';
 import {
@@ -22,6 +23,7 @@ import type { MedicationChangeRequest } from '../../types';
 import { useAuth } from '../../lib/auth-context';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import { useIsPhone } from '../../hooks/use-is-phone';
+import { PharmacyScanButton } from './PharmacyScanButton';
 import { formatLocaleCurrency, formatLocaleDigits, formatRelativeTime } from '../../lib/i18n-ui';
 import {
   clinicDateKey,
@@ -757,6 +759,16 @@ export const PharmacyDispensing = () => {
       variant="pharmacy"
     >
       <PharmacyLoadError error={error} onRetry={() => void refetch()} />
+      {/* QA-602 (B-P04): prescriptions that arrived while the page is open */}
+      <PharmacyNewPrescriptionsBanner
+        organizationId={data?.organization?.id}
+        queue={data?.queue}
+        onRefresh={() => {
+          setNowMs(Date.now());
+          void refetch();
+        }}
+        className="mx-6 mt-4"
+      />
         <div className="relative flex min-h-full flex-col overflow-y-auto bg-slate-50">
         {actionError ? (
           <div
@@ -809,6 +821,15 @@ export const PharmacyDispensing = () => {
               </button>
             ) : null}
           </div>
+
+          {/* QA-626 (B-P01): scan the prescription's QR code; finds it only in this list. */}
+          <PharmacyScanButton
+            prescriptionIds={rows.map((row) => row.id)}
+            onFound={(prescriptionId) => {
+              setFilter('all');
+              setSearch(prescriptionId);
+            }}
+          />
 
           <div className="flex flex-wrap items-center gap-1.5">
             {FILTER_KEYS.map((key) => (
