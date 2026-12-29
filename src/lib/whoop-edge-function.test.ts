@@ -40,6 +40,8 @@ const createFakeDb = (opts: { flag?: boolean; tokens?: Stored | null; claimWins?
     consents: [] as Array<{ patientId: string; version: string; language: string }>,
     calls: [] as Array<{ fn: string; args: Record<string, unknown> }>,
     onClaimLost: null as null | (() => void),
+    /** Runs just before a claim succeeds, like another request finishing its refresh in between. */
+    onClaimWon: null as null | (() => void),
     /** Makes the next database call throw, like an unexpected library error. */
     onUnexpected: null as null | (() => void),
   };
@@ -85,7 +87,8 @@ const createFakeDb = (opts: { flag?: boolean; tokens?: Stored | null; claimWins?
           error: null,
         };
       case 'whoop_claim_refresh':
-        if (!state.claimWins) state.onClaimLost?.();
+        if (state.claimWins) state.onClaimWon?.();
+        else state.onClaimLost?.();
         return { data: state.claimWins, error: null };
       case 'whoop_delete_connection': {
         const had = state.tokens !== null;
@@ -409,6 +412,17 @@ describe('WHOOP Edge Function: connect', () => {
     expect(db.state.tokens).toBeNull();
   });
 
+  it('complete is refused when the feature was turned off after start', async () => {
+    const { call, db, whoop } = setup();
+    await call({ action: 'start', consent: CONSENT });
+    db.state.flag = false;
+    const { body, response } = await call({ action: 'complete', code: 'c', state: 'random-state-0123456789' });
+    expect(response.status).toBe(403);
+    expect(body).toEqual({ success: false, code: 'not_available' });
+    expect(whoop.calls).toEqual([]);
+    expect(db.state.tokens).toBeNull();
+  });
+
   it('complete saves nothing when WHOOP sends no refresh token (offline scope missing)', async () => {
     const { call, db } = setup({
       whoop: { 'POST /oauth/oauth2/token': () => jsonResponse({ access_token: 'a', expires_in: 3600 }) },
@@ -523,6 +537,18 @@ describe('WHOOP Edge Function: data', () => {
   it('waits for a refresh already running elsewhere instead of using the single-use refresh token twice', async () => {
     const { call, db, whoop } = setup({ db: { tokens: expiredTokens(), claimWins: false } });
     db.state.onClaimLost = () => {
+      db.state.tokens = { access: 'access-from-other-request', refresh: 'refresh-x', expiresAt: NOW + 3_600_000 };
+    };
+    const { response } = await call({ action: 'data' });
+    expect(response.status).toBe(200);
+    expect(whoop.calls.some((c) => c.url.pathname === '/oauth/oauth2/token')).toBe(false);
+    const dataCalls = whoop.calls.filter((c) => c.url.pathname.startsWith('/developer/'));
+    expect(dataCalls.every((c) => new Headers(c.init.headers).get('Authorization') === 'Bearer access-from-other-request')).toBe(true);
+  });
+
+  it('does not send a spent refresh token when another request refreshed just before the claim', async () => {
+    const { call, db, whoop } = setup({ db: { tokens: expiredTokens() } });
+    db.state.onClaimWon = () => {
       db.state.tokens = { access: 'access-from-other-request', refresh: 'refresh-x', expiresAt: NOW + 3_600_000 };
     };
     const { response } = await call({ action: 'data' });

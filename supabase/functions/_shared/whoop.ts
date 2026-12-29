@@ -274,6 +274,12 @@ export const createWhoopHandler = (deps: WhoopHandlerDeps) => {
   const wait = deps.wait ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const log = deps.log ?? ((message: string, detail?: unknown) => console.error(message, detail));
 
+  const featureEnabled = async (): Promise<boolean> => {
+    const { data, error } = await deps.rpc('whoop_feature_enabled', {});
+    if (error) throw new WhoopFlowError('server_error', 500, `whoop_feature_enabled: ${error.message ?? ''}`);
+    return data === true;
+  };
+
   const readTokens = async (patientId: string): Promise<StoredTokens | null> => {
     const { data, error } = await deps.rpc('whoop_get_tokens', { p_patient_id: patientId });
     if (error) throw new WhoopFlowError('server_error', 500, `whoop_get_tokens: ${error.message ?? ''}`);
@@ -350,9 +356,15 @@ export const createWhoopHandler = (deps: WhoopHandlerDeps) => {
       throw new WhoopFlowError('busy', 503, 'refresh still running elsewhere');
     }
 
+    // Another request may have finished its refresh between our read and our claim. Its refresh token
+    // replaced the one we read, which is now spent: read again and use what is stored now.
+    const current = await readTokens(patientId);
+    if (!current) throw new WhoopFlowError('not_connected', 404);
+    if (current.accessToken !== tokens.accessToken) return current.accessToken;
+
     const refreshed = await postToken(config, {
       grant_type: 'refresh_token',
-      refresh_token: tokens.refreshToken,
+      refresh_token: current.refreshToken,
       scope: 'offline',
     });
     await saveTokens(patientId, refreshed);
@@ -493,6 +505,8 @@ export const createWhoopHandler = (deps: WhoopHandlerDeps) => {
         const code = typeof body.code === 'string' ? body.code.trim() : '';
         if (!state || state.length > 200) return fail('invalid_state', 400);
         if (!code || code.length > 2048) return fail('invalid_code', 400);
+        // The flag may have been turned off after 'start': then nothing new is connected.
+        if (!(await featureEnabled())) return fail('not_available', 403);
 
         const { data, error } = await deps.rpc('whoop_consume_state', { p_state: state });
         if (error) throw new WhoopFlowError('server_error', 500, `whoop_consume_state: ${error.message ?? ''}`);
@@ -511,9 +525,7 @@ export const createWhoopHandler = (deps: WhoopHandlerDeps) => {
       }
 
       // action === 'data'
-      const { data: enabled, error: flagError } = await deps.rpc('whoop_feature_enabled', {});
-      if (flagError) throw new WhoopFlowError('server_error', 500, `whoop_feature_enabled: ${flagError.message ?? ''}`);
-      if (enabled !== true) return fail('not_available', 403);
+      if (!(await featureEnabled())) return fail('not_available', 403);
       const days = await readDays(config, patientId);
       return json({ success: true, days });
     } catch (error) {
