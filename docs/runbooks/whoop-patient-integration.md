@@ -69,6 +69,7 @@ Until all three are set the function answers `not_configured` and the page shows
    It needs Supabase Vault (`vault.create_secret`); `qa-589-dev-check.sql` shows `vault_ready`.
    Then `20261222000003_patient_whoop_consents` (QA-597, consent record); run it **before** deploying
    the QA-597 Edge Function, which calls `whoop_begin_connect_with_consent`.
+   Then `20261229000021_account_deletion_precheck` (QA-651); the web app works without it (as before).
 2. Edge Function `whoop` (listed in `scripts/non-migration-deployables.manifest.json`; the Azure deploy copies it).
 3. The web app (My Health box + `/whoop/callback`).
 4. Phone app: a new build (QA-647; the app has no over-the-air updates). Older builds still finish the
@@ -103,8 +104,10 @@ sees the box with only a Disconnect button.
 
 ## Known limits
 
-- Deleting the CeenAiX account first revokes a connected WHOOP at WHOOP, then deletes the account, the
-  connection, its tokens and the consent records (QA-597). If WHOOP cannot be reached at that moment,
+- Deleting the CeenAiX account first asks the database whether the deletion will go through
+  (`can_delete_current_user_account()`, QA-651: it runs the real deletion and rolls it back). Only then
+  it revokes a connected WHOOP at WHOOP and deletes the account, the connection, its tokens and the
+  consent records (QA-597). A refused deletion leaves WHOOP connected. If WHOOP cannot be reached at that moment,
   the account is still deleted (with the stored key); the patient can then remove CeenAiX in the WHOOP app.
 - No live heart rate: WHOOP's API does not offer it.
 - On a computer, a patient whose CeenAiX sign-in ended while on WHOOP sees "Finish in the CeenAiX app";

@@ -8,6 +8,7 @@ import { supabase } from '../lib/supabase';
 import { PatientAccountSecurityBody } from './AccountSecurityPanel';
 
 // QA-597: deleting the CeenAiX account also revokes a connected WHOOP at WHOOP (Parnia, 22 Dec 2026).
+// QA-651: but only once the database says the deletion will go through (Tooraj, 29 Dec 2026).
 
 vi.mock('../lib/supabase', () => ({
   supabase: {
@@ -26,6 +27,7 @@ let calls: string[];
 let connected: boolean;
 let statusFails: boolean;
 let disconnectFails: boolean;
+let canDelete: boolean | 'fails';
 
 beforeEach(async () => {
   await i18n.changeLanguage('en');
@@ -33,6 +35,7 @@ beforeEach(async () => {
   connected = true;
   statusFails = false;
   disconnectFails = false;
+  canDelete = true;
   vi.mocked(useAuth).mockReturnValue({ updatePassword: vi.fn(), signOut } as never);
   rpcMock.mockImplementation((async (fn: string) => {
     calls.push(`rpc:${fn}`);
@@ -40,6 +43,11 @@ beforeEach(async () => {
       return statusFails
         ? { data: null, error: { message: 'function whoop_connection_status does not exist' } }
         : { data: [{ enabled: true, connected, connected_at: connected ? '2026-12-20T08:00:00Z' : null }], error: null };
+    }
+    if (fn === 'can_delete_current_user_account') {
+      return canDelete === 'fails'
+        ? { data: null, error: { message: 'function can_delete_current_user_account does not exist' } }
+        : { data: canDelete, error: null };
     }
     if (fn === 'delete_current_user_account') return { data: null, error: null };
     return { data: null, error: { message: 'unexpected' } };
@@ -58,7 +66,7 @@ afterEach(() => {
   signOut.mockClear();
 });
 
-const deleteAccount = async () => {
+const pressDelete = async () => {
   const user = userEvent.setup();
   render(
     <MemoryRouter>
@@ -68,30 +76,54 @@ const deleteAccount = async () => {
   await user.type(screen.getByPlaceholderText('Type "DELETE" to continue'), 'DELETE');
   await user.click(screen.getByRole('button', { name: 'Delete account' }));
   await user.click(screen.getByRole('button', { name: 'Confirm permanent deletion' }));
+};
+
+const deleteAccount = async () => {
+  await pressDelete();
   await waitFor(() => expect(signOut).toHaveBeenCalled());
 };
 
 describe('Account deletion and WHOOP (QA-597)', () => {
   it('revokes a connected WHOOP before the account is deleted', async () => {
     await deleteAccount();
-    expect(calls).toEqual(['rpc:whoop_connection_status', 'invoke:whoop:disconnect', 'rpc:delete_current_user_account']);
+    expect(calls).toEqual(['rpc:can_delete_current_user_account', 'rpc:whoop_connection_status', 'invoke:whoop:disconnect', 'rpc:delete_current_user_account']);
   });
 
   it('does not call WHOOP when the patient never connected it', async () => {
     connected = false;
     await deleteAccount();
-    expect(calls).toEqual(['rpc:whoop_connection_status', 'rpc:delete_current_user_account']);
+    expect(calls).toEqual(['rpc:can_delete_current_user_account', 'rpc:whoop_connection_status', 'rpc:delete_current_user_account']);
   });
 
   it('still deletes the account when the WHOOP revoke fails', async () => {
     disconnectFails = true;
     await deleteAccount();
-    expect(calls).toEqual(['rpc:whoop_connection_status', 'invoke:whoop:disconnect', 'rpc:delete_current_user_account']);
+    expect(calls).toEqual(['rpc:can_delete_current_user_account', 'rpc:whoop_connection_status', 'invoke:whoop:disconnect', 'rpc:delete_current_user_account']);
   });
 
   it('still deletes the account where WHOOP is not set up at all', async () => {
     statusFails = true;
     await deleteAccount();
-    expect(calls).toEqual(['rpc:whoop_connection_status', 'rpc:delete_current_user_account']);
+    expect(calls).toEqual(['rpc:can_delete_current_user_account', 'rpc:whoop_connection_status', 'rpc:delete_current_user_account']);
+  });
+
+  it('keeps WHOOP connected when the account cannot be deleted (QA-651)', async () => {
+    canDelete = false;
+    await pressDelete();
+    expect(await screen.findByText(/can't be deleted here because it has care records/)).toBeInTheDocument();
+    expect(calls).toEqual(['rpc:can_delete_current_user_account']);
+    expect(invokeMock).not.toHaveBeenCalled();
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
+  it('works as before where the check is not available yet (QA-651)', async () => {
+    canDelete = 'fails';
+    await deleteAccount();
+    expect(calls).toEqual([
+      'rpc:can_delete_current_user_account',
+      'rpc:whoop_connection_status',
+      'invoke:whoop:disconnect',
+      'rpc:delete_current_user_account',
+    ]);
   });
 });

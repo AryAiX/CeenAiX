@@ -1243,6 +1243,7 @@
     "deleteButton": "Delete account",
     "deletingAccount": "Deleting account...",
     "errorTypeDelete": "Type DELETE to confirm account deletion.",
+    "errorCannotSelfDelete": "Your account can't be deleted here because it has care records, such as appointments or health records. Please contact support.",
     "confirmDeleteDialog": "Delete this account now? This cannot be undone. Accounts with clinical or shared care data cannot self-delete.",
     "confirmDeleteButton": "Confirm permanent deletion"
   },
