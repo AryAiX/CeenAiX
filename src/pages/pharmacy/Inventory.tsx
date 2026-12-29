@@ -22,6 +22,7 @@ import { clinicTodayKey, formatClinicDate } from '../../lib/clinic-booking-time'
 import { downloadCsv } from '../../lib/csv-export';
 import { PHARMACY_NAV_ITEMS, pharmacyNavCounts } from './navItems';
 import { inventoryStockStatus } from './inventory-status';
+import { CorrectStockDialog, ReceiveStockDialog } from './StockDialogs';
 
 type FilterType =
   | 'all'
@@ -213,6 +214,11 @@ export const PharmacyInventory = () => {
     }
   }, [searchParams]);
   const [exportError, setExportError] = useState<string | null>(null);
+  // QA-624 / B-P07: staff receive stock and correct a batch (with a reason) themselves.
+  const [receiveOpen, setReceiveOpen] = useState(false);
+  const [correctTarget, setCorrectTarget] = useState<{ itemId: string; batch: PharmacyInventoryBatch } | null>(null);
+  const [stockNotice, setStockNotice] = useState<string | null>(null);
+  const correctItem = correctTarget ? (data?.inventory ?? []).find((entry) => entry.id === correctTarget.itemId) ?? null : null;
   const rows = useMemo(() => toInventoryRows(data?.inventory ?? []), [data?.inventory]);
 
   const counts = useMemo(
@@ -407,6 +413,9 @@ export const PharmacyInventory = () => {
               <th scope="col" className="px-3 py-2 text-start font-semibold">{t('pharmacy.inventory.batchColumn.expiry', { defaultValue: 'Expiry' })}</th>
               <th scope="col" className="px-3 py-2 text-start font-semibold">{t('pharmacy.inventory.batchColumn.received', { defaultValue: 'Received' })}</th>
               <th scope="col" className="px-3 py-2 text-start font-semibold">{t('pharmacy.inventory.batchColumn.state', { defaultValue: 'State' })}</th>
+              <th scope="col" className="px-3 py-2 text-start font-semibold">
+                <span className="sr-only">{t('pharmacyStock.correct.column')}</span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -428,6 +437,19 @@ export const PharmacyInventory = () => {
                       defaultValue: BATCH_STATE[batch.state].label,
                     })}
                   </span>
+                </td>
+                <td className="px-3 py-2 text-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStockNotice(null);
+                      setCorrectTarget({ itemId: item.id, batch });
+                    }}
+                    aria-label={t('pharmacyStock.correct.openFor', { batch: batch.batchNumber })}
+                    className="rounded-md border border-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-50"
+                  >
+                    {t('pharmacyStock.correct.open')}
+                  </button>
                 </td>
               </tr>
             ))}
@@ -519,13 +541,52 @@ export const PharmacyInventory = () => {
           </div>
         </div>
 
-        {/* QA-268: there is no stock receiving in the portal yet; "Receive Stock" only opened Messages. */}
-        <p role="note" className="mx-6 mb-3 text-[12px] text-slate-500">
-          {t('pharmacy.inventory.adminNote', {
-            defaultValue:
-              'Stock and batches are updated by a CeenAiX administrator. Use "Email reorder" to send a reorder request to your supplier.',
-          })}
-        </p>
+        {/* QA-624: staff receive stock here; dispensing takes it, earliest expiry first. */}
+        <div className="mx-6 mb-3 flex flex-wrap items-center justify-between gap-2">
+          <p role="note" className="text-[12px] text-slate-500">
+            {t('pharmacyStock.inventoryNote')}
+          </p>
+          <button
+            type="button"
+            disabled={!data?.organization?.id}
+            onClick={() => {
+              setStockNotice(null);
+              setReceiveOpen(true);
+            }}
+            className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+          >
+            {t('pharmacyStock.receive.open')}
+          </button>
+        </div>
+        {stockNotice ? (
+          <div className="mx-6 mb-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">
+            {stockNotice}
+          </div>
+        ) : null}
+        {receiveOpen && data?.organization?.id ? (
+          <ReceiveStockDialog
+            organizationId={data.organization.id}
+            items={data.inventory ?? []}
+            onClose={() => setReceiveOpen(false)}
+            onSaved={() => {
+              setReceiveOpen(false);
+              setStockNotice(t('pharmacyStock.receive.saved'));
+              refetch();
+            }}
+          />
+        ) : null}
+        {correctTarget && correctItem ? (
+          <CorrectStockDialog
+            item={correctItem}
+            batch={correctTarget.batch}
+            onClose={() => setCorrectTarget(null)}
+            onSaved={() => {
+              setCorrectTarget(null);
+              setStockNotice(t('pharmacyStock.correct.saved'));
+              refetch();
+            }}
+          />
+        ) : null}
 
         {exportError ? (
           <div className="mx-6 mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">

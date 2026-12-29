@@ -13,6 +13,10 @@ vi.mock('../../hooks', async (importOriginal) => {
   return { ...actual, useImagingStudies: vi.fn(), usePatientInsurance: vi.fn() };
 });
 vi.mock('../../lib/auth-context', () => ({ useAuth: vi.fn() }));
+// QA-640: these tests are not about the insurer's contact details.
+vi.mock('../../hooks/use-insurer-contact', () => ({
+  usePatientInsurerContacts: () => ({ data: {}, loading: false, error: null, refetch: () => undefined }),
+}));
 
 const RAW = 'permission denied for table imaging_studies';
 

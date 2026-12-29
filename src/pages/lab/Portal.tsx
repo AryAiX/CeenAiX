@@ -24,10 +24,13 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useIsPhone } from '../../hooks/use-is-phone';
+import { LabScanButton } from './LabScanButton';
 import { useAuth } from '../../lib/auth-context';
 import { clinicTodayKey, formatClinicTime } from '../../lib/clinic-booking-time';
 import { CLINIC_TIME_ZONE, calendarDayKeyInTimeZone, formatLocaleDigits, formatRelativeTime } from '../../lib/i18n-ui';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
+import { EquipmentUptimeLine } from './EquipmentUptime';
+import { useLabEquipmentUptime, type LabEquipmentUptime } from './equipment-uptime';
 import { useLabOpsActions, useLabOpsPortal, useLabUnreadNotifications } from '../../hooks';
 import type {
   LabPortalCriticalValue,
@@ -48,6 +51,7 @@ import { CriticalNotifyDialog } from './CriticalNotifyDialog';
 import { MaintenanceDialog, MarkOnlineDialog } from './EquipmentDialogs';
 import { LanguageSwitcher } from '../../components/LanguageSwitcher';
 import { OpsSignOutDialog } from '../../components/OpsSignOutDialog';
+import { LabBookingSettingsCard } from './LabBookingSettings';
 import { licenceStatus, type LicenceStatus } from './licence-status';
 import { analyticsFigures, type AnalyticsPeriod, type AnalyticsScope } from './analytics-figures';
 import {
@@ -73,6 +77,7 @@ import { QC_RESULT_LABEL } from './qc-log';
 import { QcReviewDialog } from './QcReviewDialog';
 import { ReportSignDialog } from './ReportSignDialog';
 import { RejectImagingDialog, RejectOrderDialog } from './RejectOrderDialog';
+import { ViewerLinkCard } from './ViewerLinkCard';
 import { LabNotificationsPanel } from './LabNotifications';
 import { ContactDoctorDialog } from './ContactDoctorDialog';
 import { LabQueueExportDialog } from './LabQueueExportDialog';
@@ -280,6 +285,8 @@ const PageHeader = ({
       <div className="ms-auto flex items-center gap-2">
         {/* QA-462: the lab portal had no language switch. */}
         <LanguageSwitcher dense />
+        {/* QA-626 (B-P01): scan a tube label; opens only samples in this lab's list. */}
+        <LabScanButton samples={context.data?.samples ?? []} />
         {/* QA-463: "All / Lab Only / Radiology Only" looked like filters but only opened pages;
             they now say where they go and mark the current area. "Scan Sample / Study" opened the
             results page (scanning was removed earlier) and is gone. */}
@@ -3657,6 +3664,7 @@ const RadiologyReportsPage = ({ context }: { context: LabPageContext }) => {
               </p>
             </SectionCard>
 
+            <ViewerLinkCard key={`viewer-${selected.id}`} studyId={selected.id} />
             <RadiologyReportForm key={selected.id} study={selected} context={context} />
           </div>
         </div>
@@ -3750,6 +3758,8 @@ const EquipmentCard = ({
   maintenanceLogs,
   onMaintenanceClick,
   onMarkOnlineClick,
+  uptime,
+  uptimeState = 'ready',
 }: {
   item: LabPortalEquipment;
   department: LabDepartment;
@@ -3757,6 +3767,8 @@ const EquipmentCard = ({
   maintenanceLogs?: LabPortalMaintenanceLog[];
   onMaintenanceClick?: () => void;
   onMarkOnlineClick?: () => void;
+  uptime?: LabEquipmentUptime;
+  uptimeState?: 'loading' | 'failed' | 'ready';
 }) => {
   const { t, i18n } = useTranslation();
   // QA-437: the badge shows the recorded status. It was guessed from free text: a warning was
@@ -3807,6 +3819,8 @@ const EquipmentCard = ({
         <span className="text-[10px] font-bold uppercase">{t('lab.equipment.lastQc')}</span>
         <span className="font-bold">{lastQc ? t(`lab.qcLog.statuses.${lastQc.status}`) : '—'}</span>
       </div>
+      {/* QA-627 (B-L05): uptime from the logged status changes (no longer a fixed number). */}
+      <EquipmentUptimeLine uptime={uptime} state={uptimeState} />
 
       {item.alert ? <div className="mt-2 text-xs text-amber-700">{item.alert}</div> : null}
 
@@ -3867,6 +3881,12 @@ const EquipmentPage = ({ context, department }: { context: LabPageContext; depar
   const lowReagents = items.filter((i) => (i.reagents ?? []).some((r) => r.percent < 50));
   const [maintenanceTarget, setMaintenanceTarget] = useState<{ id: string; name: string } | null>(null);
   const [onlineTarget, setOnlineTarget] = useState<{ id: string; name: string } | null>(null);
+  // QA-627 (B-L05): reloaded whenever an instrument's status changes.
+  const uptimeResult = useLabEquipmentUptime(
+    data?.facility?.id,
+    items.map((item) => `${item.id}:${item.status}`).join(','),
+  );
+  const uptimeState = uptimeResult.failed ? 'failed' : uptimeResult.uptime ? 'ready' : 'loading';
 
   return (
     <div className="h-full overflow-y-auto bg-slate-50">
@@ -3919,6 +3939,8 @@ const EquipmentPage = ({ context, department }: { context: LabPageContext; depar
               )}
               onMaintenanceClick={() => setMaintenanceTarget({ id: item.id, name: item.name })}
               onMarkOnlineClick={() => setOnlineTarget({ id: item.id, name: item.name })}
+              uptime={uptimeResult.uptime?.get(item.id)}
+              uptimeState={uptimeState}
             />
           ))}
         </div>
@@ -4794,6 +4816,8 @@ const SettingsPage = ({ data }: { data: LabPortalData | null }) => {
 
   return (
     <div className="space-y-4">
+      {/* QA-625 (B-M10): patient booking windows, limit and preparation notes, in use. */}
+      <LabBookingSettingsCard labId={data?.facility?.id} />
       <p className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600" role="note">
         {t('lab.settings.notInUse')}
       </p>
