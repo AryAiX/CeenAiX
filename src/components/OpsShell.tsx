@@ -3,15 +3,22 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Languages,
   LogOut,
+  Settings as SettingsIcon,
+  UserRound,
   type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth-context';
+import { clinicTodayKey } from '../lib/clinic-booking-time';
+import { pharmacyLicenceStatus, usePharmacyIdentity, type PharmacyLicenceStatus } from '../hooks/use-pharmacy-identity';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { OpsSignOutDialog } from './OpsSignOutDialog';
 import { PharmacyNotificationBell, PharmacyUnreadNotificationsBadge } from './PharmacyNotificationBell';
+import { RowActionsMenu } from './RowActionsMenu';
 
 export interface OpsShellNavItem {
   href: string;
@@ -35,6 +42,52 @@ interface OpsShellProps {
   children: ReactNode;
   accent?: 'slate' | 'emerald' | 'cyan' | 'violet';
   variant?: 'default' | 'pharmacy';
+}
+
+const LICENCE_PILL: Record<PharmacyLicenceStatus, string> = {
+  active: 'bg-emerald-400/20 text-emerald-100',
+  expires_soon: 'bg-amber-400/20 text-amber-100',
+  expired: 'bg-red-500/25 text-red-100',
+  not_confirmed: 'bg-white/10 text-white/70',
+  not_on_file: 'bg-white/10 text-white/70',
+};
+
+/** QA-601 (B-P05): the pharmacy's real name, licence number and licence status, and who is signed in. */
+function PharmacySidebarCard({ displayName }: { displayName: string }) {
+  const { t } = useTranslation('common');
+  const { data: identity } = usePharmacyIdentity();
+  const status = identity ? pharmacyLicenceStatus(identity, clinicTodayKey()) : null;
+  return (
+    <div className="mx-3 my-3 shrink-0 rounded-xl border border-emerald-300/25 bg-emerald-500/15 p-3" data-testid="pharmacy-user-card">
+      {identity ? (
+        <>
+          <div className="truncate text-[13px] font-bold text-white" data-testid="pharmacy-card-name">{identity.name}</div>
+          <div className="mt-0.5 truncate text-[11px] text-emerald-200" data-testid="pharmacy-card-licence">
+            {identity.licenseNumber
+              ? t('opsShell.pharmacyLicence', { number: identity.licenseNumber })
+              : t('opsShell.pharmacyLicenceNone')}
+          </div>
+          {status ? (
+            <span
+              data-testid="pharmacy-card-licence-status"
+              data-status={status}
+              className={`mt-1.5 inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${LICENCE_PILL[status]}`}
+            >
+              {t(`opsShell.licenceStatus.${status}`)}
+            </span>
+          ) : null}
+          <div className="mt-2 truncate border-t border-emerald-300/20 pt-2 text-[11px] text-emerald-100/80" data-testid="pharmacy-card-person">
+            {t('opsShell.signedInAs', { name: displayName })}
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="truncate text-[13px] font-bold text-white">{displayName}</div>
+          <div className="mt-0.5 text-[11px] text-emerald-200">{t('opsShell.pharmacyTeam', { defaultValue: 'Pharmacy team' })}</div>
+        </>
+      )}
+    </div>
+  );
 }
 
 const ACCENT_BAR: Record<NonNullable<OpsShellProps['accent']>, string> = {
@@ -124,16 +177,10 @@ export const OpsShell = ({
             )}
           </div>
 
-          {/* QA-307: the signed-in person (the card showed "Al Shifa Pharmacy / Al Barsha · DHA Licensed ✅",
-              "Head Pharmacist" and "Active shift" to every pharmacy). Each page shows its pharmacy's name. */}
-          {!pharmacyCollapsed ? (
-            <div className="mx-3 my-3 shrink-0 rounded-xl border border-emerald-300/25 bg-emerald-500/15 p-3" data-testid="pharmacy-user-card">
-              <div className="truncate text-[13px] font-bold text-white">{displayName}</div>
-              <div className="mt-0.5 text-[11px] text-emerald-200">
-                {t('opsShell.pharmacyTeam', { defaultValue: 'Pharmacy team' })}
-              </div>
-            </div>
-          ) : null}
+          {/* QA-307: no made-up card ("Al Shifa Pharmacy / Al Barsha · DHA Licensed ✅", "Head Pharmacist",
+              "Active shift" for every pharmacy). QA-601 (B-P05): the real pharmacy and licence, and who is
+              signed in (there is no shift data, so no "on shift"). */}
+          {!pharmacyCollapsed ? <PharmacySidebarCard displayName={displayName} /> : null}
 
           <nav aria-label={t('opsShell.menu', { defaultValue: 'Menu' })} className="flex-1 overflow-y-auto py-2">
             {pharmacySections.map((section) => (
@@ -254,26 +301,54 @@ export const OpsShell = ({
                 <PharmacyNotificationBell />
                 {/* QA-309: the language toggle, on every screen size (the pharmacy portal had none). */}
                 <LanguageSwitcher dense variant="light" />
-                <div className="flex items-center gap-2 px-2 py-1.5">
-                  <div
-                    className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-emerald-600 to-emerald-700 text-xs font-bold text-white"
-                    aria-hidden="true"
-                  >
-                    {userInitials}
-                  </div>
-                  <span className="hidden text-[13px] font-medium text-slate-700 lg:inline">{displayName}</span>
-                </div>
-                {/* QA-309: sign out when the sidebar is hidden (phone and tablet had no way to sign out). */}
-                <button
-                  type="button"
-                  onClick={() => setShowLogoutConfirm(true)}
-                  aria-label={t('portalShell.signOut', { defaultValue: 'Sign out' })}
-                  title={t('portalShell.signOut', { defaultValue: 'Sign out' })}
-                  data-testid="pharmacy-top-sign-out"
-                  className="rounded-lg p-2 text-slate-500 transition hover:bg-red-50 hover:text-red-600 lg:hidden"
-                >
-                  <LogOut className="h-5 w-5 rtl:rotate-180" aria-hidden="true" />
-                </button>
+                {/* QA-601 (B-P03): the name opens the account menu (Profile, Settings, language, Sign out) on
+                    every screen size; it replaces the phone-only sign-out button (QA-309). */}
+                <RowActionsMenu
+                  label={t('opsShell.accountMenu')}
+                  testId="pharmacy-account-menu"
+                  triggerClassName="flex items-center gap-2 rounded-lg px-2 py-1.5 text-start transition hover:bg-slate-100"
+                  trigger={
+                    <>
+                      <span
+                        className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-emerald-600 to-emerald-700 text-xs font-bold text-white"
+                        aria-hidden="true"
+                      >
+                        {userInitials}
+                      </span>
+                      <span className="hidden text-[13px] font-medium text-slate-700 lg:inline">{displayName}</span>
+                      <ChevronDown className="h-4 w-4 text-slate-400" aria-hidden="true" />
+                    </>
+                  }
+                  actions={[
+                    {
+                      key: 'profile',
+                      label: t('opsShell.menuProfile'),
+                      icon: <UserRound className="h-4 w-4" aria-hidden="true" />,
+                      onSelect: () => navigate('/pharmacy/profile'),
+                    },
+                    {
+                      key: 'settings',
+                      label: t('opsShell.menuSettings'),
+                      icon: <SettingsIcon className="h-4 w-4" aria-hidden="true" />,
+                      onSelect: () => navigate('/pharmacy/settings'),
+                    },
+                    {
+                      key: 'language',
+                      label: isArabic ? t('opsShell.menuEnglish') : t('opsShell.menuArabic'),
+                      icon: <Languages className="h-4 w-4" aria-hidden="true" />,
+                      onSelect: () => {
+                        void i18n.changeLanguage(isArabic ? 'en' : 'ar');
+                      },
+                    },
+                    {
+                      key: 'sign-out',
+                      label: t('portalShell.signOut', { defaultValue: 'Sign out' }),
+                      tone: 'danger',
+                      icon: <LogOut className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />,
+                      onSelect: () => setShowLogoutConfirm(true),
+                    },
+                  ]}
+                />
               </div>
             </div>
           </header>

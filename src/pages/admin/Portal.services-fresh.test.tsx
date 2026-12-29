@@ -46,12 +46,12 @@ const check = (key: string, name: string, category: string, status: string, obse
   created_at: observedAt,
 });
 
-/** The seeded examples, stamped long ago, and one live check from a monitor. */
+/** The seeded examples, stamped long ago, and one live check from the monitor (QA-628: `monitored`). */
 const health = {
   generatedAt: new Date().toISOString(),
   services: [
     check('supabase_auth', 'Seeded Auth', 'core', 'healthy', '2026-05-10T08:00:00Z'),
-    check('live_db', 'Live Database', 'core', 'healthy', minutesAgo(2)),
+    { ...check('live_db', 'Live Database', 'core', 'healthy', minutesAgo(2)), monitored: true },
   ],
   integrations: [
     check('nabidh_gateway', 'Seeded NABIDH Gateway', 'integration', 'degraded', '2026-05-10T08:00:00Z'),
@@ -83,7 +83,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const NO_LIVE = 'No live health checks are recorded. A service shows here only when a health monitor has checked it in the last 15 minutes.';
+const NO_LIVE = 'No services to show yet. The health monitor is not installed in this environment.';
 
 describe('Only live health checks are shown (QA-518)', () => {
   it('Integrations: the seeded checks are not shown as live', () => {

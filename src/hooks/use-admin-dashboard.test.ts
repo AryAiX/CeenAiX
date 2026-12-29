@@ -59,7 +59,7 @@ describe('admin mutation RPC helpers', () => {
   it('creates or updates insurance plans through admin plan RPCs', async () => {
     // QA-510: the saved plan is checked against what was sent.
     rpcMock.mockResolvedValueOnce({
-      data: { id: 'plan-1', name: 'Enhanced', provider_company: 'Daman' },
+      data: { id: 'plan-1', name: 'Enhanced', provider_company: 'Daman', tier: 'gold' },
       error: null,
       count: null,
       status: 200,
@@ -73,6 +73,7 @@ describe('admin mutation RPC helpers', () => {
       annualLimit: 100000,
       coPayPercentage: 20,
       networkType: 'UAE',
+      tier: 'gold',
       isActive: true,
     });
     // QA-509: a reason is required, and the saved row is checked.
@@ -85,7 +86,7 @@ describe('admin mutation RPC helpers', () => {
     } as never);
     await setAdminInsurancePlanActive('plan-1', false, ' Plan closed by the insurer ');
 
-    expect(rpcMock).toHaveBeenCalledWith('admin_upsert_insurance_plan', {
+    expect(rpcMock).toHaveBeenCalledWith('admin_save_insurance_plan', {
       p_plan_id: 'plan-1',
       p_name: 'Enhanced',
       p_provider_company: 'Daman',
@@ -94,6 +95,7 @@ describe('admin mutation RPC helpers', () => {
       p_co_pay_percentage: 20,
       p_network_type: 'UAE',
       p_is_active: true,
+      p_tier: 'gold',
     });
     expect(rpcMock).toHaveBeenCalledWith('admin_set_insurance_plan_active', {
       p_plan_id: 'plan-1',
@@ -122,7 +124,7 @@ describe('admin mutation RPC helpers', () => {
       statusText: 'OK',
     } as never);
     await expect(
-      upsertAdminInsurancePlan({ planId: 'plan-1', name: 'Enhanced', providerCompany: 'Daman', isActive: true })
+      upsertAdminInsurancePlan({ planId: 'plan-1', name: 'Enhanced', providerCompany: 'Daman', tier: null, isActive: true })
     ).rejects.toThrow(/not saved/i);
   });
 });

@@ -9,6 +9,8 @@ import { useAuth } from '../../lib/auth-context';
 import { DoctorImaging } from './Imaging';
 
 vi.mock('../../hooks', () => ({ useImagingStudies: vi.fn(), markDoctorImagingStudyReviewed: vi.fn() }));
+// QA-641: the image link has its own tests.
+vi.mock('./StudyImages', () => ({ StudyImages: () => null }));
 vi.mock('../../lib/auth-context', () => ({ useAuth: vi.fn() }));
 
 const imagingStudy = (id: string, overrides: Partial<ImagingStudyRecord> = {}): ImagingStudyRecord => ({

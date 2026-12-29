@@ -90,7 +90,7 @@ export const DoctorDashboard: React.FC = () => {
   const openLabOrder = (labOrderId: string) => navigate('/doctor/lab-orders', { state: { focusLabOrderId: labOrderId } });
   const recentLabResults = data?.recentLabResults ?? [];
   const recentMessages = data?.recentMessages ?? [];
-  const consultationFee = doctorProfile?.consultation_fee ?? 0;
+  const bookedToday = data?.bookedToday ?? { value: null, visits: 0, withoutPrice: 0 };
   const appointmentProgress = todayAppointments > 0 ? Math.round((completedTodayAppointments / todayAppointments) * 100) : 0;
   const metricCards = [
     {
@@ -137,16 +137,17 @@ export const DoctorDashboard: React.FC = () => {
     {
       id: 'revenue-today',
       icon: CircleDollarSign,
-      // QA-184: same estimate as the Earnings page (QA-158 / QA-159): completed visits x fee,
-      // labelled as an estimate, in the UI money format; booked visits give the projection.
-      label: t('doctor.earnings.earnedTodayEstimate'),
-      value: consultationFee > 0 ? formatLocaleCurrency(completedTodayAppointments * consultationFee, uiLang) : '—',
-      sub:
-        consultationFee > 0
-          ? t('doctor.dashboard.cards.projectedToday', {
-              value: formatLocaleCurrency(todayAppointments * consultationFee, uiLang),
-            })
-          : t('doctor.earnings.feeMissing'),
+      // QA-637: the prices saved at booking, like the Earnings page (it was completed visits x today's fee).
+      label: t('shared.bookedValue.today'),
+      value: bookedToday.value === null ? '—' : formatLocaleCurrency(bookedToday.value, uiLang),
+      sub: [
+        t('shared.bookedValue.visits', { count: bookedToday.visits, value: formatLocaleDigits(bookedToday.visits, uiLang) }),
+        bookedToday.withoutPrice > 0
+          ? t('shared.bookedValue.withoutPrice', { value: formatLocaleDigits(bookedToday.withoutPrice, uiLang) })
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' · '),
       color: 'emerald',
       progress: appointmentProgress,
     },

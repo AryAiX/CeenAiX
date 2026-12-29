@@ -62,6 +62,15 @@ export interface LabPortalSampleTest {
   isAbnormal: boolean | null;
   status: LabOrderStatus;
   statusCategory: string | null;
+  /** QA-607 (B-L01): the test's department from the test catalogue (e.g. "hematology"); null when not in it. */
+  department?: string | null;
+  /** QA-608 (B-L03): the lab instrument the result ran on (lab_portal_equipment id), null when not recorded. */
+  equipmentId?: string | null;
+  /** QA-619 (Q9): the latest correction of a released result (who, when, why, licence); null when never corrected. */
+  correctedAt?: string | null;
+  correctedByName?: string | null;
+  correctionReason?: string | null;
+  correctionLicence?: string | null;
 }
 
 export interface LabPortalSample {
@@ -415,7 +424,20 @@ interface LabItemRow {
   reference_min_value: string | null;
   reference_max_value: string | null;
   is_abnormal: boolean | null;
+  equipment_id?: string | null;
+  corrected_at?: string | null;
+  corrected_by_name?: string | null;
+  correction_reason?: string | null;
+  correction_licence?: string | null;
+  lab_test_catalog?: { category: string | null } | Array<{ category: string | null }> | null;
 }
+
+/** QA-607: the catalogue category of a test item, lower case, or null. */
+const catalogDepartment = (row: LabItemRow): string | null => {
+  const catalog = Array.isArray(row.lab_test_catalog) ? row.lab_test_catalog[0] : row.lab_test_catalog;
+  const category = catalog?.category?.trim().toLowerCase();
+  return category ? category : null;
+};
 
 interface ProfileRow {
   user_id: string;
@@ -861,7 +883,7 @@ export function useLabOpsPortal(userId: string | null | undefined) {
       const { rows } = await fetchAllPages<LabItemRow>((from, to) =>
         supabase
           .from('lab_order_items')
-          .select('id, lab_order_id, test_name, status, status_category, result_value, result_unit, flag, resulted_at, loinc_code, specimen_type, target_tat, reference_text, reference_min_value, reference_max_value, is_abnormal')
+          .select('id, lab_order_id, test_name, status, status_category, result_value, result_unit, flag, resulted_at, loinc_code, specimen_type, target_tat, reference_text, reference_min_value, reference_max_value, is_abnormal, equipment_id, corrected_at, corrected_by_name, correction_reason, correction_licence, lab_test_catalog:lab_test_catalog_id(category)')
           .in('lab_order_id', chunk)
           .order('sort_order', { ascending: true })
           .order('id', { ascending: true })
@@ -925,6 +947,12 @@ export function useLabOpsPortal(userId: string | null | undefined) {
           isAbnormal: item.is_abnormal,
           status: item.status,
           statusCategory: item.status_category,
+          department: catalogDepartment(item),
+          equipmentId: item.equipment_id ?? null,
+          correctedAt: item.corrected_at ?? null,
+          correctedByName: item.corrected_by_name ?? null,
+          correctionReason: item.correction_reason ?? null,
+          correctionLicence: item.correction_licence ?? null,
         })),
         testNames: items.map((item) => item.test_name),
         priority: normalizePriority(order.urgency),
@@ -1288,12 +1316,15 @@ export const LAB_RESULT_NOT_SAVED_MESSAGE = 'The result was not saved.';
  * QA-415: saves one result through lab_record_item_result, which stores the flag and the
  * category (the old save never did, so a critical result was never "critical"). flag null =
  * the database works it out from the stored reference range. No returned row = not saved.
+ * QA-608 (B-L03): with equipmentId (an id, or null for none) it also records the instrument
+ * the result ran on; without it the saved instrument is kept.
  */
 export async function recordLabItemResult(input: {
   itemId: string;
   resultValue: string;
   resultUnit: string | null;
   flag: LabResultFlag | null;
+  equipmentId?: string | null;
 }): Promise<void> {
   const value = input.resultValue.trim();
   if (!value) throw new Error('Enter a result value.');
@@ -1302,6 +1333,7 @@ export async function recordLabItemResult(input: {
     result_value: value,
     result_unit: input.resultUnit,
     result_flag: input.flag,
+    ...(input.equipmentId !== undefined ? { p_equipment_id: input.equipmentId } : {}),
   });
   if (error) throw new Error(error.message || LAB_RESULT_NOT_SAVED_MESSAGE);
   const saved = data as { id?: string; status?: string } | null;

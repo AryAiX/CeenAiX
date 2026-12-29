@@ -46,6 +46,21 @@
       "notes": "CLN-02: UAE Pass sign-in and account linking. Answers not_configured until UAE_PASS_BASE_URL, UAE_PASS_CLIENT_ID, UAE_PASS_CLIENT_SECRET and UAE_PASS_REDIRECT_URI are set; the app shows the buttons only with VITE_UAE_PASS_ENABLED=true."
     },
     {
+      "id": "supabase-edge-function-platform-monitor",
+      "type": "supabase-edge-function",
+      "name": "platform-monitor",
+      "path": "supabase/functions/platform-monitor",
+      "deployCommand": [
+        "supabase",
+        "functions",
+        "deploy",
+        "platform-monitor",
+        "--no-verify-jwt"
+      ],
+      "requiredSecrets": [],
+      "notes": "Platform monitor (QA-628): the database calls it every 5 minutes to check each service. GET returns only ok / problem / no_recent_check for an outside uptime service. Turn on once per environment with platform_monitor_set_url: docs/runbooks/platform-monitoring.md."
+    },
+    {
       "id": "supabase-edge-function-leads",
       "type": "supabase-edge-function",
       "name": "leads",
@@ -135,6 +150,24 @@
       "notes": "Doctor AI Scribe: Azure AI Speech transcription (batch with diarization for recordings, short-audio for live chunks), Azure OpenAI SOAP note generation, and smart-suggestion extraction for consultation recordings. SUPABASE_PUBLIC_URL must be the public API origin so Azure Speech can download signed audio URLs. Optional secrets: AZURE_OPENAI_REASONING_EFFORT (reasoning deployments; live cues always use low), AZURE_SPEECH_ENDPOINT, AZURE_SPEECH_LOCALES (default en-US,ar-AE), AZURE_SPEECH_BATCH_WAIT_MS (default 40000), AI_PROVIDER, OPENAI_API_KEY (Whisper and OpenAI fallback when AI_PROVIDER=openai)."
     },
     {
+      "id": "supabase-edge-function-voice-to-text",
+      "type": "supabase-edge-function",
+      "name": "voice-to-text",
+      "path": "supabase/functions/voice-to-text",
+      "deployCommand": [
+        "supabase",
+        "functions",
+        "deploy",
+        "voice-to-text",
+        "--no-verify-jwt"
+      ],
+      "requiredSecrets": [
+        "AZURE_SPEECH_KEY",
+        "AZURE_SPEECH_REGION"
+      ],
+      "notes": "Patient AI chat microphone (QA-644): one recording of up to 60 seconds becomes text with Azure AI Speech. Checks sign-in and the AI data consent itself, stores and logs nothing. Uses the same speech secrets as consultation-scribe."
+    },
+    {
       "id": "supabase-edge-function-telemedicine-token",
       "type": "supabase-edge-function",
       "name": "telemedicine-token",
@@ -212,6 +245,21 @@
       ],
       "requiredSecrets": [],
       "notes": "Clinic admin (or super admin) stores a clinic's NABIDH client credentials in Supabase Vault (QA-231). Never returns secrets."
+    },
+    {
+      "id": "supabase-edge-function-message-attachments",
+      "type": "supabase-edge-function",
+      "name": "message-attachments",
+      "path": "supabase/functions/message-attachments",
+      "deployCommand": [
+        "supabase",
+        "functions",
+        "deploy",
+        "message-attachments",
+        "--no-verify-jwt"
+      ],
+      "requiredSecrets": [],
+      "notes": "QA-622 / B-D02: stores files sent in messages (real type check from the first bytes, GPS removed from photos) in the private bucket message-attachments, and signs 5-minute links only for conversation members once the virus scan says clean. Optional: SUPABASE_PUBLIC_URL for links on the self-hosted stack."
     }
   ]
 }

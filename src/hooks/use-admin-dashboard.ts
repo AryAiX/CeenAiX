@@ -466,11 +466,13 @@ export interface AdminInsurancePlanInput {
   annualLimit?: number | null;
   coPayPercentage?: number | null;
   networkType?: string | null;
+  /** QA-639: null when the plan has no tier. */
+  tier: string | null;
   isActive: boolean;
 }
 
 export async function upsertAdminInsurancePlan(input: AdminInsurancePlanInput): Promise<InsurancePlan> {
-  const { data, error } = await supabase.rpc('admin_upsert_insurance_plan', {
+  const { data, error } = await supabase.rpc('admin_save_insurance_plan', {
     p_plan_id: input.planId ?? null,
     p_name: input.name,
     p_provider_company: input.providerCompany,
@@ -479,6 +481,7 @@ export async function upsertAdminInsurancePlan(input: AdminInsurancePlanInput): 
     p_co_pay_percentage: input.coPayPercentage ?? null,
     p_network_type: input.networkType ?? null,
     p_is_active: input.isActive,
+    p_tier: input.tier,
   });
   if (error) {
     throw error;
@@ -489,7 +492,8 @@ export async function upsertAdminInsurancePlan(input: AdminInsurancePlanInput): 
     !saved?.id ||
     (input.planId && saved.id !== input.planId) ||
     saved.name !== input.name.trim() ||
-    saved.provider_company !== input.providerCompany.trim()
+    saved.provider_company !== input.providerCompany.trim() ||
+    (saved.tier ?? null) !== input.tier
   ) {
     throw new AdminChangeNotSavedError();
   }
