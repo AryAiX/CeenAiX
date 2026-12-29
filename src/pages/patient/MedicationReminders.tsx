@@ -6,7 +6,7 @@ import { medicationsUi as mui, ui } from '../../components/patient-ui/ui';
 import { StatusPill } from '../../components/patient-ui/ui-parts';
 import type { MedicationRemindersState } from '../../hooks/use-medication-reminders';
 import { reminderKey, validReminderTime, type MedicationReminder } from '../../lib/medication-reminders';
-import { openPhoneNotificationSettings, usePhoneRemindersState } from '../../lib/phone-reminders';
+import { openPhoneNotificationSettings, usePhoneRemindersComingSoon, usePhoneRemindersState } from '../../lib/phone-reminders';
 
 /** One dose of a medicine on an active prescription, with a time to suggest. */
 export interface ReminderDose {
@@ -69,6 +69,7 @@ export const MedicationReminders = ({
   clockParts: (value: string) => [string, string];
 }) => {
   const { t } = useTranslation('common');
+  const comingSoon = usePhoneRemindersComingSoon();
   const [editing, setEditing] = useState<{ key: string; time: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -95,8 +96,16 @@ export const MedicationReminders = ({
   return (
     <div className={`${BOX} mb-3 pb-1`}>
       <h2 className={`${ui.sectionTitle} px-4 pt-4`}>{t(`${M}.title`)}</h2>
-      <p className="px-4 pt-1 text-sm text-slate-500">{t(`${M}.intro`)}</p>
-      <PhoneNote anyOn={anyOn} />
+      {comingSoon ? (
+        <Note tone="amber" className="mx-4 mt-3">
+          {t(`${M}.phone.comingSoon`)}
+        </Note>
+      ) : (
+        <>
+          <p className="px-4 pt-1 text-sm text-slate-500">{t(`${M}.intro`)}</p>
+          <PhoneNote anyOn={anyOn} />
+        </>
+      )}
       {failed ? (
         <p role="alert" className="px-4 pt-3 text-sm font-semibold text-rose-700">
           {t(`${M}.saveFailed`)}
@@ -121,7 +130,7 @@ export const MedicationReminders = ({
             const reminder = reminders.get(key);
             const isEditing = editing?.key === key;
             const isBusy = busy === key;
-            const ringing = Boolean(reminder && !reminder.paused);
+            const ringing = Boolean(!comingSoon && reminder && !reminder.paused);
             const [clock, meridiem] = clockParts(reminder?.time ?? dose.suggestedTime);
             const label = `${dose.plainName} ${clock} ${meridiem}`.trim();
             const base = { itemId: dose.itemId, doseNumber: dose.doseNumber };
@@ -156,12 +165,15 @@ export const MedicationReminders = ({
                   <b className={`text-base font-bold ${ringing ? 'text-slate-900' : 'text-slate-500'}`}>
                     {dose.name} {dose.dosage ?? ''}
                   </b>
-                  <StatusPill tone={ringing ? 'green' : 'grey'}>
-                    {t(ringing ? `${M}.on` : reminder ? `${M}.paused` : `${M}.off`)}
-                  </StatusPill>
+                  {comingSoon ? null : (
+                    <StatusPill tone={ringing ? 'green' : 'grey'}>
+                      {t(ringing ? `${M}.on` : reminder ? `${M}.paused` : `${M}.off`)}
+                    </StatusPill>
+                  )}
                 </span>
-                <span className="mt-1.5 flex flex-wrap gap-1.5 md:mt-0">
-                  {isEditing ? (
+                {/* QA-648: no button turns a reminder on while nothing can ring. */}
+                <span className="mt-1.5 flex flex-wrap gap-1.5 empty:hidden md:mt-0">
+                  {comingSoon ? null : isEditing ? (
                     <>
                       <button type="button" onClick={() => setEditing(null)} className={ui.btnSmallSecondary}>
                         {t(`${M}.cancel`)}
@@ -256,7 +268,7 @@ export const MedicationReminders = ({
           })}
         </ul>
       )}
-      <p className="px-4 pb-3 pt-2 text-[13px] text-slate-500">{t(`${M}.privacy`)}</p>
+      {comingSoon ? null : <p className="px-4 pb-3 pt-2 text-[13px] text-slate-500">{t(`${M}.privacy`)}</p>}
     </div>
   );
 };
