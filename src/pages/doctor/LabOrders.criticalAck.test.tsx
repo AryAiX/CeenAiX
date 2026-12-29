@@ -125,6 +125,28 @@ describe('Acknowledging a critical result (QA-618)', () => {
     expect(screen.queryByTestId('critical-acknowledge')).not.toBeInTheDocument();
   });
 
+  it('asks again when an acknowledged result is corrected to another critical value (QA-652)', () => {
+    // Both alerts carry the time of the result, so the older one can come first.
+    renderWith([
+      order('1', [labItem('k', 'Potassium', { corrected_at: '2026-12-24T05:20:00Z' })], [
+        alert('k', { id: 'old', acknowledgedAt: '2026-12-24T05:10:00Z' }),
+        alert('k', { id: 'new' }),
+      ]),
+    ]);
+    expect(screen.getAllByTestId('critical-acknowledge')).toHaveLength(2);
+    expect(screen.queryByTestId('critical-acknowledged')).not.toBeInTheDocument();
+  });
+
+  it('keeps the button of an open alert when the result is corrected to a normal value (QA-652)', () => {
+    const corrected = labItem('k', 'Potassium', { flag: 'N', is_abnormal: false, result_value: '4.1', corrected_at: '2026-12-24T05:20:00Z' });
+    const { unmount } = renderWith([order('1', [corrected], [alert('k')])]);
+    expect(screen.getAllByTestId('critical-acknowledge')).toHaveLength(1);
+    unmount();
+    renderWith([order('1', [corrected], [alert('k', { acknowledgedAt: '2026-12-24T05:10:00Z' })])]);
+    expect(screen.queryByTestId('critical-acknowledge')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('critical-acknowledged')).not.toBeInTheDocument();
+  });
+
   it('is in Arabic, with Arabic digits', async () => {
     await i18n.changeLanguage('ar');
     renderWith([order('1', [labItem('k', 'Potassium')], [alert('k')])]);

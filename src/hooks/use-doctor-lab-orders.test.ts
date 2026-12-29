@@ -71,6 +71,17 @@ describe('useDoctorLabOrders critical alerts (QA-618)', () => {
     });
   });
 
+  it('also reads the alerts of a corrected result that is no longer critical (QA-652)', async () => {
+    tables.lab_order_items = createSupabaseQueryBuilder({
+      data: [{ ...item('k', 'o1', 'N'), corrected_at: '2026-12-24T05:20:00Z' }, item('n', 'o1', null)],
+      error: null,
+    });
+    const { result } = renderHook(() => useDoctorLabOrders('doctor-1'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(tables.lab_portal_critical_values.in).toHaveBeenCalledWith('lab_order_item_id', ['k']);
+    expect(result.current.data?.find((order) => order.id === 'o1')?.criticalAlerts?.map((alert) => alert.id)).toEqual(['a1']);
+  });
+
   it('does not ask for alerts when no result is critical', async () => {
     tables.lab_order_items = createSupabaseQueryBuilder({ data: [item('n', 'o1', null)], error: null });
     const { result } = renderHook(() => useDoctorLabOrders('doctor-1'));

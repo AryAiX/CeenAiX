@@ -100,7 +100,10 @@ export function useDoctorLabOrders(userId: string | null | undefined) {
     );
 
     // QA-618: the alerts sent for this doctor's critical results (the ordering doctor may read them).
-    const criticalItemIds = hydratedLabOrderItems.filter((item) => isCriticalLabItem(item)).map((item) => item.id);
+    // QA-652: a corrected result may no longer be critical while its alert is still open.
+    const criticalItemIds = hydratedLabOrderItems
+      .filter((item) => isCriticalLabItem(item) || item.corrected_at)
+      .map((item) => item.id);
     const alertsByItemId = new Map<string, DoctorCriticalAlert[]>();
     if (criticalItemIds.length > 0) {
       const { data: alertRows, error: alertError } = await supabase
