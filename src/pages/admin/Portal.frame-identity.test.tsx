@@ -104,6 +104,6 @@ describe('The admin frame shows the real admin and no made-up status (QA-523)', 
     expect(within(side).getByRole('link', { name: /Doctors/ }).textContent).toBe('Doctors');
     expect(within(side).getByRole('link', { name: /Organizations/ }).textContent).toBe('Organizations');
     expect(within(side).getByRole('link', { name: /Dashboard/ }).textContent).toBe('Dashboard');
-    expect(screen.getByRole('button', { name: 'Open audit log' }).textContent).toBe('');
+    expect(screen.getByRole('link', { name: 'Notifications, none unread' }).textContent).toBe('');
   });
 });

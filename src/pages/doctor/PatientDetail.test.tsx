@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../i18n';
@@ -11,6 +11,16 @@ import { DoctorPatientDetail } from './PatientDetail';
 vi.mock('../../hooks', () => ({ useDoctorPatientDetail: vi.fn() }));
 vi.mock('../../lib/auth-context', () => ({ useAuth: vi.fn() }));
 vi.mock('../../lib/supabase', () => ({ supabase: { rpc: vi.fn() } }));
+vi.mock('./DoctorBookVisitDialog', () => ({
+  default: ({ patientId, patientName, onBooked }: { patientId: string; patientName: string; onBooked: (message: string) => void }) => (
+    <div role="dialog" aria-label={`Book for ${patientName}`}>
+      <span>{patientId}</span>
+      <button type="button" onClick={() => onBooked('Booked Dec 27 at 10:30 for Demo Patient. They have been notified.')}>
+        stub book
+      </button>
+    </div>
+  ),
+}));
 vi.mock('../../components/medication-change/MedicationChangeQueue', () => ({
   MedicationChangeQueue: ({ patientId }: { patientId: string }) => (
     <div data-testid="medication-change-queue">{patientId}</div>
@@ -99,5 +109,40 @@ describe('DoctorPatientDetail access states (QA-132)', () => {
     });
     expect(screen.getByTestId('medication-change-queue')).toHaveTextContent('patient-1');
     expect(screen.queryByText(i18n.t('doctor.patientDetail.markMedicationReviewed'))).not.toBeInTheDocument();
+  });
+});
+
+describe('DoctorPatientDetail book a visit (QA-621, B-D03)', () => {
+  it('opens booking for this patient and shows the result', () => {
+    const refetch = vi.fn();
+    vi.mocked(useAuth).mockReturnValue({ user: { id: 'doctor-1' } } as never);
+    vi.mocked(useDoctorPatientDetail).mockReturnValue({
+      data: emptyData({ user_id: 'patient-1', full_name: 'Demo Patient' } as UserProfile),
+      loading: false,
+      error: null,
+      refetch,
+    } as never);
+    render(
+      <MemoryRouter initialEntries={['/doctor/patients/patient-1']}>
+        <Routes>
+          <Route path="/doctor/patients/:patientId" element={<DoctorPatientDetail />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Book a visit' }));
+    const dialog = screen.getByRole('dialog', { name: 'Book for Demo Patient' });
+    expect(dialog).toHaveTextContent('patient-1');
+    fireEvent.click(screen.getByRole('button', { name: 'stub book' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Booked Dec 27 at 10:30 for Demo Patient. They have been notified.');
+    expect(refetch).toHaveBeenCalled();
+  });
+
+  it('is offered in Arabic too', async () => {
+    await i18n.changeLanguage('ar');
+    renderPage(emptyData({ user_id: 'patient-1', full_name: 'Demo Patient' } as UserProfile));
+    expect(screen.getByRole('button', { name: 'حجز زيارة' })).toBeInTheDocument();
   });
 });

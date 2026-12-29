@@ -10,6 +10,11 @@ import { WebView, type WebViewMessageEvent, type WebViewNavigation } from 'react
 import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
 import { APP_SCHEME, RELOCK_AFTER_MS, START_PATH, USER_AGENT_SUFFIX, WEB_URL } from './config';
 import { IN_WEBVIEW_SCHEMES, SYSTEM_SCHEMES, deepLinkToWebUrl, isPortalUrl, isSignedInArea } from './links';
+import { setMedicineReminders, type RemindersStatus } from './medicine-reminders';
+import { isOpenSettingsMessage, parseMedicineRemindersMessage } from './medicine-reminders-message';
+import { notificationUrlAtLaunch, onNotificationTapped } from './notifications';
+import { setPush, type PushStatus } from './push';
+import { parsePushMessage } from './push-message';
 import { saveAndShareFile } from './save-file';
 import { parseSaveFileMessage } from './save-file-message';
 import { isDarkStrip, parseBottomBarMessage, parseStatusBarMessage } from './status-bar-message';
@@ -35,7 +40,7 @@ const APP_LINK_HOSTS = ['maps.apple.com', 'waze.com', 'wa.me', 'api.whatsapp.com
 const BOOTSTRAP_SCRIPT = `
 (function () {
   try { sessionStorage.setItem('ceenaix_preview_access_v1', '1'); } catch (e) {}
-  window.CeenAiXApp = { platform: ${JSON.stringify(Platform.OS)} };
+  window.CeenAiXApp = { platform: ${JSON.stringify(Platform.OS)}, medicineReminders: true, push: true };
   // iOS zooms into any focused input under 16px and stays zoomed; pinning the scale stops that (pinch-zoom still works).
   document.addEventListener('DOMContentLoaded', function () {
     var meta = document.querySelector('meta[name="viewport"]');
@@ -53,6 +58,14 @@ true;
 /** iOS reports these when a navigation is cancelled on purpose; they are not connection failures. */
 /** Asks the portal to send both strip colours again (see src/lib/app-status-bar.ts), so a colour sent while the app was still starting is not lost. */
 const RESEND_BARS_SCRIPT = `try { window.dispatchEvent(new Event('ceenaix:resend-bars')); } catch (e) {} true;`;
+
+/** Tells the page whether this phone may ring, and at how many times of day (see src/lib/phone-reminders.ts). */
+const remindersStatusScript = (status: RemindersStatus) =>
+  `try { window.dispatchEvent(new CustomEvent('ceenaix:medicine-reminders-status', { detail: ${JSON.stringify(status)} })); } catch (e) {} true;`;
+
+/** Tells the page whether this phone may show push notifications, and its address (see src/lib/phone-push.ts). */
+const pushStatusScript = (status: PushStatus) =>
+  `try { window.dispatchEvent(new CustomEvent('ceenaix:push-status', { detail: ${JSON.stringify(status)} })); } catch (e) {} true;`;
 
 const IGNORED_ERROR_CODES = new Set([-999, 102]);
 
@@ -103,7 +116,7 @@ export function App(): React.ReactElement | null {
   useEffect(() => {
     let cancelled = false;
     void Linking.getInitialURL().then((url) => {
-      if (!cancelled) setStartUrl(deepLinkToWebUrl(url) ?? `${WEB_URL}${START_PATH}`);
+      if (!cancelled) setStartUrl(notificationUrlAtLaunch() ?? deepLinkToWebUrl(url) ?? `${WEB_URL}${START_PATH}`);
     });
     const timeout = setTimeout(hideSplash, 10_000);
     return () => {
@@ -139,6 +152,14 @@ export function App(): React.ReactElement | null {
         .catch(() => undefined);
     },
     [openDeepLink],
+  );
+
+  useEffect(
+    () =>
+      onNotificationTapped((url) => {
+        webRef.current?.injectJavaScript(`window.location.assign(${JSON.stringify(url)}); true;`);
+      }),
+    []
   );
 
   const unlock = useCallback(async () => {
@@ -202,6 +223,24 @@ export function App(): React.ReactElement | null {
     const bottomBarColor = parseBottomBarMessage(data);
     if (bottomBarColor !== undefined) {
       setBottomInsetColor(bottomBarColor);
+      return;
+    }
+    const reminders = parseMedicineRemindersMessage(data);
+    if (reminders) {
+      setMedicineReminders(reminders)
+        .then((status) => webRef.current?.injectJavaScript(remindersStatusScript(status)))
+        .catch(() => webRef.current?.injectJavaScript(remindersStatusScript({ permission: 'failed', scheduled: 0 })));
+      return;
+    }
+    const push = parsePushMessage(data);
+    if (push) {
+      setPush(push)
+        .then((status) => webRef.current?.injectJavaScript(pushStatusScript(status)))
+        .catch(() => webRef.current?.injectJavaScript(pushStatusScript({ permission: 'failed', token: null })));
+      return;
+    }
+    if (isOpenSettingsMessage(data)) {
+      void Linking.openSettings().catch(() => undefined);
       return;
     }
     const request = parseSaveFileMessage(data);

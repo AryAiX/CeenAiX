@@ -75,6 +75,21 @@
   },
   "opsShell": {
     "pharmacyTeam": "Pharmacy team",
+    "accountMenu": "Account menu",
+    "menuProfile": "Pharmacy profile",
+    "menuSettings": "Settings",
+    "menuArabic": "العربية",
+    "menuEnglish": "English",
+    "pharmacyLicence": "Licence {{number}}",
+    "pharmacyLicenceNone": "No licence on file",
+    "signedInAs": "Signed in: {{name}}",
+    "licenceStatus": {
+      "active": "Licence active",
+      "expires_soon": "Licence expires soon",
+      "expired": "Licence expired",
+      "not_confirmed": "Not confirmed by CeenAiX",
+      "not_on_file": "Not on file"
+    },
     "pharmacyPortal": "Pharmacy portal",
     "sectionMain": "Main",
     "sectionAnalytics": "Analytics",
@@ -613,7 +628,7 @@
         "title": "AI features and sharing with Microsoft",
         "items": [
           "Who receives your data: CeenAiX AI features use Microsoft Azure OpenAI and Azure AI Speech. Your data is stored in the UAE (Azure UAE North), but Microsoft may process AI requests in other regions. Microsoft uses the data only to provide the service to CeenAiX and does not use it to train AI models. Microsoft may keep prompts for up to 30 days to detect abuse, and then deletes them. Under its terms with us, Microsoft must keep the data confidential and secure.",
-          "What is sent for the patient AI assistant: the messages you type and any files you attach; relevant parts of your CeenAiX health record (conditions, allergies, medications, appointments, lab results and consultation notes); and health details you shared with the assistant in earlier chats. For pre-visit forms, your answers are sent so an AI summary can be prepared for your doctor.",
+          "What is sent for the patient AI assistant: the messages you type and any files you attach; your voice, only if you use the microphone, to turn it into text (CeenAiX does not keep the recording); relevant parts of your CeenAiX health record (conditions, allergies, medications, appointments, lab results and consultation notes); and health details you shared with the assistant in earlier chats. For pre-visit forms, your answers are sent so an AI summary can be prepared for your doctor.",
           "What is sent for the doctor consultation scribe: with the patient's consent, the consultation audio and transcript are sent to Microsoft Azure so the audio can be transcribed and a draft clinical note written for the doctor to review.",
           "Your permission: nothing is sent to the AI services until you agree on the consent screen, which shows what is shared and with whom. Our servers refuse AI requests from accounts that have not agreed. You can withdraw permission at any time from the AI assistant screen; after that no new data is sent. If you do not agree, the rest of CeenAiX works as usual.",
           "We do not sell your data or use it for advertising. Data sent to Microsoft is protected in transit with encryption.",
@@ -625,6 +640,7 @@
         "title": "Who we share information with",
         "items": [
           "Healthcare providers and organisations involved in your care on CeenAiX (doctors, clinics, pharmacies, laboratories, imaging centres and your insurer), only as needed for the services you use.",
+          "A family member, only if you both agree to link your accounts: the date, time and clinic of your upcoming visits. You can end this at any time in your profile.",
           "Service providers that run CeenAiX on our behalf under contract: Supabase (database, authentication and file storage), Vercel (website hosting), Microsoft (Azure OpenAI and Azure AI Speech for AI processing) and LiveKit (video consultations).",
           "Authorities, where the law requires us to, or to protect the safety of you or others."
         ]
@@ -1360,11 +1376,20 @@
       "colActions": "Actions",
       "unknownPatient": "Unknown patient",
       "unknownDoctor": "Unknown doctor",
+      "rescheduled": "Rescheduled",
+      "movedFrom": "Moved from {{when}}",
       "generalPractice": "General Practice",
       "confirm": "Confirm",
       "noShow": "No-show",
       "noActions": "No actions available",
       "empty": "No appointments found.",
+      "showing_one": "Showing {{shown}} of {{count}} visit",
+      "showing_other": "Showing {{shown}} of {{count}} visits",
+      "showMore_one": "Show more ({{count}} left)",
+      "showMore_other": "Show more ({{count}} left)",
+      "loadingMore": "Loading…",
+      "noMatch": "No visits match these filters.",
+      "resetFilters": "Reset filters",
       "statusErrors": {
         "noLongerPossible": "This change is no longer possible for this appointment. The list has been refreshed.",
         "notAllowed": "Only clinic admins and managers can change appointments.",
@@ -1568,8 +1593,17 @@
       "colOpen": "Open",
       "openPatient": "Open {{name}}",
       "empty": "No patients found.",
+      "showing_one": "Showing {{shown}} of {{count}} patient",
+      "showing_other": "Showing {{shown}} of {{count}} patients",
+      "showMore_one": "Show more ({{count}} left)",
+      "showMore_other": "Show more ({{count}} left)",
+      "loadingMore": "Loading…",
+      "noMatch": "No patients match these filters.",
+      "resetFilters": "Reset filters",
       "doctorName": "Dr. {{name}}",
       "card": {
+        "loadingHistory": "Loading visits…",
+        "historyFailed": "Could not load the visits. Please close the card and try again.",
         "subtitle": "Patient Profile",
         "close": "Close",
         "info": "Patient Info",
@@ -1719,7 +1753,42 @@
       "estimatedFeesSub": "Completed visits this month",
       "colEstimatedFees": "Estimated Fees (AED)",
       "feesNote": "Fees are estimates from each doctor's clinic fees on the Doctors page (consultation, telemedicine and follow-up). Nothing is billed in the app yet.",
-      "truncated": "Based on the most recent {{value}} appointments."
+      "truncated": "Based on the most recent {{value}} appointments.",
+      "period": {
+        "sectionTitle": "Compare periods",
+        "periodLabel": "Period",
+        "periodSub": "{{from}} to {{to}}, clinic time (Dubai)",
+        "last30": "30 days",
+        "last90": "90 days",
+        "last365": "365 days",
+        "booked": "Visits booked",
+        "noShowRate": "No-show rate",
+        "noShowRateSub": "Of visits completed or missed",
+        "cancelRate": "Cancellation rate",
+        "cancelRateSub": "Of all visits booked",
+        "newPatients": "New patients",
+        "newPatientsSub": "First completed visit at this clinic",
+        "returningPatients": "Returning: {{value}}",
+        "bookedValue": "Booked value (not payments)",
+        "bookedValueSub": "Price saved at booking, without cancelled visits and no-shows",
+        "withoutPrice": "Visits without a saved price: {{value}}",
+        "share": "{{part}} of {{whole}}",
+        "points_one": "{{value}} point",
+        "points_other": "{{value}} points",
+        "up": "Up {{value}} from the previous {{period}}",
+        "down": "Down {{value}} from the previous {{period}}",
+        "same": "Same as the previous {{period}}",
+        "noPrevious": "No visits in the previous {{period}} to compare with.",
+        "fewVisits": "Percentages are shown from 10 visits.",
+        "byStatus": "Visits by status",
+        "statusOpen": "Booked, not finished",
+        "busiestHours": "Busiest hours",
+        "hoursSummary": "Visits per hour: {{list}}",
+        "empty": "No visits in this period.",
+        "colNoShow": "No-shows",
+        "colCancelled": "Cancelled",
+        "doctorsAllTime": "All visits so far."
+      }
     },
     "settingsPage": {
       "title": "Settings",
@@ -1872,7 +1941,25 @@
       "todayFeesSub": "Completed visits today",
       "monthFees": "This Month's Estimated Fees",
       "monthFeesSub": "Completed visits in {{month}}",
-      "feesNote": "Estimates from each doctor's clinic fees. Nothing is billed in the app yet."
+      "feesNote": "Estimates from each doctor's clinic fees. Nothing is billed in the app yet.",
+      "nabidh": {
+        "title": "NABIDH",
+        "state": {
+          "not_set_up": "Not set up",
+          "off": "Off",
+          "credentials_missing": "Credentials missing",
+          "enabled": "On"
+        },
+        "last7Days": "Last 7 days",
+        "needsAttention_one": "{{count}} visit failed or is blocked. Check it in Settings.",
+        "needsAttention_other": "{{count}} visits failed or are blocked. Check them in Settings.",
+        "licenceExpired": "Your DHA facility licence expired on {{date}}.",
+        "licenceExpiresSoon": "Your DHA facility licence expires on {{date}}.",
+        "credentialsExpired": "Your NABIDH credentials expired on {{date}}.",
+        "credentialsExpiresSoon": "Your NABIDH credentials expire on {{date}}.",
+        "open": "Open NABIDH settings",
+        "setUp": "Set up NABIDH"
+      }
     },
     "portalPage": {
       "portalLabel": "Clinic Portal",
@@ -1918,6 +2005,7 @@
         "analytics": "Analytics",
         "messages": "Messages",
         "notifications": "Notifications",
+        "team": "Team",
         "settings": "Settings"
       },
       "subtitles": {
@@ -1929,6 +2017,7 @@
         "analytics": "Visits and estimated fees",
         "messages": "Conversations with your doctors and patients",
         "notifications": "Recent activity and updates",
+        "team": "Invite staff and manage who can use the portal",
         "settings": "Clinic profile and working hours"
       }
     },
@@ -2456,11 +2545,39 @@
       "blockScheduled": "{{time}} · {{count}} scheduled",
       "overall": "Overall {{percent}}%",
       "takenToday": "Taken today",
-      "reminderSummarySub": "Keep it up! · {{configured}} reminders inferred · {{active}} active medications",
-      "setNewReminder": "Set new reminder",
-      "reminderActive": "Active",
-      "reminderPaused": "Paused",
-      "reminderDeletedLine": "Reminder deleted · {{name}} at {{time}}",
+      "reminderSummarySub_one": "{{configured}} reminder on · Active medications: {{active}}",
+      "reminderSummarySub_other": "{{configured}} reminders on · Active medications: {{active}}",
+      "reminder": {
+        "title": "Medicine reminders",
+        "intro": "The times are suggestions. Set the ones your doctor told you, then turn each reminder on.",
+        "suggested": "Suggested",
+        "on": "On",
+        "off": "Off",
+        "paused": "Paused",
+        "turnOn": "Turn on",
+        "edit": "Edit time",
+        "pause": "Pause",
+        "resume": "Resume",
+        "delete": "Delete",
+        "undo": "Undo delete",
+        "save": "Save",
+        "cancel": "Cancel",
+        "timeLabel": "Reminder time for {{name}}",
+        "loading": "Loading your reminders…",
+        "loadFailed": "Your reminders couldn't be loaded.",
+        "saveFailed": "The reminder wasn't changed. Please try again.",
+        "retry": "Try again",
+        "privacy": "For your privacy, the reminder never names your medicine. It rings every day until you pause or delete it, or your doctor ends the prescription.",
+        "phone": {
+          "browser": "Reminders ring on your phone, in the CeenAiX app. Nothing rings in this browser.",
+          "oldApp": "Update the CeenAiX app to get reminders on this phone.",
+          "denied": "Notifications are off for CeenAiX on this phone, so reminders can't ring.",
+          "openSettings": "Open phone settings",
+          "failed": "This phone couldn't set your reminders. Close the app and open it again.",
+          "ready": "This phone will remind you every day, even without internet. If you change a reminder on another device, open the app here once.",
+          "app": "Turn on a reminder and this phone will ring every day at that time, even without internet."
+        }
+      },
       "markedAnalysisTitle": "Marked doses · last 7 days",
       "show": "Show",
       "hide": "Hide",
@@ -2487,7 +2604,7 @@
         },
         "reminders": {
           "title": "No reminders yet",
-          "body": "Reminders by app, SMS or WhatsApp will show here for each medicine you take."
+          "body": "When a doctor prescribes a medicine, you can turn on a reminder for each dose here."
         },
         "past": {
           "title": "No past medications",

@@ -105,7 +105,8 @@ describe('Equipment dialogs (QA-440)', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Log maintenance' }));
 
     expect(within(dialog).getByRole('alert')).toHaveTextContent('The expected return must be in the future.');
-    expect(supabase.rpc).not.toHaveBeenCalled();
+    // QA-627: the page loads uptime on open; nothing was saved.
+    expect(supabase.rpc).not.toHaveBeenCalledWith('lab_log_maintenance', expect.anything());
   });
 
   it('shows a plain message when the database refuses', async () => {
