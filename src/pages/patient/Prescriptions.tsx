@@ -68,6 +68,7 @@ import {
 import { formatMedicationDetailLine, localizeMedicationDuration } from '../../lib/medication-display';
 import type { PrescriptionItem } from '../../types/database';
 import { useAppLook } from '../../lib/app-look';
+import { PrescriptionScanCode } from '../../components/scan/PrescriptionScanCode';
 
 type MedicationTab = 'active' | 'schedule' | 'reminders' | 'past' | 'costs';
 type DoseSlotKey = 'morning' | 'afternoon' | 'evening' | 'bedtime';
@@ -991,7 +992,10 @@ export const PatientPrescriptions: React.FC = () => {
                 ) : null}
                 {pickedUp ? (
                   <p className="mt-2 text-sm font-bold text-[#047857]">{t('patientUi.meds.pickedUpThanks')}</p>
-                ) : null}
+                ) : (
+                  // QA-626 (B-P01): the QR code the pharmacy scans.
+                  <PrescriptionScanCode prescriptionId={rx.id} />
+                )}
               </div>
             </div>
 
