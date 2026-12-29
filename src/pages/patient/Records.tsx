@@ -17,6 +17,7 @@ import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import { supabase } from '../../lib/supabase';
 import type { AllergySeverity, ConditionStatus } from '../../types';
 import { useAppLook } from '../../lib/app-look';
+import { WhoopSection } from '../../components/patient-ui/WhoopSection';
 
 type RecordCategoryFilter = 'all' | 'condition' | 'allergy' | 'vaccination';
 type RecordCategory = Exclude<RecordCategoryFilter, 'all'>;
@@ -1283,6 +1284,9 @@ export const PatientRecords: React.FC = () => {
           </div>
         )}
         </div>
+
+        {/* QA-592: WHOOP (patients only, behind the whoop_integration flag; renders nothing when off). */}
+        <WhoopSection />
 
         {!loading && totalRecords > 0 ? (
           <p className="flex items-start justify-center gap-1.5 px-2 pt-1 text-center text-[13px] leading-snug text-slate-500">

@@ -260,6 +260,21 @@
       ],
       "requiredSecrets": [],
       "notes": "QA-622 / B-D02: stores files sent in messages (real type check from the first bytes, GPS removed from photos) in the private bucket message-attachments, and signs 5-minute links only for conversation members once the virus scan says clean. Optional: SUPABASE_PUBLIC_URL for links on the self-hosted stack."
+    },
+    {
+      "id": "supabase-edge-function-whoop",
+      "type": "supabase-edge-function",
+      "name": "whoop",
+      "path": "supabase/functions/whoop",
+      "deployCommand": [
+        "supabase",
+        "functions",
+        "deploy",
+        "whoop",
+        "--no-verify-jwt"
+      ],
+      "requiredSecrets": [],
+      "notes": "QA-590 (B-M09): WHOOP for patients (connect, live 7-day data, disconnect with revoke). Checks the caller's sign-in itself. Answers not_configured until WHOOP_CLIENT_ID, WHOOP_CLIENT_SECRET and WHOOP_REDIRECT_URI are set; the page shows WHOOP only when the whoop_integration feature flag is on. WHOOP data is never stored (WHOOP API terms 4.2)."
     }
   ]
 }
