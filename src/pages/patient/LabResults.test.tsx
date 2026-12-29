@@ -257,3 +257,23 @@ describe('PatientLabResults share by email (QA-554)', () => {
     expect(await shareByEmail('مشاركة', 'البريد الإلكتروني', reportsTab)).toBe('تقرير نتائج المختبر');
   });
 });
+
+describe('PatientLabResults corrected result (QA-619, Q9)', () => {
+  it('shows that the lab corrected a released result, when and why', async () => {
+    vi.mocked(useAuth).mockReturnValue({ user: { id: 'patient-1' } } as never);
+    const corrected = order('corrected', 'Gamma Lab', '2026-12-12T08:00:00Z', [
+      {
+        ...item({ id: 'glucose-c', test_name: 'Glucose', numeric_value: 6.2, status_category: 'normal', is_abnormal: false }),
+        corrected_at: '2026-12-13T06:30:00.000Z',
+        correction_reason: 'Sample re-run after calibration',
+      } as ReturnType<typeof item>,
+    ]);
+    vi.mocked(usePatientLabResults).mockReturnValue({ data: [corrected], loading: false, error: null, refetch: vi.fn() } as never);
+    renderPage();
+
+    const note = await screen.findByTestId('corrected-result');
+    expect(note).toHaveTextContent('Corrected');
+    expect(note).toHaveTextContent('The lab corrected this result on Dec 13, 2026 at 10:30.');
+    expect(note).toHaveTextContent('Reason: Sample re-run after calibration');
+  });
+});
