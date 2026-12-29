@@ -10,7 +10,8 @@ import { ui } from '../../components/patient-ui/ui';
 import { StatusPill } from '../../components/patient-ui/ui-parts';
 import { useUserProfile } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
-import { usePhonePushState } from '../../lib/phone-push';
+import { isEmailNotificationsEnabled } from '../../lib/email-notifications';
+import { isPushEnabled, usePhonePushState } from '../../lib/phone-push';
 import { openPhoneNotificationSettings } from '../../lib/phone-reminders';
 import { supabase } from '../../lib/supabase';
 import { UaePassLinkCard } from '../../components/auth/UaePassLinkCard';
@@ -375,14 +376,28 @@ export const PatientSettings = () => {
     if (section === 'notifications') {
       return (
         <>
-          <div className={box}>
-            {renderToggle('push', t('patient.settings.pushNotifications'), t('patient.settings.pushNotificationsBody'))}
-            {renderPushNote()}
-            {renderToggle('email', t('patient.settings.emailNotifications'), t('patient.settings.emailNotificationsBody'))}
-          </div>
+          {isPushEnabled() || isEmailNotificationsEnabled() ? (
+            <div className={box}>
+              {isPushEnabled() ? (
+                <>
+                  {renderToggle('push', t('patient.settings.pushNotifications'), t('patient.settings.pushNotificationsBody'))}
+                  {renderPushNote()}
+                </>
+              ) : null}
+              {isEmailNotificationsEnabled()
+                ? renderToggle('email', t('patient.settings.emailNotifications'), t('patient.settings.emailNotificationsBody'))
+                : null}
+            </div>
+          ) : null}
           {renderComingSoonNote()}
           <div className={box}>
+            {isEmailNotificationsEnabled()
+              ? null
+              : renderToggle('email', t('patient.settings.emailNotifications'), t('patient.settings.emailNotificationsBody'), { comingSoon: true })}
             {renderToggle('sms', t('patient.settings.smsNotifications'), t('patient.settings.smsNotificationsBody'), { comingSoon: true })}
+            {isPushEnabled()
+              ? null
+              : renderToggle('push', t('patient.settings.pushNotifications'), t('patient.settings.pushNotificationsBody'), { comingSoon: true })}
           </div>
         </>
       );

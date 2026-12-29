@@ -43,6 +43,9 @@ SELECT public.email_sender_set_url('https://lgfaucsfiyxvmsghnpey.supabase.co/fun
 SELECT public.email_sender_set_url('https://api.uae.ceenaix.com/functions/v1/email-send');
 ```
 
+Then set `VITE_EMAIL_NOTIFICATIONS_ENABLED=true` for the web build and deploy it again: until then Settings
+shows email as "Coming soon". Tell people first: email is on for everyone until they switch it off.
+
 The database makes the shared secret itself and never shows it. Until this line runs nothing is sent, and
 waiting marks are removed after 24 hours. From then on every active patient and doctor with a confirmed
 address gets these emails until they switch them off.

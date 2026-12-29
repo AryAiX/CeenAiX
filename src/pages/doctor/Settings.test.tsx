@@ -422,6 +422,7 @@ describe('DoctorSettings My Clinic statuses and Arabic (QA-179)', () => {
 describe('DoctorSettings notification switches (QA-176)', () => {
   beforeEach(async () => {
     await i18n.changeLanguage('en');
+    vi.stubEnv('VITE_EMAIL_NOTIFICATIONS_ENABLED', 'true');
     calls = [];
     myClinic = null;
     searchRows = [];
@@ -439,6 +440,7 @@ describe('DoctorSettings notification switches (QA-176)', () => {
   });
 
   afterEach(async () => {
+    vi.unstubAllEnvs();
     await i18n.changeLanguage('en');
   });
 
@@ -456,6 +458,15 @@ describe('DoctorSettings notification switches (QA-176)', () => {
     expect(screen.getByRole('switch', { name: 'Share calendar availability' })).toHaveAccessibleDescription(
       /Today patients can always book your open slots/
     );
+  });
+
+  it('email is Coming soon too until the sender is switched on for this environment', () => {
+    vi.stubEnv('VITE_EMAIL_NOTIFICATIONS_ENABLED', '');
+    renderPage('/doctor/settings?section=notifications');
+    const email = screen.getByRole('switch', { name: 'Email notifications' });
+    expect(email).toBeDisabled();
+    expect(email).toHaveAttribute('aria-checked', 'false');
+    expect(within(screen.getByTestId('notification-switches')).getAllByText('Coming soon')).toHaveLength(5);
   });
 
   it('the page stays while a saved choice is loaded again (QA-634)', () => {

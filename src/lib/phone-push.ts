@@ -9,6 +9,12 @@ import { supabase } from './supabase';
  * server (supabase/functions/_shared/push.ts).
  */
 
+/**
+ * Push stays "Coming soon", and no phone is asked for permission, until VITE_PUSH_NOTIFICATIONS_ENABLED=true:
+ * set it once the Apple and Google keys are in place (docs/runbooks/push-notifications.md).
+ */
+export const isPushEnabled = (): boolean => import.meta.env.VITE_PUSH_NOTIFICATIONS_ENABLED === 'true';
+
 export const PUSH_MESSAGE_TYPE = 'ceenaix:push';
 export const PUSH_STATUS_EVENT = 'ceenaix:push-status';
 /** Signing out never waits longer than this for the server to forget the phone. */

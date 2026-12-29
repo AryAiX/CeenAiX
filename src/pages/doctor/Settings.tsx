@@ -10,6 +10,7 @@ import { AccountSecurityPanel } from '../../components/AccountSecurityPanel';
 import { isComingSoonSection, isSettingsSection } from '../../lib/doctor-settings-sections';
 import { ilikeAnyFilter } from '../../lib/postgrest-search';
 import { formatLocaleDigits } from '../../lib/i18n-ui';
+import { isEmailNotificationsEnabled } from '../../lib/email-notifications';
 import { EmailNotificationSwitch } from './EmailNotificationSwitch';
 import { SettingsComingSoon, SettingsGeneral, SettingsHelp, SettingsLanguage } from './SettingsSections';
 
@@ -45,7 +46,7 @@ const clinicLinkView = (status: string): ClinicLinkView => {
   }
 };
 
-// QA-176: notification preferences that nothing uses yet. Email is live since QA-634 (EmailNotificationSwitch).
+// QA-176: notification preferences that nothing uses yet. Email joins them until it is switched on (QA-634, EmailNotificationSwitch).
 const NOTIFICATION_SWITCHES = ['sms', 'portal', 'autoConfirmFollowUps', 'shareCalendar'] as const;
 
 const ComingSoonSwitchRow = ({ id, title, body, badge }: { id: string; title: string; body: string; badge: string }) => (
@@ -530,7 +531,7 @@ export const DoctorSettings = () => {
                 automation, booking ignores 'share calendar'), so they are shown switched off and
                 disabled with a "Coming soon" label instead of looking like they work. */}
             <div className="space-y-4" data-testid="notification-switches">
-              {user && profile ? (
+              {user && profile && isEmailNotificationsEnabled() ? (
                 <EmailNotificationSwitch
                   key={user.id}
                   userId={user.id}
@@ -538,7 +539,7 @@ export const DoctorSettings = () => {
                   onSaved={refetch}
                 />
               ) : null}
-              {NOTIFICATION_SWITCHES.map((key) => (
+              {(isEmailNotificationsEnabled() ? NOTIFICATION_SWITCHES : (['email', ...NOTIFICATION_SWITCHES] as const)).map((key) => (
                 <ComingSoonSwitchRow
                   key={key}
                   id={`notification-switch-${key}`}
