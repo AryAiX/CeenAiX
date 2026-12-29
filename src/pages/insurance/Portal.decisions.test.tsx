@@ -2322,7 +2322,7 @@ describe('Fraud page in English (QA-359)', () => {
   });
 });
 
-describe('Risk Analytics shows no made-up savings (QA-360)', () => {
+describe('Risk Analytics shows no made-up savings (QA-360, QA-604)', () => {
   beforeEach(() => {
     vi.mocked(useInsurancePortal).mockReturnValue({
       data: {
@@ -2338,15 +2338,16 @@ describe('Risk Analytics shows no made-up savings (QA-360)', () => {
     });
   });
 
-  it('has no "Savings found" figure built from fraud alert amounts', () => {
+  it('never builds "Savings found" from fraud alert amounts at risk', () => {
+    // QA-604: the card is back, but only adds amounts recorded when resolving (none here).
     render(
       <MemoryRouter>
         <InsuranceRiskAnalytics />
       </MemoryRouter>
     );
     const main = within(screen.getByRole('main'));
-    expect(main.queryByText(/Savings found/i)).not.toBeInTheDocument();
-    expect(main.queryByText(/7,400/)).not.toBeInTheDocument();
+    expect(main.queryByText(/7,400|6,400/)).not.toBeInTheDocument();
+    expect(screen.getByTestId('risk-savings')).toHaveTextContent('No amounts recorded yet.');
   });
 });
 
@@ -2422,7 +2423,8 @@ describe('Risk Analytics says what its figures are (QA-362)', () => {
     const main = within(screen.getByRole('main'));
     expect(main.getByText('No risk segments have been set up yet.')).toBeInTheDocument();
     expect(main.queryByText('0%')).not.toBeInTheDocument();
-    expect(main.getByText('—')).toBeInTheDocument();
+    // QA-604: "Savings found" also shows "—" with nothing recorded, so look in the average card.
+    expect(within(main.getByText('Average loss ratio').closest('article') as HTMLElement).getByText('—')).toBeInTheDocument();
   });
 });
 
@@ -2697,7 +2699,8 @@ describe('Settings that do nothing are shown read-only (QA-372)', () => {
     expect(main.queryAllByRole('button', { pressed: true })).toHaveLength(0);
     expect(main.getAllByTestId('setting-state').map((el) => el.textContent)).toEqual(['On', 'Off']);
     expect(main.getAllByText("Not active yet — this option doesn't change anything in the app yet.")).toHaveLength(2);
-    expect(supabase.rpc).not.toHaveBeenCalled();
+    // QA-640: the page also reads the insurer's contact details; it saves nothing by itself.
+    expect(vi.mocked(supabase.rpc).mock.calls.map(([name]) => name)).toEqual(['insurance_contact_details']);
   });
 });
 

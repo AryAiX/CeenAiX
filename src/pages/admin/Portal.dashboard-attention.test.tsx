@@ -30,6 +30,7 @@ import * as hooks from '../../hooks';
 import i18n from '../../i18n';
 import { supabase } from '../../lib/supabase';
 import { AdminDashboard } from './Portal';
+import { complianceFactsPayload, licenceFacts } from './compliance-fixtures';
 import { ADMIN_CONTEXT_HOOKS, emptyAdminHooks, queryResult } from './test-fixtures';
 
 const rpcMock = vi.mocked(supabase.rpc);
@@ -54,6 +55,7 @@ let nabidhTotals: Record<string, number> = { failed: 2, blocked: 1, queued: 0, p
 let incidents = [incident('i1', 'critical', 'open'), incident('i2', 'high', 'closed'), incident('i3', 'low', 'open')];
 let organizations = [{ id: 'o1', name: 'Test Org', status: 'pending' }, { id: 'o2', name: 'Test Org 2', status: 'active' }];
 let failDoctors = false;
+let facts: ReturnType<typeof complianceFactsPayload> | null = complianceFactsPayload();
 
 const renderDashboard = async () => {
   const results = emptyAdminHooks();
@@ -74,7 +76,9 @@ const renderDashboard = async () => {
           : { data: { total: 0, rows: [], counts: doctorCounts }, error: null }
         : name === 'admin_list_nabidh_page'
           ? { data: { total: 0, rows: [], totals: nabidhTotals }, error: null }
-          : { data: null, error: null }
+          : name === 'admin_compliance_facts_page'
+            ? { data: facts, error: null }
+            : { data: null, error: null }
     )) as never);
   render(
     <MemoryRouter initialEntries={['/admin/dashboard']}>
@@ -97,6 +101,7 @@ beforeEach(() => {
   incidents = [incident('i1', 'critical', 'open'), incident('i2', 'high', 'closed'), incident('i3', 'low', 'open')];
   organizations = [{ id: 'o1', name: 'Test Org', status: 'pending' }, { id: 'o2', name: 'Test Org 2', status: 'active' }];
   failDoctors = false;
+  facts = complianceFactsPayload();
   rpcMock.mockReset();
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
@@ -163,6 +168,32 @@ describe('Dashboard "Needs attention" from real records (QA-527)', () => {
       fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
     });
     await waitFor(() => expect(within(attention()).queryByRole('alert')).not.toBeInTheDocument());
+  });
+
+  it('counts clinic and pharmacy licences that are expired or not confirmed, and opens Compliance (QA-638)', async () => {
+    facts = complianceFactsPayload({
+      licences: {
+        doctor: licenceFacts({ total: 9, expired: 9 }),
+        clinic: licenceFacts({ total: 5, valid: 3, expired: 1, unconfirmed: 1 }),
+        pharmacy: licenceFacts({ total: 2, unconfirmed: 1, expiring: 1 }),
+      },
+    });
+    await renderDashboard();
+
+    fireEvent.click(await within(attention()).findByRole('button', { name: '3 clinic or pharmacy licences expired or not confirmed' }));
+    expect(screen.getByText('Compliance page')).toBeInTheDocument();
+  });
+
+  it('never says "nothing needs attention" when the licence records could not be read (QA-638)', async () => {
+    doctorCounts = { all: 1, pending: 0, active: 1, expiring: 0, expired: 0, blocked: 0 };
+    nabidhTotals = { failed: 0, blocked: 0, queued: 0, pending: 0, sent_today: 0, clinics: 0, clinics_enabled: 0, labs: 0 };
+    incidents = [];
+    organizations = [];
+    facts = null;
+    await renderDashboard();
+
+    expect(await within(attention()).findByRole('alert')).toHaveTextContent("Some items couldn't be checked.");
+    expect(attention()).not.toHaveTextContent('Nothing needs attention right now.');
   });
 
   it('in Arabic', async () => {

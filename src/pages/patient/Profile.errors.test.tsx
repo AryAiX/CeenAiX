@@ -19,7 +19,7 @@ vi.mock('../../hooks', () => ({
 }));
 vi.mock('../../lib/auth-context', () => ({ useAuth: vi.fn() }));
 vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn() } }));
-vi.mock('../../components/FamilyTree', () => ({ FamilyTree: () => null }));
+vi.mock('../../components/patient/FamilyLinks', () => ({ FamilyLinks: () => <p>Family links</p> }));
 vi.mock('../../components/AccountSecurityPanel', () => ({ PatientAccountSecurityBody: () => null }));
 
 const RAW = 'new row violates row-level security policy for table "user_profiles"';
@@ -71,6 +71,19 @@ describe('Patient Profile plain error messages (QA-567)', () => {
     expect(await screen.findByText('We could not load your profile details. Please try again.')).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent('permission denied');
     expect(consoleError).toHaveBeenCalled();
+  });
+
+  it('opens the family section from a notification (QA-646)', async () => {
+    respond({});
+    render(
+      <MemoryRouter initialEntries={['/patient/profile#profile-family']}>
+        <Profile />
+      </MemoryRouter>
+    );
+    expect(await screen.findByText('Family links')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Family/, expanded: true })).toBeInTheDocument();
+    expect(screen.queryByText('Coming soon')).not.toBeInTheDocument();
+    for (const button of screen.getAllByRole('button', { name: 'Add member' })) expect(button).toBeEnabled();
   });
 
   it('shows a plain message when saving personal information fails', async () => {

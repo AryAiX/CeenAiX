@@ -159,7 +159,7 @@ describe('Doctors page summary from real licences (QA-477)', () => {
     await renderDoctors(mix);
     await waitFor(() => expect(tile('Expired')).toHaveTextContent('2'));
 
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Test Doctor p1' } });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search doctors' }), { target: { value: 'Test Doctor p1' } });
     await waitFor(() => expect(screen.getByText('Showing 1 of 1 doctor')).toBeInTheDocument());
     expect(tile('Expired')).toHaveTextContent('2');
   });

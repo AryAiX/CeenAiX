@@ -29,7 +29,9 @@ vi.mock('../../hooks', async (importOriginal) => {
 });
 
 import * as hooks from '../../hooks';
+import { supabase } from '../../lib/supabase';
 import { AdminAudit, AdminCompliance, AdminSecurity } from './Portal';
+import { complianceFactsPayload, licenceFacts } from './compliance-fixtures';
 import { ADMIN_CONTEXT_HOOKS, emptyAdminHooks, queryResult } from './test-fixtures';
 
 /** What the database holds today (seeded example rows), as the dashboard function returns it. */
@@ -81,6 +83,18 @@ describe('No made-up compliance claims (QA-498)', () => {
     const main = screen.getByRole('main');
     expect(screen.getByRole('heading', { level: 1, name: 'DHA Compliance' })).toBeInTheDocument();
     expect(main).not.toHaveTextContent(/Compliance Checklist|DHA Platform License|ISO 27001|7yr retention/);
+  });
+
+  it('shows the licence and NABIDH facts instead (QA-638)', async () => {
+    vi.mocked(supabase.rpc).mockImplementation(((name: string) =>
+      Promise.resolve({
+        data: name === 'admin_compliance_facts_page' ? complianceFactsPayload({ licences: { doctor: licenceFacts({ total: 4, expired: 1 }), clinic: licenceFacts(), pharmacy: licenceFacts() } }) : null,
+        error: null,
+      })) as never);
+    renderAt('/admin/compliance');
+
+    expect(await screen.findByTestId('fact-doctor')).toHaveTextContent('Doctor licences: 4Expired: 1');
+    expect(screen.getByText('Licences that need attention: 0')).toBeInTheDocument();
   });
 
   it('there is no DHA score, and never the made-up 97.4%', () => {

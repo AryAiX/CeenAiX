@@ -160,9 +160,12 @@ describe('Patients page lists real patients (QA-504)', () => {
     });
   });
 
-  it('has no Export of patient data', async () => {
+  it('has no one-click export of patient data (QA-610: Export asks first)', async () => {
     await renderPatients();
+    fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
 
-    expect(screen.queryByRole('button', { name: /Export/i })).not.toBeInTheDocument();
+    // QA-610 (B-A01): account id and name only; tested in Portal.exports.test.tsx.
+    expect(await screen.findByRole('dialog', { name: 'Export patients' })).toHaveTextContent('account ID and name only');
+    expect(rpcMock.mock.calls.some(([name]) => name === 'admin_export')).toBe(false);
   });
 });

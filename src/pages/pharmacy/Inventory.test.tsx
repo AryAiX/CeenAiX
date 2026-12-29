@@ -221,8 +221,8 @@ describe('PharmacyInventory batches panel (QA-267)', () => {
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows.map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent))).toEqual([
       // 21:30 UTC on 1 May is 2 May in Dubai.
-      ['AMX-0126', '30 tabs', 'Nov 25, 2026', 'May 2, 2026', 'EXPIRED'],
-      ['AMX-0827', '40 tabs', 'Aug 1, 2027', '—', 'USABLE'],
+      ['AMX-0126', '30 tabs', 'Nov 25, 2026', 'May 2, 2026', 'EXPIRED', 'Correct'],
+      ['AMX-0827', '40 tabs', 'Aug 1, 2027', '—', 'USABLE', 'Correct'],
     ]);
   });
 
@@ -241,13 +241,15 @@ describe('PharmacyInventory buttons that do what they say (QA-268)', () => {
     vi.clearAllMocks();
   });
 
-  it('has no "Receive Stock" button that only opened Messages, and says who updates stock', () => {
+  it('has no "Receive Stock" button that only opened Messages, and says how stock is kept (QA-624)', () => {
     showInventory([item({ id: 'amox', genericName: 'Amoxicillin' })]);
     renderInventory();
 
     expect(screen.queryByText('Receive Stock')).not.toBeInTheDocument();
     expect(document.querySelector('a[href="/pharmacy/messages"]')).toBeNull();
-    expect(screen.getByRole('note')).toHaveTextContent('Stock and batches are updated by a CeenAiX administrator.');
+    expect(screen.getByRole('note')).toHaveTextContent(
+      'Received stock is added here. Dispensing takes it from the batch that expires first and never from an expired batch.'
+    );
   });
 
   it('offers an email reorder draft that names the item as the supplier knows it', () => {

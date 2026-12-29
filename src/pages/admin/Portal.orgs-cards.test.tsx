@@ -118,6 +118,29 @@ describe('Organization cards show real data (QA-487)', () => {
     expect(tile).toHaveTextContent('—');
   });
 
+  it('shows the booked value of the organization\'s clinics, labelled "not payments" (QA-637)', async () => {
+    const place = (organization_id: string, booked_value: number, visits: number, without_price: number) => ({
+      facility_id: `f-${booked_value}`, organization_id, name: 'Clinic', booked_value, visits, without_price,
+    });
+    const none = { booked_value: null, visits: 0, without_price: 0 };
+    rpcMock.mockImplementation(((name: string) =>
+      Promise.resolve({
+        data:
+          name === 'admin_booked_value'
+            ? { from: '2026-11-26', to: '2026-12-25', current: none, previous: none, places: [place('org-2', 1000, 3, 0), place('org-2', 500, 2, 1)] }
+            : [],
+        error: null,
+      })) as never);
+    renderOrgs([madeUpNotes, { ...madeUpNotes, id: 'org-2', name: 'Test Clinic Group', kind: 'clinic' }]);
+
+    const tile = await screen.findByTestId('org-booked-value');
+    expect(tile.closest('section')).toHaveTextContent('Test Clinic Group');
+    expect((tile.textContent ?? '').replace(/\u00a0/g, ' ')).toBe(
+      'Booked value, 30 days (not payments)AED 1,5005 visits · Without a saved price: 1'
+    );
+    expect(rpcMock).toHaveBeenCalledWith('admin_booked_value', { p_days: 30 });
+  });
+
   it('reloads the counts after the members panel closes', async () => {
     routeRpc([{ organization_id: 'org-1', active_members: 0 }]);
     renderOrgs([madeUpNotes]);

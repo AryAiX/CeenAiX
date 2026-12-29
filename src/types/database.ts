@@ -133,6 +133,9 @@ export interface Appointment extends BaseRecord, SoftDeletable {
   duration_minutes: number;
   chief_complaint: string | null;
   notes: string | null;
+  /** CLN-05: price saved at booking; empty when no fee was set or the visit is older. */
+  price_amount?: number | string | null;
+  price_currency?: string | null;
 }
 
 export interface ConsultationNote extends BaseRecord, SoftDeletable {
@@ -314,6 +317,10 @@ export interface LabOrderItem extends BaseRecord {
   category_color: string | null;
   trend_direction: LabTrendDirection | null;
   reference_zones: LabReferenceZone[] | null;
+  /** QA-619 (Q9): the latest correction of a released result (null when never corrected). */
+  corrected_at?: string | null;
+  corrected_by_name?: string | null;
+  correction_reason?: string | null;
 }
 
 export type LabTrendDirection = 'improving' | 'worsening' | 'stable';
@@ -427,6 +434,8 @@ export interface AiChatSession {
   ended_at: string | null;
   context_patient_id: string | null;
   created_at: string;
+  /** QA-643: when the patient deleted the chat. App users never get these rows. */
+  hidden_at?: string | null;
 }
 
 export interface AiChatMessage {
@@ -584,6 +593,8 @@ export interface InsurancePlan extends BaseRecord {
   co_pay_percentage: number | null;
   network_type: string | null;
   is_active: boolean;
+  /** QA-639: platinum, gold, silver, bronze or basic; null when nobody set one. */
+  tier?: string | null;
 }
 
 export interface PatientInsurance extends BaseRecord {
@@ -733,8 +744,15 @@ export interface ServiceHealthSnapshot {
   latency_ms: number | null;
   region: string | null;
   message: string | null;
-  observed_at: string;
-  created_at: string;
+  /** Null when the monitor has not checked the service yet (QA-628). */
+  observed_at: string | null;
+  created_at: string | null;
+  /** QA-628: checked by the platform monitor; the old seeded examples don't have it. */
+  monitored?: boolean;
+  reason_code?: string | null;
+  /** Checks in the last 24 hours, and how many of them got an answer. */
+  checks_24h?: number;
+  checks_ok_24h?: number;
 }
 
 // ---------------------------------------------------------------------------
