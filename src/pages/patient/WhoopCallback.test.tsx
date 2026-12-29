@@ -6,7 +6,7 @@ import { useAuth } from '../../lib/auth-context';
 import { supabase } from '../../lib/supabase';
 import { WhoopCallback } from './WhoopCallback';
 
-// QA-592: the page WHOOP sends the patient back to.
+// QA-592: the page WHOOP sends the patient back to. QA-647: signed out, it hands WHOOP's answer to the app.
 
 vi.mock('../../lib/supabase', () => ({
   supabase: { functions: { invoke: vi.fn() } },
@@ -29,11 +29,13 @@ const later = async <T,>(value: T): Promise<T> => {
   return value;
 };
 
+const openAppMock = vi.fn();
+
 const renderAt = (url: string) =>
   render(
     <MemoryRouter initialEntries={[url]}>
       <Routes>
-        <Route path="/whoop/callback" element={<WhoopCallback />} />
+        <Route path="/whoop/callback" element={<WhoopCallback openApp={openAppMock} />} />
         <Route path="/patient/records" element={<h1>My Health page</h1>} />
       </Routes>
     </MemoryRouter>,
@@ -60,12 +62,26 @@ describe('WhoopCallback', () => {
     expect(invokeMock).toHaveBeenCalledWith('whoop', { body: { action: 'complete', code: 'the-code', state: 'the-state-123' } });
   });
 
-  it('phone app browser (not signed in): finishes and tells the patient to go back to the app', async () => {
+  it('not signed in (the phone browser): finishes nothing itself and hands code and state to the app (QA-647)', async () => {
     useAuthMock.mockReturnValue({ isAuthenticated: false, isLoading: false } as never);
     renderAt('/whoop/callback?code=the-code&state=the-state-123');
-    expect(await screen.findByRole('heading', { name: 'WHOOP connected' })).toBeInTheDocument();
-    expect(screen.getByText('You can close this window and go back to the CeenAiX app.')).toBeInTheDocument();
-    expect(invokeMock).toHaveBeenCalledTimes(1);
+    expect(await screen.findByRole('heading', { name: 'Finish in the CeenAiX app' })).toBeInTheDocument();
+    const appLink = 'ceenaix://whoop/callback?code=the-code&state=the-state-123';
+    expect(screen.getByRole('link', { name: 'Open the CeenAiX app' })).toHaveAttribute('href', appLink);
+    expect(openAppMock).toHaveBeenCalledTimes(1);
+    expect(openAppMock).toHaveBeenCalledWith(appLink);
+    expect(invokeMock).not.toHaveBeenCalled();
+    expect(screen.queryByRole('link', { name: 'Back to My Health' })).not.toBeInTheDocument();
+  });
+
+  it('not signed in: passes on only what WHOOP sent (code, state, or a refusal)', async () => {
+    useAuthMock.mockReturnValue({ isAuthenticated: false, isLoading: false } as never);
+    renderAt('/whoop/callback?error=access_denied&state=s-123&next=https://evil.example');
+    expect(await screen.findByRole('link', { name: 'Open the CeenAiX app' })).toHaveAttribute(
+      'href',
+      'ceenaix://whoop/callback?state=s-123&error=access_denied',
+    );
+    expect(invokeMock).not.toHaveBeenCalled();
   });
 
   it('waits for the sign-in check before finishing', async () => {
@@ -77,12 +93,13 @@ describe('WhoopCallback', () => {
     view.rerender(
       <MemoryRouter initialEntries={['/whoop/callback?code=c&state=the-state-123']}>
         <Routes>
-          <Route path="/whoop/callback" element={<WhoopCallback />} />
+          <Route path="/whoop/callback" element={<WhoopCallback openApp={openAppMock} />} />
           <Route path="/patient/records" element={<h1>My Health page</h1>} />
         </Routes>
       </MemoryRouter>,
     );
     await waitFor(() => expect(invokeMock).toHaveBeenCalledTimes(1));
+    expect(openAppMock).not.toHaveBeenCalled();
   });
 
   it('says nothing was connected when the patient refused on WHOOP', async () => {
@@ -112,6 +129,7 @@ describe('WhoopCallback', () => {
     await i18n.changeLanguage('ar');
     useAuthMock.mockReturnValue({ isAuthenticated: false, isLoading: false } as never);
     renderAt('/whoop/callback?code=c&state=the-state-123');
-    expect(await screen.findByRole('heading', { name: 'تم ربط WHOOP' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'أكمل الربط في تطبيق CeenAiX' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'افتح تطبيق CeenAiX' })).toBeInTheDocument();
   });
 });

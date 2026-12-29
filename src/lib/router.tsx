@@ -179,7 +179,7 @@ export const router = createBrowserRouter([
     element: <UaePassCallback />,
   },
   {
-    // QA-592: WHOOP returns here; public because the phone app's in-app browser has no sign-in (QA-591).
+    // QA-592: WHOOP returns here. Public: signed out (the phone browser), it hands WHOOP's answer to the app (QA-647).
     path: '/whoop/callback',
     element: <WhoopCallback />,
   },

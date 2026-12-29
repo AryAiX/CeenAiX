@@ -173,8 +173,10 @@
       },
       "callback": {
         "completing": "Connecting your WHOOP…",
-        "doneTitle": "WHOOP connected",
-        "doneBody": "You can close this window and go back to the CeenAiX app.",
+        "handOffTitle": "Finish in the CeenAiX app",
+        "handOffBody": "To keep your health data safe, WHOOP is connected only inside your signed-in CeenAiX account. Go back to the CeenAiX app to finish.",
+        "openApp": "Open the CeenAiX app",
+        "handOffWebsite": "Using the website? Sign in to CeenAiX, then press Connect WHOOP again in My Health.",
         "failedTitle": "WHOOP not connected",
         "tryFromApp": "Go back to My Health in CeenAiX and try again.",
         "backToMyHealth": "Back to My Health"

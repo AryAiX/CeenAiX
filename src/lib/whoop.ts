@@ -1,7 +1,7 @@
 import { supabase } from './supabase';
 
 /**
- * QA-592 (B-M09): patient side of WHOOP. The `whoop` Edge Function (QA-590 / QA-591) holds the tokens
+ * QA-592 (B-M09): patient side of WHOOP. The `whoop` Edge Function (QA-590 / QA-647) holds the tokens
  * and reads WHOOP live; nothing from WHOOP is stored. The page is shown only when the
  * `whoop_integration` feature flag is on for a patient (whoop_connection_status, QA-589).
  */
@@ -139,6 +139,28 @@ export const completeWhoopConnect = async (params: URLSearchParams): Promise<{ r
   const { returnPath } = await invokeWhoop<{ returnPath?: string }>({ action: 'complete', code, state });
   return { returnPath: typeof returnPath === 'string' && returnPath.startsWith('/patient') ? returnPath : '/patient/records' };
 };
+
+/**
+ * QA-647: finishing needs the patient's CeenAiX sign-in. The phone app opens WHOOP in the phone's
+ * browser, which is not signed in, so there the return page hands code and state to the app at this
+ * address; the app opens /whoop/callback with them in its signed-in portal.
+ */
+export const WHOOP_APP_RETURN_URL = 'ceenaix://whoop/callback';
+
+/** The app address with WHOOP's answer (only code, state and error), for the signed-out return page. */
+export const whoopAppReturnLink = (params: URLSearchParams): string => {
+  const forwarded = new URLSearchParams();
+  for (const key of ['code', 'state', 'error']) {
+    const value = params.get(key);
+    if (value) forwarded.set(key, value.slice(0, 2048));
+  }
+  const query = forwarded.toString();
+  return query ? `${WHOOP_APP_RETURN_URL}?${query}` : WHOOP_APP_RETURN_URL;
+};
+
+/** Phones and tablets, where the CeenAiX app may be installed; a computer gets a button only. */
+export const isPhoneBrowser = (userAgent: string = typeof navigator === 'undefined' ? '' : navigator.userAgent): boolean =>
+  /Android|iPhone|iPad|iPod/i.test(userAgent);
 
 export const loadWhoopDays = async (): Promise<WhoopDay[]> => {
   const { days } = await invokeWhoop<{ days?: WhoopDay[] }>({ action: 'data' });

@@ -207,7 +207,10 @@ const setup = (
   const log = vi.fn();
   const handler = createWhoopHandler({
     config: opts.config === undefined ? config : opts.config,
-    getUserId: async (header) => (header === 'Bearer patient-jwt' ? (opts.userId === undefined ? PATIENT : opts.userId) : null),
+    getUserId: async (header) => {
+      if (header === 'Bearer patient-jwt') return opts.userId === undefined ? PATIENT : opts.userId;
+      return header === 'Bearer other-patient-jwt' ? OTHER : null;
+    },
     rpc: db.rpc,
     fetch: whoop.fetchFn,
     randomState: () => 'random-state-0123456789',
@@ -371,32 +374,44 @@ describe('WHOOP Edge Function: connect', () => {
     });
   });
 
-  it('complete works without a sign-in (phone app browser): the state names the patient', async () => {
-    const { call, db } = setup();
+  it('complete needs a sign-in (QA-647): signed out it connects nothing, and the state still works in the app', async () => {
+    const { call, db, whoop } = setup();
     await call({ action: 'start', returnPath: '/patient/records', consent: CONSENT });
-    const { body } = await call({ action: 'complete', code: 'c', state: 'random-state-0123456789' }, { auth: null });
-    expect(body).toEqual({ success: true, returnPath: '/patient/records' });
+    const signedOut = await call({ action: 'complete', code: 'c', state: 'random-state-0123456789' }, { auth: null });
+    expect(signedOut.response.status).toBe(401);
+    expect(signedOut.body).toEqual({ success: false, code: 'unauthorized' });
+    expect(whoop.calls).toEqual([]);
+    expect(db.state.tokens).toBeNull();
+
+    // The callback page hands code and state to the signed-in app, which finishes it.
+    const inApp = await call({ action: 'complete', code: 'c', state: 'random-state-0123456789' });
+    expect(inApp.body).toEqual({ success: true, returnPath: '/patient/records' });
     expect(db.state.calls.find((c) => c.fn === 'whoop_save_tokens')?.args.p_patient_id).toBe(PATIENT);
   });
 
-  it('complete without a sign-in still needs a valid, unused state', async () => {
-    const { call, whoop, db } = setup();
-    await call({ action: 'start', consent: CONSENT });
-    expect((await call({ action: 'complete', code: 'c', state: 'guessed-state-1234' }, { auth: null })).body).toMatchObject({
+  it('a Connect link sent to someone else never puts their WHOOP on the sender\'s account (QA-647)', async () => {
+    const { call, db, whoop } = setup();
+    await call({ action: 'start', returnPath: '/patient/records', consent: CONSENT });
+
+    // The other person approves on WHOOP while signed out of CeenAiX: refused before anything is used.
+    expect((await call({ action: 'complete', code: 'their-code', state: 'random-state-0123456789' }, { auth: null })).response.status).toBe(401);
+    // Signed in as themselves (their own app): the state is not theirs, so it is refused and used up.
+    expect(
+      (await call({ action: 'complete', code: 'their-code', state: 'random-state-0123456789' }, { auth: 'Bearer other-patient-jwt' })).body,
+    ).toMatchObject({ code: 'invalid_state' });
+    expect((await call({ action: 'complete', code: 'their-code', state: 'random-state-0123456789' })).body).toMatchObject({
       code: 'invalid_state',
     });
-    expect((await call({ action: 'complete', code: 'c', state: 'random-state-0123456789' }, { auth: null })).body.success).toBe(true);
-    expect((await call({ action: 'complete', code: 'c', state: 'random-state-0123456789' }, { auth: null })).body).toMatchObject({
-      code: 'invalid_state',
-    });
-    expect(whoop.calls.filter((c) => c.url.pathname === '/oauth/oauth2/token')).toHaveLength(1);
-    expect(db.state.calls.filter((c) => c.fn === 'whoop_save_tokens')).toHaveLength(1);
+
+    expect(whoop.calls).toEqual([]);
+    expect(db.state.calls.filter((c) => c.fn === 'whoop_save_tokens')).toEqual([]);
+    expect(db.state.tokens).toBeNull();
   });
 
-  it('only complete works without a sign-in', async () => {
+  it('every action needs a sign-in, complete included (QA-647)', async () => {
     const { call, db } = setup({ db: { tokens: validTokens() } });
-    for (const action of ['start', 'data', 'disconnect']) {
-      expect((await call({ action }, { auth: null })).response.status).toBe(401);
+    for (const action of ['start', 'complete', 'data', 'disconnect']) {
+      expect((await call({ action, code: 'c', state: 'random-state-0123456789' }, { auth: null })).response.status).toBe(401);
     }
     expect(db.state.calls).toEqual([]);
   });

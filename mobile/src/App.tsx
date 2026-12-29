@@ -8,13 +8,14 @@ import { Alert, AppState, BackHandler, Platform, StyleSheet, View } from 'react-
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent, type WebViewNavigation } from 'react-native-webview';
 import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
-import { RELOCK_AFTER_MS, START_PATH, USER_AGENT_SUFFIX, WEB_URL } from './config';
+import { APP_SCHEME, RELOCK_AFTER_MS, START_PATH, USER_AGENT_SUFFIX, WEB_URL } from './config';
 import { IN_WEBVIEW_SCHEMES, SYSTEM_SCHEMES, deepLinkToWebUrl, isPortalUrl, isSignedInArea } from './links';
 import { saveAndShareFile } from './save-file';
 import { parseSaveFileMessage } from './save-file-message';
 import { isDarkStrip, parseBottomBarMessage, parseStatusBarMessage } from './status-bar-message';
 import { StatusScreen } from './StatusScreen';
 import { strings } from './strings';
+import { isWhoopReturnLink, isWhoopSignInUrl, whoopReturnUrl } from './whoop-auth';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -91,6 +92,7 @@ export function App(): React.ReactElement | null {
   const canGoBack = useRef(false);
   const backgroundedAt = useRef<number | null>(null);
   const splashHidden = useRef(false);
+  const lastWhoopReturn = useRef<string | null>(null);
 
   const hideSplash = useCallback(() => {
     if (splashHidden.current) return;
@@ -110,13 +112,34 @@ export function App(): React.ReactElement | null {
     };
   }, [hideSplash]);
 
-  useEffect(() => {
-    const subscription = Linking.addEventListener('url', ({ url }) => {
-      const target = deepLinkToWebUrl(url);
-      if (target) webRef.current?.injectJavaScript(`window.location.assign(${JSON.stringify(target)}); true;`);
-    });
-    return () => subscription.remove();
+  /** Opens a ceenaix:// link on the same path of the portal, inside the signed-in web view. */
+  const openDeepLink = useCallback((url: string) => {
+    const target = deepLinkToWebUrl(url);
+    if (!target) return;
+    // QA-647: Android reports WHOOP's return twice (the link and the closing sign-in sheet); a code works once.
+    if (isWhoopReturnLink(url, APP_SCHEME)) {
+      if (lastWhoopReturn.current === url) return;
+      lastWhoopReturn.current = url;
+    }
+    webRef.current?.injectJavaScript(`window.location.assign(${JSON.stringify(target)}); true;`);
   }, []);
+
+  useEffect(() => {
+    const subscription = Linking.addEventListener('url', ({ url }) => openDeepLink(url));
+    return () => subscription.remove();
+  }, [openDeepLink]);
+
+  /** QA-647: WHOOP sign-in opens in a sheet that closes itself when WHOOP's return page hands back to the app. */
+  const openWhoopSignIn = useCallback(
+    (url: string) => {
+      void WebBrowser.openAuthSessionAsync(url, whoopReturnUrl(APP_SCHEME))
+        .then((result) => {
+          if (result.type === 'success') openDeepLink(result.url);
+        })
+        .catch(() => undefined);
+    },
+    [openDeepLink],
+  );
 
   const unlock = useCallback(async () => {
     const result = await LocalAuthentication.authenticateAsync({ promptMessage: strings.unlockPrompt });
@@ -159,9 +182,10 @@ export function App(): React.ReactElement | null {
     if (IN_WEBVIEW_SCHEMES.some((scheme) => url.startsWith(scheme)) || isPortalUrl(url)) return true;
     // Embedded frames (maps, video) stay inside the page; only top-level navigations leave the portal.
     if (Platform.OS === 'ios' && request.isTopFrame === false) return true;
-    openOutside(url);
+    if (isWhoopSignInUrl(url)) openWhoopSignIn(url);
+    else openOutside(url);
     return false;
-  }, []);
+  }, [openWhoopSignIn]);
 
   // The portal posts files it creates (PDF reports, calendar files) here, because iOS can't save its temporary blob: links.
   const onMessage = useCallback((event: WebViewMessageEvent) => {

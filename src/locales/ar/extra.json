@@ -195,8 +195,10 @@
       },
       "callback": {
         "completing": "جارٍ ربط WHOOP…",
-        "doneTitle": "تم ربط WHOOP",
-        "doneBody": "يمكنك إغلاق هذه النافذة والعودة إلى تطبيق CeenAiX.",
+        "handOffTitle": "أكمل الربط في تطبيق CeenAiX",
+        "handOffBody": "لحماية بياناتك الصحية، يتم ربط WHOOP فقط داخل حسابك في CeenAiX بعد تسجيل الدخول. عُد إلى تطبيق CeenAiX لإكمال الربط.",
+        "openApp": "افتح تطبيق CeenAiX",
+        "handOffWebsite": "تستخدم الموقع؟ سجّل الدخول إلى CeenAiX، ثم اضغط ربط WHOOP مرة أخرى في صفحة صحتي.",
         "failedTitle": "لم يتم ربط WHOOP",
         "tryFromApp": "عُد إلى صفحة صحتي في CeenAiX وحاول مرة أخرى.",
         "backToMyHealth": "العودة إلى صحتي"
