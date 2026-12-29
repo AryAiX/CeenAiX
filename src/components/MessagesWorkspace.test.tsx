@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
 import { useDoctorPatients, useMessagingHub } from '../hooks';
 import { useClinicMessageDoctors, useClinicMessagePatients } from '../hooks/use-clinic-message-contacts';
@@ -133,6 +133,17 @@ describe('MessagesWorkspace files in messages (QA-622)', () => {
     vi.mocked(useMessageAttachments).mockReturnValue({});
     vi.mocked(openMessageAttachmentLink).mockReset();
     vi.mocked(startAttachmentDownload).mockReset();
+    vi.stubEnv('VITE_MESSAGE_ATTACHMENTS_ENABLED', 'true');
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each(['doctor', 'patient'] as const)('hides the attach button from the %s until file sharing is switched on', (role) => {
+    vi.stubEnv('VITE_MESSAGE_ATTACHMENTS_ENABLED', '');
+    setup(role);
+    renderAs(role, `/${role}/messages/conv-1`);
+    expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Attach a file' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('message-attachment-input')).not.toBeInTheDocument();
   });
 
   it.each(['doctor', 'patient'] as const)('lets the %s attach files and send them without text', async (role) => {

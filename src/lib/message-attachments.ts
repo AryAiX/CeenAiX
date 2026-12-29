@@ -5,6 +5,12 @@ import { resolveLocale, usesArabicEasternNumerals } from './i18n-ui';
 // real file type, removes GPS data from photos and stores the file; nothing can be opened until a
 // virus scan has marked it clean, and links last 5 minutes. The checks here only save a round trip.
 
+/**
+ * The attach button stays hidden until VITE_MESSAGE_ATTACHMENTS_ENABLED=true: without a connected
+ * virus scanner every file stays "waiting" and nobody could open what was sent.
+ */
+export const isMessageAttachmentsEnabled = (): boolean => import.meta.env.VITE_MESSAGE_ATTACHMENTS_ENABLED === 'true';
+
 export const MESSAGE_ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
 export const MESSAGE_ATTACHMENTS_PER_MESSAGE = 5;
 export const MESSAGE_ATTACHMENT_ACCEPT =

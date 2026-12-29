@@ -42,7 +42,7 @@ import {
 import { Skeleton } from './Skeleton';
 import { AttachedFiles, AttachFileButton, MessageAttachmentList } from './messages/MessageAttachments';
 import { useMessageAttachments } from '../hooks/use-message-attachments';
-import type { MessageAttachmentPickProblem } from '../lib/message-attachments';
+import { isMessageAttachmentsEnabled, type MessageAttachmentPickProblem } from '../lib/message-attachments';
 import { ClinicContactPicker } from './ClinicContactPicker';
 import { appointmentUi, initialsOf, ui } from './patient-ui/ui';
 import { specialtyLabel } from '../lib/specialty-label';
@@ -1352,7 +1352,7 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
                       className="max-h-[110px] min-h-[22px] flex-1 resize-none border-0 bg-transparent px-0 py-[9px] text-sm leading-normal text-slate-900 outline-none placeholder:text-slate-500 focus:outline-none focus:ring-0"
                     />
                     {/* QA-622: files are checked and stored on the server, then sent with the message. */}
-                    <AttachFileButton files={attachedFiles} disabled={working} onChange={pickFiles} />
+                    {isMessageAttachmentsEnabled() ? <AttachFileButton files={attachedFiles} disabled={working} onChange={pickFiles} /> : null}
                     <button
                       type="submit"
                       disabled={working || (!trimMessageDraft(draft) && attachedFiles.length === 0)}
@@ -2003,7 +2003,7 @@ export const MessagesWorkspace = ({ role }: MessagesWorkspaceProps) => {
 
               <div className="mt-3 flex items-center justify-between gap-3">
                 {/* QA-622: files are checked and stored on the server, then sent with the message. */}
-                <AttachFileButton files={attachedFiles} disabled={working} onChange={pickFiles} />
+                {isMessageAttachmentsEnabled() ? <AttachFileButton files={attachedFiles} disabled={working} onChange={pickFiles} /> : <span />}
                 <button
                   type="submit"
                   disabled={working || (!trimMessageDraft(getCurrentComposerBody()) && attachedFiles.length === 0)}
