@@ -3149,6 +3149,15 @@
       "resultedAt": "Resulted {{time}}",
       "resultedRecently": "Resulted recently",
       "reviewCritical": "Review critical result",
+      "criticalAck": {
+        "button": "Acknowledge result",
+        "saving": "Saving…",
+        "target": "Your target: acknowledge it now. Reminders follow at 15 and 30 minutes; at 60 minutes the lab supervisor and the clinic are told.",
+        "escalated": "Not acknowledged after 60 minutes: the lab supervisor and the clinic have been told.",
+        "acknowledgedAt": "Acknowledged on {{date}} at {{time}}",
+        "success": "Critical result acknowledged.",
+        "error": "Couldn't record the acknowledgement. Try again."
+      },
       "criticalResults": "Critical results",
       "scheduled": "Scheduled",
       "shownCount": "{{n}} shown",
@@ -5271,6 +5280,8 @@
       "labelFound": "Found",
       "foundAt": "{{time}} · {{ago}}",
       "markNotified": "Mark Doctor Notified",
+      "doctorAlerted": "Sent to the doctor in the app at {{time}}. Not acknowledged yet.",
+      "doctorEscalated": "Not acknowledged by the doctor: escalated to the supervisor and the clinic at {{time}}.",
       "openQueue": "Open in queue",
       "bannerHint": "Tell the ordering doctor, then record it here."
     },
@@ -6070,7 +6081,8 @@
       "titles": {
         "newLabOrder": "New lab order",
         "newImagingOrder": "New imaging order",
-        "reportReviewed": "Report reviewed"
+        "reportReviewed": "Report reviewed",
+        "criticalNotAcknowledged": "Critical result not acknowledged"
       }
     },
     "home": {
@@ -6945,8 +6957,9 @@
       "decidedInWindow_one": "Last {{days}} days · {{count}} decided",
       "decidedInWindow_other": "Last {{days}} days · {{count}} decided",
       "targets": "Your targets: {{targets}}",
-      "targetStandard": "{{hours}}h standard",
-      "targetUrgent": "{{hours}}h urgent",
+      "targetOutpatient": "{{time}} outpatient",
+      "targetInpatient": "{{time}} inpatient",
+      "targetEmergency": "emergency immediately",
       "targetSeparator": " · ",
       "overdueCount_one": "{{count}} overdue",
       "overdueCount_other": "{{count}} overdue",
@@ -7252,6 +7265,48 @@
         "decidedAt": "Decided at (Dubai time)"
       }
     },
+    "preAuthTargets": {
+      "button": "Response targets",
+      "dialogTitle": "Response targets",
+      "dialogIntro": "Standard targets: elective outpatient 6 hours, elective inpatient 24 hours, emergency immediately. You can set a shorter target for your company, never a longer one.",
+      "type": {
+        "outpatient": "Outpatient",
+        "inpatient": "Inpatient",
+        "emergency": "Emergency"
+      },
+      "label": {
+        "outpatient": "Elective outpatient",
+        "inpatient": "Elective inpatient",
+        "emergency": "Emergency"
+      },
+      "setType": "Set type",
+      "changeType": "Change type",
+      "typeDialogTitle": "Request type",
+      "typeLabel": "Request type",
+      "typeDialogIntro": "The response deadline is worked out from the request type. You can change it while the request is open.",
+      "respondWithin": "Respond within {{time}}",
+      "respondImmediately": "Respond immediately",
+      "immediately": "Immediately",
+      "durationHours": "{{hours}}h",
+      "durationMinutes": "{{minutes}}m",
+      "durationHoursMinutes": "{{hours}}h {{minutes}}m",
+      "hoursLabel": "Hours",
+      "minutesLabel": "Minutes",
+      "standardHint": "Leave empty to use the standard ({{time}}).",
+      "emergencyFixed": "Immediately. This can't be changed.",
+      "inForce": "In force: outpatient {{outpatient}} · inpatient {{inpatient}} · emergency immediately",
+      "problemInvalid": "Enter whole hours and 0 to 59 minutes.",
+      "problemTooLoose": "A target can't be longer than the standard ({{time}}).",
+      "problemTooShort": "Enter at least 1 minute.",
+      "save": "Save",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "noPermission": "You don't have permission to change this.",
+      "tooLoose": "The target is outside the allowed range.",
+      "noProfile": "Your company profile isn't set up yet. Contact support.",
+      "alreadyDecided": "This pre-authorization has already been decided.",
+      "failed": "Couldn't save. Try again."
+    },
     "preAuthPage": {
       "tabOpen": "Open",
       "tabUrgent": "Urgent",
@@ -7280,6 +7335,31 @@
       "noteApprove": "Note (optional)",
       "noteReview": "What needs reviewing",
       "noteDeny": "Reason for denial"
+    },
+    "claimPayment": {
+      "targetsLine": "Payment targets: {{first}} days after the first submission, {{resubmission}} days after a resubmission.",
+      "colPayment": "Payment",
+      "tabOverdue": "Payment overdue",
+      "payBy": "Pay by {{date}}",
+      "overdue": "Payment overdue (due {{date}})",
+      "paidOn": "Paid {{date}}",
+      "paidLate": "Paid late, {{date}}",
+      "noDueDate": "No payment target",
+      "targetFirst": "Target: 45 days from submission",
+      "targetResubmission": "Target: 30 days from resubmission",
+      "markPaid": "Mark as paid",
+      "dialogTitle": "Mark as paid",
+      "dialogIntro": "Record the day this claim was paid. It is saved with your name and can't be changed afterwards.",
+      "dateLabel": "Payment date (Dubai)",
+      "badDateHint": "Pick a day from {{start}} to {{today}}.",
+      "confirm": "Mark as paid",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "noPermission": "You don't have permission to record payments.",
+      "badDate": "The payment date must be between the submission date and today.",
+      "alreadyPaid": "This claim is already marked as paid.",
+      "notApproved": "Only an approved claim can be marked as paid.",
+      "failed": "Couldn't save. Try again."
     },
     "claimsPage": {
       "kpiTotal": "Total claim value",
@@ -7492,10 +7572,7 @@
       "notActive": "Not active yet — this option doesn't change anything in the app yet.",
       "officer": "Payer contact",
       "slaTitle": "SLA targets",
-      "slaSource": "From your payer profile",
-      "slaStandard": "Standard",
-      "slaUrgent": "Urgent",
-      "hours": "{{hours}} h",
+      "slaSource": "Standard targets, or your own shorter ones",
       "category": {
         "general": "General",
         "aiAutomation": "AI & automation",
@@ -7573,7 +7650,8 @@
         "newPreAuth": "New pre-authorization",
         "newClaim": "New claim",
         "claimAppealed": "Claim appealed",
-        "newFraudAlert": "New fraud alert"
+        "newFraudAlert": "New fraud alert",
+        "preAuthOverdue": "Pre-authorization overdue"
       }
     }
   }

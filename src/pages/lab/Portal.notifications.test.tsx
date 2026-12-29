@@ -176,4 +176,28 @@ describe('Lab notifications (QA-466)', () => {
     expect(await within(screen.getByRole('banner')).findByRole('button', { name: 'الإشعارات، إشعاران غير مقروءين' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('الإشعارات');
   });
+
+  it('shows the critical-result escalation in the page language (QA-618)', async () => {
+    const escalation = {
+      id: 'n9',
+      type: 'alert',
+      title: 'Critical result not acknowledged',
+      body: 'A critical lab result on order LAB-9 has not been acknowledged by the doctor after 60 minutes.',
+      action_url: '/lab/notifications',
+      is_read: false,
+      created_at: minutesAgo(1),
+    };
+    vi.mocked(supabase.from).mockImplementation(((table: string) => {
+      if (table !== 'notifications') return createSupabaseQueryBuilder({ data: [], error: null });
+      const builder = createSupabaseQueryBuilder({ data: [escalation], error: null });
+      builder.select = vi.fn((_columns: string, options?: { head?: boolean }) =>
+        options?.head ? count : createSupabaseQueryBuilder({ data: [escalation], error: null })
+      );
+      return builder;
+    }) as never);
+    await i18n.changeLanguage('ar');
+    renderAt('/lab/notifications');
+    const [item] = await screen.findAllByTestId('notification-row');
+    expect(within(item).getByText('لم يتم تأكيد الاطلاع على نتيجة حرجة')).toBeInTheDocument();
+  });
 });

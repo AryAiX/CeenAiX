@@ -46,6 +46,7 @@ const preAuth = (id: string, status: InsurancePreAuthorization['status']): Insur
   isCeenaixEprescribed: false,
   requestedAt: '2026-11-30T06:00:00.000Z',
   slaDueAt: '2099-01-01T00:00:00.000Z',
+  requestType: null,
   decisionAt: null,
   decisionNote: null,
 });

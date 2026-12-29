@@ -7,7 +7,8 @@ import { CorrectedResultNote } from '../../components/CorrectedResultNote';
 import { LabTestNameDisplay } from '../../components/LabTestNameDisplay';
 import { Skeleton } from '../../components/Skeleton';
 import { useDoctorLabOrders } from '../../hooks';
-import type { DoctorLabOrderRecord } from '../../hooks/use-doctor-lab-orders';
+import { acknowledgeCriticalResult, type DoctorLabOrderRecord } from '../../hooks/use-doctor-lab-orders';
+import { CriticalAcknowledge } from './CriticalAcknowledge';
 import { useAuth } from '../../lib/auth-context';
 import { FORM_FIELD_LIMITS } from '../../lib/form-field-limits';
 import { dateTimeFormatWithNumerals, formatLocaleDigits, labOrderStatusLabel, resolveLocale } from '../../lib/i18n-ui';
@@ -59,6 +60,8 @@ export const DoctorLabOrders: React.FC = () => {
   const [showPrintModal, setShowPrintModal] = useState(false);
   const [printLabOrderId, setPrintLabOrderId] = useState<string | null>(null);
   const [reviewBusyId, setReviewBusyId] = useState<string | null>(null);
+  // QA-618: the critical result being acknowledged.
+  const [ackBusyItemId, setAckBusyItemId] = useState<string | null>(null);
   const [actionFeedback, setActionFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
@@ -66,11 +69,18 @@ export const DoctorLabOrders: React.FC = () => {
   // QA-142: only results the lab marked critical (or HH / LL) count, and only until the doctor
   // marks the order reviewed. Other out-of-range results are shown as abnormal, not critical.
   const hasCriticalResult = useCallback((labOrder: (typeof labOrders)[number]) => needsCriticalReview(labOrder), []);
+  // QA-652: an order with an alert the doctor has not acknowledged stays under Critical, also after the
+  // lab corrected the result: the reminders go on until it is acknowledged.
+  const isInCriticalTab = useCallback(
+    (labOrder: (typeof labOrders)[number]) =>
+      needsCriticalReview(labOrder) || Boolean(labOrder.criticalAlerts?.some((alert) => !alert.acknowledgedAt)),
+    []
+  );
 
   const tabLabOrders = useMemo(() => {
     switch (activeTab) {
       case 'critical':
-        return labOrders.filter(hasCriticalResult);
+        return labOrders.filter(isInCriticalTab);
       case 'pending':
         return labOrders.filter((labOrder) => PENDING_STATUSES.includes(labOrder.status));
       case 'results':
@@ -80,7 +90,7 @@ export const DoctorLabOrders: React.FC = () => {
       default:
         return labOrders;
     }
-  }, [activeTab, hasCriticalResult, labOrders]);
+  }, [activeTab, isInCriticalTab, labOrders]);
 
   const filteredLabOrders = useMemo(
     () =>
@@ -117,7 +127,7 @@ export const DoctorLabOrders: React.FC = () => {
     () => labOrders.filter((labOrder) => PENDING_STATUSES.includes(labOrder.status)).length,
     [labOrders]
   );
-  const criticalCount = useMemo(() => labOrders.filter(hasCriticalResult).length, [hasCriticalResult, labOrders]);
+  const criticalCount = useMemo(() => labOrders.filter(isInCriticalTab).length, [isInCriticalTab, labOrders]);
   const resultedCount = useMemo(
     () => labOrders.filter((labOrder) => ['resulted', 'reviewed'].includes(labOrder.status)).length,
     [labOrders]
@@ -168,6 +178,26 @@ export const DoctorLabOrders: React.FC = () => {
       });
     } finally {
       setReviewBusyId(null);
+    }
+  };
+
+  // QA-652: a corrected result can have two alerts with the same time; the one still open comes first.
+  const alertFor = (labOrder: DoctorLabOrderRecord, itemId: string) => {
+    const alerts = labOrder.criticalAlerts?.filter((alert) => alert.labOrderItemId === itemId) ?? [];
+    return alerts.find((alert) => !alert.acknowledgedAt) ?? alerts[0];
+  };
+
+  const handleAcknowledge = async (itemId: string) => {
+    setActionFeedback(null);
+    setAckBusyItemId(itemId);
+    try {
+      await acknowledgeCriticalResult(itemId);
+      setActionFeedback({ type: 'success', message: t('doctor.labOrders.criticalAck.success') });
+      await refetch();
+    } catch {
+      setActionFeedback({ type: 'error', message: t('doctor.labOrders.criticalAck.error') });
+    } finally {
+      setAckBusyItemId(null);
     }
   };
 
@@ -354,6 +384,11 @@ export const DoctorLabOrders: React.FC = () => {
                         })
                       : t('doctor.labOrders.resultedRecently')}
                   </p>
+                  <CriticalAcknowledge
+                    alert={alertFor(firstCriticalOrder, firstCriticalItem.id)}
+                    busy={ackBusyItemId === firstCriticalItem.id}
+                    onAcknowledge={() => void handleAcknowledge(firstCriticalItem.id)}
+                  />
                 </div>
               </div>
               <button
@@ -591,6 +626,7 @@ export const DoctorLabOrders: React.FC = () => {
                   <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                     {labOrder.items.map((item) => {
                       const severity = labResultSeverity(item);
+                      const criticalAlert = alertFor(labOrder, item.id);
                       return (
                       <div
                         key={item.id}
@@ -647,6 +683,14 @@ export const DoctorLabOrders: React.FC = () => {
                             </span>
                           ) : null}
                         </div>
+                        {/* QA-652: an open alert keeps its button when the lab corrects the result to a normal one. */}
+                        {severity === 'critical' || (criticalAlert && !criticalAlert.acknowledgedAt) ? (
+                          <CriticalAcknowledge
+                            alert={criticalAlert}
+                            busy={ackBusyItemId === item.id}
+                            onAcknowledge={() => void handleAcknowledge(item.id)}
+                          />
+                        ) : null}
                       </div>
                       );
                     })}

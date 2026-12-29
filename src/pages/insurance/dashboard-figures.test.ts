@@ -47,6 +47,7 @@ const preAuth = (
   isCeenaixEprescribed: false,
   requestedAt,
   slaDueAt: requestedAt,
+  requestType: null,
   decisionAt,
   decisionNote: null,
 });

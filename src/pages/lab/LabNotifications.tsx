@@ -28,6 +28,8 @@ const KNOWN_TITLES: Record<string, string> = {
   'New lab order': 'newLabOrder',
   'New imaging order': 'newImagingOrder',
   'Report reviewed': 'reportReviewed',
+  // QA-618 (Q5): a critical result the doctor has not acknowledged after 60 minutes.
+  'Critical result not acknowledged': 'criticalNotAcknowledged',
 };
 
 const titleFor = (t: TFunction, title: string) =>

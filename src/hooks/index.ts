@@ -193,6 +193,7 @@ export type {
   InsurancePayerProfile,
   InsurancePortalData,
   InsurancePreAuthorization,
+  InsurancePreAuthRequestType,
   InsuranceReportKind,
   InsuranceReportRun,
   InsuranceRiskSegment,

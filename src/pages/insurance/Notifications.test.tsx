@@ -151,4 +151,22 @@ describe('Insurance Notifications page (QA-381)', () => {
     expect(summary.getByRole('button', { name: 'تعليم الكل كمقروء' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'كل الإشعارات' })).toBeInTheDocument();
   });
+
+  it('shows the "pre-authorization overdue" notice in the page language (QA-616)', async () => {
+    const overdue = {
+      id: 'n4',
+      type: 'alert',
+      title: 'Pre-authorization overdue',
+      body: 'Pre-authorization PA-9 has passed its response target.',
+      action_url: '/insurance/preauth',
+      is_read: false,
+      created_at: minutesAgo(2),
+    };
+    list = createSupabaseQueryBuilder({ data: [overdue], error: null });
+    await i18n.changeLanguage('ar');
+    renderPage();
+    const [item] = await screen.findAllByTestId('notification-row');
+    expect(item).toHaveTextContent('تجاوز طلب موافقة مسبقة موعد الرد');
+    expect(item).not.toHaveTextContent('Pre-authorization overdue');
+  });
 });

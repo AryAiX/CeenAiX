@@ -131,3 +131,42 @@ describe('Lab dashboard: Mark Doctor Notified (QA-383)', () => {
     expect(classes.join(' ')).not.toMatch(/(^|\s)(ml|mr|pl|pr|left|right|text-left|text-right|border-l|border-r)-/);
   });
 });
+
+describe('Lab dashboard: the doctor is alerted in the app (QA-618)', () => {
+  const show = (overrides: Parameters<typeof labCriticalValue>[0]) =>
+    vi.mocked(useLabOpsPortal).mockReturnValue({
+      data: labPortalData({ criticalValues: [labCriticalValue(overrides)], metrics: { ...labPortalData().metrics, criticalUnnotified: 1 } }),
+      loading: false,
+      error: null,
+      refetch,
+    });
+
+  it('says when the doctor was alerted and that it is not acknowledged yet', () => {
+    show({ doctorAlertedAt: '2026-12-04T05:46:00.000Z' });
+    renderDashboard();
+    expect(screen.getByTestId('lab-critical-doctor-alert')).toHaveTextContent('Sent to the doctor in the app at 09:46. Not acknowledged yet.');
+  });
+
+  it('says when it was escalated to the supervisor and the clinic', () => {
+    show({ doctorAlertedAt: '2026-12-04T05:46:00.000Z', escalatedAt: '2026-12-04T06:46:00.000Z' });
+    renderDashboard();
+    expect(screen.getByTestId('lab-critical-doctor-alert')).toHaveTextContent(
+      'Not acknowledged by the doctor: escalated to the supervisor and the clinic at 10:46.'
+    );
+  });
+
+  it('says nothing for an older value that was never sent to the doctor', () => {
+    show({});
+    renderDashboard();
+    expect(screen.queryByTestId('lab-critical-doctor-alert')).not.toBeInTheDocument();
+  });
+
+  it('is in Arabic', async () => {
+    await i18n.changeLanguage('ar');
+    show({ doctorAlertedAt: '2026-12-04T05:46:00.000Z' });
+    renderDashboard();
+    const line = screen.getByTestId('lab-critical-doctor-alert').textContent ?? '';
+    expect(line).toMatch(/^أُرسلت إلى الطبيب في التطبيق الساعة/);
+    expect(line).not.toMatch(/[A-Za-z0-9]/);
+  });
+});

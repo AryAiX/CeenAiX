@@ -3128,6 +3128,15 @@
       "resultedAt": "صدرت {{time}}",
       "resultedRecently": "صدرت مؤخراً",
       "reviewCritical": "مراجعة النتيجة الحرجة",
+      "criticalAck": {
+        "button": "تأكيد الاطلاع على النتيجة",
+        "saving": "جارٍ الحفظ…",
+        "target": "هدفك: تأكيد الاطلاع الآن. يصلك تذكير بعد ١٥ و٣٠ دقيقة؛ وبعد ٦٠ دقيقة يُبلَّغ مشرف المختبر والعيادة.",
+        "escalated": "لم يتم تأكيد الاطلاع بعد ٦٠ دقيقة: تم إبلاغ مشرف المختبر والعيادة.",
+        "acknowledgedAt": "تم تأكيد الاطلاع في {{date}} الساعة {{time}}",
+        "success": "تم تأكيد الاطلاع على النتيجة الحرجة.",
+        "error": "تعذّر تسجيل تأكيد الاطلاع. حاول مرة أخرى."
+      },
       "criticalResults": "نتائج حرجة",
       "scheduled": "مجدولة",
       "shownCount": "{{n}} معروضة",
@@ -5676,6 +5685,8 @@
       "labelFound": "وقت الرصد",
       "foundAt": "{{time}} · {{ago}}",
       "markNotified": "تسجيل إبلاغ الطبيب",
+      "doctorAlerted": "أُرسلت إلى الطبيب في التطبيق الساعة {{time}}. لم يؤكد الاطلاع بعد.",
+      "doctorEscalated": "لم يؤكد الطبيب الاطلاع: أُبلغ المشرف والعيادة الساعة {{time}}.",
       "openQueue": "فتح في قائمة الانتظار",
       "bannerHint": "أبلِغ الطبيب الذي طلب الفحص، ثم سجّل ذلك هنا."
     },
@@ -6577,7 +6588,8 @@
       "titles": {
         "newLabOrder": "طلب مختبر جديد",
         "newImagingOrder": "طلب أشعة جديد",
-        "reportReviewed": "راجع الطبيب التقرير"
+        "reportReviewed": "راجع الطبيب التقرير",
+        "criticalNotAcknowledged": "لم يتم تأكيد الاطلاع على نتيجة حرجة"
       }
     },
     "home": {
@@ -7590,8 +7602,9 @@
       "decidedInWindow_many": "آخر {{days}} يومًا · {{count}} تم البتّ فيها",
       "decidedInWindow_other": "آخر {{days}} يومًا · {{count}} تم البتّ فيها",
       "targets": "أهدافكم: {{targets}}",
-      "targetStandard": "{{hours}} س للعادية",
-      "targetUrgent": "{{hours}} س للعاجلة",
+      "targetOutpatient": "{{time}} للعيادات الخارجية",
+      "targetInpatient": "{{time}} للتنويم",
+      "targetEmergency": "الطوارئ فورًا",
       "targetSeparator": " · ",
       "overdueCount_zero": "لا شيء متأخر",
       "overdueCount_one": "واحدة متأخرة",
@@ -7937,6 +7950,48 @@
         "decidedAt": "تاريخ القرار (بتوقيت دبي)"
       }
     },
+    "preAuthTargets": {
+      "button": "أهداف وقت الرد",
+      "dialogTitle": "أهداف وقت الرد",
+      "dialogIntro": "الأهداف المعتادة: العيادات الخارجية المجدولة ٦ ساعات، والتنويم المجدول ٢٤ ساعة، والطوارئ فورًا. يمكنكم تحديد هدف أقصر لشركتكم، وليس أطول.",
+      "type": {
+        "outpatient": "عيادات خارجية",
+        "inpatient": "تنويم",
+        "emergency": "طوارئ"
+      },
+      "label": {
+        "outpatient": "عيادات خارجية مجدولة",
+        "inpatient": "تنويم مجدول",
+        "emergency": "طوارئ"
+      },
+      "setType": "تحديد النوع",
+      "changeType": "تغيير النوع",
+      "typeDialogTitle": "نوع الطلب",
+      "typeLabel": "نوع الطلب",
+      "typeDialogIntro": "يُحسب موعد الرد من نوع الطلب. يمكنكم تغييره ما دام الطلب مفتوحًا.",
+      "respondWithin": "الرد خلال {{time}}",
+      "respondImmediately": "الرد فورًا",
+      "immediately": "فورًا",
+      "durationHours": "{{hours}} س",
+      "durationMinutes": "{{minutes}} د",
+      "durationHoursMinutes": "{{hours}} س {{minutes}} د",
+      "hoursLabel": "ساعات",
+      "minutesLabel": "دقائق",
+      "standardHint": "اتركه فارغًا لاستخدام الهدف المعتاد ({{time}}).",
+      "emergencyFixed": "فورًا. لا يمكن تغييره.",
+      "inForce": "المعمول به: العيادات الخارجية {{outpatient}} · التنويم {{inpatient}} · الطوارئ فورًا",
+      "problemInvalid": "أدخل ساعات كاملة ومن ٠ إلى ٥٩ دقيقة.",
+      "problemTooLoose": "لا يمكن أن يكون الهدف أطول من المعتاد ({{time}}).",
+      "problemTooShort": "أدخل دقيقة واحدة على الأقل.",
+      "save": "حفظ",
+      "saving": "جارٍ الحفظ…",
+      "cancel": "إلغاء",
+      "noPermission": "ليست لديك صلاحية لتغيير هذا.",
+      "tooLoose": "الهدف خارج النطاق المسموح.",
+      "noProfile": "لم يُعدّ ملف شركتكم بعد. تواصل مع الدعم.",
+      "alreadyDecided": "تم البت في طلب الموافقة المسبقة هذا بالفعل.",
+      "failed": "تعذّر الحفظ. حاول مرة أخرى."
+    },
     "preAuthPage": {
       "tabOpen": "المفتوحة",
       "tabUrgent": "العاجلة",
@@ -7965,6 +8020,31 @@
       "noteApprove": "ملاحظة (اختيارية)",
       "noteReview": "ما الذي يحتاج إلى مراجعة",
       "noteDeny": "سبب الرفض"
+    },
+    "claimPayment": {
+      "targetsLine": "أهداف الدفع: {{first}} يومًا بعد التقديم الأول، و{{resubmission}} يومًا بعد إعادة التقديم.",
+      "colPayment": "الدفع",
+      "tabOverdue": "دفع متأخر",
+      "payBy": "الدفع قبل {{date}}",
+      "overdue": "الدفع متأخر (الموعد {{date}})",
+      "paidOn": "دُفعت في {{date}}",
+      "paidLate": "دُفعت متأخرة، {{date}}",
+      "noDueDate": "لا يوجد هدف للدفع",
+      "targetFirst": "الهدف: ٤٥ يومًا من التقديم",
+      "targetResubmission": "الهدف: ٣٠ يومًا من إعادة التقديم",
+      "markPaid": "تسجيل الدفع",
+      "dialogTitle": "تسجيل الدفع",
+      "dialogIntro": "سجّل يوم دفع هذه المطالبة. يُحفظ باسمك ولا يمكن تغييره بعد ذلك.",
+      "dateLabel": "تاريخ الدفع (توقيت دبي)",
+      "badDateHint": "اختر يومًا من {{start}} إلى {{today}}.",
+      "confirm": "تسجيل الدفع",
+      "saving": "جارٍ الحفظ…",
+      "cancel": "إلغاء",
+      "noPermission": "ليست لديك صلاحية لتسجيل الدفعات.",
+      "badDate": "يجب أن يكون تاريخ الدفع بين تاريخ التقديم واليوم.",
+      "alreadyPaid": "تم تسجيل دفع هذه المطالبة بالفعل.",
+      "notApproved": "يمكن تسجيل الدفع للمطالبة المعتمدة فقط.",
+      "failed": "تعذّر الحفظ. حاول مرة أخرى."
     },
     "claimsPage": {
       "kpiTotal": "إجمالي قيمة المطالبات",
@@ -8201,10 +8281,7 @@
       "notActive": "غير فعّال بعد — هذا الخيار لا يغيّر شيئًا في التطبيق حاليًا.",
       "officer": "جهة الاتصال لدى شركة التأمين",
       "slaTitle": "أهداف مدة الاستجابة",
-      "slaSource": "من ملف شركة التأمين",
-      "slaStandard": "العادي",
-      "slaUrgent": "العاجل",
-      "hours": "{{hours}} ساعة",
+      "slaSource": "الأهداف المعتادة، أو أهدافكم الأقصر",
       "category": {
         "general": "عام",
         "aiAutomation": "الذكاء الاصطناعي والأتمتة",
@@ -8314,7 +8391,8 @@
         "newPreAuth": "طلب موافقة مسبقة جديد",
         "newClaim": "مطالبة جديدة",
         "claimAppealed": "مطالبة مُستأنفة",
-        "newFraudAlert": "تنبيه احتيال جديد"
+        "newFraudAlert": "تنبيه احتيال جديد",
+        "preAuthOverdue": "تجاوز طلب موافقة مسبقة موعد الرد"
       }
     }
   }

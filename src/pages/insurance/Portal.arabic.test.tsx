@@ -46,6 +46,7 @@ const preAuth = (id: string, status: InsurancePreAuthorization['status'], extra:
   isCeenaixEprescribed: false,
   requestedAt: '2026-11-30T06:00:00.000Z',
   slaDueAt: '2026-11-30T09:00:00.000Z',
+  requestType: null,
   decisionAt: null,
   decisionNote: null,
   ...extra,
@@ -618,9 +619,11 @@ describe('Settings page in Arabic (QA-373)', () => {
     renderSettings();
     const main = within(screen.getByRole('main'));
     expect(main.getByText('أهداف مدة الاستجابة')).toBeInTheDocument();
-    expect(main.getByText('من ملف شركة التأمين')).toBeInTheDocument();
-    expect(main.getByText('٢٤ ساعة')).toBeInTheDocument();
-    expect(main.getByText('—')).toBeInTheDocument();
+    // QA-616 (Q5): the pre-authorization response targets by request type.
+    expect(main.getByText('الأهداف المعتادة، أو أهدافكم الأقصر')).toBeInTheDocument();
+    expect(main.getByTestId('settings-target-outpatient')).toHaveTextContent('عيادات خارجية مجدولة: ٦ س');
+    expect(main.getByTestId('settings-target-inpatient')).toHaveTextContent('تنويم مجدول: ٢٤ س');
+    expect(main.getByTestId('settings-target-emergency')).toHaveTextContent('طوارئ: فورًا');
     expect(main.getByText(/^جهة الاتصال لدى شركة التأمين:/)).toBeInTheDocument();
     expect(main.getByRole('heading', { name: 'التنبيهات والإشعارات' })).toBeInTheDocument();
     expect(main.getByText('خياران')).toBeInTheDocument();
