@@ -18,10 +18,14 @@ export interface ReceiveStockInput {
   expiryDate: string;
   unitCostAed: number | null;
   supplierName: string;
+  /** QA-649: the scanned pack's product number (14 digits); it is remembered for the stock item. */
+  gtin?: string | null;
+  /** The number was saved for another item, and the person said to move it to this one. */
+  moveBarcode?: boolean;
 }
 
 export async function receivePharmacyStock(input: ReceiveStockInput): Promise<void> {
-  const { error } = await supabase.rpc('pharmacy_receive_stock', {
+  const batch = {
     p_organization_id: input.organizationId,
     p_inventory_item_id: input.inventoryItemId,
     p_generic_name: input.inventoryItemId ? null : input.genericName?.trim() || null,
@@ -34,8 +38,27 @@ export async function receivePharmacyStock(input: ReceiveStockInput): Promise<vo
     p_expiry_date: input.expiryDate || null,
     p_unit_cost_aed: input.unitCostAed,
     p_supplier_name: input.supplierName.trim() || null,
-  });
+  };
+  const { error } = input.gtin
+    ? await supabase.rpc('pharmacy_receive_scanned_stock', {
+        ...batch,
+        p_gtin: input.gtin,
+        p_move_barcode: input.moveBarcode ?? false,
+      })
+    : await supabase.rpc('pharmacy_receive_stock', batch);
   if (error) throw error;
+}
+
+/** QA-649: the stock item this pharmacy saved a pack's product number for, or null. */
+export async function findStockItemByGtin(organizationId: string, gtin: string): Promise<string | null> {
+  const { data, error } = await supabase
+    .from('pharmacy_pack_barcodes')
+    .select('inventory_item_id')
+    .eq('organization_id', organizationId)
+    .eq('gtin', gtin)
+    .maybeSingle();
+  if (error) throw error;
+  return (data as { inventory_item_id: string } | null)?.inventory_item_id ?? null;
 }
 
 export async function correctPharmacyStock(batchId: string, newQuantity: number, reason: string): Promise<void> {
@@ -94,6 +117,8 @@ const REASONS: Array<{ match: string; key: string }> = [
   { match: 'medicine name', key: 'medicineName' },
   { match: 'Only a medicine being prepared', key: 'notPreparing' },
   { match: 'no quantity to dispense', key: 'noQuantity' },
+  { match: 'barcode belongs to another', key: 'barcodeOtherItem' },
+  { match: 'pack barcode is not valid', key: 'barcodeInvalid' },
   { match: 'staff can receive', key: 'notAllowed' },
   { match: 'not found', key: 'notFound' },
 ];

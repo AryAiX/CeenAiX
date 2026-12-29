@@ -232,6 +232,45 @@
       "pageOf": "Page {{page}} of {{total}}"
     }
   },
+  "packScan": {
+    "label": "Scan the medicine pack",
+    "read": "Read",
+    "errors": {
+      "empty": "Scan the pack, or type the number under its barcode, first.",
+      "format": "That isn't a medicine pack code. Scan the square code (DataMatrix) or the barcode on the box, or type the number under the barcode.",
+      "checkDigit": "The code didn't read correctly (the check digit doesn't match). Scan it again, or type the number carefully.",
+      "keyboard": "The computer's keyboard is set to Arabic, so the letters came out wrong. Switch it to English and scan again.",
+      "lookup": "The barcode couldn't be looked up. Please scan it again."
+    },
+    "receive": {
+      "help": "The square code fills in the medicine, batch and expiry date. A plain barcode finds the medicine only.",
+      "chooseItem": "Choose the medicine",
+      "found": "Found: {{item}}.",
+      "newBarcode": "This barcode is new. Choose the medicine below once, and the next scan will find it.",
+      "filled": "The batch and expiry date are filled in. Check them against the box.",
+      "typeRest": "Type what is missing, the batch or expiry date, from the box.",
+      "separatorLost": "The batch couldn't be read safely, so type it and check the expiry date. Try the scanner test below.",
+      "expired": "This pack expired on {{date}}. It can't be received.",
+      "move": "This barcode is saved for {{item}}. Save it for the medicine chosen here instead."
+    },
+    "dispense": {
+      "help": "Optional: scan each pack to check that it is the chosen stock item.",
+      "checked": "Pack checked",
+      "right": "Right pack: {{item}}.",
+      "wrong": "Wrong pack? This is {{item}}, which isn't chosen for any medicine here.",
+      "expired": "This pack expired on {{date}}. Don't hand it out.",
+      "unknown": "This barcode isn't saved for a stock item yet, so check the pack by hand. It's saved when you scan it while receiving stock.",
+      "otherBatch": "Right medicine: {{item}}, but this pack is batch {{batch}}. Use batch {{first}}, which expires first in your stock."
+    },
+    "test": {
+      "toggle": "Test the scanner with a pack code",
+      "alt": "Test medicine pack code",
+      "steps": "Scan this code in the box above. You should see that the scanner reads medicine packs.",
+      "fix": "If the test says that part of the code is lost, turn on GS1 output in the scanner, or set it to send the separator (FNC1) as GS, ASCII 29.",
+      "ok": "The scanner reads medicine packs correctly, with batch and serial number.",
+      "separatorLost": "The scanner reads the medicine, but loses the separator after the batch number. Follow the tip below, or type the batch by hand."
+    }
+  },
   "pharmacyStock": {
     "close": "Close",
     "cancel": "Cancel",
@@ -299,6 +338,8 @@
       "medicineName": "Enter the medicine name (at most 120 characters).",
       "notPreparing": "Only a medicine being prepared can be dispensed. The list now shows what is saved.",
       "noQuantity": "This medicine has no quantity to dispense.",
+      "barcodeOtherItem": "This barcode is saved for another medicine. Tick the box to move it, or choose that medicine.",
+      "barcodeInvalid": "The pack barcode is not valid. Scan the pack again.",
       "notAllowed": "Only this pharmacy's staff can change its stock.",
       "notFound": "This item was not found. The list now shows what is saved.",
       "generic": "The change could not be saved. Please try again."

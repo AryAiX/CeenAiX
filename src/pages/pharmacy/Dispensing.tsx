@@ -1104,6 +1104,7 @@ export const PharmacyDispensing = () => {
       {dispenseRow
         ? createPortal(
             <DispenseFromStockDialog
+              organizationId={data?.organization?.id}
               reference={`${prescriptionReference(dispenseRow.id)} · ${dispenseRow.patientName}`}
               tasks={
                 (data?.queue ?? []).filter(
