@@ -46,6 +46,21 @@
       "notes": "CLN-02: UAE Pass sign-in and account linking. Answers not_configured until UAE_PASS_BASE_URL, UAE_PASS_CLIENT_ID, UAE_PASS_CLIENT_SECRET and UAE_PASS_REDIRECT_URI are set; the app shows the buttons only with VITE_UAE_PASS_ENABLED=true."
     },
     {
+      "id": "supabase-edge-function-platform-monitor",
+      "type": "supabase-edge-function",
+      "name": "platform-monitor",
+      "path": "supabase/functions/platform-monitor",
+      "deployCommand": [
+        "supabase",
+        "functions",
+        "deploy",
+        "platform-monitor",
+        "--no-verify-jwt"
+      ],
+      "requiredSecrets": [],
+      "notes": "Platform monitor (QA-628): the database calls it every 5 minutes to check each service. GET returns only ok / problem / no_recent_check for an outside uptime service. Turn on once per environment with platform_monitor_set_url: docs/runbooks/platform-monitoring.md."
+    },
+    {
       "id": "supabase-edge-function-leads",
       "type": "supabase-edge-function",
       "name": "leads",
