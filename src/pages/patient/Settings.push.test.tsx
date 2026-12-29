@@ -39,15 +39,25 @@ const phoneAnswers = (permission: string) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv('VITE_PUSH_NOTIFICATIONS_ENABLED', 'true');
   vi.mocked(useAuth).mockReturnValue({ user: { id: 'patient-1' }, requestPasswordReset: vi.fn(), refreshProfile } as never);
 });
 afterEach(async () => {
+  vi.unstubAllEnvs();
   delete window.ReactNativeWebView;
   delete window.CeenAiXApp;
   await i18n.changeLanguage('en');
 });
 
 describe('Patient Settings: push notifications (QA-632)', () => {
+  it('stays "Coming soon" without a switch until push is switched on for this environment', () => {
+    vi.stubEnv('VITE_PUSH_NOTIFICATIONS_ENABLED', '');
+    show();
+    expect(screen.getByText('Push notifications')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Push notifications' })).toBeNull();
+    expect(screen.queryByText(/arrive on your phone\. Install/)).toBeNull();
+  });
+
   it('is a real switch that saves the choice; email and SMS are still coming soon', async () => {
     const builder = save();
     show();

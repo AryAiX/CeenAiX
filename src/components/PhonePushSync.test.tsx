@@ -14,8 +14,10 @@ const sent = () => postMessage.mock.calls.map(([message]) => JSON.parse(message 
 beforeEach(() => {
   window.ReactNativeWebView = { postMessage };
   window.CeenAiXApp = { platform: 'ios', push: true };
+  vi.stubEnv('VITE_PUSH_NOTIFICATIONS_ENABLED', 'true');
 });
 afterEach(async () => {
+  vi.unstubAllEnvs();
   delete window.ReactNativeWebView;
   delete window.CeenAiXApp;
   vi.clearAllMocks();
@@ -40,6 +42,13 @@ describe('Push follows the signed-in patient (QA-632)', () => {
     auth = { ...auth, profile: { notification_preferences: { push: true } } };
     rerender(<PhonePushSync />);
     expect(sent()).toEqual([expect.objectContaining({ on: true })]);
+  });
+
+  it('asks no phone for permission until push is switched on for this environment', () => {
+    vi.stubEnv('VITE_PUSH_NOTIFICATIONS_ENABLED', '');
+    auth = { user: { id: 'patient-1' }, role: 'patient', profile: { notification_preferences: {} } };
+    render(<PhonePushSync />);
+    expect(postMessage).not.toHaveBeenCalled();
   });
 
   it('waits for the profile, and leaves push on when a session merely ended', () => {

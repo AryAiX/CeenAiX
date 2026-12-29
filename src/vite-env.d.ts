@@ -5,6 +5,8 @@ interface ImportMetaEnv {
   readonly VITE_PREVIEW_PIN_GATE?: string;
   /** Set to "true" to show UAE Pass sign-in and linking (CLN-02), once its credentials are set. */
   readonly VITE_UAE_PASS_ENABLED?: string;
+  /** Set to "true" to offer push notifications (QA-632), once the Apple and Google keys are set. */
+  readonly VITE_PUSH_NOTIFICATIONS_ENABLED?: string;
 }
 
 interface ImportMeta {

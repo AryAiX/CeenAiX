@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../lib/auth-context';
-import { turnOffPhonePush, turnOnPhonePush } from '../lib/phone-push';
+import { isPushEnabled, turnOffPhonePush, turnOnPhonePush } from '../lib/phone-push';
 
 /**
  * QA-632: inside the phone app, keeps push on for the signed-in patient: when the app opens, when it
@@ -18,7 +18,7 @@ export const PhonePushSync = () => {
   const switchedOff = profile?.notification_preferences?.push === false;
 
   useEffect(() => {
-    if (!userId || !role) return;
+    if (!isPushEnabled() || !userId || !role) return;
     if (role !== 'patient') {
       turnOffPhonePush();
       return;

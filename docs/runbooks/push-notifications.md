@@ -52,6 +52,9 @@ SELECT public.push_sender_set_url('https://lgfaucsfiyxvmsghnpey.supabase.co/func
 SELECT public.push_sender_set_url('https://api.uae.ceenaix.com/functions/v1/push-send');
 ```
 
+Then set `VITE_PUSH_NOTIFICATIONS_ENABLED=true` for the web build and deploy it again: until then Settings
+shows push as "Coming soon" and no phone is asked for permission.
+
 The database makes the shared secret itself and never shows it. Until this line runs nothing is sent,
 and waiting rows are deleted after 24 hours.
 
