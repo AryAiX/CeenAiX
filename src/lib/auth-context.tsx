@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import type { Session, User } from '@supabase/supabase-js';
+import { clearPhoneReminders } from './medication-reminders';
 import { clearPreviewAccess } from './preview-access';
 import { supabase } from './supabase';
 import type { DoctorProfile, PatientProfile, UserProfile, UserRole } from '../types';
@@ -678,6 +679,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       signOutError = toError(error);
     } finally {
       clearLocalAuthState();
+      // QA-631: this phone stops ringing for the person who signed out.
+      clearPhoneReminders();
       await syncSession(null);
 
       if (typeof window !== 'undefined') {
