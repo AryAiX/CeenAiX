@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import {
   INSURANCE_DECISION_NOTE_MAX_LENGTH,
+  INSURANCE_FRAUD_SAVINGS_MAX_AED,
   updateInsuranceFraudAlertStatus,
   type InsuranceFraudAlert,
 } from '../../hooks';
@@ -12,6 +13,8 @@ import { insuranceActionErrorMessage } from './insurance-errors';
  * QA-328: "Resolve" closed a fraud alert on one click with a fixed English note
  * ("Resolved by insurance fraud review"). The officer now confirms and writes
  * what was found (required, same rule as the database).
+ * QA-604 (B-I03): and, if any, the amount recovered or prevented (optional), which the
+ * "Savings found" card on Risk Analytics adds up.
  */
 export const FraudResolveDialog = ({
   alert,
@@ -25,7 +28,10 @@ export const FraudResolveDialog = ({
   const { t } = useTranslation();
   const titleId = useId();
   const noteId = useId();
+  const savingsId = useId();
+  const savingsHintId = useId();
   const [note, setNote] = useState('');
+  const [savings, setSavings] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const noteRef = useRef<HTMLTextAreaElement | null>(null);
@@ -43,14 +49,24 @@ export const FraudResolveDialog = ({
     return () => document.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const canConfirm = !busy && note.trim().length > 0;
+  const savingsText = savings.trim();
+  const parsedSavings = savingsText === '' ? null : Number(savingsText);
+  const savingsProblem =
+    parsedSavings === null
+      ? null
+      : !Number.isFinite(parsedSavings) || parsedSavings < 0
+        ? t('insurance.fraud.savingsNotNegative')
+        : parsedSavings > INSURANCE_FRAUD_SAVINGS_MAX_AED
+          ? t('insurance.errors.savingsRange')
+          : null;
+  const canConfirm = !busy && note.trim().length > 0 && !savingsProblem;
 
   const handleConfirm = async () => {
     if (!canConfirm) return;
     setBusy(true);
     setError(null);
     try {
-      await updateInsuranceFraudAlertStatus(alert.id, 'resolved', note);
+      await updateInsuranceFraudAlertStatus(alert.id, 'resolved', note, parsedSavings);
       onDone();
     } catch (caught) {
       setError(insuranceActionErrorMessage(caught, t));
@@ -88,6 +104,29 @@ export const FraudResolveDialog = ({
             className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-[#1E3A5F] focus:outline-none"
           />
           <p className="mt-1 text-xs text-slate-400">{t('insurance.decision.required')}</p>
+        </div>
+        <div className="mt-4">
+          <label htmlFor={savingsId} className="text-sm font-semibold text-slate-700">
+            {t('insurance.fraud.savingsLabel')}
+          </label>
+          <input
+            id={savingsId}
+            type="number"
+            inputMode="decimal"
+            min={0}
+            max={INSURANCE_FRAUD_SAVINGS_MAX_AED}
+            step="0.01"
+            value={savings}
+            onChange={(event) => setSavings(event.target.value)}
+            aria-describedby={savingsHintId}
+            aria-invalid={savingsProblem ? true : undefined}
+            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 font-mono text-sm focus:border-[#1E3A5F] focus:outline-none"
+          />
+          {savingsProblem ? (
+            <p id={savingsHintId} className="mt-1 text-xs font-semibold text-rose-600">{savingsProblem}</p>
+          ) : (
+            <p id={savingsHintId} className="mt-1 text-xs text-slate-400">{t('insurance.fraud.savingsHint')}</p>
+          )}
         </div>
         {error ? (
           <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">

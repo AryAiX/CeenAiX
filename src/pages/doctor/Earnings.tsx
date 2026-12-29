@@ -2,8 +2,10 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { Banknote, Calendar, CalendarCheck, Receipt, Wallet } from 'lucide-react';
 import { Skeleton } from '../../components/Skeleton';
+import { BookedValueReport } from '../../components/BookedValueReport';
 import { useDoctorDashboard } from '../../hooks';
 import { useAuth } from '../../lib/auth-context';
+import { bookedValueOf } from '../../lib/booked-value';
 import { appointmentStatusLabel, formatLocaleCurrency, formatLocaleDigits } from '../../lib/i18n-ui';
 
 export const DoctorEarnings = () => {
@@ -15,11 +17,17 @@ export const DoctorEarnings = () => {
   const fee = doctorProfile?.consultation_fee ?? 0;
   const completedToday = data?.completedTodayAppointments ?? 0;
   const scheduledToday = data?.todayAppointments ?? 0;
-  const estimatedToday = completedToday * fee;
-  const projectedToday = scheduledToday * fee;
-  // QA-159: money in the UI language ("AED 300" / "٣٠٠ د.إ.‏"); a dash while the fee is not set.
-  const hasFee = fee > 0;
-  const money = (value: number) => (hasFee ? formatLocaleCurrency(value, uiLang) : '—');
+  const schedule = data?.todaySchedule ?? [];
+  const bookedToday = data?.bookedToday ?? { value: null, visits: 0, withoutPrice: 0 };
+  // QA-637: the price saved at booking (it was today's visits x the fee the doctor has now).
+  const valueOf = (done: boolean) =>
+    bookedValueOf(
+      schedule
+        .filter((visit) => (visit.status === 'completed') === done)
+        .map((visit) => ({ status: visit.status, price_amount: visit.bookedPrice, price_currency: 'AED' }))
+    ).value;
+  // QA-159: money in the UI language ("AED 300" / "٣٠٠ د.إ.‏"); a dash when there is no price.
+  const money = (value: number | null) => (value === null ? '—' : formatLocaleCurrency(value, uiLang));
 
   if (loading) {
     return (
@@ -56,11 +64,13 @@ export const DoctorEarnings = () => {
               <Banknote className="h-4 w-4" />
               {t('doctor.earnings.title')}
             </div>
-            <p className="text-sm font-semibold text-emerald-100">{t('doctor.earnings.earnedTodayEstimate')}</p>
-            <h1 className="text-3xl font-bold">{money(estimatedToday)}</h1>
-            <p className="mt-2 text-emerald-100">
-              {hasFee ? t('doctor.earnings.subtitleEstimate') : t('doctor.earnings.feeMissing')}
-            </p>
+            <p className="text-sm font-semibold text-emerald-50">{t('shared.bookedValue.today')}</p>
+            <h1 className="text-3xl font-bold">{money(bookedToday.value)}</h1>
+            {bookedToday.withoutPrice > 0 ? (
+              <p className="mt-1 text-sm text-emerald-50">
+                {t('shared.bookedValue.withoutPrice', { value: formatLocaleDigits(bookedToday.withoutPrice, uiLang) })}
+              </p>
+            ) : null}
           </div>
           <button
             type="button"
@@ -75,22 +85,22 @@ export const DoctorEarnings = () => {
       <div className="grid gap-4 md:grid-cols-4">
         {[
           {
-            label: t('doctor.earnings.completedToday'),
-            value: money(estimatedToday),
+            label: t('doctor.earnings.completedValue'),
+            value: money(valueOf(true)),
             icon: Wallet,
             color: 'text-emerald-600',
             bg: 'bg-emerald-100',
           },
           {
-            label: t('doctor.earnings.todayProjection'),
-            value: money(projectedToday),
+            label: t('doctor.earnings.upcomingValue'),
+            value: money(valueOf(false)),
             icon: Calendar,
             color: 'text-teal-600',
             bg: 'bg-teal-100',
           },
           {
             label: t('doctor.earnings.consultationFee'),
-            value: money(fee),
+            value: money(fee > 0 ? fee : null),
             icon: Receipt,
             color: 'text-blue-600',
             bg: 'bg-blue-100',
@@ -118,18 +128,21 @@ export const DoctorEarnings = () => {
       </div>
 
       {/* QA-158: the Transactions / Claims / Payouts / Analytics tabs only showed an internal developer note
-          and a disabled "Export tab data" button, so they were removed. Real billing is a feature request. */}
+          and a disabled "Export tab data" button, so they were removed. QA-637 (B-D05): booked value per
+          period; payouts, statements and VAT wait for a payment provider. */}
+      <BookedValueReport scope="doctor" />
+
       <div className="rounded-2xl bg-white p-6 shadow-sm">
         <h2 className="mb-4 text-lg font-bold text-slate-900">
           {t('doctor.earnings.todayEventsHeading')}
         </h2>
-        {(data?.todaySchedule ?? []).length === 0 ? (
+        {schedule.length === 0 ? (
           <div className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-sm text-slate-500">
             {t('doctor.earnings.noAppointmentsToday')}
           </div>
         ) : (
           <div className="space-y-3">
-            {(data?.todaySchedule ?? []).map((appointment) => (
+            {schedule.map((appointment) => (
               <div key={appointment.id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-slate-50 p-4">
                 <div>
                   <div className="font-bold text-slate-900">{appointment.patientName}</div>
@@ -137,7 +150,7 @@ export const DoctorEarnings = () => {
                 </div>
                 <div className="text-end">
                   <div className="font-mono font-bold text-slate-900">
-                    {appointment.status === 'completed' ? money(fee) : '—'}
+                    {money(appointment.bookedPrice)}
                   </div>
                   <div className="text-xs text-slate-400">{appointmentStatusLabel(t, appointment.status)}</div>
                 </div>
@@ -145,10 +158,6 @@ export const DoctorEarnings = () => {
             ))}
           </div>
         )}
-      </div>
-
-      <div className="rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-        {t('doctor.earnings.estimateNote')}
       </div>
     </div>
   );

@@ -29,6 +29,7 @@ vi.mock('../../hooks', async (importOriginal) => {
 });
 
 import * as hooks from '../../hooks';
+import { supabase } from '../../lib/supabase';
 import { AdminAiAnalytics } from './Portal';
 import { ADMIN_CONTEXT_HOOKS, emptyAdminHooks, queryResult } from './test-fixtures';
 
@@ -58,6 +59,20 @@ describe('No false claims about the AI model (QA-514)', () => {
 
     const main = screen.getByRole('main');
     expect(main).not.toHaveTextContent(/Claude|Anthropic|Sonnet|Haiku|v2\.4\.1|UAE Region|FHIR R4|Production/i);
+  });
+
+  it('shows the model card only with the confirmed facts (QA-645)', async () => {
+    vi.mocked(supabase.rpc).mockImplementation(((name: string) =>
+      Promise.resolve({
+        data:
+          name === 'admin_ai_model_card'
+            ? { published: true, model: 'test-model-1', processing: 'global', abuse_monitoring: 'standard', other_provider: 'none', confirmed_by: 'Test Manager', confirmed_at: '2026-12-25T08:00:00Z' }
+            : { sessions_today: 1 },
+        error: null,
+      })) as never);
+    await renderAi();
+
+    expect(await screen.findByRole('region', { name: 'AI model card' })).toHaveTextContent('test-model-1');
   });
 
   it('has no Model Management tab', async () => {

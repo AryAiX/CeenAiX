@@ -133,6 +133,9 @@ export interface Appointment extends BaseRecord, SoftDeletable {
   duration_minutes: number;
   chief_complaint: string | null;
   notes: string | null;
+  /** CLN-05: price saved at booking; empty when no fee was set or the visit is older. */
+  price_amount?: number | string | null;
+  price_currency?: string | null;
 }
 
 export interface ConsultationNote extends BaseRecord, SoftDeletable {
@@ -427,6 +430,8 @@ export interface AiChatSession {
   ended_at: string | null;
   context_patient_id: string | null;
   created_at: string;
+  /** QA-643: when the patient deleted the chat. App users never get these rows. */
+  hidden_at?: string | null;
 }
 
 export interface AiChatMessage {
@@ -584,6 +589,8 @@ export interface InsurancePlan extends BaseRecord {
   co_pay_percentage: number | null;
   network_type: string | null;
   is_active: boolean;
+  /** QA-639: platinum, gold, silver, bronze or basic; null when nobody set one. */
+  tier?: string | null;
 }
 
 export interface PatientInsurance extends BaseRecord {
