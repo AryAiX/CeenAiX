@@ -6,6 +6,7 @@ import type { TFunction } from 'i18next';
  * QA-396: reasons from lab_release_order.
  * QA-424: reasons from lab_log_qc_run; QA-425: from lab_review_qc_failure.
  * QA-415: reasons from lab_record_item_result; QA-416: the released-results lock.
+ * QA-608: the result instrument check (lab_order_items_check_equipment).
  * QA-406: reasons from lab_reject_order (before the general "too long" / "not found").
  */
 const KNOWN_REASONS: Array<{ match: string; key: string }> = [
@@ -22,6 +23,8 @@ const KNOWN_REASONS: Array<{ match: string; key: string }> = [
   { match: 'Describe the corrective action', key: 'lab.errors.qcNotesRequired' },
   { match: 'The notes are too long', key: 'lab.errors.qcNotesTooLong' },
   { match: "Choose one of your lab's instruments", key: 'lab.errors.qcUnknownInstrument' },
+  { match: 'This instrument is not online', key: 'lab.errors.instrumentNotOnline' },
+  { match: 'Only staff of the lab doing this test', key: 'lab.errors.noPermission' },
   { match: 'Enter the QC lot, level and result', key: 'lab.errors.qcFieldsRequired' },
   { match: 'A QC field is too long', key: 'lab.errors.qcFieldTooLong' },
   { match: 'Results of a released order', key: 'lab.errors.resultsLocked' },
