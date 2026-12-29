@@ -5,8 +5,8 @@ import { useAuth } from '../../lib/auth-context';
 import { supabase } from '../../lib/supabase';
 import { installClinicRpc, type PatientFixture } from '../../test/clinic-rpc-mock';
 import { createSupabaseQueryBuilder, type MockSupabaseQueryBuilder } from '../../test/supabase-mock';
-import { createServerLikeBuilder } from '../../test/supabase-server-like-mock';
 import { mockScreen } from '../../test/phone-screen';
+import { installClinicAppointmentsRpc, type ClinicVisitFixture } from '../../test/clinic-appointments-rpc-mock';
 import ClinicAppointments from './ClinicAppointments';
 
 vi.mock('../../lib/auth-context', () => ({ useAuth: vi.fn() }));
@@ -15,13 +15,17 @@ vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn(), rpc: vi.fn() }
 // QA-208: patient functions answered from rpcPatients; other functions return rpcResult
 let rpcPatients: PatientFixture[] = [];
 let rpcResult: unknown = { data: null, error: null };
+// QA-598: the visit list and the figures come from clinic_list_appointments_page / clinic_appointment_summary
+let rpcVisits: ClinicVisitFixture[] = [];
 const setRpcResult = (value: unknown) => {
   rpcResult = value;
 };
 beforeEach(() => {
   rpcPatients = [];
   rpcResult = { data: null, error: null };
+  rpcVisits = [];
   installClinicRpc(vi.mocked(supabase.rpc), () => rpcPatients, () => rpcResult);
+  installClinicAppointmentsRpc(vi.mocked(supabase.rpc), () => rpcVisits, () => rpcPatients, () => ({ 'doctor-1': 'Cardiology' }));
 });
 
 const DOCTOR = { user_id: 'doctor-1', full_name: 'Dr Test Doctor', phone: null };
@@ -39,14 +43,14 @@ const setupSupabase = ({
 } = {}) => {
   const calls: Record<string, Builder[]> = {};
   rpcPatients = profiles as PatientFixture[];
-  let appointmentCalls = 0;
+  rpcVisits = listAppointments as ClinicVisitFixture[];
   vi.mocked(supabase.from).mockImplementation(((table: string) => {
     let builder: Builder;
     if (table === 'clinic_portal_members') {
       builder = createSupabaseQueryBuilder({ data: { facility_id: 'facility-1' }, error: null });
     } else if (table === 'appointments') {
-      appointmentCalls += 1;
-      builder = createSupabaseQueryBuilder({ data: appointmentCalls === 1 ? listAppointments : bookedThatDay, error: null });
+      // QA-598: the page no longer reads appointments directly; only the booking popup does (booked slots)
+      builder = createSupabaseQueryBuilder({ data: bookedThatDay, error: null });
       builder.single = vi.fn(() => Promise.resolve({ data: { id: 'new-appt' }, error: null }));
     } else if (table === 'user_profiles') {
       builder = createSupabaseQueryBuilder({ data: profiles, error: null });
@@ -127,7 +131,8 @@ describe('ClinicAppointments clinic time (QA-189)', () => {
     const slot = await screen.findByRole('button', { name: '09:00' });
     expect(screen.queryByRole('button', { name: '09:30' })).not.toBeInTheDocument();
 
-    const slotQuery = calls.appointments[1];
+    // QA-598: the page itself no longer reads appointments, so the popup's slot check is the only query
+    const slotQuery = calls.appointments[0];
     expect(slotQuery.gte).toHaveBeenCalledWith('scheduled_at', '2026-11-23T20:00:00.000Z');
     expect(slotQuery.lte).toHaveBeenCalledWith('scheduled_at', '2026-11-24T19:59:59.999Z');
 
@@ -215,7 +220,7 @@ describe('ClinicAppointments status rules (QA-190)', () => {
         p_reason: null,
       })
     );
-    expect(calls.appointments.some((builder) => builder.update.mock.calls.length > 0)).toBe(false);
+    expect((calls.appointments ?? []).some((builder) => builder.update.mock.calls.length > 0)).toBe(false);
     await waitFor(() => expect(within(screen.getByText('Visit future').closest('tr') as HTMLElement).getAllByText('Confirmed').length).toBeGreaterThan(0));
   });
 
@@ -316,8 +321,10 @@ describe('ClinicAppointments doctor lists (QA-194)', () => {
 
     fireEvent.change(screen.getByDisplayValue('All doctors'), { target: { value: 'doctor-2' } });
 
-    expect(screen.queryByText('Visit one')).not.toBeInTheDocument();
+    // QA-598: the database filters by the doctor's id
+    await waitFor(() => expect(screen.queryByText('Visit one')).not.toBeInTheDocument());
     expect(screen.getByText('Visit two')).toBeInTheDocument();
+    expect(supabase.rpc).toHaveBeenCalledWith('clinic_list_appointments_page', expect.objectContaining({ p_doctor_id: 'doctor-2' }));
   });
 });
 
@@ -414,8 +421,8 @@ describe('ClinicAppointments rescheduled badge (QA-196)', () => {
   });
 });
 
-describe('ClinicAppointments long lists (QA-197)', () => {
-  it('shows all 1,200 visits of today with real names (no silent 1,000-row cut, no failed name lookup)', async () => {
+describe('ClinicAppointments long lists (QA-197, QA-598)', () => {
+  it('counts all 1,200 visits of today, shows real names, and loads them 50 at a time with Show more', async () => {
     vi.setSystemTime(new Date('2026-11-24T04:00:00Z'));
     const visits = Array.from({ length: 1200 }, (_, i) => ({
       id: `appt-${String(i).padStart(4, '0')}`,
@@ -434,27 +441,22 @@ describe('ClinicAppointments long lists (QA-197)', () => {
       { user_id: 'doctor-1', full_name: 'Dr Test Doctor', phone: null },
       ...Array.from({ length: 300 }, (_, i) => ({ user_id: `patient-${i}`, full_name: `Patient Number ${i}`, phone: null })),
     ];
-    rpcPatients = people;
-    vi.mocked(supabase.from).mockImplementation(((table: string) => {
-      if (table === 'clinic_portal_members') return createSupabaseQueryBuilder({ data: { facility_id: 'facility-1' }, error: null });
-      if (table === 'appointments') return createServerLikeBuilder(visits);
-      if (table === 'user_profiles') return createServerLikeBuilder(people);
-      if (table === 'facility_staff') {
-        return createSupabaseQueryBuilder({
-          data: [{ doctor_user_id: 'doctor-1', consultation_fee: 300, invitation_status: 'accepted', is_active: true }],
-          error: null,
-        });
-      }
-      return createServerLikeBuilder([]);
-    }) as never);
+    setupSupabase({ listAppointments: visits, profiles: people });
 
     render(<ClinicAppointments />);
 
-    const totalLabel = await screen.findByText("Today's Total");
-    expect(totalLabel.previousElementSibling?.textContent).toBe('1200');
+    expect(await screen.findByText('Showing 50 of 1200 visits')).toBeInTheDocument();
+    expect(screen.getByText("Today's Total").previousElementSibling?.textContent).toBe('1200');
+    expect(screen.getAllByRole('row')).toHaveLength(51); // header + 50
     expect(screen.queryByText('Unknown Patient')).not.toBeInTheDocument();
-    expect(screen.getAllByText('Patient Number 299').length).toBe(4);
-    expect(screen.queryByText('Showing the most recent 20,000 appointments.')).not.toBeInTheDocument();
+    expect(screen.getByText('Patient Number 0')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show more (1150 left)' }));
+    expect(await screen.findByText('Showing 100 of 1200 visits')).toBeInTheDocument();
+    expect(screen.getAllByRole('row')).toHaveLength(101);
+    expect(supabase.rpc).toHaveBeenCalledWith('clinic_list_appointments_page', expect.objectContaining({ p_range: 'today', p_limit: 50, p_offset: 50 }));
+    // the page never downloads the whole clinic history any more
+    expect(vi.mocked(supabase.from).mock.calls.some(([table]) => table === 'appointments')).toBe(false);
   }, 20000);
 });
 
@@ -488,7 +490,7 @@ describe('ClinicAppointments in Arabic (QA-198)', () => {
     expect(screen.getByRole('columnheader', { name: 'التاريخ والوقت' })).toBeInTheDocument();
     expect(screen.getByText('إجمالي اليوم').previousElementSibling?.textContent).toBe('١');
 
-    const row = screen.getByText('Test Patient').closest('tr') as HTMLElement;
+    const row = (await screen.findByText('Test Patient')).closest('tr') as HTMLElement;
     expect(within(row).getByText('٠٩:٠٠')).toBeInTheDocument();
     expect(within(row).getByText('زيارة متابعة')).toBeInTheDocument();
     expect(within(row).getByText('مؤكد')).toBeInTheDocument();
@@ -555,7 +557,9 @@ describe('ClinicAppointments patient privacy (QA-208)', () => {
     render(<ClinicAppointments />);
     await screen.findByText('Test Patient');
 
-    expect(supabase.rpc).toHaveBeenCalledWith('clinic_patient_profiles', { p_patient_ids: ['patient-1'] });
+    // QA-598: names come with each row from clinic_list_appointments_page (name and phone only, the
+    // same fields as clinic_patient_profiles); patients are never looked up in user_profiles.
+    expect(supabase.rpc).toHaveBeenCalledWith('clinic_list_appointments_page', expect.objectContaining({ p_range: 'today' }));
     const askedProfileIds = (calls.user_profiles ?? []).flatMap((b) => b.in.mock.calls.flatMap(([, ids]) => ids as string[]));
     expect(askedProfileIds).not.toContain('patient-1');
   });
@@ -576,7 +580,7 @@ describe('ClinicAppointments on a phone (QA-249)', () => {
     render(<ClinicAppointments />);
     const cards = await screen.findByTestId('clinic-appointment-cards');
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    const card = within(cards).getByText('Test Patient').closest('li') as HTMLElement;
+    const card = (await within(cards).findByText('Test Patient')).closest('li') as HTMLElement;
     expect(within(card).getByText('Scheduled')).toBeInTheDocument();
     expect(within(card).getByText('09:00')).toBeInTheDocument();
     expect(within(card).getByText(/300/)).toBeInTheDocument();
@@ -590,5 +594,155 @@ describe('ClinicAppointments on a phone (QA-249)', () => {
     render(<ClinicAppointments />);
     expect(await screen.findByRole('table')).toBeInTheDocument();
     expect(screen.queryByTestId('clinic-appointment-cards')).not.toBeInTheDocument();
+  });
+});
+
+describe('ClinicAppointments rescheduled badge from the database (QA-596, B-C02)', () => {
+  let restore: () => void = () => undefined;
+  afterEach(async () => {
+    restore();
+    restore = () => undefined;
+    await i18n.changeLanguage('en');
+  });
+
+  const moved = {
+    id: 'moved-visit',
+    patient_id: 'patient-1',
+    doctor_id: 'doctor-1',
+    scheduled_at: '2026-11-24T05:00:00Z', // 09:00 Dubai, 24 Nov
+    status: 'scheduled',
+    type: 'in_person',
+    chief_complaint: 'Consultation',
+    notes: null,
+    duration_minutes: 30,
+    created_at: '2026-11-20T10:00:00Z',
+    updated_at: '2026-11-22T08:00:00Z',
+    rescheduled_at: '2026-11-22T08:00:00Z',
+    previous_scheduled_at: '2026-11-23T06:00:00Z', // was 10:00 Dubai, 23 Nov
+  };
+  const notMoved = { ...moved, id: 'kept-visit', patient_id: 'patient-2', rescheduled_at: null, previous_scheduled_at: null };
+  const OTHER = { user_id: 'patient-2', full_name: 'Other Patient', phone: null, emirates_id: null };
+
+  it('reads the reschedule record and shows "Rescheduled" with the old time only on the visit that moved', async () => {
+    restore = mockScreen(false);
+    vi.setSystemTime(new Date('2026-11-24T04:00:00Z'));
+    const calls = setupSupabase({ listAppointments: [moved, notMoved], profiles: [DOCTOR, PATIENT, OTHER] });
+    render(<ClinicAppointments />);
+
+    const row = (await screen.findByText('Test Patient')).closest('tr') as HTMLElement;
+    expect(within(row).getByText('Rescheduled')).toBeInTheDocument();
+    expect(within(row).getByText('Moved from Nov 23, 2026 10:00')).toBeInTheDocument();
+
+    const otherRow = screen.getByText('Other Patient').closest('tr') as HTMLElement;
+    expect(within(otherRow).queryByText('Rescheduled')).not.toBeInTheDocument();
+    expect(within(otherRow).queryByTestId('rescheduled-note')).not.toBeInTheDocument();
+
+    expect(calls.appointments).toBeUndefined(); // QA-598: read through clinic_list_appointments_page
+  });
+
+  it('shows the badge on the phone card too', async () => {
+    restore = mockScreen(true);
+    vi.setSystemTime(new Date('2026-11-24T04:00:00Z'));
+    setupSupabase({ listAppointments: [moved] });
+    render(<ClinicAppointments />);
+
+    const cards = await screen.findByTestId('clinic-appointment-cards');
+    const card = (await within(cards).findByText('Test Patient')).closest('li') as HTMLElement;
+    expect(within(card).getByText('Rescheduled')).toBeInTheDocument();
+    expect(within(card).getByText('Moved from Nov 23, 2026 10:00')).toBeInTheDocument();
+  });
+
+  it('shows the badge and the old time in Arabic, with Arabic digits', async () => {
+    restore = mockScreen(false);
+    await i18n.changeLanguage('ar');
+    vi.setSystemTime(new Date('2026-11-24T04:00:00Z'));
+    setupSupabase({ listAppointments: [moved] });
+    render(<ClinicAppointments />);
+
+    const row = (await screen.findByText('Test Patient')).closest('tr') as HTMLElement;
+    expect(within(row).getByText('أُعيدت جدولته')).toBeInTheDocument();
+    const note = within(row).getByTestId('rescheduled-note');
+    expect(note.textContent).toContain('نُقل من');
+    expect(note.textContent).toContain('١٠:٠٠');
+    expect(note.textContent).not.toMatch(/[0-9]/);
+    expect(within(row).queryByText('Rescheduled')).not.toBeInTheDocument();
+    expect(note.innerHTML).not.toMatch(/\b(ml|mr|pl|pr|left|right)-|text-(left|right)\b/);
+  });
+});
+
+describe('ClinicAppointments filters run in the database (QA-598, B-C05)', () => {
+  afterEach(async () => {
+    await i18n.changeLanguage('en');
+  });
+
+  const visit = (id: string, scheduled_at: string, status: string, chief_complaint = 'Consultation') => ({
+    id, patient_id: 'patient-1', doctor_id: 'doctor-1', scheduled_at, status, type: 'in_person', chief_complaint,
+    notes: null, duration_minutes: 30, created_at: '2026-11-20T10:00:00Z', updated_at: '2026-11-20T10:00:00Z',
+  });
+  const lastListCall = () =>
+    [...vi.mocked(supabase.rpc).mock.calls].reverse().find(([name]) => name === 'clinic_list_appointments_page')?.[1] as Record<string, unknown>;
+
+  it('sends the day, status and search (extra spaces removed) to the database and starts again at the first 50', async () => {
+    vi.setSystemTime(new Date('2026-11-24T04:00:00Z'));
+    setupSupabase({
+      listAppointments: [visit('today-1', '2026-11-24T05:00:00Z', 'scheduled'), visit('next-week', '2026-12-01T05:00:00Z', 'confirmed', 'Follow-up Visit')],
+    });
+    render(<ClinicAppointments />);
+    await screen.findByText('Showing 1 of 1 visit');
+    expect(lastListCall()).toMatchObject({ p_range: 'today', p_status: null, p_doctor_id: null, p_search: null, p_offset: 0 });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Upcoming' }));
+    await waitFor(() => expect(lastListCall()).toMatchObject({ p_range: 'upcoming', p_offset: 0 }));
+    expect(await screen.findByText('Follow-up Visit')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Filter by status'), { target: { value: 'confirmed' } });
+    await waitFor(() => expect(lastListCall()).toMatchObject({ p_range: 'upcoming', p_status: 'confirmed' }));
+
+    fireEvent.change(screen.getByLabelText('Search appointments'), { target: { value: '   test    patient  ' } });
+    await waitFor(() => expect(lastListCall()).toMatchObject({ p_search: 'test patient', p_offset: 0 }));
+  });
+
+  it('finds visits by the reason shown in Arabic (the database gets the stored reasons that match)', async () => {
+    await i18n.changeLanguage('ar');
+    vi.setSystemTime(new Date('2026-11-24T04:00:00Z'));
+    setupSupabase({ listAppointments: [visit('fu', '2026-11-24T05:00:00Z', 'scheduled', 'Follow-up Visit'), visit('c', '2026-11-24T06:00:00Z', 'scheduled')] });
+    render(<ClinicAppointments />);
+    await screen.findAllByText('زيارة متابعة');
+
+    fireEvent.change(screen.getByLabelText(i18n.t('clinic.appointments.searchLabel')), { target: { value: 'زيارة متابعة' } });
+    await waitFor(() => expect(lastListCall()).toMatchObject({ p_search: 'زيارة متابعة', p_reasons: ['Follow-up Visit'] }));
+    await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(2));
+    expect(screen.getByText('عرض ١ من زيارة واحدة')).toBeInTheDocument();
+  });
+
+  it('says when nothing matches and Reset brings the list back', async () => {
+    vi.setSystemTime(new Date('2026-11-24T04:00:00Z'));
+    setupSupabase({ listAppointments: [visit('today-1', '2026-11-24T05:00:00Z', 'scheduled')] });
+    render(<ClinicAppointments />);
+    await screen.findByText('Showing 1 of 1 visit');
+
+    fireEvent.change(screen.getByLabelText('Filter by status'), { target: { value: 'no_show' } });
+    expect(await screen.findByText('No visits match these filters.')).toBeInTheDocument();
+    expect(screen.queryByText(/^Showing/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
+    expect(await screen.findByText('Showing 1 of 1 visit')).toBeInTheDocument();
+    expect(lastListCall()).toMatchObject({ p_status: null, p_search: null });
+  });
+
+  it('shows a plain message with Try again when the list cannot be read', async () => {
+    vi.setSystemTime(new Date('2026-11-24T04:00:00Z'));
+    setupSupabase();
+    const fallback = vi.mocked(supabase.rpc).getMockImplementation()!;
+    vi.mocked(supabase.rpc).mockImplementation(((name: string, args: Record<string, unknown>) =>
+      name === 'clinic_list_appointments_page'
+        ? Promise.resolve({ data: null, error: { code: '42501', message: 'Not authorized to read clinic appointments.' } })
+        : fallback(name, args)) as never);
+    const warn = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    render(<ClinicAppointments />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load appointments');
+    expect(screen.queryByText(/Not authorized/)).not.toBeInTheDocument();
+    warn.mockRestore();
   });
 });

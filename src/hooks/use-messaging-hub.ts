@@ -13,6 +13,12 @@ import {
   trimMessageDraft,
 } from '../lib/messaging';
 import { supabase } from '../lib/supabase';
+import {
+  messageAttachmentErrorKey,
+  sendMessageWithAttachments,
+  uploadMessageAttachment,
+  type UploadedMessageAttachment,
+} from '../lib/message-attachments';
 import { announceMessagesRead } from '../lib/notification-events';
 
 const careTeamFallback = () => i18n.t('messaging.careTeamFallback', { defaultValue: 'Care team' });
@@ -231,7 +237,11 @@ export function useMessagingHub(userId: string | null | undefined, selectedConve
             subject: conversation.subject,
             createdAt: conversation.created_at,
             lastMessageAt: lastMessage?.sent_at ?? conversation.last_message_at,
-            lastMessagePreview: lastMessage ? getMessagePreviewText(lastMessage.body) : null,
+            lastMessagePreview: lastMessage
+              ? getMessagePreviewText(lastMessage.body) ||
+                // QA-622: a message with only files has no text.
+                i18n.t('messageAttachments.previewOnlyFiles', { defaultValue: 'Sent a file' })
+              : null,
             unreadCount: unreadCountByConversationId.get(conversation.id) ?? 0,
             counterpart: {
               id: counterpartId ?? '',
@@ -430,18 +440,49 @@ export function useMessagingHub(userId: string | null | undefined, selectedConve
   );
 
   const sendMessage = useCallback(
-    async (body: string) => {
+    async (
+      body: string,
+      files: File[] = [],
+      onUploadProgress?: (progress: { done: number; total: number } | null) => void
+    ) => {
       if (!userId || !activeConversationId) {
         return false;
       }
 
       const trimmedBody = trimMessageDraft(body);
-      if (!trimmedBody) {
+      if (!trimmedBody && files.length === 0) {
         return false;
       }
 
       setWorking(true);
       setActionError(null);
+
+      // QA-622 / B-D02: with files, each one goes to the server first (type check, GPS removed),
+      // then the message and its files are saved together.
+      if (files.length > 0) {
+        const conversationId = activeConversationId;
+        try {
+          const uploaded: UploadedMessageAttachment[] = [];
+          for (const [index, file] of files.entries()) {
+            onUploadProgress?.({ done: index, total: files.length });
+            uploaded.push(await uploadMessageAttachment(conversationId, file));
+          }
+          onUploadProgress?.({ done: files.length, total: files.length });
+          await sendMessageWithAttachments(conversationId, trimmedBody, uploaded);
+          await Promise.all([loadConversations(), loadMessages(conversationId)]);
+          return true;
+        } catch (error) {
+          setActionError(
+            i18n.t(`messageAttachments.errors.${messageAttachmentErrorKey(error)}`, {
+              defaultValue: errSendMessage(),
+            })
+          );
+          return false;
+        } finally {
+          onUploadProgress?.(null);
+          setWorking(false);
+        }
+      }
 
       try {
         const sentAt = new Date().toISOString();

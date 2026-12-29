@@ -37,6 +37,14 @@ vi.mock('../../components/OpsShell', () => ({
   ),
 }));
 vi.mock('../../lib/auth-context', () => ({ useAuth: () => ({ user: { id: 'pharmacist-1' } }) }));
+// QA-602: the live new-prescriptions count (Supabase Realtime) is set by each test
+const liveQueue = vi.hoisted(() => ({ newCount: 0, organizationIds: [] as unknown[] }));
+vi.mock('../../hooks/use-pharmacy-live-queue', () => ({
+  usePharmacyLiveQueue: (organizationId: unknown) => {
+    liveQueue.organizationIds.push(organizationId);
+    return { newCount: liveQueue.newCount };
+  },
+}));
 vi.mock('../../hooks', async () => {
   const changes = await vi.importActual<typeof import('../../hooks/use-medication-change-requests')>(
     '../../hooks/use-medication-change-requests'
@@ -220,17 +228,20 @@ describe('PharmacyDispensing marking a prescription as dispensed (QA-252)', () =
     expect(within(dialog).getByText(/ready for pickup/)).toBeInTheDocument();
   });
 
-  it('marks only the open medicines as dispensed after confirming', async () => {
+  it('after confirming, takes the open medicines from stock instead of only changing their status (QA-624)', async () => {
     showQueue(inProgressQueue());
     renderPage();
 
     await userEvent.click(within(rowFor('Test Patient')).getByRole('button', { name: 'Mark as dispensed' }));
     await userEvent.click(screen.getByRole('button', { name: 'Confirm dispensed' }));
 
-    expect(updatePharmacyDispensingTaskStatus).toHaveBeenCalledTimes(2);
-    expect(updatePharmacyDispensingTaskStatus).toHaveBeenCalledWith('task-a', 'dispensed');
-    expect(updatePharmacyDispensingTaskStatus).toHaveBeenCalledWith('task-b', 'dispensed');
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Mark as dispensed?' })).not.toBeInTheDocument());
+    const dialog = screen.getByRole('dialog', { name: 'Dispense from stock' });
+    expect(within(dialog).getAllByTestId('dispense-task').map((row) => row.textContent)).toEqual([
+      expect.stringContaining('Paracetamol'),
+      expect.stringContaining('Ibuprofen'),
+    ]);
+    expect(updatePharmacyDispensingTaskStatus).not.toHaveBeenCalledWith(expect.anything(), 'dispensed');
   });
 
   it('changes nothing when the pharmacist cancels or presses Escape', async () => {
@@ -816,5 +827,30 @@ describe('PharmacyDispensing small fixes (QA-262)', () => {
     renderPage();
 
     expect(within(rowFor('Test Patient')).getByText('Amoxicillin and clavulanic acid 875 mg')).toBeInTheDocument();
+  });
+});
+
+describe('PharmacyDispensing new prescriptions, live (QA-602, B-P04)', () => {
+  afterEach(() => {
+    liveQueue.newCount = 0;
+    liveQueue.organizationIds.length = 0;
+  });
+
+  it("listens for the pharmacy's new prescriptions and Refresh reloads the list", async () => {
+    const user = userEvent.setup();
+    liveQueue.newCount = 1;
+    const refetch = vi.fn();
+    vi.mocked(usePharmacyPrescriptionQueue).mockReturnValue({
+      data: { queue: [task({ id: 'task-1', medication: 'Amoxicillin' })], profile: null, organization: { id: 'org-1', name: 'QA Org' }, lowStockAlerts: 0 },
+      loading: false,
+      error: null,
+      refetch,
+    } as never);
+    renderPage();
+    expect(liveQueue.organizationIds).toContain('org-1');
+    expect(screen.getByTestId('pharmacy-new-prescriptions')).toHaveTextContent('1 new prescription');
+    refetch.mockClear();
+    await user.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(refetch).toHaveBeenCalledTimes(1);
   });
 });

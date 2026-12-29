@@ -7,8 +7,9 @@ import { useAuth } from '../../lib/auth-context';
 import { formatClinicDate } from '../../lib/clinic-booking-time';
 import { supabase } from '../../lib/supabase';
 import { installClinicRpc, type PatientFixture } from '../../test/clinic-rpc-mock';
+import type { ClinicPersonFixture, ClinicVisitFixture } from '../../test/clinic-appointments-rpc-mock';
+import { installClinicPatientsRpc } from '../../test/clinic-patients-rpc-mock';
 import { createSupabaseQueryBuilder, type MockSupabaseQueryBuilder } from '../../test/supabase-mock';
-import { createServerLikeBuilder } from '../../test/supabase-server-like-mock';
 import { mockScreen } from '../../test/phone-screen';
 import ClinicPatients from './ClinicPatients';
 
@@ -16,15 +17,21 @@ vi.mock('../../lib/auth-context', () => ({ useAuth: vi.fn() }));
 vi.mock('../../lib/supabase', () => ({ supabase: { from: vi.fn(), rpc: vi.fn() } }));
 
 // QA-208: patient functions answered from rpcPatients; other functions return rpcResult
+// QA-599: the clinic Patients functions answer from rpcVisits (the clinic's visits), rpcPatients and rpcDoctors
 let rpcPatients: PatientFixture[] = [];
+let rpcVisits: ClinicVisitFixture[] = [];
+let rpcDoctors: ClinicPersonFixture[] = [];
 let rpcResult: unknown = { data: null, error: null };
 const setRpcResult = (value: unknown) => {
   rpcResult = value;
 };
 beforeEach(() => {
   rpcPatients = [];
+  rpcVisits = [];
+  rpcDoctors = [];
   rpcResult = { data: null, error: null };
   installClinicRpc(vi.mocked(supabase.rpc), () => rpcPatients, () => rpcResult);
+  installClinicPatientsRpc(vi.mocked(supabase.rpc), () => rpcVisits, () => rpcPatients, () => rpcDoctors);
 });
 
 beforeEach(() => {
@@ -43,14 +50,14 @@ describe('ClinicPatients booking (QA-191, and the QA-189 time bug on this page)'
   it('books from the patient card in Dubai time through clinic_book_appointment', async () => {
     const calls: Record<string, MockSupabaseQueryBuilder<unknown>[]> = {};
     rpcPatients = [{ user_id: 'patient-1', full_name: 'Test Patient', phone: '+971500000000', email: null, date_of_birth: null }];
+    rpcVisits = [{ id: 'old', patient_id: 'patient-1', doctor_id: 'doctor-1', scheduled_at: '2026-11-01T05:00:00Z', status: 'completed' }];
+    rpcDoctors = [{ user_id: 'doctor-1', full_name: 'Dr Test Doctor' }];
     vi.mocked(supabase.from).mockImplementation(((table: string) => {
       const data =
         table === 'clinic_portal_members'
           ? { facility_id: 'facility-1' }
           : table === 'appointments'
-            ? (calls.appointments?.length ?? 0) === 0
-              ? [{ id: 'old', patient_id: 'patient-1', doctor_id: 'doctor-1', scheduled_at: '2026-11-01T05:00:00Z', status: 'completed' }]
-              : []
+            ? []
             : table === 'facility_staff'
               ? [
                   { doctor_user_id: 'doctor-1', consultation_fee: 300, invitation_status: 'accepted', is_active: true },
@@ -95,7 +102,7 @@ describe('ClinicPatients booking (QA-191, and the QA-189 time bug on this page)'
       )
     );
     expect(calls.notifications).toBeUndefined();
-    expect(calls.appointments.every((b) => b.insert.mock.calls.length === 0)).toBe(true);
+    expect((calls.appointments ?? []).every((b) => b.insert.mock.calls.length === 0)).toBe(true);
   });
 });
 
@@ -105,16 +112,19 @@ describe('ClinicPatients doctor filter (QA-194)', () => {
       { user_id: 'patient-1', full_name: 'First Patient', phone: '+971500000001', email: null, date_of_birth: null },
       { user_id: 'patient-2', full_name: 'Second Patient', phone: '+971500000002', email: null, date_of_birth: null },
     ];
+    rpcVisits = [
+      { id: 'a1', patient_id: 'patient-1', doctor_id: 'doctor-1', scheduled_at: '2026-11-01T05:00:00Z', status: 'completed' },
+      { id: 'a2', patient_id: 'patient-2', doctor_id: 'doctor-2', scheduled_at: '2026-11-02T05:00:00Z', status: 'completed' },
+    ];
+    rpcDoctors = [
+      { user_id: 'doctor-1', full_name: 'Same Name' },
+      { user_id: 'doctor-2', full_name: 'Same Name' },
+    ];
     vi.mocked(supabase.from).mockImplementation(((table: string) => {
       const data =
         table === 'clinic_portal_members'
           ? { facility_id: 'facility-1' }
-          : table === 'appointments'
-            ? [
-                { id: 'a1', patient_id: 'patient-1', doctor_id: 'doctor-1', scheduled_at: '2026-11-01T05:00:00Z', status: 'completed' },
-                { id: 'a2', patient_id: 'patient-2', doctor_id: 'doctor-2', scheduled_at: '2026-11-02T05:00:00Z', status: 'completed' },
-              ]
-            : table === 'facility_staff'
+          : table === 'facility_staff'
               ? [
                   { doctor_user_id: 'doctor-1', consultation_fee: 300, invitation_status: 'accepted', is_active: true },
                   { doctor_user_id: 'doctor-2', consultation_fee: 300, invitation_status: 'accepted', is_active: true },
@@ -140,43 +150,41 @@ describe('ClinicPatients doctor filter (QA-194)', () => {
 
     fireEvent.change(screen.getByDisplayValue('All doctors'), { target: { value: 'doctor-2' } });
 
-    expect(screen.queryByText('First Patient')).not.toBeInTheDocument();
-    expect(screen.getByText('Second Patient')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('First Patient')).not.toBeInTheDocument());
+    expect(await screen.findByText('Second Patient')).toBeInTheDocument();
+    // QA-599: the database filters by the doctor's id
+    expect(supabase.rpc).toHaveBeenCalledWith('clinic_list_patients_page', expect.objectContaining({ p_doctor_id: 'doctor-2' }));
   });
 });
 
-describe('ClinicPatients long lists (QA-197)', () => {
-  it('lists patients whose visits are past the first 1,000 rows, with real names', async () => {
+describe('ClinicPatients long lists (QA-197, QA-599)', () => {
+  it('lists every patient with a real name, 50 at a time, however many visits the clinic has', async () => {
     // 1,200 visits by 300 patients; patients 250-299 only appear after row 1,000
-    const visits = Array.from({ length: 1200 }, (_, i) => ({
+    rpcVisits = Array.from({ length: 1200 }, (_, i) => ({
       id: `a-${String(i).padStart(4, '0')}`,
-      patient_id: `patient-${i < 1000 ? i % 250 : 250 + (i % 50)}`,
+      patient_id: `patient-${String(i < 1000 ? i % 250 : 250 + (i % 50)).padStart(3, '0')}`,
       doctor_id: 'doctor-1',
       scheduled_at: '2026-11-01T05:00:00Z',
       status: 'completed',
     }));
-    const people = [
-      { user_id: 'doctor-1', full_name: 'Dr Test Doctor' },
-      ...Array.from({ length: 300 }, (_, i) => ({
-        user_id: `patient-${i}`,
-        full_name: `Patient Number ${i}`,
-        phone: `+97150${String(i).padStart(7, '0')}`,
-        email: null,
-        date_of_birth: null,
-      })),
-    ];
-    rpcPatients = people.filter((p) => p.user_id.startsWith('patient-'));
+    rpcDoctors = [{ user_id: 'doctor-1', full_name: 'Dr Test Doctor' }];
+    rpcPatients = Array.from({ length: 300 }, (_, i) => ({
+      user_id: `patient-${String(i).padStart(3, '0')}`,
+      full_name: `Patient Number ${i}`,
+      phone: `+97150${String(i).padStart(7, '0')}`,
+      email: null,
+      date_of_birth: null,
+    }));
+    const calls: Record<string, MockSupabaseQueryBuilder<unknown>[]> = {};
     vi.mocked(supabase.from).mockImplementation(((table: string) => {
-      if (table === 'clinic_portal_members') return createSupabaseQueryBuilder({ data: { facility_id: 'facility-1' }, error: null });
-      if (table === 'appointments') return createServerLikeBuilder(visits);
-      if (table === 'user_profiles') return createServerLikeBuilder(people);
-      if (table === 'facility_staff') {
-        return createSupabaseQueryBuilder({
-          data: [{ doctor_user_id: 'doctor-1', consultation_fee: 300, invitation_status: 'accepted', is_active: true }],
-          error: null,
-        });
-      }
-      return createServerLikeBuilder([]);
+      const data =
+        table === 'clinic_portal_members' ? { facility_id: 'facility-1' }
+        : table === 'facility_staff' ? [{ doctor_user_id: 'doctor-1', consultation_fee: 300, invitation_status: 'accepted', is_active: true }]
+        : table === 'user_profiles' ? [{ user_id: 'doctor-1', full_name: 'Dr Test Doctor' }]
+        : [];
+      const builder = createSupabaseQueryBuilder({ data, error: null });
+      (calls[table] ??= []).push(builder);
+      return builder;
     }) as never);
 
     render(
@@ -185,20 +193,33 @@ describe('ClinicPatients long lists (QA-197)', () => {
       </MemoryRouter>
     );
 
-    expect(await screen.findByText('Patient Number 299')).toBeInTheDocument();
-    expect(screen.getByText('Patient Number 0')).toBeInTheDocument();
+    expect(await screen.findByText('Patient Number 0')).toBeInTheDocument();
+    expect(screen.getByText('Showing 50 of 300 patients')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Open Patient Number/ })).toHaveLength(50);
+    expect(screen.getByText('300 patients with visits at this clinic')).toBeInTheDocument();
+
+    for (let shown = 100; shown <= 300; shown += 50) {
+      fireEvent.click(screen.getByRole('button', { name: /^Show more/ }));
+      expect(await screen.findByText(`Showing ${shown} of 300 patients`)).toBeInTheDocument();
+    }
+    expect(screen.getByText('Patient Number 299')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Show more/ })).not.toBeInTheDocument();
     expect(screen.queryByText('Unknown Patient')).not.toBeInTheDocument();
+    // QA-599: the visits are never read into the browser
+    expect(calls.appointments).toBeUndefined();
   }, 20000);
 });
 
 describe('ClinicPatients privacy (QA-208)', () => {
-  it('loads patient details through clinic_patient_profiles, never user_profiles', async () => {
+  it('loads patient details through the clinic patient list function, never user_profiles', async () => {
     rpcPatients = [{ user_id: 'patient-1', full_name: 'Private Patient', phone: '+971500000009', email: 'p@example.test', date_of_birth: '1990-01-01' }];
+    rpcVisits = [{ id: 'a1', patient_id: 'patient-1', doctor_id: 'doctor-1', scheduled_at: '2026-11-01T05:00:00Z', status: 'completed' }];
+    rpcDoctors = [{ user_id: 'doctor-1', full_name: 'Dr Test Doctor' }];
     const calls: Record<string, MockSupabaseQueryBuilder<unknown>[]> = {};
     vi.mocked(supabase.from).mockImplementation(((table: string) => {
       const data =
         table === 'clinic_portal_members' ? { facility_id: 'facility-1' }
-        : table === 'appointments' ? [{ id: 'a1', patient_id: 'patient-1', doctor_id: 'doctor-1', scheduled_at: '2026-11-01T05:00:00Z', status: 'completed' }]
+        : table === 'facility_staff' ? [{ doctor_user_id: 'doctor-1', consultation_fee: 300, invitation_status: 'accepted', is_active: true }]
         : table === 'user_profiles' ? [{ user_id: 'doctor-1', full_name: 'Dr Test Doctor' }]
         : [];
       const builder = createSupabaseQueryBuilder({ data, error: null });
@@ -212,7 +233,7 @@ describe('ClinicPatients privacy (QA-208)', () => {
     );
 
     expect(await screen.findByText('Private Patient')).toBeInTheDocument();
-    expect(supabase.rpc).toHaveBeenCalledWith('clinic_patient_profiles', { p_patient_ids: ['patient-1'] });
+    expect(supabase.rpc).toHaveBeenCalledWith('clinic_list_patients_page', expect.objectContaining({ p_limit: 50, p_offset: 0 }));
     const askedIds = (calls.user_profiles ?? []).flatMap((b) => b.in.mock.calls.flatMap(([, ids]) => ids as string[]));
     expect(askedIds).not.toContain('patient-1');
     for (const builder of calls.user_profiles ?? []) {
@@ -227,16 +248,15 @@ describe('ClinicPatients last visit and counts (QA-209)', () => {
   it('shows the last completed visit, the next visit and completed counts — not future or cancelled bookings', async () => {
     vi.setSystemTime(new Date('2026-11-23T08:00:00Z'));
     rpcPatients = [{ user_id: 'patient-1', full_name: 'Visit Patient', phone: '+971500000001', email: null, date_of_birth: null }];
-    const visits = [
+    rpcVisits = [
       { id: 'a1', patient_id: 'patient-1', doctor_id: 'doctor-1', scheduled_at: '2026-11-01T05:00:00Z', status: 'completed' },
       { id: 'a2', patient_id: 'patient-1', doctor_id: 'doctor-2', scheduled_at: '2026-11-20T05:00:00Z', status: 'cancelled' },
       { id: 'a3', patient_id: 'patient-1', doctor_id: 'doctor-2', scheduled_at: '2026-12-01T05:00:00Z', status: 'scheduled' },
     ];
+    rpcDoctors = [{ user_id: 'doctor-1', full_name: 'First Doctor' }, { user_id: 'doctor-2', full_name: 'Second Doctor' }];
     vi.mocked(supabase.from).mockImplementation(((table: string) => {
       const data =
         table === 'clinic_portal_members' ? { facility_id: 'facility-1' }
-        : table === 'appointments' ? visits
-        : table === 'user_profiles' ? [{ user_id: 'doctor-1', full_name: 'First Doctor' }, { user_id: 'doctor-2', full_name: 'Second Doctor' }]
         : [];
       return createSupabaseQueryBuilder({ data, error: null });
     }) as never);
@@ -262,12 +282,11 @@ describe('ClinicPatients patient card (QA-210)', () => {
   it('shows each visit in clinic time with the doctor and reason, and no "Clinical Summary"', async () => {
     vi.setSystemTime(new Date('2026-11-23T08:00:00Z'));
     rpcPatients = [{ user_id: 'patient-1', full_name: 'Card Patient', phone: '+971500000001', email: null, date_of_birth: null }];
+    rpcVisits = [{ id: 'a1', patient_id: 'patient-1', doctor_id: 'doctor-1', scheduled_at: '2026-11-01T21:30:00Z', status: 'completed', chief_complaint: 'Follow-up Visit' }];
+    rpcDoctors = [{ user_id: 'doctor-1', full_name: 'First Doctor' }];
     vi.mocked(supabase.from).mockImplementation(((table: string) => {
       const data =
         table === 'clinic_portal_members' ? { facility_id: 'facility-1' }
-        : table === 'appointments'
-          ? [{ id: 'a1', patient_id: 'patient-1', doctor_id: 'doctor-1', scheduled_at: '2026-11-01T21:30:00Z', status: 'completed', chief_complaint: 'Follow-up Visit' }]
-          : table === 'user_profiles' ? [{ user_id: 'doctor-1', full_name: 'First Doctor' }]
           : [];
       return createSupabaseQueryBuilder({ data, error: null });
     }) as never);
@@ -283,7 +302,7 @@ describe('ClinicPatients patient card (QA-210)', () => {
 
     // 21:30 UTC on 1 Nov is 01:30 Dubai on 2 Nov
     const history = screen.getByText('Appointment History').parentElement as HTMLElement;
-    expect(within(history).getByText('Nov 2, 2026', { exact: false })).toBeInTheDocument();
+    expect(await within(history).findByText('Nov 2, 2026', { exact: false })).toBeInTheDocument();
     expect(within(history).getByText('01:30')).toBeInTheDocument();
     expect(within(history).getByText('Dr. First Doctor · Follow-up Visit')).toBeInTheDocument();
     expect(screen.getByText('Visit Summary')).toBeInTheDocument();
@@ -295,15 +314,14 @@ describe('ClinicPatients patient card (QA-210)', () => {
 describe('ClinicPatients in Arabic and from the keyboard (QA-211)', () => {
   const mockCardData = () => {
     rpcPatients = [{ user_id: 'patient-1', full_name: 'Card Patient', phone: '+971500000001', email: 'card@example.test', date_of_birth: '1990-03-15' }];
+    rpcVisits = [
+      { id: 'a1', patient_id: 'patient-1', doctor_id: 'doctor-1', scheduled_at: '2026-11-01T21:30:00Z', status: 'completed', chief_complaint: 'Follow-up Visit' },
+      { id: 'a2', patient_id: 'patient-1', doctor_id: 'doctor-1', scheduled_at: '2026-12-01T05:00:00Z', status: 'scheduled', chief_complaint: 'Consultation' },
+    ];
+    rpcDoctors = [{ user_id: 'doctor-1', full_name: 'First Doctor' }];
     vi.mocked(supabase.from).mockImplementation(((table: string) => {
       const data =
         table === 'clinic_portal_members' ? { facility_id: 'facility-1' }
-        : table === 'appointments'
-          ? [
-              { id: 'a1', patient_id: 'patient-1', doctor_id: 'doctor-1', scheduled_at: '2026-11-01T21:30:00Z', status: 'completed', chief_complaint: 'Follow-up Visit' },
-              { id: 'a2', patient_id: 'patient-1', doctor_id: 'doctor-1', scheduled_at: '2026-12-01T05:00:00Z', status: 'scheduled', chief_complaint: 'Consultation' },
-            ]
-          : table === 'user_profiles' ? [{ user_id: 'doctor-1', full_name: 'First Doctor' }]
           : [];
       return createSupabaseQueryBuilder({ data, error: null });
     }) as never);
@@ -328,7 +346,7 @@ describe('ClinicPatients in Arabic and from the keyboard (QA-211)', () => {
     expect(screen.getByRole('searchbox', { name: 'البحث عن المرضى' })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'التصفية حسب الطبيب' })).toBeInTheDocument();
 
-    const row = screen.getByRole('button', { name: 'فتح ملف Card Patient' }).closest('tr') as HTMLElement;
+    const row = (await screen.findByRole('button', { name: 'فتح ملف Card Patient' })).closest('tr') as HTMLElement;
     const cells = row.querySelectorAll('td');
     expect(cells[2].textContent).toBe(formatClinicDate('1990-03-15', 'ar'));
     expect(cells[3].textContent).toBe('د. First Doctor');
@@ -351,7 +369,7 @@ describe('ClinicPatients in Arabic and from the keyboard (QA-211)', () => {
     expect(dialog).toHaveAttribute('dir', 'rtl');
     expect(within(dialog).getByText('ملخص الزيارات')).toBeInTheDocument();
     expect(within(dialog).getByText('سجل المواعيد')).toBeInTheDocument();
-    expect(within(dialog).getByText('د. First Doctor · زيارة متابعة')).toBeInTheDocument();
+    expect(await within(dialog).findByText('د. First Doctor · زيارة متابعة')).toBeInTheDocument();
     expect(within(dialog).getByText('٠١:٣٠')).toBeInTheDocument();
     expect(within(dialog).getByText(i18n.t('shared.appointmentStatus.completed'))).toBeInTheDocument();
     for (const english of ['Patient Profile', 'Appointment History', 'Completed', 'Send Message', 'Book Appointment']) {
@@ -397,15 +415,14 @@ describe('ClinicPatients on a phone (QA-249)', () => {
   it('shows a card per patient with doctor, visits and dates, and opens the patient from it', async () => {
     restore = mockScreen(true);
     rpcPatients = [{ user_id: 'patient-1', full_name: 'Card Patient', phone: '+971500000001', email: null, date_of_birth: null }];
+    rpcVisits = [
+      { id: 'a1', patient_id: 'patient-1', doctor_id: 'doctor-1', scheduled_at: '2026-11-10T06:00:00Z', status: 'completed', chief_complaint: 'Consultation' },
+      { id: 'a2', patient_id: 'patient-1', doctor_id: 'doctor-1', scheduled_at: '2026-11-28T06:00:00Z', status: 'scheduled', chief_complaint: 'Consultation' },
+    ];
+    rpcDoctors = [{ user_id: 'doctor-1', full_name: 'First Doctor' }];
     vi.mocked(supabase.from).mockImplementation(((table: string) => {
       const data =
         table === 'clinic_portal_members' ? { facility_id: 'facility-1' }
-        : table === 'appointments'
-          ? [
-              { id: 'a1', patient_id: 'patient-1', doctor_id: 'doctor-1', scheduled_at: '2026-11-10T06:00:00Z', status: 'completed', chief_complaint: 'Consultation' },
-              { id: 'a2', patient_id: 'patient-1', doctor_id: 'doctor-1', scheduled_at: '2026-11-28T06:00:00Z', status: 'scheduled', chief_complaint: 'Consultation' },
-            ]
-          : table === 'user_profiles' ? [{ user_id: 'doctor-1', full_name: 'First Doctor' }]
           : [];
       return createSupabaseQueryBuilder({ data, error: null });
     }) as never);
@@ -416,11 +433,124 @@ describe('ClinicPatients on a phone (QA-249)', () => {
     );
     const cards = await screen.findByTestId('clinic-patient-cards');
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    const open = within(cards).getByRole('button', { name: 'Open Card Patient' });
+    const open = await within(cards).findByRole('button', { name: 'Open Card Patient' });
     expect(open).toHaveTextContent('Dr. First Doctor');
     expect(open).toHaveTextContent(formatClinicDate('2026-11-10T06:00:00Z', 'en'));
     expect(open).toHaveTextContent(formatClinicDate('2026-11-28T06:00:00Z', 'en'));
     fireEvent.click(open);
     expect(await screen.findByText('Appointment History')).toBeInTheDocument();
+  });
+});
+
+describe('ClinicPatients filters and counts run in the database (QA-599)', () => {
+  const linkedDoctorsTables = (table: string) =>
+    table === 'clinic_portal_members' ? { facility_id: 'facility-1' }
+    : table === 'facility_staff'
+      ? [
+          { doctor_user_id: 'doctor-1', consultation_fee: 300, invitation_status: 'accepted', is_active: true },
+          // a doctor who left the clinic is still in the doctor filter
+          { doctor_user_id: 'doctor-left', consultation_fee: 300, invitation_status: 'accepted', is_active: false },
+        ]
+      : table === 'user_profiles'
+        ? [
+            { user_id: 'doctor-1', full_name: 'Hana Saleh' },
+            { user_id: 'doctor-left', full_name: 'Karim Fares' },
+          ]
+        : [];
+
+  const renderPage = () => {
+    vi.mocked(supabase.from).mockImplementation(((table: string) =>
+      createSupabaseQueryBuilder({ data: linkedDoctorsTables(table), error: null })) as never);
+    render(
+      <MemoryRouter>
+        <ClinicPatients />
+      </MemoryRouter>
+    );
+  };
+
+  beforeEach(() => {
+    rpcDoctors = [
+      { user_id: 'doctor-1', full_name: 'Hana Saleh' },
+      { user_id: 'doctor-left', full_name: 'Karim Fares' },
+    ];
+    rpcPatients = Array.from({ length: 120 }, (_, i) => ({
+      user_id: `patient-${String(i).padStart(3, '0')}`,
+      full_name: i === 117 ? 'Sara Ahmed' : `Patient ${i}`,
+      phone: null,
+      email: null,
+      date_of_birth: null,
+    }));
+    rpcVisits = rpcPatients.map((p, i) => ({
+      id: `a-${i}`,
+      patient_id: p.user_id,
+      doctor_id: 'doctor-1',
+      scheduled_at: '2026-11-01T05:00:00Z',
+      status: 'completed',
+    }));
+    // one upcoming visit with the doctor who left; one completed visit this month
+    rpcVisits.push({ id: 'a-up', patient_id: 'patient-119', doctor_id: 'doctor-left', scheduled_at: '2026-12-02T05:00:00Z', status: 'confirmed' });
+  });
+
+  it('reads the first 50 patients, and the counts for the whole clinic, from the database', async () => {
+    renderPage();
+    expect(await screen.findByText('Showing 50 of 120 patients')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show more (70 left)' })).toBeInTheDocument();
+    expect(screen.getByText('120 patients with visits at this clinic')).toBeInTheDocument();
+    expect(screen.getByText('Total Patients').previousElementSibling?.textContent).toBe('120');
+    expect(screen.getByText('Visited This Month').previousElementSibling?.textContent).toBe('120');
+    expect(screen.getByText('Upcoming Visits').previousElementSibling?.textContent).toBe('1');
+    expect(supabase.rpc).toHaveBeenCalledWith('clinic_patients_summary');
+    expect(supabase.rpc).toHaveBeenCalledWith('clinic_list_patients_page', { p_search: null, p_doctor_id: null, p_limit: 50, p_offset: 0 });
+    expect(screen.queryByText(/most recent/)).not.toBeInTheDocument();
+  });
+
+  it('sends the search to the database with extra spaces removed, and finds a patient not yet shown', async () => {
+    renderPage();
+    await screen.findByText('Showing 50 of 120 patients');
+    expect(screen.queryByText('Sara Ahmed')).not.toBeInTheDocument(); // patient-117 is not in the first 50
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search patients' }), { target: { value: '  sara   ahmed ' } });
+
+    expect(await screen.findByText('Sara Ahmed')).toBeInTheDocument();
+    expect(supabase.rpc).toHaveBeenCalledWith('clinic_list_patients_page', expect.objectContaining({ p_search: 'sara ahmed', p_offset: 0 }));
+    expect(screen.getByText('Showing 1 of 1 patient')).toBeInTheDocument();
+  });
+
+  it('lists every linked doctor in the filter, and offers Reset when nothing matches', async () => {
+    renderPage();
+    await screen.findByText('Showing 50 of 120 patients');
+    const filter = screen.getByRole('combobox', { name: 'Filter by doctor' });
+    expect(within(filter).getAllByRole('option').map((o) => o.textContent)).toEqual(['All doctors', 'Dr. Hana Saleh', 'Dr. Karim Fares']);
+
+    fireEvent.change(filter, { target: { value: 'doctor-left' } });
+    // patient-119 has a completed visit with Hana, so Hana is the primary doctor: no patient matches
+    expect(await screen.findByText('No patients match these filters.')).toBeInTheDocument();
+    expect(supabase.rpc).toHaveBeenCalledWith('clinic_list_patients_page', expect.objectContaining({ p_doctor_id: 'doctor-left' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
+    expect(await screen.findByText('Showing 50 of 120 patients')).toBeInTheDocument();
+    expect(filter).toHaveValue('all');
+  });
+
+  it('reads the patient card visits for that patient only when the card opens', async () => {
+    renderPage();
+    await screen.findByText('Showing 50 of 120 patients');
+    fireEvent.click(screen.getByRole('button', { name: 'Open Patient 119' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Patient 119' });
+    expect(await within(dialog).findByText('Dr. Karim Fares · Consultation')).toBeInTheDocument();
+    expect(within(dialog).getByText('Dr. Hana Saleh · Consultation')).toBeInTheDocument();
+    expect(supabase.rpc).toHaveBeenCalledWith('clinic_patient_visits', { p_patient_id: 'patient-119' });
+  });
+
+  it('shows the counts and "Show more" in Arabic', async () => {
+    await i18n.changeLanguage('ar');
+    try {
+      renderPage();
+      expect(await screen.findByText('عرض ٥٠ من ١٢٠ مريضًا')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'عرض المزيد (٧٠ متبقيًا)' })).toBeInTheDocument();
+    } finally {
+      await i18n.changeLanguage('en');
+    }
   });
 });

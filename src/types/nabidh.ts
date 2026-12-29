@@ -46,3 +46,16 @@ export interface ClinicNabidhCredentialsInput {
   clientSecret: string;
   expiry: string;
 }
+
+/** QA-600 (B-C03): what the clinic dashboard's NABIDH card shows (no patient data). */
+export interface ClinicNabidhStatusCard {
+  state: NabidhSetupState;
+  /** YYYY-MM-DD; only when credentials are saved */
+  credentialsExpiry: string | null;
+  /** YYYY-MM-DD */
+  facilityLicenseExpiry: string | null;
+  /** visits completed in the last 7 days, by submission status */
+  last7Days: Record<NabidhSubmissionStatus, number>;
+  /** failed or blocked visits of any date */
+  needsAttention: number;
+}
